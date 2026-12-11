@@ -1,0 +1,163 @@
+{
+ "_about": "Letters that arrive in the farmhouse mailbox. 'welcome' comes on day 2, 'season' on the first morning of each season (spring, summer, autumn, winter), 'thanks' the morning after you fill a customer's order (always the first time, then now and then), and 'chatter' every few quiet days. A gift is {\"seeds\": crop, \"n\": count}, {\"item\": item, \"n\": count} or {\"money\": amount}; locked crops fall back to wheat seeds.",
+ "chatter_every": [
+  3,
+  5
+ ],
+ "thanks_chance": 0.4,
+ "welcome": {
+  "from": "rosa",
+  "title": "Welcome to Willowmere!",
+  "body": "Dear neighbour,\n\nI hope the old farmhouse kept you warm last night. The valley's been waiting a long while for someone to bring those fields back.\n\nA few things I wish somebody had told me: folks pin orders on the board beside my stand, and they pay better than the market. There's good lumber in the woodlot past the southwest field, and the hedges and tree line are full of things worth picking if you keep your eyes open.\n\nHere are a few seed potatoes to get you started. They'll grow in spring and autumn.\n\nYour friend at the market,\nRosa",
+  "gift": {
+   "seeds": "potato",
+   "n": 12
+  }
+ },
+ "season": [
+  {
+   "from": "school",
+   "title": "Spring term notes",
+   "body": "To the farmer at Willowmere,\n\nThe children have been keeping a tally of frogs at the pond. We are up to thirty-one, though Pip insists on counting the same one twice.\n\nAfter a spring rain, look along the woodlot edge for mushrooms. They come up overnight and the inn pays well for them.\n\nThe class grew these potatoes on the school windowsill. They would like them to see a real field.\n\nRespectfully,\nT. Penhallow",
+   "gift": {
+    "seeds": "potato",
+    "n": 10
+   }
+  },
+  {
+   "from": "weaver",
+   "title": "Summer, at last",
+   "body": "Hello there,\n\nThe long days have my loom going from dawn to dusk. If you keep sheep, shear them as the wool comes in; I'll buy every fleece you can spare.\n\nThe brambles along the hedgerows should be heavy with blackberries soon. Mind the thorns.\n\nI saved you a few seeds from my garden. Plant them somewhere sunny and think of me when they come up.\n\nWarmly,\nOdessa Marsh",
+   "gift": {
+    "seeds": "sunflower",
+    "n": 10
+   }
+  },
+  {
+   "from": "chef",
+   "title": "The best season for cooking",
+   "body": "Friend,\n\nAutumn is when a kitchen earns its keep. Pumpkins, the last of the corn, and the mushrooms coming back under the trees.\n\nA tip from my stove to yours: three mushrooms and a potato make a soup that will carry you through the coldest day. Try it.\n\nI'm sending a little something to stock your pantry.\n\nArlo Quint\nThe Copper Pot",
+   "gift": {
+    "item": "mushroom",
+    "n": 3
+   }
+  },
+  {
+   "from": "inn",
+   "title": "Keeping warm",
+   "body": "Dear,\n\nThe snow's come early to the high road and the inn is full of travellers waiting it out. Nothing grows in open fields now, but a glass greenhouse will keep beds going all winter, and a wood stove makes the mornings bearable.\n\nThe holly is bright along the tree line this time of year. I'd take a few sprigs for the mantel, if you find them.\n\nA small sum for your trouble. Buy yourself something warm.\n\nDottie Fenwick\nThe Fenwick Inn",
+   "gift": {
+    "money": 60
+   }
+  }
+ ],
+ "thanks": {
+  "rosa": {
+   "from": "rosa",
+   "title": "You made my week",
+   "body": "Neighbour,\n\nThat order kept my stand stocked for days. People keep asking where the good produce comes from, and I keep telling them.\n\nA few wheat seeds from my own sack, with thanks.\n\nRosa",
+   "gift": {
+    "seeds": "wheat",
+    "n": 15
+   }
+  },
+  "bakery": {
+   "from": "bakery",
+   "title": "From the Hollis Bakery",
+   "body": "Dear farmer,\n\nThe loaves rose beautifully with your goods. Half the valley came by before noon, and the other half came by asking where the first half had gone.\n\nThank you kindly. A little extra in the envelope.\n\nMabel Hollis",
+   "gift": {
+    "money": 35
+   }
+  },
+  "school": {
+   "from": "school",
+   "title": "A thank-you from the class",
+   "body": "To the farmer,\n\nThe children wrote this letter together. They wanted me to say the delivery was 'the best thing to happen this week, except for the frog'.\n\nWe had seeds left over from our window boxes and want you to have the rest of the packet.\n\nT. Penhallow and Class Two",
+   "gift": {
+    "seeds": "carrot",
+    "n": 8
+   }
+  },
+  "inn": {
+   "from": "inn",
+   "title": "Guests are asking after you",
+   "body": "Dear,\n\nThe travellers ate every bite, and one of them asked whether your farm takes visitors. I told them you're far too busy.\n\nHere's a jar from the inn's pantry with my thanks.\n\nDottie",
+   "gift": {
+    "item": "honey",
+    "n": 1
+   }
+  },
+  "weaver": {
+   "from": "weaver",
+   "title": "Threads and thanks",
+   "body": "Hello,\n\nYour delivery came just in time for a big commission. I'll think of your farm with every row I weave.\n\nPlease take these, I always buy too many.\n\nOdessa",
+   "gift": {
+    "seeds": "lavender",
+    "n": 8
+   }
+  },
+  "chef": {
+   "from": "chef",
+   "title": "Compliments to the farmer",
+   "body": "Friend,\n\nThe dish we made with your goods sold out twice. I'm putting your farm's name on the menu board.\n\nAn advance on the next order, so you know I mean it.\n\nArlo",
+   "gift": {
+    "money": 45
+   }
+  }
+ },
+ "chatter": [
+  {
+   "from": "rosa",
+   "title": "Rain on the way?",
+   "body": "My knee says rain is coming, and my knee is right more often than the almanac. If it does, you won't need to water tomorrow.\n\nRosa",
+   "gift": {}
+  },
+  {
+   "from": "bakery",
+   "title": "A recipe card",
+   "body": "Dear,\n\nMy grandmother's blackberry pie: four blackberries, three measures of wheat and an egg. Bake it until the kitchen smells like summer.\n\nMabel",
+   "gift": {}
+  },
+  {
+   "from": "school",
+   "title": "The class has a question",
+   "body": "To the farmer,\n\nThe children would like to know whether cows have best friends. I said I would ask an expert.\n\nPlease reply by visiting the market some morning.\n\nT. Penhallow",
+   "gift": {}
+  },
+  {
+   "from": "inn",
+   "title": "Gossip from the Fenwick",
+   "body": "Dear,\n\nWord at the bar is that the bees in the valley like lavender best of all. Make of that what you will.\n\nDottie",
+   "gift": {}
+  },
+  {
+   "from": "weaver",
+   "title": "A spare skein",
+   "body": "Hello,\n\nI had a few dollars left over from the last market day and no use for them. Spend them on something that grows.\n\nOdessa",
+   "gift": {
+    "money": 20
+   }
+  },
+  {
+   "from": "chef",
+   "title": "Kitchen wisdom",
+   "body": "Friend,\n\nA tired cook is a careless cook. Eat a proper meal before a long day in the field and you'll get more done by noon than most do by dusk.\n\nArlo",
+   "gift": {}
+  },
+  {
+   "from": "rosa",
+   "title": "Spare seeds",
+   "body": "I found an extra packet behind the crates and thought of you.\n\nRosa",
+   "gift": {
+    "seeds": "wheat",
+    "n": 10
+   }
+  },
+  {
+   "from": "school",
+   "title": "Nature walk report",
+   "body": "To the farmer,\n\nOn our walk we saw rabbits by the far fields, ducks on the pond and something Pip swears was a bear (it was a stump).\n\nThank you for keeping the valley so lively.\n\nT. Penhallow",
+   "gift": {}
+  }
+ ]
+}

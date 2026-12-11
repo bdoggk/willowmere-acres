@@ -439,7 +439,22 @@ func _bird_model(parent: Node3D, kind: int) -> Node3D:
 	B.box(b, Vector3(0.05, 0.012, 0.08), Vector3(0, 0.1, -0.1), body, Vector3(0.35, 0, 0))
 	B.cyl(b, 0.004, 0.004, 0.05, Vector3(0.02, 0.02, 0), B.mat("5a4030"), Vector3.ZERO, 4)
 	B.cyl(b, 0.004, 0.004, 0.05, Vector3(-0.02, 0.02, 0), B.mat("5a4030"), Vector3.ZERO, 4)
+	# wings hinge at the shoulders: folded along the sides at rest, flapping in flight
+	var wing_m := B.mat(["5e4228", "6e604a", "44444c"][kind], 0.8)
+	for sd in [-1.0, 1.0]:
+		var w := Node3D.new()
+		w.position = Vector3(sd * 0.055, 0.11, 0.0)
+		b.add_child(w)
+		B.box(w, Vector3(0.13, 0.01, 0.08), Vector3(sd * 0.065, 0, -0.01), wing_m)
+		B.box(w, Vector3(0.06, 0.008, 0.05), Vector3(sd * 0.15, 0, -0.025), wing_m, Vector3(0, sd * 0.3, 0))
+		w.rotation.z = sd * -1.25
+		b.set_meta("wl" if sd < 0.0 else "wr", w)
 	return b
+
+func _flap(b: Node3D, open: float, t: float) -> void:
+	for sd in [-1, 1]:
+		var w: Node3D = b.get_meta("wl" if sd < 0 else "wr")
+		w.rotation.z = sd * lerpf(-1.25, 0.15 + 0.9 * sin(t * 28.0 + b.position.x * 7.0), open)
 
 func _build_birds() -> void:
 	var spots := [Vector3(7, 0, -14), Vector3(-30, 0, -15), Vector3(58, 0, 40), Vector3(-8, 0, 22), Vector3(20, 0, 14)]
@@ -482,6 +497,7 @@ func _update_birds(delta: float) -> void:
 						b.position.x = clampf(b.position.x, -1.6, 1.6)
 						b.position.z = clampf(b.position.z, -1.6, 1.6)
 					b.rotation.x = 0.5 if fmod(t * 1.3 + s, 2.0) < 0.25 else 0.0
+					_flap(b, 0.35 if hop < 0.3 else 0.0, t)
 				var dist := Vector2(pp.x - flock.position.x, pp.z - flock.position.z).length()
 				if dist < 5.5 and m.started:
 					f["state"] = "fly"
@@ -496,6 +512,7 @@ func _update_birds(delta: float) -> void:
 				for b in f["nodes"]:
 					(b as Node3D).rotation.y = atan2(away.x, away.z)
 					(b as Node3D).rotation.x = -0.4
+					_flap(b, 1.0, t)
 				if float(f["t"]) > 4.0:
 					flock.visible = false
 					f["state"] = "gone"

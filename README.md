@@ -97,6 +97,9 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   little twinkle in the grass. Mushroom soup and blackberry pie use them. Villagers from the order board walk in
   to Rosa's stand through the day; stop for a chat (Fun +5 once a day each). Ducks paddle on the pond, songbirds
   scatter when you come close, rabbits bolt, butterflies visit the flowers and fireflies come out on warm nights.
+- **Mail:** the red flag on the mailbox by the front gate goes up when a letter comes. Neighbours write when a
+  season turns, after you fill their orders and now and then just to chat, often with seeds, a little money or
+  something from their pantry tucked inside.
 
 ## Editing the game
 Install Godot 4.3 (free, godotengine.org), choose **Import**, and select this folder's `project.godot`.

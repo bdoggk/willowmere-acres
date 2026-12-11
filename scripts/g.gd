@@ -38,6 +38,7 @@ var ECON := {}
 var ORDERS_CFG := {}
 var CUSTOMERS := {}
 var BUILDS := {}            # woodcutting numbers ("chop") and the workbench projects
+var LETTERS := {}           # the mailbox: welcome, season, thank-you and chatter letters
 var PROJECTS: Array = []
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
@@ -145,6 +146,11 @@ func load_data() -> void:
 	for key in ["swings", "energy", "minutes", "wood_min", "wood_max", "regrow_days", "firewood_price"]:
 		if not BUILDS.get("chop", {}).has(key):
 			data_errors.append("builds.json: \"chop\" is missing \"%s\"" % key)
+	LETTERS = _read("letters.json", ["thanks_chance"])
+	for l in _all_letters():
+		for key in ["from", "title", "body"]:
+			if not l.has(key):
+				data_errors.append("letters.json: a letter is missing \"%s\"" % key)
 	# cross-checks between files
 	for k in CROPS:
 		if not ITEMS.has(k):
@@ -224,6 +230,10 @@ const FORAGE := {"mushroom": [0, 2], "blackberry": [1, 2], "holly": [3], "branch
 var forage: Array = []        # [{k: kind, x, z}]
 var forage_spots: Array = []  # Vector2 places things can turn up (set by the world at startup)
 var chatted := {}             # villager id -> day you last chatted
+var mail: Array = []          # letters: {key, from, title, body, gift, day, read, taken}
+var mail_sent: Array = []     # keys of one-off letters already delivered
+var thanks_due: Array = []    # customers whose orders you filled today
+var next_chatter := 4         # the day the next chatty letter is due
 var weather := "sun"
 var mult := {}
 var owned := {}
@@ -457,6 +467,10 @@ func new_game() -> void:
 	compost_wait = 0
 	picnic_day = 0
 	chatted = {}
+	mail = []
+	mail_sent = []
+	thanks_due = []
+	next_chatter = 4
 	forage = []
 	spawn_forage()
 
@@ -765,8 +779,8 @@ func scratch_pigs() -> void:
 		return
 	pigs_day = day
 	var fv := 20 if has_skill("gentle_hands") else 10
-	fun = minf(100, fun + fv)
 	pass_time(15)
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The pigs flop over for belly rubs. Fun +%d" % fv)
 
@@ -776,8 +790,8 @@ func pet_sheep() -> void:
 		return
 	sheep_day = day
 	var fv := 16 if has_skill("gentle_hands") else 8
-	fun = minf(100, fun + fv)
 	pass_time(15)
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The sheep crowd round, baaing softly. Fun +%d" % fv)
 
@@ -865,9 +879,9 @@ func cook(r: Dictionary) -> void:
 			else:
 				inv[k] -= int(need[k])
 	var hg := float(r["hunger"]) * (1.3 if has_skill("hearty_cook") else 1.0)
+	pass_time(30)
 	hunger = minf(100, hunger + hg)
 	fun = minf(100, fun + float(r["fun"]))
-	pass_time(30)
 	gain_xp(6)
 	say("Mmm, %s. Hunger +%d" % [r["name"].to_lower(), int(hg)])
 
@@ -876,8 +890,8 @@ func pantry_snack() -> void:
 		say("The pantry is bare until tomorrow.")
 		return
 	pantry_day = day
-	hunger = minf(100, hunger + 22)
 	pass_time(10)
+	hunger = minf(100, hunger + 22)
 	say("Bread and jam from the pantry. Hunger +22")
 
 func nap() -> void:
@@ -915,8 +929,8 @@ func pet_hens() -> void:
 		return
 	hens_day = day
 	var fv := 16 if has_skill("gentle_hands") else 8
-	fun = minf(100, fun + fv)
 	pass_time(15)
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The hens cluck happily. Fun +%d" % fv)
 
@@ -926,8 +940,8 @@ func brush_cows() -> void:
 		return
 	cows_day = day
 	var fv := 20 if has_skill("gentle_hands") else 10
-	fun = minf(100, fun + fv)
 	pass_time(20)
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The cows lean into the brush. Fun +%d" % fv)
 
@@ -938,8 +952,8 @@ func talk_rosa() -> String:
 	talked_day = day
 	friend = mini(100, friend + (9 if has_skill("rosas_favourite") else 6))
 	gain_xp(3)
-	fun = minf(100, fun + 6)
 	pass_time(15)
+	fun = minf(100, fun + 6)
 	var line: String = ROSA_LINES[(day + friend) % ROSA_LINES.size()]
 	for th in [30, 60, 90]:
 		if friend >= th and not (th in gifts_given):
@@ -947,7 +961,7 @@ func talk_rosa() -> String:
 			if th == 30:
 				var gift := "sunflower" if crop_unlocked("sunflower") else "wheat"
 				seeds[gift] = int(seeds[gift]) + 20
-				line += "\n\nShe hands you a pouch: 20 %s seeds. \"For a friend.\"" % CROPS[gift]["name"].to_lower()
+				line += "\n\nShe hands you a pouch: 20 %s seeds. \"For a friend.\"" % gift
 			elif th == 60:
 				ferts["basic"] = int(ferts["basic"]) + 40
 				line += "\n\nShe gives you 40 bags of fertilizer from her shed."
@@ -1120,6 +1134,8 @@ func deliver_order(i: int) -> void:
 		friend = mini(100, friend + (15 if has_skill("rosas_favourite") else 10))
 	gain_xp(30)
 	orders.remove_at(i)
+	if not (o["who"] in thanks_due):
+		thanks_due.append(o["who"])
 	say("Delivered to %s! +%s" % [CUSTOMERS[o["who"]]["name"], money_text(reward)])
 	if rep_tier() > tier0:
 		var pct := int(round(rep_tier() * float(ORDERS_CFG.get("price_bonus_per_tier", 0.0)) * 100))
@@ -1277,6 +1293,7 @@ func new_day(passed_out: bool) -> Array:
 		if wool_ready() > before:
 			rep.append("The sheep's fleeces are thick: %d bags of wool ready to shear." % wool_ready())
 	_new_day_woodwork(rep, se, passed_out)
+	_new_day_mail(rep, se, old_season)
 	spawn_forage()
 	roll_prices()
 	for o in orders.duplicate():
@@ -1436,8 +1453,8 @@ func chat_villager(id: String) -> void:
 	var line: String = lines[(day + id.length()) % lines.size()]
 	if int(chatted.get(id, 0)) != day:
 		chatted[id] = day
-		fun = minf(100, fun + 5)
 		pass_time(10)
+		fun = minf(100, fun + 5)
 		say("%s: \"%s\"  Fun +5" % [c["name"], line])
 	else:
 		say("%s: \"%s\"" % [c["name"], line])
@@ -1457,6 +1474,7 @@ func save_game() -> bool:
 		"milk_wait": milk_wait, "decor": decor, "paint": paint, "friend": friend, "talked_day": talked_day,
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
+		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
 		"weather": weather, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1565,6 +1583,15 @@ func load_game() -> bool:
 	compost_wait = int(d.get("compost_wait", 0))
 	picnic_day = int(d.get("picnic_day", 0))
 	chatted = d.get("chatted", {})
+	mail = []
+	for l in d.get("mail", []):
+		if l is Dictionary and l.has("title") and l.has("body"):
+			var lg: Variant = l.get("gift", {})
+			mail.append({"key": str(l.get("key", "")), "from": str(l.get("from", "")), "title": str(l["title"]), "body": str(l["body"]),
+				"gift": lg if lg is Dictionary else {}, "day": int(l.get("day", 1)), "read": bool(l.get("read", true)), "taken": bool(l.get("taken", true))})
+	mail_sent = d.get("mail_sent", ["welcome"] if day > 2 else [])
+	thanks_due = d.get("thanks_due", [])
+	next_chatter = int(d.get("next_chatter", day + 3))
 	if d.has("forage"):
 		forage = []
 		for f in d["forage"]:
@@ -1607,3 +1634,94 @@ func load_game() -> bool:
 	tractor_heading = float(d.get("tractor_heading", 0.0))
 	sheep_shorn_day = int(d.get("sheep_shorn_day", -1))
 	return true
+
+# ---------------- mailbox ----------------
+func _all_letters() -> Array:
+	var out := []
+	if LETTERS.has("welcome"):
+		out.append(LETTERS["welcome"])
+	out.append_array(LETTERS.get("season", []))
+	out.append_array(LETTERS.get("thanks", {}).values())
+	out.append_array(LETTERS.get("chatter", []))
+	return out
+
+## Puts a letter in the mailbox. One-off letters (welcome, first thank-yous) are
+## remembered in mail_sent so they never come twice.
+func post_letter(key: String, l: Dictionary) -> void:
+	var gift: Dictionary = l.get("gift", {})
+	mail.append({"key": key, "from": str(l["from"]), "title": str(l["title"]), "body": str(l["body"]),
+		"gift": gift.duplicate(), "day": day, "read": false, "taken": gift.is_empty()})
+	while mail.size() > 24:
+		mail.remove_at(0)
+
+func unread_mail() -> int:
+	return mail.filter(func(l): return not l["read"]).size()
+
+func letter_from(l: Dictionary) -> String:
+	var c: Dictionary = CUSTOMERS.get(l["from"], {})
+	return str(c.get("name", l["from"]))
+
+func gift_text(g: Dictionary) -> String:
+	if g.has("money"):
+		return money_text(float(g["money"]))
+	if g.has("seeds"):
+		var k := _gift_crop(str(g["seeds"]))
+		return "%d %s seeds" % [int(g.get("n", 1)), k]
+	if g.has("item") and ITEMS.has(str(g["item"])):
+		return "%d %s" % [int(g.get("n", 1)), String(ITEMS[str(g["item"])]["name"]).to_lower()]
+	return ""
+
+func _gift_crop(k: String) -> String:
+	return k if CROPS.has(k) and crop_unlocked(k) else "wheat"
+
+## Opens a letter: marks it read and hands over anything tucked inside.
+func read_letter(i: int) -> void:
+	if i < 0 or i >= mail.size():
+		return
+	var l: Dictionary = mail[i]
+	l["read"] = true
+	if l["taken"]:
+		return
+	l["taken"] = true
+	var g: Dictionary = l["gift"]
+	var gt := gift_text(g)
+	if g.has("money"):
+		money += float(g["money"])
+	elif g.has("seeds"):
+		var k := _gift_crop(str(g["seeds"]))
+		seeds[k] = int(seeds.get(k, 0)) + int(g.get("n", 1))
+	elif g.has("item") and ITEMS.has(str(g["item"])):
+		inv[str(g["item"])] = int(inv.get(str(g["item"]), 0)) + int(g.get("n", 1))
+	if gt != "":
+		say("Tucked inside the letter: %s." % gt)
+
+func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
+	var before := mail.size()
+	if day >= 2 and not ("welcome" in mail_sent) and LETTERS.has("welcome"):
+		mail_sent.append("welcome")
+		post_letter("welcome", LETTERS["welcome"])
+	var sl: Array = LETTERS.get("season", [])
+	if se != old_season and se < sl.size():
+		post_letter("season%d" % se, sl[se])
+	var th: Dictionary = LETTERS.get("thanks", {})
+	for who in thanks_due:
+		if not th.has(who):
+			continue
+		var first: bool = not (("thanks_" + who) in mail_sent)
+		if first:
+			mail_sent.append("thanks_" + who)
+		if first or randf() < float(LETTERS.get("thanks_chance", 0.4)):
+			post_letter("thanks_" + who, th[who])
+	thanks_due = []
+	var ch: Array = LETTERS.get("chatter", [])
+	if day >= next_chatter and not ch.is_empty():
+		if mail.size() == before:
+			var k := randi() % ch.size()
+			post_letter("chatter%d" % k, ch[k])
+		var every: Array = LETTERS.get("chatter_every", [3, 5])
+		next_chatter = day + randi_range(int(every[0]), int(every[1]))
+	var n := mail.size() - before
+	if n == 1:
+		rep.append("A letter from %s is waiting in the mailbox." % letter_from(mail[mail.size() - 1]))
+	elif n > 1:
+		rep.append("%d letters are waiting in the mailbox." % n)

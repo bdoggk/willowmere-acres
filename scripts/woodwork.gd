@@ -26,6 +26,7 @@ var axe_t := 0.0
 var nodes := {}
 var site: Node3D
 var woodpile: Node3D
+var lamp: OmniLight3D
 var pile_shown := -1
 var smoke: GPUParticles3D
 var bees: Array = []
@@ -234,6 +235,10 @@ func _process(delta: float) -> void:
 		axe_t -= delta
 		if axe_t <= 0.0:
 			m.player.set_tool_look(m.tool)
+	if lamp:
+		var dk: float = 1.0 - float(m.day_f)
+		lamp.light_energy = 1.4 * dk
+		lamp.visible = dk > 0.02
 	if smoke:
 		var hr := G.time / 60.0
 		smoke.emitting = G.built.get("stove", false) and (G.season() == 3 or hr < 9.0 or hr > 18.0)
@@ -320,6 +325,40 @@ func _build_shop() -> void:
 	s.add_child(axe)
 	B.box(axe, Vector3(0.05, 0.8, 0.05), Vector3(0, 0.38, 0), B.mat("b08a5a", 0.7))
 	B.box(axe, Vector3(0.2, 0.13, 0.06), Vector3(0.05, 0.0, 0), steel)
+	# fascia beam and knee braces along the open front
+	B.box(s, Vector3(5.0, 0.22, 0.16), Vector3(0, 2.78, 1.0), post)
+	for sx in [-1.0, 1.0]:
+		B.box(s, Vector3(0.1, 0.75, 0.1), Vector3(sx * 2.1, 2.42, 1.0), post, Vector3(0, 0, sx * 0.78))
+	# a lantern hanging from the beam, lit after dusk by the shed's own lamp
+	B.box(s, Vector3(0.02, 0.3, 0.02), Vector3(-1.6, 2.52, 1.0), steel)
+	B.box(s, Vector3(0.16, 0.04, 0.16), Vector3(-1.6, 2.36, 1.0), B.mat("2e2a26", 0.5, 0.6))
+	B.box(s, Vector3(0.13, 0.2, 0.13), Vector3(-1.6, 2.24, 1.0), B.mat("ffd690", 0.3))
+	B.box(s, Vector3(0.18, 0.03, 0.18), Vector3(-1.6, 2.13, 1.0), B.mat("2e2a26", 0.5, 0.6))
+	lamp = OmniLight3D.new()
+	lamp.light_color = Color("ffc979")
+	lamp.omni_range = 5.5
+	lamp.light_energy = 0.0
+	lamp.position = Vector3(-1.6, 2.15, 1.15)
+	s.add_child(lamp)
+	# sawhorse with a log across it, a bucket and a rain barrel at the side
+	var horse := Node3D.new()
+	horse.position = Vector3(-1.4, 0, 2.3)
+	horse.rotation.y = 0.15
+	s.add_child(horse)
+	B.box(horse, Vector3(1.3, 0.1, 0.12), Vector3(0, 0.72, 0), plank)
+	for lx in [-0.5, 0.5]:
+		for lz in [-1.0, 1.0]:
+			B.box(horse, Vector3(0.07, 0.8, 0.07), Vector3(lx, 0.36, lz * 0.16), post, Vector3(lz * 0.32, 0, 0))
+	B.cyl(horse, 0.17, 0.17, 1.6, Vector3(0.1, 0.94, 0), bark, Vector3(0, 0, PI / 2), 10)
+	B.cyl(horse, 0.155, 0.155, 0.02, Vector3(0.91, 0.94, 0), B.mat("dcc092", 0.85), Vector3(0, 0, PI / 2), 10)
+	B.cyl(s, 0.16, 0.13, 0.3, Vector3(-0.45, 0.15, 1.6), B.wmat("boards", "8a6a48", 0.4, 0.85), Vector3.ZERO, 10)
+	B.cyl(s, 0.162, 0.162, 0.03, Vector3(-0.45, 0.27, 1.6), steel, Vector3.ZERO, 10)
+	B.cyl(s, 0.4, 0.36, 0.95, Vector3(3.0, 0.475, -0.9), B.wmat("boards", "7d5a3c", 0.5, 0.85), Vector3.ZERO, 14)
+	for hy in [0.18, 0.78]:
+		B.cyl(s, 0.405, 0.405, 0.05, Vector3(3.0, hy, -0.9), B.mat("3a3632", 0.45, 0.6), Vector3.ZERO, 14)
+	B.cyl(s, 0.37, 0.37, 0.02, Vector3(3.0, 0.9, -0.9), B.mat("2a3a40", 0.05, 0.2), Vector3.ZERO, 14)
+	B.solid(horse, Vector3(1.4, 1.0, 0.5), Vector3(0, 0.5, 0))
+	B.solid_cyl(s, 0.42, 1.0, Vector3(3.0, 0.5, -0.9))
 	# sign over the front
 	var lbl := Label3D.new()
 	lbl.text = "WOODSHED"

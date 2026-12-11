@@ -1042,6 +1042,7 @@ func _use_on_plot(f: Node, i: int) -> bool:
 # ---------------------------------------------------------------- rancher
 func _day_rancher() -> void:
 	await _eat_if_hungry()
+	await _check_mail()
 	# buy animals while there's money
 	if G.money > 300:
 		cur_task = "buying animals"
@@ -1213,6 +1214,7 @@ func _day_life() -> void:
 	await _woodcut(3)
 	await _build_project()
 	await _forage(3)
+	await _check_mail()
 	await _chat_villagers()
 	cur_task = "chatting with Rosa"
 	if await _interact_at("Rosa's market stand"):
@@ -1326,6 +1328,29 @@ func _chat_villagers() -> void:
 			else:
 				counters["chats"] = int(counters.get("chats", 0)) + 1
 				_log("chatted with %s" % G.CUSTOMERS[v["id"]]["name"])
+
+## Reads the newest letter when the mailbox flag is up, and checks its gift arrived.
+func _check_mail() -> void:
+	if G.unread_mail() == 0:
+		return
+	cur_task = "checking the mailbox"
+	var u0 := G.unread_mail()
+	var cash0 := G.money
+	if await _interact_at("Check the mailbox"):
+		await _frames(3)
+		if m.hud.cur_kind != "mail":
+			_issue("mail", "bug", "The mailbox prompt didn't open the letters")
+		elif G.unread_mail() != u0 - 1:
+			_issue("mail", "bug", "Opening the mailbox didn't mark the newest letter read (%d -> %d unread)" % [u0, G.unread_mail()])
+		else:
+			counters["letters"] = int(counters.get("letters", 0)) + 1
+			var l: Dictionary = G.mail[m.hud.mail_open]
+			_log("read a letter from %s: %s%s" % [G.letter_from(l), l["title"], (" (with %s)" % G.gift_text(l["gift"])) if not l["gift"].is_empty() else ""])
+			if l["gift"].has("money") and G.money < cash0 + float(l["gift"]["money"]) - 0.01:
+				_issue("mail", "bug", "A letter's money gift didn't arrive")
+			if u0 > 1:
+				await _shot("mail", "Reading the mail")
+		await _close_all()
 
 ## Builds the first workbench project the bot can afford.
 func _build_project() -> void:

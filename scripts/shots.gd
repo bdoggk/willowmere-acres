@@ -96,6 +96,17 @@ func _run() -> void:
 		m.hud.open("orders")
 		await _shot("orders_menu")
 		m.hud.close_modal()
+	if _want(["fp_mailbox", "mail_menu"]):
+		G.day = 2
+		G.mail = []
+		G.post_letter("welcome", G.LETTERS["welcome"])
+		G.post_letter("thanks_chef", G.LETTERS["thanks"]["chef"])
+		G.time = 10 * 60
+		await _fp_at("fp_mailbox", m.MAILBOX + Vector3(1.6, 0, 2.2), m.MAILBOX + Vector3(0, 1.2, 0))
+		if only.is_empty() or "mail_menu" in only:
+			m.hud.open("mail")
+			await _shot("mail_menu")
+			m.hud.close_modal()
 	await _woodwork_shots()
 	await _life_shots()
 	if only.is_empty() or "fp_tractor" in only:

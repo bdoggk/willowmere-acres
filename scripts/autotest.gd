@@ -266,6 +266,7 @@ func _run() -> void:
 	print("save/load ", ok, " day ", G.day, " money ", G.money, " skills ", G.skills, " xp ", int(G.xp))
 	await _woodwork_tests()
 	await _life_tests()
+	await _mail_tests()
 	print("AUTOTEST done")
 	get_tree().quit()
 
@@ -542,3 +543,49 @@ func _life_tests() -> void:
 	G.forage = []
 	G.load_game()
 	print("LIFE forage survives save/load: ", JSON.stringify(G.forage) == keep)
+
+func _mail_tests() -> void:
+	G.mail = []
+	G.mail_sent = []
+	G.thanks_due = []
+	G.next_chatter = 99
+	G.day = 1
+	G.time = 22 * 60
+	var rep: Array = G.new_day(false)
+	var wl: Array = rep.filter(func(r): return String(r).contains("mailbox"))
+	print("MAIL day 2 letters ", G.mail.size(), " unread ", G.unread_mail(), " | report: ", wl)
+	await _wait(0.6)
+	print("MAIL flag raised ", m.mail_flag.rotation.x > 1.0)
+	# walk up to the mailbox and open it
+	m.player.global_position = m.MAILBOX + Vector3(0, 0, 1.4)
+	m.yaw = 0.0
+	m.pitch = 0.5
+	await _wait(0.15)
+	var lbl: String = m.cur_inter.get("label", "")
+	var c0 := int(G.seeds.get("potato", 0))
+	if not m.cur_inter.is_empty():
+		m.cur_inter["act"].call()
+	await _wait(0.1)
+	print("MAIL prompt '", lbl, "' menu ", m.hud.cur_kind, " | read ", G.mail[0]["read"], " | potato seeds ", c0, " -> ", int(G.seeds.get("potato", 0)), " | rows ", m.hud.content.get_child_count())
+	m.hud.close_modal()
+	await _wait(0.6)
+	print("MAIL flag lowered ", m.mail_flag.rotation.x < 0.1)
+	# reopening never pays twice
+	G.read_letter(0)
+	print("MAIL gift once: ", int(G.seeds.get("potato", 0)) == c0 + 12)
+	# a filled order brings a thank-you the next morning; a new season brings a season letter
+	G.thanks_due = ["bakery"]
+	G.day = 7
+	var m0 := G.mail.size()
+	G.new_day(false)
+	var keys := G.mail.slice(m0).map(func(l): return l["key"])
+	print("MAIL day 8 (summer) new letters ", keys)
+	G.next_chatter = G.day
+	m0 = G.mail.size()
+	G.new_day(false)
+	print("MAIL chatter ", G.mail.slice(m0).map(func(l): return l["key"]), " next due in ", G.next_chatter - G.day, " days")
+	G.save_game()
+	var keep := JSON.stringify(G.mail)
+	G.mail = []
+	G.load_game()
+	print("MAIL survives save/load: ", JSON.stringify(G.mail) == keep, " (", G.mail.size(), " letters)")

@@ -191,6 +191,8 @@ var bush_seeds: Array = []
 var grass_mat: ShaderMaterial
 var grass_inst: MultiMeshInstance3D
 var flower_inst: MultiMeshInstance3D
+var mail_flag: Node3D
+const MAILBOX := Vector3(4.5, 0, -20.2)
 var canopy_mm: MultiMesh
 var pine_mm: MultiMesh
 var tree_seeds: Array = []
@@ -525,6 +527,7 @@ uniform vec4 grass_b : source_color = vec4(0.37, 0.58, 0.22, 1.0);
 uniform vec4 dirt : source_color = vec4(0.55, 0.45, 0.3, 1.0);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float snow = 0.0;
+uniform float flowers = 0.0;
 uniform sampler2D detail_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grass_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grass_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -539,21 +542,34 @@ void fragment() {
 	vec3 c = mix(grass_a.rgb, grass_b.rgb, smoothstep(0.35, 0.65, n1));
 	// sun-dried straw patches and lush damp hollows break up the lawn
 	float dry = smoothstep(0.56, 0.72, n4) * (1.0 - snow);
-	c = mix(c, c * vec3(1.15, 1.05, 0.72), dry * 0.45);
+	c = mix(c, c * vec3(1.1, 1.03, 0.76), dry * 0.35);
 	float lush = smoothstep(0.4, 0.24, n4) * (1.0 - snow);
 	c = mix(c, c * vec3(0.72, 0.86, 0.7), lush * 0.55);
 	c *= 0.86 + 0.28 * n2;
 	// bare trampled earth showing through, with a crisp, noisy edge
 	float bare = smoothstep(0.6, 0.66, n2 * 0.55 + n3 * 0.3 + n5 * 0.15);
-	vec3 earth = dirt.rgb * (0.75 + 0.35 * n5);
-	c = mix(c, earth, bare * 0.3 * (1.0 - snow));
+	vec3 earth = mix(c * 0.8, dirt.rgb * (0.5 + 0.3 * n5), 0.55);
+	c = mix(c, earth, bare * 0.4 * (1.0 - snow));
 	c *= 0.93 + 0.14 * n3;
+	// darker clover drifts, then tiny wildflower specks scattered through them
+	float clover = smoothstep(0.62, 0.7, texture(noise_tex, wp.xz * 0.11 + vec2(0.13, 0.58)).r) * (1.0 - snow) * (1.0 - bare);
+	c = mix(c, c * vec3(0.78, 0.92, 0.8), clover * 0.6);
+	vec2 cell = floor(wp.xz * 2.2);
+	float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+	float h2 = fract(sin(dot(cell, vec2(269.5, 183.3))) * 43758.5453);
+	vec2 fc = fract(wp.xz * 2.2) - vec2(0.3 + 0.4 * h2, 0.3 + 0.4 * h);
+	float speck = (1.0 - smoothstep(0.06, 0.1, length(fc))) * step(0.9 - 0.12 * clover, h) * flowers * (1.0 - bare) * (1.0 - snow);
+	vec3 petal = h2 < 0.45 ? vec3(0.95, 0.93, 0.86) : (h2 < 0.75 ? vec3(0.95, 0.82, 0.3) : vec3(0.78, 0.62, 0.88));
+	float fade = 1.0 - smoothstep(25.0, 45.0, length(wp - CAMERA_POSITION_WORLD));
 	// a touch less saturated than pure green: reads as real turf
-	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.86);
+	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8);
 	vec3 gt = texture(grass_tex, wp.xz * 0.35).rgb * texture(grass_tex, wp.xz * 0.083 + 0.37).rgb;
-	c *= mix(vec3(1.0), gt * 1.3, 0.8 * (1.0 - snow));
+	// neutral detail: the texture's own tint made the meadow lime
+	float gd = dot(gt, vec3(0.3, 0.5, 0.2)) / 0.78;
+	c *= mix(1.0, gd, 0.85 * (1.0 - snow));
 	c *= mix(0.74, 1.0, snow);
 	c = mix(c, vec3(0.92, 0.94, 0.97), snow * (0.82 + 0.18 * n3));
+	c = mix(c, petal, speck * fade);
 	ALBEDO = c;
 	NORMAL_MAP = mix(texture(detail_n, wp.xz * 0.3).rgb, texture(grass_n, wp.xz * 0.35).rgb, 0.6 * (1.0 - snow));
 	NORMAL_MAP_DEPTH = 0.8;
@@ -725,7 +741,7 @@ func _build_nature() -> void:
 	for i in range(gpts.size()):
 		var s := rng.randf_range(0.7, 1.5)
 		gmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), gpts[i]))
-		gmm.set_instance_color(i, Color(0.4, 0.68, 0.16).lerp(Color(0.56, 0.78, 0.2), rng.randf()).darkened(rng.randf() * 0.15))
+		gmm.set_instance_color(i, Color(0.38, 0.6, 0.2).lerp(Color(0.52, 0.68, 0.24), rng.randf()).darkened(rng.randf() * 0.18))
 	grass_inst = MultiMeshInstance3D.new()
 	grass_inst.multimesh = gmm
 	grass_mat = B.foliage_mat("grasstuft_a", 0.35, 0.01, 0.42, 0.22, 0.35)
@@ -735,7 +751,15 @@ func _build_nature() -> void:
 	grass_inst.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(grass_inst)
 	# --- wildflowers ---
-	var fparts := [[B.cyl_mesh(0.0, 0.012, 0.35, 3), B.xf(Vector3(0, 0.17, 0)), Color(0.4, 0.6, 0.25)], [B.sph_mesh(0.06, 0.06, 6), B.xf(Vector3(0, 0.36, 0)), Color(1, 1, 1)]]
+	# a slim stem, two leaves, a ring of five flat petals and a darker eye
+	var fparts := [[B.cyl_mesh(0.006, 0.012, 0.35, 4), B.xf(Vector3(0, 0.17, 0)), Color(0.4, 0.6, 0.25)]]
+	var leaf := _diamond(0.09, 0.03)
+	var petal := _diamond(0.05, 0.03)
+	for lf in [[0.08, 0.4], [0.15, 3.6]]:
+		fparts.append([leaf, B.xf(Vector3(0, lf[0], 0), Vector3(0, lf[1], 0.5)), Color(0.36, 0.55, 0.22)])
+	for k in range(5):
+		fparts.append([petal, B.xf(Vector3(0, 0.355, 0), Vector3(0, k * TAU / 5.0, 0.22)), Color(1, 1, 1)])
+	fparts.append([B.cyl_mesh(0.012, 0.018, 0.02, 5), B.xf(Vector3(0, 0.362, 0)), Color(0.85, 0.62, 0.2)])
 	var fmesh := B.merge(fparts)
 	var fmm := MultiMesh.new()
 	fmm.transform_format = MultiMesh.TRANSFORM_3D
@@ -805,12 +829,25 @@ func _build_nature() -> void:
 	binst.material_override = B.foliage_mat("leaves_a", 0.01, 0.03, 1.4, 0.35, 0.4)
 	add_child(binst)
 
+## A flat, double-sided diamond lying along +x from the origin: petals and leaves.
+func _diamond(l: float, w: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var p := [Vector3.ZERO, Vector3(l * 0.45, 0, w * 0.5), Vector3(l, 0, 0), Vector3(l * 0.45, 0, -w * 0.5)]
+	for side in [1.0, -1.0]:
+		st.set_normal(Vector3(0, side, 0))
+		var tris := [0, 1, 2, 0, 2, 3] if side < 0.0 else [0, 2, 1, 0, 3, 2]
+		for i in tris:
+			st.add_vertex(p[i])
+	return st.commit()
+
 func _apply_season() -> void:
 	var se := G.season()
-	var ga: Color = [Color("6a9a3e"), Color("648e36"), Color("9a9046"), Color("a39a4a")][se]
-	var gb: Color = [Color("55843a"), Color("7a8e3e"), Color("857238"), Color("8b7a3c")][se]
+	var ga: Color = [Color("61903a"), Color("5f8634"), Color("9a9046"), Color("a39a4a")][se]
+	var gb: Color = [Color("4c7b36"), Color("718738"), Color("857238"), Color("8b7a3c")][se]
 	ground_mat.set_shader_parameter("grass_a", ga)
 	ground_mat.set_shader_parameter("grass_b", gb)
+	ground_mat.set_shader_parameter("flowers", [1.0, 0.7, 0.15, 0.0][se])
 	ground_mat.set_shader_parameter("snow", 1.0 if se == 3 else 0.0)
 	for pm in path_mats:
 		pm.set_shader_parameter("grass_col", ga.darkened(0.1) if se != 3 else Color("d8dde0"))
@@ -917,13 +954,26 @@ func _build_buildings() -> void:
 		B.cyl(h, 0.06, 0.06, 4.9, Vector3(dx, 2.5, -4.95), tin, Vector3.ZERO, 8)
 		B.box(h, Vector3(0.3, 0.08, 0.5), Vector3(dx, 0.04, -5.1), B.wmat("stone", "9a948a", 1.0, 0.9, 1.0, 0.5, 0.0, 0.6))
 	B.solid(h, Vector3(12.2, 8, 9.2), Vector3(0, 4, 0))
-	# mailbox
+	# mailbox: a round-topped tin box on a post; the red flag goes up when a letter comes
 	var mb := Node3D.new()
-	mb.position = Vector3(4.5, 0, -20.2)
+	mb.position = MAILBOX
 	add_child(mb)
 	B.box(mb, Vector3(0.12, 1.1, 0.12), Vector3(0, 0.55, 0), wood)
-	B.box(mb, Vector3(0.4, 0.35, 0.6), Vector3(0, 1.25, 0), B.mat("3f6f9a", 0.5, 0.3))
-	B.box(mb, Vector3(0.04, 0.25, 0.12), Vector3(0.22, 1.4, 0.15), B.mat("c8342b"))
+	B.box(mb, Vector3(0.3, 0.05, 0.5), Vector3(0, 1.11, 0), wood)
+	var tin_blue := B.mat("3f6f9a", 0.45, 0.35)
+	B.box(mb, Vector3(0.36, 0.2, 0.56), Vector3(0, 1.23, 0), tin_blue)
+	B.cyl(mb, 0.18, 0.18, 0.56, Vector3(0, 1.33, 0), tin_blue, Vector3(PI / 2.0, 0, 0), 18)
+	var door_m := B.mat("33597e", 0.45, 0.35)
+	B.box(mb, Vector3(0.37, 0.21, 0.02), Vector3(0, 1.23, 0.285), door_m)
+	B.cyl(mb, 0.186, 0.186, 0.02, Vector3(0, 1.33, 0.285), door_m, Vector3(PI / 2.0, 0, 0), 18)
+	B.box(mb, Vector3(0.07, 0.025, 0.035), Vector3(0, 1.44, 0.305), B.mat("c9ced4", 0.3, 0.8))
+	var flag_m := B.mat("c8342b", 0.6)
+	mail_flag = Node3D.new()
+	mail_flag.position = Vector3(0.2, 1.26, 0.12)
+	mb.add_child(mail_flag)
+	B.box(mail_flag, Vector3(0.02, 0.03, 0.3), Vector3(0, 0, -0.14), flag_m)
+	B.box(mail_flag, Vector3(0.02, 0.12, 0.1), Vector3(0, 0.045, -0.26), flag_m)
+	B.cyl(mail_flag, 0.02, 0.02, 0.03, Vector3(-0.01, 0, 0), B.mat("c9ced4", 0.3, 0.8), Vector3(0, 0, PI / 2.0), 8)
 	# ---- barn ----
 	var b := Node3D.new()
 	b.position = BARN
@@ -1526,6 +1576,7 @@ func _register_interactables() -> void:
 		{"pos": BARN + Vector3(0, 0, 7.5), "r": 3.8, "label": "Dairy barn", "act": func(): hud.open("barn")},
 		{"pos": SILO + Vector3(0, 0, 5.5), "r": 3.0, "label": "Silo storage", "act": func(): hud.open("silo")},
 		{"pos": MARKET + BOARD_LOCAL + Vector3(0.4, 0, 1.6), "r": 2.4, "label": "Order board", "act": func(): hud.open("orders")},
+		{"pos": MAILBOX + Vector3(0, 0, 0.6), "r": 2.0, "label": "Check the mailbox", "act": func(): hud.open("mail")},
 		{"pos": Vector3(PIG_PEN.get_center().x, 0, PIG_PEN.end.y + 1.2), "r": 3.0, "label": "Pig sty", "act": func(): hud.open("sty")},
 		{"pos": Vector3(SHEEP_PEN.get_center().x, 0, SHEEP_PEN.end.y + 1.2), "r": 3.2, "label": "Sheep meadow", "act": func(): hud.open("fold")},
 	]
@@ -2326,6 +2377,9 @@ func _primary() -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	if mail_flag:
+		var up := PI / 2.0 if started and G.unread_mail() > 0 else 0.0
+		mail_flag.rotation.x = move_toward(mail_flag.rotation.x, up, delta * 4.0)
 	if started and G.autosave_min > 0 and not hud.is_open():
 		autosave_t += delta
 		if autosave_t >= G.autosave_min * 60.0:

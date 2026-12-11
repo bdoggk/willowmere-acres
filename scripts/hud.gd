@@ -663,6 +663,8 @@ func open(kind: String, tab: String = "") -> void:
 	cur_kind = kind
 	cur_tab = tab
 	_last_page = ""
+	if kind == "mail":
+		mail_open = -1
 	modal.visible = true
 	root.move_child(modal, -1)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -842,6 +844,8 @@ func refresh() -> void:
 			_orders()
 		"build":
 			_workbench()
+		"mail":
+			_mail()
 		"report":
 			_report()
 		"help":
@@ -1058,6 +1062,38 @@ func _orders() -> void:
 		var idx := i
 		_row(G.order_text(o), "%s  ·  You have %s" % [due, ", ".join(have)],
 			[["Deliver", func(): G.deliver_order(idx), G.can_deliver(o)]], G.money_text(float(o["reward"])))
+
+var mail_open := -1
+
+## The farmhouse mailbox: the open letter on top, then every letter, newest first.
+func _mail() -> void:
+	modal_title.text = "Mailbox"
+	_tabs([])
+	if G.mail.is_empty():
+		_heading("No letters yet")
+		_text("Neighbours write now and then: when a season turns, after you fill their orders, or just to say hello. Check back in the morning.")
+		return
+	if mail_open < 0 or mail_open >= G.mail.size():
+		mail_open = G.mail.size() - 1
+		for i in range(G.mail.size() - 1, -1, -1):
+			if not G.mail[i]["read"]:
+				mail_open = i
+				break
+	if not G.mail[mail_open]["read"]:
+		G.read_letter(mail_open)
+	var l: Dictionary = G.mail[mail_open]
+	_heading("%s  ·  from %s" % [l["title"], G.letter_from(l)])
+	_text(l["body"], 16, INK)
+	var gt := G.gift_text(l["gift"])
+	if gt != "":
+		_text("Enclosed: %s" % gt, 14, ACCENT_HI)
+	_heading("Letters  ·  %d" % G.mail.size())
+	for i in range(G.mail.size() - 1, -1, -1):
+		var li: Dictionary = G.mail[i]
+		var idx := i
+		var tag := "New  ·  " if not li["read"] else ""
+		_row(li["title"], "%sFrom %s  ·  day %d" % [tag, G.letter_from(li), int(li["day"])],
+			[["Open" if i != mail_open else "Reading", func(): mail_open = idx; G.read_letter(idx), i != mail_open]])
 
 func _home() -> void:
 	modal_title.text = "Home Sweet Home"
