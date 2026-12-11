@@ -735,6 +735,8 @@ func _build_nature() -> void:
 		var ln := dv.length() * 0.85
 		var bas := Basis(Quaternion(Vector3.UP, dv.normalized()))
 		tparts.append([B.cyl_mesh(0.06, 0.15, ln, 8), Transform3D(bas, from + dv.normalized() * ln * 0.5), Color("6b4f36")])
+	# the felled copy of a woodlot tree topples without its roots (they stay with the stump)
+	var fell_mesh := B.merge(tparts)
 	# root flare: five roots spreading into the ground round the base
 	for k in range(5):
 		var ra := k * TAU / 5.0 + 0.4
@@ -805,7 +807,7 @@ func _build_nature() -> void:
 		pine_seeds.append(p[3])
 	var bark := B.tmat("bark", "a08262", 1.5, 0.95, 0.0, 1.5)
 	var leaves := B.foliage_mat("leaves_a", 0.004, 0.035, 6.0, 0.0, 0.4)
-	woodwork.attach(tmm, canopy_mm, wood_first, bark, leaves)
+	woodwork.attach(tmm, canopy_mm, wood_first, bark, leaves, fell_mesh)
 	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, B.foliage_mat("needles_a", 0.002, 0.012, 8.0, 0.0, 0.25)]]:
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm[0]

@@ -597,13 +597,25 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 				var o := Vector3(rng.randf_range(-0.2, 0.2), 0.48, rng.randf_range(-0.2, 0.2))
 				parts.append([sph_mesh(0.06, 0.1, 6), xf(o), Color(0.95, 0.92, 1.0)])
 		"sunflower":
-			parts.append([cyl_mesh(0.03, 0.05, 1.9, 5), xf(Vector3(0, 0.95, 0)), green])
-			for i in range(3):
-				var b := Basis.from_euler(Vector3(0, i * 2.1, 0)) * Basis.from_euler(Vector3(-1.1, 0, 0))
-				parts.append([sph_mesh(0.18, 0.04, 6), Transform3D(b.scaled(Vector3(1, 1, 1.8)), Vector3(0, 0.6 + i * 0.35, 0) + b * Vector3(0, 0, 0.2)), Color(0.33, 0.58, 0.22)])
+			parts.append([cyl_mesh(0.025, 0.045, 1.9, 8), xf(Vector3(0, 0.95, 0)), green])
+			# broad heart-shaped leaves on short stalks, alternating up the stem
+			var sl := leaf_mesh(0.42, 0.34, 0.22)
+			for i in range(6):
+				var lb := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, -0.35 + i * 0.04)
+				var ly := 0.35 + i * 0.24
+				parts.append([cyl_mesh(0.008, 0.01, 0.12, 3), Transform3D(lb * Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, ly, 0) + lb * Vector3(0, 0, 0.05)), green])
+				parts.append([sl, Transform3D(lb, Vector3(0, ly, 0) + lb * Vector3(0, 0, 0.1)), Color(0.3, 0.55, 0.2).lerp(Color(0.38, 0.6, 0.24), rng.randf())])
+			# the flower head: green calyx behind, two rings of petals, a domed seed disc
 			var face := Basis.from_euler(Vector3(PI / 2.0 - 0.3, 0, 0))
-			parts.append([cyl_mesh(0.36, 0.36, 0.05, 14), Transform3D(face, Vector3(0, 1.95, 0.05)), Color(1.0, 0.78, 0.1)])
-			parts.append([cyl_mesh(0.2, 0.2, 0.08, 12), Transform3D(face, Vector3(0, 1.96, 0.08)), Color(0.32, 0.2, 0.1)])
+			var hc := Vector3(0, 1.95, 0.05)
+			parts.append([cyl_mesh(0.2, 0.12, 0.08, 14), Transform3D(face, hc - face * Vector3(0, 0.05, 0)), Color(0.3, 0.5, 0.2)])
+			var petal := leaf_mesh(0.2, 0.085, 0.1)
+			for k in range(22):
+				var pa := k * TAU / 22.0 + (0.14 if k % 2 == 1 else 0.0)
+				var pb := face * Basis(Vector3.UP, pa) * Basis(Vector3.RIGHT, -0.12 if k % 2 == 0 else -0.25)
+				parts.append([petal, Transform3D(pb, hc + face * Vector3(0, -0.01 if k % 2 == 0 else -0.02, 0) + pb * Vector3(0, 0, 0.15)), Color(1.0, 0.78, 0.1).lerp(Color(1.0, 0.68, 0.06), float(k % 3) / 2.0)])
+			parts.append([sph_mesh(0.17, 0.34, 14), Transform3D(face * Basis.from_scale(Vector3(1, 0.22, 1)), hc + face * Vector3(0, 0.01, 0)), Color(0.3, 0.19, 0.09)])
+			parts.append([sph_mesh(0.09, 0.18, 10), Transform3D(face * Basis.from_scale(Vector3(1, 0.3, 1)), hc + face * Vector3(0, 0.035, 0)), Color(0.4, 0.28, 0.12)])
 		"carrot":
 			for i in range(7):
 				var b := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), i * 0.9, rng.randf_range(-0.5, 0.5)))

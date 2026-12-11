@@ -16,6 +16,7 @@ var m: Node3D
 var pts: Array = []        # woodlot trees: [position, scale, rotation, seed]
 var first := 0             # index of the first woodlot tree in main's tree multimeshes
 var trunk_mm: MultiMesh
+var fell_mesh: Mesh
 var canopy_mm: MultiMesh
 var trunk_mat: Material
 var canopy_mat: Material
@@ -67,7 +68,8 @@ func blocked(x: float, z: float, pad: float) -> bool:
 			return true
 	return false
 
-func attach(tmm: MultiMesh, cmm: MultiMesh, first_index: int, tmat: Material, cmat: Material) -> void:
+func attach(tmm: MultiMesh, cmm: MultiMesh, first_index: int, tmat: Material, cmat: Material, fmesh: Mesh = null) -> void:
+	fell_mesh = fmesh
 	trunk_mm = tmm
 	canopy_mm = cmm
 	first = first_index
@@ -168,7 +170,7 @@ func _fell(i: int) -> void:
 	add_child(pivot)
 	pivot.global_position = t.origin
 	var trunk := MeshInstance3D.new()
-	trunk.mesh = trunk_mm.mesh
+	trunk.mesh = fell_mesh if fell_mesh else trunk_mm.mesh
 	trunk.material_override = trunk_mat
 	trunk.transform = Transform3D(t.basis, Vector3.ZERO)
 	pivot.add_child(trunk)
