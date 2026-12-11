@@ -1,0 +1,250 @@
+extends Node
+## Renders preview screenshots. Run with: godot --path . -- --shots=<dir>
+
+var m: Node
+var out := ""
+
+func _ready() -> void:
+	m = get_parent()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="):
+			out = a.substr(8)
+		if a.begins_with("--only="):
+			only = Array(a.substr(7).split(","))
+	_run.call_deferred()
+
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().process_frame
+
+var only: Array = []
+
+func _shot(name: String) -> void:
+	if not only.is_empty() and not (name in only):
+		return
+	await _frames(25)
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(out.path_join(name + ".png"))
+	print("saved ", name)
+
+func _grow_field(id: String, crop: String, g: float) -> void:
+	G.owned[id] = true
+	for c in G.cells[id]:
+		c["s"] = 2
+		c["c"] = crop
+		c["g"] = g
+		c["w"] = true
+
+func _run() -> void:
+	await _frames(30)
+	await _shot("title")
+	m.start_game(false)
+	m.hud.close_modal()
+	_grow_field("A", "wheat", 3.0)
+	_grow_field("B", "corn", 3.5)
+	_grow_field("C", "sunflower", 6.0)
+	for i in range(30):
+		G.cells["B"][i]["c"] = "potato"
+		G.cells["B"][i]["g"] = 4.0
+	for i in range(60, 120):
+		G.cells["A"][i]["s"] = 1
+	G.decor = {"flowers": true, "lanterns": true, "bench": true, "birdbath": true, "fence": true, "swing": true}
+	G.chickens = 4
+	G.cows = 3
+	G.world_changed.emit()
+	m._apply_all()
+	G.time = 9 * 60
+	m.player.global_position = Vector3(3, 0, -21)
+	m.player.face = 2.4
+	m.yaw = 0.35
+	m.pitch = 0.3
+	m.dist = 13.0
+	await _shot("farmhouse")
+	if only.is_empty() or "settings" in only or "settings_gfx" in only or "settings_audio" in only:
+		m.hud.open("menu", "Controls")
+		await _shot("settings")
+		m.hud.cur_tab = "Graphics"
+		m.hud.refresh()
+		await _shot("settings_gfx")
+		m.hud.cur_tab = "Audio"
+		m.hud.refresh()
+		await _shot("settings_audio")
+		m.hud.close_modal()
+	if only.is_empty() or "skills" in only or "character" in only or "seeds_tree" in only:
+		G.xp = G.xp_for(5) + 40
+		G.skills = ["green_thumb", "deep_roots", "rich_soil", "gentle_hands"]
+		m.player.global_position = Vector3(6, 0, -18)
+		m.player.face = 0.3
+		m.toggle_journal("skills")
+		m.hud.journal.select_skill("bountiful")
+		await _shot("skills")
+		G.skills.append_array(["seed_carrot", "seed_corn", "compost", "seed_tomato"])
+		m.hud.journal.select_skill("seed_pumpkin")
+		await _shot("seeds_tree")
+		m.hud.journal.set_tab("skills")
+		m.hud.journal.set_tab("character")
+		await _shot("character")
+		m.toggle_journal()
+	if only.is_empty() or "wheel" in only:
+		G.xp = G.xp_for(6)
+		G.skills = ["seed_carrot", "seed_corn", "compost", "seed_tomato", "seed_pumpkin", "quickgrow", "seed_strawberry"]
+		G.seeds["carrot"] = 24
+		G.seeds["pumpkin"] = 8
+		G.ferts["quickgrow"] = 12
+		G.ferts["compost"] = 30
+		m.player.global_position = Vector3(6, 0, -18)
+		m.player.face = 0.3
+		m.yaw = 0.35
+		m.pitch = 0.3
+		m.dist = 11.0
+		m.open_wheel()
+		m.hud.wheel.hover = 7
+		m.hud.wheel.queue_redraw()
+		await _shot("wheel")
+		m._apply_wheel(m.hud.wheel.close_wheel())
+		await _shot("in_hand")
+	m.player.global_position = Vector3(-30, 0, -8)
+	m.tractor.global_position = Vector3(-40, 0, 2)
+	m.tractor.heading = 2.6
+	m.tractor.rotation.y = 2.6
+	m.tractor.set_imp("harvester")
+	m._enter_tractor()
+	m.tractor.lowered = true
+	G.time = 16.5 * 60
+	m.yaw = 0.9
+	m.pitch = 0.28
+	m.dist = 12.0
+	m.last_drag = 1e9
+	await _shot("tractor")
+	m._exit_tractor()
+	m.player.global_position = Vector3(28, 0, -22)
+	m.player.face = PI
+	m.yaw = 0.0
+	m.pitch = 0.25
+	m.dist = 9.0
+	G.time = 11 * 60
+	m.hud.open("market", "Sell")
+	await _shot("market_menu")
+	m.hud.open("market", "Buy")
+	await _shot("market_buy")
+	m.hud.close_modal()
+	m.player.global_position = Vector3(-40, 0, -48)
+	m.yaw = 0.9
+	m.pitch = 0.35
+	m.dist = 20.0
+	G.time = 12 * 60
+	await _shot("animals")
+	if only.is_empty() or "farmer_face" in only or "rosa_face" in only or "hens_close" in only:
+		G.time = 10 * 60
+		m.player.global_position = Vector3(4, 0, -16)
+		m.player.face = 0.25
+		m.yaw = 0.25
+		m.pitch = 0.08
+		m.dist = 2.6
+		await _shot("farmer_face")
+		m.player.global_position = Vector3(26.5, 0, -24.5)
+		m.player.face = PI
+		m.yaw = -0.15
+		m.pitch = 0.1
+		m.dist = 3.5
+		await _shot("rosa_face")
+		m.player.global_position = Vector3(-22, 0, -44.5)
+		m.player.face = PI
+		m.yaw = 0.3
+		m.pitch = 0.35
+		m.dist = 4.5
+		await _shot("hens_close")
+	if only.is_empty() or "pigs_sheep" in only:
+		G.pigs = 4
+		G.sheep = 6
+		G.world_changed.emit()
+		m._apply_all()
+		G.time = 10 * 60
+		m.player.global_position = Vector3(-4, 0, -52)
+		m.player.face = PI
+		m.yaw = 0.12
+		m.pitch = 0.42
+		m.dist = 24.0
+		await _frames(60)
+		await _shot("pigs_sheep")
+		m.player.global_position = Vector3(-14, 0, -58)
+		m.yaw = -0.35
+		m.pitch = 0.22
+		m.dist = 8.0
+		await _shot("pigs_close")
+		m.player.global_position = Vector3(12, 0, -60)
+		m.yaw = 0.25
+		await _shot("sheep_close")
+	if only.is_empty() or "crops" in only:
+		var bands := ["carrot", "tomato", "strawberry", "pumpkin", "lavender", "corn"]
+		for i in range(G.cells["A"].size()):
+			var c: Dictionary = G.cells["A"][i]
+			var k: String = bands[(i % 12) / 2]
+			c["s"] = 2
+			c["c"] = k
+			c["g"] = float(G.CROPS[k]["days"])
+			c["w"] = true
+			c["f"] = "golden" if i % 5 == 0 else ""
+		G.world_changed.emit()
+		m._apply_all()
+		m.player.global_position = Vector3(-44, 0, 20)
+		m.player.face = PI
+		m.yaw = 0.0
+		m.pitch = 0.38
+		m.dist = 16.0
+		await _shot("crops")
+	if only.is_empty() or "ground_close" in only or "trees" in only or "house_close" in only or "sunrise" in only or "sunset" in only or "sunrise_b" in only or "sunset_b" in only:
+		G.time = 10 * 60
+		m.player.global_position = Vector3(0, 0, -10)
+		m.player.face = PI
+		m.yaw = 0.15
+		m.pitch = 0.12
+		m.dist = 6.0
+		await _shot("ground_close")
+		m.player.global_position = Vector3(60, 0, 40)
+		m.yaw = 0.8
+		m.pitch = 0.18
+		m.dist = 16.0
+		await _frames(30)
+		await _shot("trees")
+		m.player.global_position = Vector3(6, 0, -12)
+		m.yaw = 0.45
+		m.pitch = 0.16
+		m.dist = 9.0
+		await _shot("house_close")
+		m.player.global_position = Vector3(3, 0, -16)
+		m.yaw = 0.35
+		m.pitch = 0.2
+		m.dist = 16.0
+		G.time = 5.75 * 60
+		await _frames(30)
+		await _shot("sunrise")
+		m.yaw = 0.35 + PI
+		await _shot("sunrise_b")
+		G.time = 18.2 * 60
+		m.yaw = 0.35
+		await _frames(30)
+		await _shot("sunset")
+		m.yaw = 0.35 + PI
+		await _shot("sunset_b")
+	G.time = 21.5 * 60
+	m.player.global_position = Vector3(2, 0, -20)
+	m.yaw = -0.3
+	m.pitch = 0.25
+	m.dist = 14.0
+	await _shot("night")
+	G.weather = "rain"
+	G.time = 14 * 60
+	m._apply_season()
+	m.player.global_position = Vector3(10, 0, 20)
+	m.yaw = 2.4
+	await _shot("rain")
+	G.day = 24
+	G.weather = "snow"
+	m._apply_all()
+	G.time = 10 * 60
+	m.player.global_position = Vector3(2, 0, -20)
+	m.yaw = 0.4
+	m.dist = 18.0
+	await _shot("winter")
+	get_tree().quit()

@@ -1,0 +1,352 @@
+extends Node3D
+## One farm field: a grid of cells with a painted soil texture and instanced crops.
+
+const PX := 64
+const TILE_NAMES := ["plowed", "planted", "wet", "stubble", "meadow"]
+
+static var crop_meshes := {}
+static var tiles := {}
+static var meadow_tiles: Array = []
+static var meadow_for := Color(0, 0, 0, 0)
+
+var fid := ""
+var def := {}
+var x0 := 0.0
+var z0 := 0.0
+var cw := 0
+var ch := 0
+var img: Image
+var tex: ImageTexture
+var nimg: Image
+var ntex: ImageTexture
+var mmi := {}
+var crops_dirty := true
+var tex_dirty := false
+var sign_node: Node3D
+var meadow := Color("6f8f45")
+
+func setup(d: Dictionary) -> void:
+	def = d
+	fid = d["id"]
+	x0 = d["x0"]
+	z0 = d["z0"]
+	cw = d["cw"]
+	ch = d["ch"]
+	_load_tiles()
+	img = Image.create(cw * PX, ch * PX, false, Image.FORMAT_RGB8)
+	nimg = Image.create(cw * PX, ch * PX, false, Image.FORMAT_RGB8)
+	nimg.fill(Color(0.5, 0.5, 1.0))
+	tex = ImageTexture.create_from_image(_mipped(img))
+	ntex = ImageTexture.create_from_image(_mipped(nimg))
+	# soil quad with explicit UVs (u along +x, v along +z)
+	var w := cw * G.CELL
+	var h := ch * G.CELL
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := [Vector3(x0, 0.03, z0), Vector3(x0 + w, 0.03, z0), Vector3(x0 + w, 0.03, z0 + h), Vector3(x0, 0.03, z0 + h)]
+	var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(Vector3.UP)
+		st.set_uv(uvs[i])
+		st.add_vertex(pts[i])
+	st.index()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.normal_enabled = true
+	m.normal_texture = ntex
+	m.normal_scale = 1.2
+	m.roughness = 0.95
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	for k in G.CROP_ORDER:
+		if not crop_meshes.has(k):
+			crop_meshes[k] = B.crop_mesh(k)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = crop_meshes[k]
+		mm.instance_count = cw * ch * int(G.CROPS[k]["nx"]) * int(G.CROPS[k]["nz"])
+		mm.visible_instance_count = 0
+		var inst := MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		inst.material_override = B.plant_mat(0.02 if k in ["potato", "pumpkin", "strawberry"] else 0.05)
+		add_child(inst)
+		mmi[k] = inst
+	_build_sign()
+	refresh_all()
+
+func _build_sign() -> void:
+	sign_node = Node3D.new()
+	add_child(sign_node)
+	sign_node.position = Vector3(x0 + cw * G.CELL / 2.0, 0, z0 - 1.2)
+	var wood := B.mat("8a6a45")
+	B.box(sign_node, Vector3(0.15, 1.6, 0.15), Vector3(-1.0, 0.8, 0), wood)
+	B.box(sign_node, Vector3(0.15, 1.6, 0.15), Vector3(1.0, 0.8, 0), wood)
+	B.box(sign_node, Vector3(2.6, 1.0, 0.1), Vector3(0, 1.35, 0.05), B.mat("f3ead6"))
+	var lbl := Label3D.new()
+	lbl.text = "FOR SALE\n%s" % G.money_text(float(def["price"]))
+	lbl.font_size = 64
+	lbl.pixel_size = 0.0045
+	lbl.modulate = Color("8c3b2c")
+	lbl.outline_size = 0
+	lbl.position = Vector3(0, 1.35, 0.11)
+	sign_node.add_child(lbl)
+	var lbl2: Label3D = lbl.duplicate()
+	lbl2.position = Vector3(0, 1.35, -0.01)
+	lbl2.rotation.y = PI
+	sign_node.add_child(lbl2)
+
+func is_owned() -> bool:
+	return G.owned.get(fid, false)
+
+func cells() -> Array:
+	return G.cells[fid]
+
+func index_at(p: Vector3) -> int:
+	var cx := int(floor((p.x - x0) / G.CELL))
+	var cz := int(floor((p.z - z0) / G.CELL))
+	if cx < 0 or cz < 0 or cx >= cw or cz >= ch:
+		return -1
+	return cz * cw + cx
+
+func cell_center(i: int) -> Vector3:
+	return Vector3(x0 + (i % cw + 0.5) * G.CELL, 0, z0 + (i / cw + 0.5) * G.CELL)
+
+func contains(p: Vector3, pad: float = 0.0) -> bool:
+	return p.x >= x0 - pad and p.x <= x0 + cw * G.CELL + pad and p.z >= z0 - pad and p.z <= z0 + ch * G.CELL + pad
+
+func set_season_meadow(c: Color) -> void:
+	meadow = c
+	refresh_all()
+
+static func _load_tiles() -> void:
+	if not tiles.is_empty():
+		return
+	for n in TILE_NAMES:
+		var a: Image = (load("res://textures/cell_%s_a.png" % n) as Texture2D).get_image()
+		var nm: Image = (load("res://textures/cell_%s_n.png" % n) as Texture2D).get_image()
+		for im in [a, nm]:
+			if im.is_compressed():
+				im.decompress()
+			im.convert(Image.FORMAT_RGB8)
+		var vars := []
+		for f in range(4):
+			var a2: Image = a.duplicate()
+			var n2: Image = nm.duplicate()
+			if f & 1:
+				a2.flip_x()
+				n2.flip_x()
+				_invert(n2, 0)
+			if f & 2:
+				a2.flip_y()
+				n2.flip_y()
+				_invert(n2, 1)
+			vars.append([a2, n2])
+		tiles[n] = vars
+
+static func _invert(im: Image, ch_i: int) -> void:
+	for y in range(im.get_height()):
+		for x in range(im.get_width()):
+			var c := im.get_pixel(x, y)
+			c[ch_i] = 1.0 - c[ch_i]
+			im.set_pixel(x, y, c)
+
+static func _meadow(c: Color) -> void:
+	if meadow_for == c and not meadow_tiles.is_empty():
+		return
+	meadow_for = c
+	meadow_tiles = []
+	for v in tiles["meadow"]:
+		var a: Image = v[0].duplicate()
+		for y in range(a.get_height()):
+			for x in range(a.get_width()):
+				var p := a.get_pixel(x, y)
+				a.set_pixel(x, y, Color(p.r * c.r, p.g * c.g, p.b * c.b))
+		meadow_tiles.append([a, v[1]])
+
+func _mipped(im: Image) -> Image:
+	var d: Image = im.duplicate()
+	d.generate_mipmaps()
+	return d
+
+func _upload() -> void:
+	tex.update(_mipped(img))
+	ntex.update(_mipped(nimg))
+
+func refresh_all() -> void:
+	_meadow(meadow)
+	for i in range(cw * ch):
+		_draw_cell(i)
+	_upload()
+	crops_dirty = true
+	sign_node.visible = not is_owned()
+
+func mark(i: int) -> void:
+	_draw_cell(i)
+	tex_dirty = true
+	crops_dirty = true
+
+func _hash(a: int, b: int) -> float:
+	var s := sin(a * 127.1 + b * 311.7) * 43758.5453
+	return s - floor(s)
+
+func _draw_cell(i: int) -> void:
+	var c: Dictionary = cells()[i]
+	var cx := (i % cw) * PX
+	var cz := (i / cw) * PX
+	var s := int(c["s"])
+	var v := int(_hash(i, 3) * 4.0) % 4
+	var pair: Array
+	match s:
+		0:
+			pair = meadow_tiles[v]
+		1:
+			pair = tiles["plowed"][v]
+		2:
+			pair = tiles["wet"][v] if c["w"] else tiles["planted"][v]
+		_:
+			pair = tiles["stubble"][v]
+	var r := Rect2i(0, 0, PX, PX)
+	img.blit_rect(pair[0], r, Vector2i(cx, cz))
+	nimg.blit_rect(pair[1], r, Vector2i(cx, cz))
+	if G.fert_of(c) != "" and s == 2:
+		for k in range(10):
+			var px := cx + int(_hash(k + 3, i) * (PX - 2))
+			var pz := cz + int(_hash(i, k + 9) * (PX - 2))
+			img.fill_rect(Rect2i(px, pz, 2, 2), Color("d8d2c4"))
+
+func _process(_dt: float) -> void:
+	if tex_dirty:
+		_upload()
+		tex_dirty = false
+	if crops_dirty:
+		crops_dirty = false
+		_rebuild_crops()
+
+func _rebuild_crops() -> void:
+	var counts := {}
+	for k in G.CROP_ORDER:
+		counts[k] = 0
+	var arr := cells()
+	for i in range(arr.size()):
+		var c: Dictionary = arr[i]
+		if int(c["s"]) != 2:
+			continue
+		var k: String = c["c"]
+		var cd: Dictionary = G.CROPS[k]
+		var nx := int(cd["nx"])
+		var nz := int(cd["nz"])
+		var gr := clampf(float(c["g"]) / float(cd["days"]), 0.0, 1.0)
+		var ripe := G.is_ripe(c)
+		var s := 0.22 + 0.78 * gr
+		var col := _tint(k, gr, ripe, c["d"])
+		if c["d"]:
+			s *= 0.75
+		var cc := cell_center(i)
+		var mm: MultiMesh = mmi[k].multimesh
+		for a in range(nx):
+			for b in range(nz):
+				var j := counts[k] as int
+				var jx := (_hash(i, a * 7 + b) - 0.5) * 0.35
+				var jz := (_hash(a * 3 + b, i) - 0.5) * 0.35
+				var pos := cc + Vector3((a + 0.5) / nx * G.CELL - G.CELL / 2.0 + jx, 0.03, (b + 0.5) / nz * G.CELL - G.CELL / 2.0 + jz)
+				var rot := _hash(i + a, b + 11) * TAU
+				if k == "sunflower":
+					rot = (_hash(i + a, b + 11) - 0.5) * 0.6
+				var sv := s * (0.9 + _hash(b, i + a) * 0.2)
+				var bas := Basis(Vector3.UP, rot) * Basis.from_scale(Vector3(sv, sv, sv))
+				if c["d"]:
+					bas = bas * Basis(Vector3.RIGHT, 0.35)
+				mm.set_instance_transform(j, Transform3D(bas, pos))
+				mm.set_instance_color(j, col)
+				counts[k] = j + 1
+	for k in G.CROP_ORDER:
+		mmi[k].multimesh.visible_instance_count = counts[k]
+
+func _tint(k: String, gr: float, ripe: bool, dead: bool) -> Color:
+	if dead:
+		return Color(0.55, 0.42, 0.3)
+	match k:
+		"wheat":
+			if ripe:
+				return Color(0.95, 0.78, 0.4)
+			return Color(0.42, 0.72, 0.28).lerp(Color(0.6, 0.78, 0.34), gr)
+		"potato":
+			return Color(1.3, 1.15, 0.6) if ripe else Color(1, 1, 1)
+		"corn":
+			return Color(1.45, 1.2, 0.72) if ripe else Color(1, 1, 1)
+		"sunflower":
+			return Color(1, 1, 1) if ripe else Color(0.95, 1.0, 0.9)
+		"tomato", "strawberry":
+			return Color(1.1, 1.05, 1.0) if ripe else Color(0.55, 1.1, 0.5)
+		"pumpkin":
+			return Color(1, 1, 1) if ripe else Color(0.55, 1.05, 0.45)
+		"lavender":
+			return Color(1.05, 1.0, 1.1) if ripe else Color(0.75, 1.0, 0.8)
+		"carrot":
+			return Color(1.1, 1.05, 0.9) if ripe else Color(1, 1, 1)
+	return Color(1, 1, 1)
+
+## Apply an action to a cell. Returns a status string ("" = nothing happened).
+func act(i: int, action: String) -> String:
+	if not is_owned():
+		return "unowned"
+	var c: Dictionary = cells()[i]
+	var s := int(c["s"])
+	match action:
+		"plow":
+			if s == 0 or s == 3 or (s == 2 and c["d"]):
+				c.merge(G.blank_cell(), true)
+				c["s"] = 1
+				mark(i)
+				return "ok"
+		"seed":
+			if s == 1:
+				var k := G.sel_seed
+				if not G.crop_unlocked(k):
+					return "locked"
+				if not G.in_season(k):
+					return "season"
+				if int(G.seeds[k]) <= 0:
+					return "noseed"
+				G.seeds[k] = int(G.seeds[k]) - 1
+				c["s"] = 2
+				c["c"] = k
+				c["g"] = 0.0
+				c["d"] = false
+				c["f"] = ""
+				c["w"] = G.weather == "rain"
+				mark(i)
+				return "ok"
+		"water":
+			if s == 2 and not c["w"] and not c["d"]:
+				c["w"] = true
+				mark(i)
+				return "ok"
+		"fert":
+			if s == 2 and G.fert_of(c) == "" and not c["d"]:
+				var fk := G.sel_fert
+				if not G.fert_unlocked(fk) or int(G.ferts.get(fk, 0)) <= 0:
+					return "nofert"
+				G.ferts[fk] = int(G.ferts[fk]) - 1
+				c["f"] = fk
+				mark(i)
+				return "ok"
+		"harvest":
+			if G.is_ripe(c):
+				return "ripe"
+	return ""
+
+func take_harvest(i: int) -> Array:
+	var c: Dictionary = cells()[i]
+	var k: String = c["c"]
+	var n := int(round((int(G.CROPS[k]["yield"]) + G.fert_bonus(c)) * G.yield_mult()))
+	c.merge(G.blank_cell(), true)
+	c["s"] = 3
+	mark(i)
+	return [k, n]

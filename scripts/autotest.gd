@@ -1,0 +1,228 @@
+extends Node
+## Automated smoke test. Run with: godot --path . -- --autotest
+
+var m: Node
+
+func _ready() -> void:
+	m = get_parent()
+	_run.call_deferred()
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+func _drive_to(p: Vector3, max_t: float = 20.0) -> void:
+	var t := 0.0
+	var tr: CharacterBody3D = m.tractor
+	while t < max_t:
+		var to := p - tr.global_position
+		to.y = 0
+		if to.length() < 2.0:
+			break
+		var want := atan2(to.x, to.z)
+		var diff := wrapf(want - tr.heading, -PI, PI)
+		tr.heading = want if absf(diff) < 0.2 else tr.heading + signf(diff) * 0.15
+		tr.drive(1.0, 0.0, 1.0 / 30.0)
+		m._tractor_work()
+		m._tractor_services(1.0 / 30.0)
+		t += 1.0 / 30.0
+		if int(t * 30) % 3 == 0:
+			await get_tree().process_frame
+
+func _sweep(imp: String) -> void:
+	var tr: CharacterBody3D = m.tractor
+	tr.set_imp(imp)
+	tr.lowered = true
+	var f: Dictionary = G.field_def("A")
+	var x0: float = f["x0"]
+	var z0: float = f["z0"]
+	var w := float(f["cw"]) * G.CELL
+	var h := float(f["ch"]) * G.CELL
+	var lane := 0
+	var x := x0 + 2.5
+	while x < x0 + w:
+		var a := Vector3(x, 0, z0 - 2.0)
+		var b := Vector3(x, 0, z0 + h + 2.0)
+		if lane % 2 == 1:
+			var tmp := a
+			a = b
+			b = tmp
+		tr.lowered = false
+		await _drive_to(a)
+		tr.lowered = true
+		await _drive_to(b, 30.0)
+		x += 5.0
+		lane += 1
+	tr.lowered = false
+
+func _count(state: int) -> int:
+	var n := 0
+	for c in G.cells["A"]:
+		if int(c["s"]) == state:
+			n += 1
+	return n
+
+func _run() -> void:
+	print("AUTOTEST start")
+	m.start_game(false)
+	await _wait(0.3)
+	m.hud.close_modal()
+	m._enter_tractor()
+	print("driving=", m.driving)
+	G.seeds["wheat"] = 500
+	await _sweep("plow")
+	print("plowed cells: ", _count(1), " / ", G.cells["A"].size())
+	await _sweep("seeder")
+	print("planted cells: ", _count(2), " seeds left: ", G.seeds["wheat"])
+	G.imps["sprayer"] = true
+	await _sweep("sprayer")
+	var wet := 0
+	for c in G.cells["A"]:
+		if c["w"]:
+			wet += 1
+	print("watered cells: ", wet, " fuel: ", G.fuel)
+	for d in range(4):
+		for c in G.cells["A"]:
+			if int(c["s"]) == 2:
+				c["w"] = true
+		G.time = 22 * 60
+		m.sleep()
+		m.hud.close_modal()
+		await _wait(0.05)
+	var ripe := 0
+	for c in G.cells["A"]:
+		if G.is_ripe(c):
+			ripe += 1
+	print("day ", G.day, " season ", G.season_name(), " ripe cells: ", ripe)
+	await _sweep("harvester")
+	print("hopper: ", G.hopper, " stubble: ", _count(3))
+	await _drive_to(Vector3(-20, 0, -17), 30.0)
+	await _drive_to(Vector3(44, 0, -17), 30.0)
+	await _drive_to(m.SILO + Vector3(0, 0, 8), 30.0)
+	print("tractor at ", m.tractor.global_position)
+	for i in range(120):
+		m._tractor_services(1.0 / 30.0)
+	print("after unload hopper=", G.hopper_total(), " wheat in storage=", G.inv["wheat"], " fuel=", G.fuel)
+	await _drive_to(m.PUMP + Vector3(0, 0, 4), 30.0)
+	m.tractor.speed = 0.0
+	for i in range(120):
+		m._tractor_services(1.0 / 30.0)
+	print("after refuel fuel=", G.fuel, " money=", G.money)
+	m.tractor.speed = 0.0
+	m._exit_tractor()
+	var before := G.money
+	G.sell("wheat", 99999)
+	print("sold wheat: money ", before, " -> ", G.money)
+	for kind in ["market", "home", "coop", "barn", "silo", "help", "report"]:
+		m.hud.open(kind)
+		await _wait(0.05)
+		for t in ["Sell", "Buy", "Machines & land", "Rosa", "Rest", "Kitchen", "Decorate", "Journal"]:
+			if m.hud.tabs_box.visible:
+				m.hud.cur_tab = t
+				m.hud.refresh()
+				await _wait(0.02)
+		m.hud.close_modal()
+	G.money = 99999
+	for d in G.DECOR:
+		G.buy_decor(d["id"], int(d["price"]))
+	G.set_paint("b9c8a4")
+	G.buy_cow()
+	G.buy_chicken()
+	G.buy_field("B")
+	await _wait(0.1)
+	print("decor ", G.decor.size(), " cows ", m.cows.size(), " hens ", m.hens.size(), " field B owned ", G.owned.get("B", false))
+	print("rosa: ", G.talk_rosa().substr(0, 40))
+	# hand tools
+	m.player.global_position = Vector3(-50, 0, -14)
+	m.player.face = 0.0
+	for tl in [1, 2, 3, 4, 0]:
+		m.tool = tl
+		m.tool_cd = 0
+		m._use_tool()
+	print("hand tools ok, cell: ", G.cells["A"][0])
+	m._start_fishing()
+	m.fishing = {"state": "bite", "t": 1.0}
+	m._reel()
+	print("fish: ", G.fish_count())
+	# season roll to winter
+	G.day = 20
+	for d in range(2):
+		G.time = 1560
+		m._process(0.016)
+		m.hud.close_modal()
+	print("passed out ok, day ", G.day, " season ", G.season_name(), " weather ", G.weather)
+	# skills: XP, levels, unlock rules, effects
+	print("xp so far ", int(G.xp), " level ", G.level(), " points ", G.skill_points())
+	var p0 := G.price("wheat")
+	G.xp = G.xp_for(6)
+	print("blocked (needs req): ", G.skill_block("bountiful"))
+	for sk in ["green_thumb", "deep_roots", "bountiful", "hearty_cook", "silver_tongue"]:
+		print("learn ", sk, " -> ", G.unlock_skill(sk))
+	print("no points left: ", G.skill_block("rich_soil"), " | price wheat ", snappedf(p0, 0.01), " -> ", snappedf(G.price("wheat"), 0.01), " | yield x", G.yield_mult())
+	# seeds & soil: crops and fertilizers locked behind skills
+	print("carrot unlocked before: ", G.crop_unlocked("carrot"), " | unlocked crops ", G.unlocked_crops())
+	var mb := G.money
+	G.buy_seeds("carrot", 10)
+	print("buy locked seeds blocked: ", G.money == mb, " seeds ", G.seeds["carrot"])
+	print("learn seed_carrot -> ", G.unlock_skill("seed_carrot"), " carrots now ", G.crop_unlocked("carrot"), " free seeds ", G.seeds["carrot"])
+	print("learn compost -> ", G.unlock_skill("compost"), " ferts ", G.unlocked_ferts(), " sel ", G.sel_fert, " bags ", G.ferts["compost"])
+	print("golden tonic blocked: ", G.skill_block("golden_tonic"))
+	var fa: Node3D = m.fields[0]
+	var d0 := G.day
+	G.day = 1
+	if fa:
+		var ci := 5
+		G.cells["A"][ci].merge(G.blank_cell(), true)
+		G.cells["A"][ci]["s"] = 1
+		G.sel_seed = "carrot"
+		print("plant carrot: ", fa.act(ci, "seed"), " fert compost: ", fa.act(ci, "fert"), " cell f=", G.cells["A"][ci]["f"])
+		G.cells["A"][ci]["g"] = 99.0
+		print("carrot harvest ", fa.take_harvest(ci))
+	G.day = d0
+	# pigs and sheep
+	G.money += 5000
+	G.buy_pig()
+	G.buy_pig()
+	G.buy_sheep()
+	G.buy_sheep()
+	G.buy_sheep()
+	m._apply_all()
+	print("pigs ", G.pigs, " sheep ", G.sheep, " spawned ", m.pigs.size(), "/", m.flock.size())
+	G.feed = 50
+	for i in range(4):
+		G.new_day(false)
+	print("after 4 days: truffles waiting ", G.truffle_wait, " wool ready ", G.wool_ready(), " feed left ", G.feed)
+	var wb := int(G.inv["wool"])
+	G.shear_sheep()
+	G.collect_truffles()
+	G.scratch_pigs()
+	print("sheared wool +", int(G.inv["wool"]) - wb, " truffles ", G.inv["truffle"], " wool price ", snappedf(G.price("wool"), 0.01))
+	m.hud.open("sty")
+	m.hud.open("fold")
+	m.hud.close_modal()
+	# item wheel: unlocked seeds/fertilizers show up as slots
+	m.open_wheel()
+	var we: Array = m.hud.wheel.entries
+	var ids := []
+	for e in we:
+		ids.append(e["id"])
+	print("wheel open ", m.hud.wheel.visible, " paused ", m.hud.is_open(), " slots ", ids)
+	m.hud.wheel.hover = ids.find("fert:compost")
+	m._apply_wheel(m.hud.wheel.close_wheel())
+	print("wheel picked: tool ", m.tool, " fert ", G.sel_fert, " closed ", not m.hud.wheel.visible)
+	m.open_wheel()
+	m.hud.wheel.hover = ids.find("seed:carrot")
+	m._apply_wheel(m.hud.wheel.close_wheel())
+	print("wheel picked: tool ", m.tool, " seed ", G.sel_seed)
+	m.toggle_journal("skills")
+	m.hud.journal.select_skill("rich_soil")
+	m.hud.journal.cycle_tab(1)
+	m.hud.journal.cycle_tab(1)
+	print("journal open ", m.hud.journal.visible, " tab ", m.hud.journal.tab, " paused ", m.hud.is_open())
+	m.toggle_journal()
+	print("journal closed ", not m.hud.journal.visible)
+	m.store_positions()
+	G.save_game()
+	var ok := G.load_game()
+	print("save/load ", ok, " day ", G.day, " money ", G.money, " skills ", G.skills, " xp ", int(G.xp))
+	print("AUTOTEST done")
+	get_tree().quit()
