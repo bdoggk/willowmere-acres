@@ -15,7 +15,7 @@ with your neighbour Rosa, a dog, animals and fishing).
 Needs a graphics card that supports Vulkan or Direct3D 12 (most PCs from the last ~8 years).
 If the game runs slowly, use the **Graphics** button on the title screen to switch between
 Ultra (the default: sharpest, longest-reaching shadows and stronger bounce light), High (soft shadows, reflections, volumetric light, depth of field), Medium and Low.
-Your save is stored in `%APPDATA%\Godot\app_userdata\Willowmere Acres\`.
+Your save is stored in `%APPDATA%\Godot\app_userdata\Willowmere Acres\`. The game saves every morning, when you quit, every few minutes (change it in Esc, Game) and when you press F5. The previous save is kept as `willowmere_save.json.bak`, and the game loads it by itself if the main save is ever damaged.
 
 ## Controls
 | Key | Action |
