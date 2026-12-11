@@ -52,6 +52,8 @@ func setup(d: Dictionary) -> void:
 	for i in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(Vector3.UP)
 		st.set_uv(uvs[i])
+		# world-scale UV2 for the fine soil-crumb detail layer
+		st.set_uv2(Vector2(pts[i].x, pts[i].z) * 0.45)
 		st.add_vertex(pts[i])
 	st.index()
 	var mi := MeshInstance3D.new()
@@ -64,6 +66,11 @@ func setup(d: Dictionary) -> void:
 	m.roughness = 0.95
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.detail_enabled = true
+	m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	m.detail_albedo = _crumb_tex(false)
+	m.detail_normal = _crumb_tex(true)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -83,6 +90,33 @@ func setup(d: Dictionary) -> void:
 		mmi[k] = inst
 	_build_sign()
 	refresh_all()
+
+static var _crumbs := {}
+
+## Seamless speckle of soil crumbs and pebbles, shared by every field.
+static func _crumb_tex(normal: bool) -> Texture2D:
+	if _crumbs.has(normal):
+		return _crumbs[normal]
+	var nt := NoiseTexture2D.new()
+	nt.width = 256
+	nt.height = 256
+	nt.seamless = true
+	var fn := FastNoiseLite.new()
+	fn.noise_type = FastNoiseLite.TYPE_CELLULAR
+	fn.frequency = 0.06
+	fn.seed = 9
+	nt.noise = fn
+	if normal:
+		nt.as_normal_map = true
+		nt.bump_strength = 4.0
+	else:
+		var g := Gradient.new()
+		g.set_color(0, Color(0.72, 0.68, 0.64))
+		g.set_color(1, Color(1.0, 1.0, 1.0))
+		g.add_point(0.35, Color(0.93, 0.92, 0.9))
+		nt.color_ramp = g
+	_crumbs[normal] = nt
+	return nt
 
 ## Short meadow grass on the cells that aren't being worked; uses the farm's grass material
 ## so it sways and changes colour with the seasons like the rest of the lawn.
