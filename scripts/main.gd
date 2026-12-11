@@ -261,6 +261,8 @@ var rain: GPUParticles3D
 var snow: GPUParticles3D
 var decor_nodes := {}
 var lanterns: Array = []
+var barn_light: SpotLight3D
+var barn_bulb: StandardMaterial3D
 var hens: Array = []
 var pigs: Array = []
 var flock: Array = []
@@ -549,6 +551,10 @@ func _update_sky() -> void:
 		l.visible = G.decor.get("lanterns", false) and glow > 0.15
 		l.light_energy = glow * 2.2
 	tractor.set_headlights(glow)
+	if barn_light:
+		barn_light.visible = glow > 0.15
+		barn_light.light_energy = glow * 3.0
+		barn_bulb.emission_energy_multiplier = 0.4 + glow * 3.0
 
 # =====================================================================
 # Ground, paths, nature
@@ -1295,6 +1301,18 @@ func _barn_details(b: Node3D, red: Material, white: Material) -> void:
 	bulb.emission = Color("ffd890")
 	bulb.emission_energy_multiplier = 1.5
 	B.sphere(b, 0.09, Vector3(0, 5.4, 6.8), bulb)
+	barn_bulb = bulb
+	# a warm pool of light on the barn doors after dark
+	barn_light = SpotLight3D.new()
+	barn_light.light_color = Color("ffcf88")
+	barn_light.spot_range = 9.0
+	barn_light.spot_angle = 50.0
+	barn_light.spot_attenuation = 0.8
+	barn_light.shadow_enabled = false
+	barn_light.position = Vector3(0, 5.3, 6.8)
+	barn_light.rotation = Vector3(-PI / 2.0 + 0.25, 0, 0)
+	barn_light.visible = false
+	b.add_child(barn_light)
 
 ## Silo dressing: concrete footing, a caged ladder, roof railing and vent,
 ## and a yellow fill pipe running up the side from a ground hopper.
