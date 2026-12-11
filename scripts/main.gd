@@ -166,10 +166,14 @@ var pitch_node: Node3D
 var arm: SpringArm3D
 var cam: Camera3D
 var yaw := 0.5
-var pitch := 0.42
-var dist := 11.0
+var pitch := 0.42          # radians; positive looks down
+var dist := 11.0           # only for the title screen and the journal portrait
 var dragging := false
 var last_drag := -10.0
+var look_off := 0.0        # in the tractor: how far you've turned your head from straight ahead
+const EYE := 1.9           # eye height on foot
+const CAB_EYE := Vector3(0, 2.69, -1.0)   # driver's eyes, in tractor space
+const REACH := 3.2         # how far ahead tools reach
 var fields: Array = []
 var driving := false
 var tool := 0
@@ -1346,7 +1350,7 @@ func _build_camera() -> void:
 	arm.spring_length = dist
 	pitch_node.add_child(arm)
 	cam = Camera3D.new()
-	cam.fov = 58.0
+	cam.fov = 72.0
 	cam.far = 1200.0
 	cam.near = 0.1
 	cam_attr = CameraAttributesPractical.new()
@@ -1355,7 +1359,39 @@ func _build_camera() -> void:
 	cam_attr.dof_blur_amount = 0.05
 	cam.attributes = cam_attr
 	arm.add_child(cam)
-	rig.global_position = G.player_pos + Vector3(0, 1.5, 0)
+	rig.global_position = G.player_pos + Vector3(0, EYE, 0)
+	player.build_viewmodel(cam)
+	player.set_first_person(true)
+	_shadow_only(driver["root"])
+
+func _shadow_only(n: Node) -> void:
+	if n is GeometryInstance3D:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for c in n.get_children():
+		_shadow_only(c)
+
+## First person: the head turns (yaw), and looks up or down (pitch). In the tractor
+## the head turns relative to the tractor, and drifts back to straight ahead.
+func _look(dyaw: float, dpitch: float) -> void:
+	if driving:
+		look_off = clampf(look_off + dyaw, -2.6, 2.6)
+	else:
+		yaw += dyaw
+	pitch = clampf(pitch + dpitch, -1.3, 1.4)
+	last_drag = Time.get_ticks_msec() / 1000.0
+
+## The ground point you're looking at, kept within arm's reach: tools work here.
+func aim_point() -> Vector3:
+	var pp := player.global_position
+	var fwd := -cam.global_transform.basis.z
+	var flat := Vector3(fwd.x, 0, fwd.z)
+	if flat.length() < 0.05:
+		flat = Vector3(-sin(yaw), 0, -cos(yaw))
+	flat = flat.normalized()
+	var h := REACH
+	if fwd.y < -0.05:
+		h = cam.global_position.y / -fwd.y * Vector2(fwd.x, fwd.z).length()
+	return pp + flat * clampf(h, 0.9, REACH)
 
 func _make_precip(is_snow: bool) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
@@ -1487,6 +1523,8 @@ func _enter_tractor() -> void:
 	player.collision_mask = 0
 	driver["root"].visible = true
 	last_drag = -10.0
+	look_off = 0.0
+	pitch = clampf(pitch, -0.2, 0.35)
 	if not G.imps.get(tractor.imp, false):
 		tractor.set_imp("plow")
 
@@ -1499,6 +1537,8 @@ func _exit_tractor() -> void:
 	tractor.speed = 0.0
 	var out := tractor.global_transform * Vector3(-2.3, 0, -0.8)
 	player.global_position = Vector3(out.x, 0, out.z)
+	yaw = tractor.heading + PI + look_off
+	look_off = 0.0
 	player.visible = true
 	player.collision_layer = 1
 	player.collision_mask = B.LAYER_SOLID | 4
@@ -1511,6 +1551,8 @@ func _start_fishing() -> void:
 	to.y = 0
 	player.face = atan2(to.x, to.z)
 	player.rotation.y = player.face
+	yaw = player.face + PI
+	pitch = 0.32
 	player.do_swing()
 	bobber.global_position = player.global_position + to.normalized() * 4.5 + Vector3(0, 0.08, 0)
 	bobber.visible = true
@@ -1593,10 +1635,10 @@ func _use_tool() -> void:
 		return
 	tool_cd = 0.32
 	player.do_swing()
-	var hit := _cell_at(player.front_point())
+	var hit := _cell_at(aim_point())
 	if hit.is_empty():
 		if tool != 0:
-			_toast_once("nofield", "Face a field plot to use this tool.", 3.0)
+			_toast_once("nofield", "Look at a field plot to use this tool.", 3.0)
 		return
 	var f: Node3D = hit["f"]
 	var i: int = hit["i"]
@@ -1751,6 +1793,8 @@ func _new_day(passed_out: bool) -> void:
 	bobber.visible = false
 	player.global_position = HOUSE + Vector3(0, 0, 9.5)
 	player.face = 0.0
+	yaw = PI
+	pitch = 0.12
 	store_positions()
 	var rep: Array = G.new_day(passed_out)
 	_apply_all()
@@ -1785,10 +1829,10 @@ func start_game(load_save: bool) -> void:
 	tractor.heading = G.tractor_heading
 	tractor.rotation.y = G.tractor_heading
 	dog.position = G.player_pos + Vector3(2, 0, 1)
-	rig.global_position = G.player_pos + Vector3(0, 1.5, 0)
+	rig.global_position = G.player_pos + Vector3(0, EYE, 0)
 	yaw = 0.0
-	pitch = 0.42
-	dist = 11.0
+	pitch = 0.12
+	look_off = 0.0
 	for h in hens:
 		h.queue_free()
 	for c in cows + pigs + flock:
@@ -1958,7 +2002,7 @@ func _go_back() -> void:
 	ev.pressed = true
 	_pad_button(ev)
 
-## Per-frame controller work: camera, zoom, wheel aiming, journal stick navigation.
+## Per-frame controller work: looking around, wheel aiming, journal stick navigation.
 func _pad_frame(delta: float, paused: bool) -> void:
 	if not G.pad:
 		return
@@ -1986,13 +2030,7 @@ func _pad_frame(delta: float, paused: bool) -> void:
 	if paused or showcase:
 		return
 	if rs != Vector2.ZERO:
-		yaw -= rs.x * 2.6 * delta
-		pitch = clampf(pitch + rs.y * 1.6 * delta, 0.05, 1.35)
-		last_drag = Time.get_ticks_msec() / 1000.0
-	if pad_held.get(JOY_BUTTON_DPAD_UP, false):
-		dist = clampf(dist - 9.0 * delta, 4.0, 30.0)
-	if pad_held.get(JOY_BUTTON_DPAD_DOWN, false):
-		dist = clampf(dist + 9.0 * delta, 4.0, 30.0)
+		_look(-rs.x * 2.6 * delta, rs.y * 1.8 * delta)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton:
@@ -2003,20 +2041,19 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseButton:
 		var mb: InputEventMouseButton = e
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			dragging = mb.pressed and started and not hud.is_open()
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if dragging else Input.MOUSE_MODE_VISIBLE
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			dist = clampf(dist - 1.0, 4.0, 30.0)
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			dist = clampf(dist + 1.0, 4.0, 30.0)
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and started and not hud.is_open():
+		var playing: bool = started and not hud.is_open()
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and playing:
+			_interact()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP and playing:
+			_cycle_slot(-1)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and playing:
+			_cycle_slot(1)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and playing:
 			_primary()
-	elif e is InputEventMouseMotion and dragging:
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and started and not hud.is_open():
 		var mm: InputEventMouseMotion = e
-		yaw -= mm.relative.x * 0.005
-		pitch = clampf(pitch + mm.relative.y * 0.004, 0.05, 1.35)
-		last_drag = Time.get_ticks_msec() / 1000.0
+		var sens := 0.0022 * G.look_sens
+		_look(-mm.relative.x * sens, mm.relative.y * sens)
 	elif e is InputEventKey and not e.pressed and e.physical_keycode == KEY_TAB:
 		if hud.wheel.visible:
 			_apply_wheel(hud.wheel.close_wheel())
@@ -2159,6 +2196,7 @@ func toggle_journal(start_tab: String = "") -> void:
 			yaw = saved_cam[0]
 			pitch = saved_cam[1]
 			dist = saved_cam[2]
+			player.set_first_person(true)
 		showcase = false
 		return
 	if not driving:
@@ -2167,6 +2205,7 @@ func toggle_journal(start_tab: String = "") -> void:
 		yaw = player.face
 		pitch = 0.1
 		dist = 5.8
+		player.set_first_person(false)
 		fishing = {}
 		bobber.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -2237,7 +2276,8 @@ func _process(delta: float) -> void:
 		_tractor_work()
 		_tractor_services(delta)
 		if now - last_drag > 1.2:
-			yaw = lerp_angle(yaw, tractor.heading + PI, clampf(delta * 1.8, 0, 1))
+			look_off = lerpf(look_off, 0.0, clampf(delta * 1.8, 0, 1))
+		yaw = tractor.heading + PI + look_off
 		highlight.visible = false
 	else:
 		var dir := Vector3.ZERO
@@ -2252,9 +2292,12 @@ func _process(delta: float) -> void:
 				bobber.visible = false
 		var run := Input.is_physical_key_pressed(KEY_SHIFT) or pad_jog
 		player.walk(dir, run, delta)
+		player.face = yaw + PI
+		player.rotation.y = player.face
+		player.update_viewmodel(dir.length() > 0.05, pitch)
 		var pp := player.global_position
 		player.global_position = Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
-		var hit := _cell_at(player.front_point())
+		var hit := _cell_at(aim_point())
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
 		if highlight.visible:
 			highlight.global_position = hit["f"].cell_center(hit["i"])
@@ -2281,14 +2324,20 @@ func _process(delta: float) -> void:
 	sfx.update(delta, driving, tractor.speed, day_f, G.weather, true)
 
 func _cam_apply(delta: float) -> void:
+	var third := not started or showcase
 	if started:
-		var target: Vector3 = (tractor.global_position + Vector3(0, 2.4, 0)) if driving else (player.global_position + Vector3(0, 1.5, 0))
 		if showcase:
-			target = player.global_position + Vector3(0, 1.2, 0)
-		rig.global_position = rig.global_position.lerp(target, clampf(delta * 10.0, 0, 1))
+			# the journal shows your farmer as a portrait behind the pages
+			rig.global_position = rig.global_position.lerp(player.global_position + Vector3(0, 1.2, 0), clampf(delta * 10.0, 0, 1))
+		elif driving:
+			rig.global_position = tractor.global_transform * CAB_EYE
+		else:
+			var bob := absf(sin(player.walk_t)) * 0.045
+			rig.global_position = player.global_position + Vector3(0, EYE + bob, 0)
 	rig.rotation.y = yaw
 	pitch_node.rotation.x = -pitch
-	arm.spring_length = lerpf(arm.spring_length, dist + (5.0 if driving else 0.0), clampf(delta * 6.0, 0, 1))
+	arm.spring_length = lerpf(arm.spring_length, dist, clampf(delta * 6.0, 0, 1)) if third else 0.0
+	player.vm["holder"].visible = started and not third and not driving
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and started:

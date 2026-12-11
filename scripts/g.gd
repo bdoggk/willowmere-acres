@@ -210,6 +210,7 @@ var vol_sfx := 80
 var fullscreen := false
 var vsync := true
 ## Minutes between autosaves (0 = off).
+var look_sens := 1.0          # mouse look speed multiplier
 var autosave_min := 5
 
 ## True while the player is using a controller (switches back on any key, click or

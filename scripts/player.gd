@@ -25,8 +25,68 @@ func _ready() -> void:
 	tool.position = Vector3(0, -0.76, 0.05)
 	parts["tool"] = tool
 
+## First person: the body only casts a shadow; a second right arm hangs in front
+## of the camera holding the current tool (the "hands" you see).
+var vm: Dictionary = {}
+var vm_kind := -1
+
+func build_viewmodel(cam: Camera3D) -> void:
+	var holder := Node3D.new()
+	holder.name = "Hands"
+	cam.add_child(holder)
+	var body := B.person(holder, "eadfc8", "3d5a80", "6b4a30")
+	var root: Node3D = body["root"]
+	# turned to face away from the camera, the model's left arm shows on screen-right
+	var arm: Node3D = body["arm_l"]
+	for c in root.get_children():
+		if c != arm:
+			c.visible = false
+	# body faces +z, the camera looks down -z; shoulder low and to the right
+	root.rotation.y = PI
+	root.position = Vector3(-0.04, -1.57 - 0.3, -0.05)
+	var tool := Node3D.new()
+	arm.add_child(tool)
+	tool.position = Vector3(0, -0.76, 0.05)
+	_shadows(holder, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	vm = {"holder": holder, "root": root, "arm": arm, "tool": tool}
+	if vm_kind >= 0:
+		_build_tool(tool, vm_kind)
+
+## Hide the body from the camera but keep its shadow on the ground.
+func set_first_person(on: bool) -> void:
+	_shadows(parts["root"], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	if not vm.is_empty():
+		vm["holder"].visible = on
+
+func _shadows(n: Node, mode: int) -> void:
+	if n is GeometryInstance3D:
+		n.cast_shadow = mode
+	for c in n.get_children():
+		_shadows(c, mode)
+
+## Hands sway with walking and swing down when a tool is used.
+func update_viewmodel(moving: bool, look_pitch: float) -> void:
+	if vm.is_empty():
+		return
+	var bob := sin(walk_t) * 0.018 if moving else 0.0
+	var root: Node3D = vm["root"]
+	root.position.x = -0.04 + bob * 0.6
+	root.position.y = -1.87 + absf(bob)
+	# arm held forward and up; a swing chops it down and back
+	var arm: Node3D = vm["arm"]
+	arm.rotation.x = -1.05 + sin(swing * PI) * 0.75 - clampf(look_pitch, -0.4, 0.6) * 0.15
+	arm.rotation.z = 0.2
+
 func set_tool_look(kind: int) -> void:
-	var t: Node3D = parts["tool"]
+	vm_kind = kind
+	if not vm.is_empty():
+		_build_tool(vm["tool"], kind)
+		_shadows(vm["tool"], GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_build_tool(parts["tool"], kind)
+	if not vm.is_empty() and vm["holder"].visible:
+		_shadows(parts["tool"], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+
+func _build_tool(t: Node3D, kind: int) -> void:
 	for c in t.get_children():
 		c.queue_free()
 	match kind:
