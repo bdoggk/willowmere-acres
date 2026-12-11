@@ -945,13 +945,19 @@ static func dog(parent: Node3D) -> Dictionary:
 	var head := Node3D.new()
 	head.position = Vector3(0, 0.82, 0.44)
 	g.add_child(head)
-	head.scale = Vector3.ONE * 1.35
+	head.scale = Vector3.ONE * 1.22
 	loft_inst(head, [Vector4(-0.15, 0.06, 0.06, 0.0), Vector4(-0.12, 0.14, 0.14, 0.0), Vector4(0.0, 0.17, 0.17, 0.0), Vector4(0.1, 0.15, 0.15, -0.01), Vector4(0.15, 0.06, 0.06, -0.01)], Vector3.ZERO, fur, Vector3.ZERO, 2.6)
-	capsule(head, 0.085, 0.26, Vector3(0, -0.05, 0.16), lite, Vector3(PI / 2.0, 0, 0))
-	sphere(head, 0.04, Vector3(0, -0.02, 0.29), mat("1d1612", 0.25), Vector3.ONE, 8)
+	# a proper muzzle: tapered snout, black nose, a hint of a mouth line
+	capsule(head, 0.08, 0.3, Vector3(0, -0.05, 0.19), fur, Vector3(PI / 2.0 + 0.08, 0, 0), Vector3(1.0, 0.9, 1.0))
+	capsule(head, 0.06, 0.22, Vector3(0, -0.085, 0.19), lite, Vector3(PI / 2.0 + 0.1, 0, 0), Vector3(1.1, 0.8, 1.0))
+	sphere(head, 0.042, Vector3(0, -0.03, 0.34), mat("1d1612", 0.25), Vector3(1.15, 0.85, 0.9), 10)
+	box(head, Vector3(0.09, 0.008, 0.008), Vector3(0, -0.125, 0.27), mat("3a2a22", 0.6))
+	var ear_m: StandardMaterial3D = mat("8a5a30", 0.9).duplicate()
+	ear_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for sx in [-0.13, 0.13]:
-		capsule(head, 0.05, 0.22, Vector3(sx, 0.02, -0.04), mat("8a5a30", 0.9), Vector3(0, 0, sx * 2.5), Vector3(1, 1, 0.5))
-		eye(head, Vector3(sx * 0.5, 0.05, 0.13), 0.034, "6a4422")
+		# soft ears folded down against the sides of the head
+		mesh_inst(head, leaf_mesh(0.22, 0.13, 0.25), Vector3(sx * 1.4, 0.12, -0.02), ear_m, Vector3(1.3, sx * 1.6, PI / 2.0), false)
+		eye(head, Vector3(sx * 0.55, 0.055, 0.135), 0.04, "6a4422")
 	var legs := []
 	for p in [Vector3(-0.12, 0.38, 0.28), Vector3(0.12, 0.38, 0.28), Vector3(-0.12, 0.38, -0.3), Vector3(0.12, 0.38, -0.3)]:
 		var pivot := Node3D.new()
@@ -964,9 +970,9 @@ static func dog(parent: Node3D) -> Dictionary:
 	loft_inst(g, [Vector4(-0.025, 0.115, 0.115, 0.0), Vector4(0.025, 0.115, 0.115, 0.0)], Vector3(0, 0.74, 0.36), mat("c8423a", 0.45), Vector3(0.85, 0, 0), 2.2, 24)
 	sphere(g, 0.03, Vector3(0, 0.63, 0.45), mat("d8b45a", 0.3, 0.8), Vector3(1, 1, 0.35), 10)
 	var tail := Node3D.new()
-	tail.position = Vector3(0, 0.66, -0.45)
+	tail.position = Vector3(0, 0.64, -0.42)
 	g.add_child(tail)
-	capsule(tail, 0.04, 0.34, Vector3(0, 0.1, -0.12), fur, Vector3(0.7, 0, 0))
+	capsule(tail, 0.042, 0.34, Vector3(0, 0.08, -0.1), fur, Vector3(0.75, 0, 0))
 	no_gi(g)
 	return {"root": g, "tail": tail, "legs": legs, "head": head}
 

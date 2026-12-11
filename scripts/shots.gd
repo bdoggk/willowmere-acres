@@ -288,6 +288,13 @@ func _run() -> void:
 			pg.rotation.y = yw + 0.5
 			await _shot("pig_face")
 			pg.set_process(true)
+			if only.is_empty() or "dog_face" in only:
+				m.dog.set_process(false)
+				m.dog.global_position = pp + Vector3(-sin(yw), 0, -cos(yw)) * 1.6
+				m.dog.rotation.y = yw + 0.6
+				m.pitch = 0.45
+				await _shot("dog_face")
+				m.dog.set_process(true)
 			m.player.global_position = Vector3(-14, 0, -58)
 			m.yaw = -0.35
 			m.pitch = 0.22
