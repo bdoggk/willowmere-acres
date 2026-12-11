@@ -2,6 +2,7 @@
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 
@@ -19,6 +20,7 @@ AWmSky::AWmSky()
 	Sun->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
 	Sun->bUseTemperature = false;
 	Sun->SetDynamicShadowDistanceMovableLight(12000.f);
+	Sun->ForwardShadingPriority = 1;   // the sun wins over the moon for fog and translucency
 
 	Moon = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Moon"));
 	Moon->SetupAttachment(RootComponent);
@@ -42,6 +44,23 @@ AWmSky::AWmSky()
 	Fog->SetupAttachment(RootComponent);
 	Fog->SetFogDensity(0.008f);
 	Fog->SetFogHeightFalloff(0.2f);
+
+	// Keep the camera's exposure in a daylight range so nights actually get dark
+	// instead of the eye adaptation brightening them back up.
+	Exposure = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Exposure"));
+	Exposure->SetupAttachment(RootComponent);
+	Exposure->bUnbound = true;
+	FPostProcessSettings& PP = Exposure->Settings;
+	PP.bOverride_AutoExposureMethod = true;
+	PP.AutoExposureMethod = AEM_Histogram;
+	PP.bOverride_AutoExposureMinBrightness = true;
+	PP.AutoExposureMinBrightness = 0.3f;     // EV100
+	PP.bOverride_AutoExposureMaxBrightness = true;
+	PP.AutoExposureMaxBrightness = 4.0f;
+	PP.bOverride_AutoExposureSpeedUp = true;
+	PP.AutoExposureSpeedUp = 2.f;
+	PP.bOverride_AutoExposureSpeedDown = true;
+	PP.AutoExposureSpeedDown = 1.f;
 }
 
 void AWmSky::SetTime(float Minutes, bool bRain)
@@ -53,14 +72,13 @@ void AWmSky::SetTime(float Minutes, bool bRain)
 	Sun->SetWorldRotation(FRotator(-Elev, Yaw, 0.f));
 
 	const float Day = FMath::Clamp((Elev + 4.f) / 14.f, 0.f, 1.f);
-	Sun->SetIntensity((bRain ? 3.f : 9.f) * Day);
-	Sun->SetVisibility(Day > 0.f);
+	// The sun stays on below the horizon so the sky turns to dusk and night by itself.
+	Sun->SetIntensity((bRain ? 3.f : 9.f) * FMath::Max(Day, 0.02f));
 
 	// The moon rides opposite the sun.
 	Moon->SetWorldRotation(FRotator(-FMath::Max(Elev * -0.8f, 12.f), Yaw + 180.f, 0.f));
-	Moon->SetIntensity(0.18f * (1.f - Day));
-	Moon->SetVisibility(Day < 1.f);
+	Moon->SetIntensity(0.4f * (1.f - Day));
 
-	SkyLight->SetIntensity(FMath::Lerp(0.25f, bRain ? 0.7f : 1.f, Day));
+	SkyLight->SetIntensity(FMath::Lerp(0.35f, bRain ? 0.7f : 1.f, Day));
 	Fog->SetFogDensity(bRain ? 0.03f : 0.008f);
 }

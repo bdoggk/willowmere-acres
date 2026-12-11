@@ -29,11 +29,11 @@ void AWmHUD::Text(const FString& S, float X, float Y, float Scale, const FLinear
 	float W = 0.f, H = 0.f;
 	if (bCentre)
 	{
-		GetTextSize(S, W, H, Font, Scale * UI);
+		GetTextSize(S, W, H, Font, Scale * TextUI);
 	}
 	// soft shadow so text reads on bright sky and snow
-	DrawText(S, FLinearColor(0, 0, 0, 0.6f), X - W * 0.5f + 1.5f * UI, Y + 1.5f * UI, Font, Scale * UI);
-	DrawText(S, Color, X - W * 0.5f, Y, Font, Scale * UI);
+	DrawText(S, FLinearColor(0, 0, 0, 0.6f), X - W * 0.5f + 1.5f * UI, Y + 1.5f * UI, Font, Scale * TextUI);
+	DrawText(S, Color, X - W * 0.5f, Y, Font, Scale * TextUI);
 }
 
 void AWmHUD::DrawHUD()
@@ -46,6 +46,7 @@ void AWmHUD::DrawHUD()
 		return;
 	}
 	UI = Canvas->ClipY / 1080.f;
+	TextUI = UI * 1.35f;   // the engine font is small: draw text a bit larger than the boxes
 	const float CX = Canvas->ClipX * 0.5f;
 	const float CY = Canvas->ClipY * 0.5f;
 

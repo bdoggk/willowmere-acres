@@ -17,4 +17,5 @@ private:
 	void Panel(float X, float Y, float W, float H, float Alpha = 0.45f);
 	void Text(const FString& S, float X, float Y, float Scale, const FLinearColor& Color = FLinearColor::White, bool bCentre = false);
 	float UI = 1.f;
+	float TextUI = 1.f;
 };
