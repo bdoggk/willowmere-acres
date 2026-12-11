@@ -172,7 +172,7 @@ var dragging := false
 var last_drag := -10.0
 var look_off := 0.0        # in the tractor: how far you've turned your head from straight ahead
 const EYE := 1.9           # eye height on foot
-const CAB_EYE := Vector3(0, 2.69, -1.0)   # driver's eyes, in tractor space
+const DRIVE_DIST := 15.0   # third-person camera distance behind the tractor
 const REACH := 3.2         # how far ahead tools reach
 var fields: Array = []
 var driving := false
@@ -1362,22 +1362,16 @@ func _build_camera() -> void:
 	rig.global_position = G.player_pos + Vector3(0, EYE, 0)
 	player.build_viewmodel(cam)
 	player.set_first_person(true)
-	_shadow_only(driver["root"])
 
-func _shadow_only(n: Node) -> void:
-	if n is GeometryInstance3D:
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	for c in n.get_children():
-		_shadow_only(c)
-
-## First person: the head turns (yaw), and looks up or down (pitch). In the tractor
-## the head turns relative to the tractor, and drifts back to straight ahead.
+## On foot (first person) the head turns and looks up or down. In the tractor the
+## camera orbits behind it (third person) and drifts back behind the tractor.
 func _look(dyaw: float, dpitch: float) -> void:
 	if driving:
-		look_off = clampf(look_off + dyaw, -2.6, 2.6)
+		look_off = wrapf(look_off + dyaw, -PI, PI)
+		pitch = clampf(pitch + dpitch, 0.05, 1.3)
 	else:
 		yaw += dyaw
-	pitch = clampf(pitch + dpitch, -1.3, 1.4)
+		pitch = clampf(pitch + dpitch, -1.3, 1.4)
 	last_drag = Time.get_ticks_msec() / 1000.0
 
 ## The ground point you're looking at, kept within arm's reach: tools work here.
@@ -1460,31 +1454,52 @@ func _register_interactables() -> void:
 		{"pos": Vector3(SHEEP_PEN.get_center().x, 0, SHEEP_PEN.end.y + 1.2), "r": 3.2, "label": "Sheep meadow", "act": func(): hud.open("fold")},
 	]
 
+## The mouse is locked to the window for looking around while you play, and
+## released whenever a menu, the wheel or the title screen is up.
+func _mouse_capture(paused: bool) -> void:
+	var want := started and not paused and DisplayServer.window_is_focused()
+	if want and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif not want and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+## How far off where you're looking a point is (radians, ignoring height).
+func _look_angle(p: Vector3) -> float:
+	var to := Vector2(p.x - player.global_position.x, p.z - player.global_position.z)
+	if to.length() < 0.01:
+		return 0.0
+	return absf(wrapf(atan2(-to.x, -to.y) - yaw, -PI, PI))
+
+## What you can interact with: near you and roughly in front of you. Things
+## right next to you count even when slightly to the side.
 func _find_interact() -> Dictionary:
 	if driving:
 		return {}
 	var pp := player.global_position
-	var best := {}
-	var bd := 1e9
+	var cands := []
 	for it in interactables:
-		var d: float = pp.distance_to(it["pos"])
-		if d < float(it["r"]) and d < bd:
-			bd = d
-			best = it
-	var td := pp.distance_to(tractor.global_position)
-	if td < 4.0 and td < bd:
-		best = {"label": "Drive the tractor", "act": _enter_tractor}
-		bd = td
-	var dd := pp.distance_to(dog.global_position)
-	if dd < 2.4 and dd < bd:
-		best = {"label": "Pet Biscuit", "act": _pet_dog}
-		bd = dd
-	if G.decor.get("bench", false) and pp.distance_to(decor_nodes["bench"].global_position) < 2.2:
-		best = {"label": "Sit on the bench", "act": _sit_bench}
-	if G.decor.get("swing", false) and pp.distance_to(HOUSE + Vector3(-3.8, 0, 6.4)) < 2.0:
-		best = {"label": "Relax on the porch swing", "act": _use_swing}
+		cands.append([it["pos"], float(it["r"]), it])
+	cands.append([tractor.global_position, 4.0, {"label": "Drive the tractor", "act": _enter_tractor}])
+	cands.append([dog.global_position, 2.4, {"label": "Pet Biscuit", "act": _pet_dog}])
+	if G.decor.get("bench", false):
+		cands.append([decor_nodes["bench"].global_position, 2.2, {"label": "Sit on the bench", "act": _sit_bench}])
+	if G.decor.get("swing", false):
+		cands.append([HOUSE + Vector3(-3.8, 0, 6.4), 2.0, {"label": "Relax on the porch swing", "act": _use_swing}])
+	var best := {}
+	var bs := 1e9
+	for c in cands:
+		var d: float = Vector2(pp.x - c[0].x, pp.z - c[0].z).length()
+		if d >= c[1]:
+			continue
+		var ang := _look_angle(c[0])
+		if ang > 1.0 and d > 1.4:
+			continue
+		var score := d * (1.0 + ang)
+		if score < bs:
+			bs = score
+			best = c[2]
 	var pd := Vector2(pp.x - POND.x, pp.z - POND.z).length()
-	if pd > POND_R - 1.5 and pd < POND_R + 2.6 and best.is_empty():
+	if pd > POND_R - 1.5 and pd < POND_R + 2.6 and best.is_empty() and _look_angle(POND) < 1.2:
 		best = {"label": "Fish in the pond", "act": _start_fishing}
 	return best
 
@@ -1524,7 +1539,8 @@ func _enter_tractor() -> void:
 	driver["root"].visible = true
 	last_drag = -10.0
 	look_off = 0.0
-	pitch = clampf(pitch, -0.2, 0.35)
+	pitch = 0.38
+	arm.spring_length = 2.0   # swing out from the farmer's head to behind the tractor
 	if not G.imps.get(tractor.imp, false):
 		tractor.set_imp("plow")
 
@@ -1539,6 +1555,7 @@ func _exit_tractor() -> void:
 	player.global_position = Vector3(out.x, 0, out.z)
 	yaw = tractor.heading + PI + look_off
 	look_off = 0.0
+	pitch = 0.12
 	player.visible = true
 	player.collision_layer = 1
 	player.collision_mask = B.LAYER_SOLID | 4
@@ -2242,6 +2259,7 @@ func _process(delta: float) -> void:
 		sfx.update(delta, false, 0.0, day_f, G.weather, true)
 		return
 	var paused: bool = hud.is_open()
+	_mouse_capture(paused)
 	if not paused:
 		G.time += delta * G.MIN_PER_SEC
 		G.tick_needs(delta * G.MIN_PER_SEC, driving and tractor.lowered)
@@ -2324,19 +2342,20 @@ func _process(delta: float) -> void:
 	sfx.update(delta, driving, tractor.speed, day_f, G.weather, true)
 
 func _cam_apply(delta: float) -> void:
-	var third := not started or showcase
+	var third := not started or showcase or driving
 	if started:
 		if showcase:
 			# the journal shows your farmer as a portrait behind the pages
 			rig.global_position = rig.global_position.lerp(player.global_position + Vector3(0, 1.2, 0), clampf(delta * 10.0, 0, 1))
 		elif driving:
-			rig.global_position = tractor.global_transform * CAB_EYE
+			rig.global_position = rig.global_position.lerp(tractor.global_position + Vector3(0, 2.4, 0), clampf(delta * 10.0, 0, 1))
 		else:
 			var bob := absf(sin(player.walk_t)) * 0.045
 			rig.global_position = player.global_position + Vector3(0, EYE + bob, 0)
 	rig.rotation.y = yaw
 	pitch_node.rotation.x = -pitch
-	arm.spring_length = lerpf(arm.spring_length, dist, clampf(delta * 6.0, 0, 1)) if third else 0.0
+	var want_len := DRIVE_DIST if driving and not showcase else dist
+	arm.spring_length = lerpf(arm.spring_length, want_len, clampf(delta * 6.0, 0, 1)) if third else 0.0
 	player.vm["holder"].visible = started and not third and not driving
 
 func _notification(what: int) -> void:

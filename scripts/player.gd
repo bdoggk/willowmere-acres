@@ -29,6 +29,9 @@ func _ready() -> void:
 ## of the camera holding the current tool (the "hands" you see).
 var vm: Dictionary = {}
 var vm_kind := -1
+var first_person := false
+const VM_Y := -1.62   # the shoulder (1.36 m up the model) sits 0.26 m below the eye
+const VM_X := 0.12    # and 0.43 m to the right
 
 func build_viewmodel(cam: Camera3D) -> void:
 	var holder := Node3D.new()
@@ -38,15 +41,21 @@ func build_viewmodel(cam: Camera3D) -> void:
 	var root: Node3D = body["root"]
 	# turned to face away from the camera, the model's left arm shows on screen-right
 	var arm: Node3D = body["arm_l"]
-	for c in root.get_children():
-		if c != arm:
-			c.visible = false
+	# keep only the arm: hide its siblings at every level up to the root
+	var keep: Node = arm
+	while keep != root:
+		for c in keep.get_parent().get_children():
+			if c != keep and c is Node3D:
+				c.visible = false
+		keep = keep.get_parent()
 	# body faces +z, the camera looks down -z; shoulder low and to the right
 	root.rotation.y = PI
-	root.position = Vector3(-0.04, -1.57 - 0.3, -0.05)
+	root.position = Vector3(VM_X, VM_Y, 0.06)
+	holder.scale = Vector3.ONE * 0.85
 	var tool := Node3D.new()
 	arm.add_child(tool)
 	tool.position = Vector3(0, -0.76, 0.05)
+	tool.rotation.x = 1.15   # lean the tool forward, away from the middle of the view
 	_shadows(holder, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	vm = {"holder": holder, "root": root, "arm": arm, "tool": tool}
 	if vm_kind >= 0:
@@ -54,6 +63,7 @@ func build_viewmodel(cam: Camera3D) -> void:
 
 ## Hide the body from the camera but keep its shadow on the ground.
 func set_first_person(on: bool) -> void:
+	first_person = on
 	_shadows(parts["root"], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	if not vm.is_empty():
 		vm["holder"].visible = on
@@ -70,12 +80,12 @@ func update_viewmodel(moving: bool, look_pitch: float) -> void:
 		return
 	var bob := sin(walk_t) * 0.018 if moving else 0.0
 	var root: Node3D = vm["root"]
-	root.position.x = -0.04 + bob * 0.6
-	root.position.y = -1.87 + absf(bob)
+	root.position.x = VM_X + bob * 0.6
+	root.position.y = VM_Y + absf(bob)
 	# arm held forward and up; a swing chops it down and back
 	var arm: Node3D = vm["arm"]
-	arm.rotation.x = -1.05 + sin(swing * PI) * 0.75 - clampf(look_pitch, -0.4, 0.6) * 0.15
-	arm.rotation.z = 0.2
+	arm.rotation.x = -1.3 + sin(swing * PI) * 0.7 - clampf(look_pitch, -0.4, 0.6) * 0.1
+	arm.rotation.z = 0.08
 
 func set_tool_look(kind: int) -> void:
 	vm_kind = kind
@@ -83,7 +93,7 @@ func set_tool_look(kind: int) -> void:
 		_build_tool(vm["tool"], kind)
 		_shadows(vm["tool"], GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_build_tool(parts["tool"], kind)
-	if not vm.is_empty() and vm["holder"].visible:
+	if first_person:
 		_shadows(parts["tool"], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 
 func _build_tool(t: Node3D, kind: int) -> void:

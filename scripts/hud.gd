@@ -288,7 +288,20 @@ var top_bar: HBoxContainer
 var bottom_left: VBoxContainer
 var bottom_center: VBoxContainer
 
+var crosshair: Control
+
+## First-person aiming dot: a soft dark ring with a light centre, readable on sky and soil.
+func _build_crosshair() -> void:
+	crosshair = Control.new()
+	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair.draw.connect(func():
+		crosshair.draw_circle(Vector2.ZERO, 4.0, Color(0, 0, 0, 0.45))
+		crosshair.draw_circle(Vector2.ZERO, 2.4, Color(1, 1, 1, 0.92)))
+	root.add_child(crosshair)
+
 func _build_layout() -> void:
+	_build_crosshair()
 	lay = MarginContainer.new()
 	lay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
@@ -551,6 +564,7 @@ func drop_toast(prefix: String) -> void:
 # ---------------- per-frame refresh ----------------
 func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	lay.visible = not title_scr.visible and not journal.visible
+	crosshair.visible = lay.visible and not modal.visible and not wheel.visible and not driving
 	var lv := G.level()
 	hud_lv.text = str(lv)
 	hud_xp.max_value = G.xp_for(lv + 1) - G.xp_for(lv)
@@ -722,11 +736,20 @@ func _grab(c: Control) -> void:
 ## the same line are a row: left/right move along it, up/down go to the nearest
 ## control in the row above or below. Waits a frame so the layout is final.
 func _wire_neighbors(list: Array) -> void:
-	await get_tree().process_frame
+	# wait for the page's layout to settle: buttons get their final places over a
+	# frame or two, and rows worked out from half-placed buttons are wrong
 	var items := []
-	for c in list:
-		if is_instance_valid(c) and c.is_visible_in_tree():
-			items.append(c)
+	var last := []
+	for tries in range(8):
+		await get_tree().process_frame
+		items = []
+		for c in list:
+			if is_instance_valid(c) and c.is_visible_in_tree():
+				items.append(c)
+		var now := items.map(func(c): return c.get_global_rect())
+		if now == last and not now.any(func(r): return r.size == Vector2.ZERO):
+			break
+		last = now
 	items.sort_custom(func(a, b): return a.get_global_rect().get_center().y < b.get_global_rect().get_center().y)
 	var rows := []
 	for c in items:
@@ -1113,12 +1136,12 @@ func _help() -> void:
 	_tabs([])
 	_help_body()
 
-const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around  ·  D-pad up/down: zoom\nX: interact, get in or out of the tractor\nA: use tool  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  Start: settings, save and this help"
+const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around\nX: interact, get in or out of the tractor\nA: use tool on the plot you look at  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  Start: settings, save and this help"
 
 func _help_body() -> void:
 	_text("Grow crops, raise animals and look after yourself and your home. Keep Energy, Hunger and Fun up and you'll be Joyful, which gets you better prices.", 17, INK)
 	_heading("Controls")
-	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive\nHold right mouse button and move: look around  ·  Mouse wheel: zoom\nE: interact, get in or out of the tractor\nSpace or left click: use tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
+	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive  ·  Mouse: look around\nE or right click: interact, get in or out of the tractor\nSpace or left click: use tool on the plot you look at  ·  Mouse wheel: previous or next tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
 	_heading("Farming")
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops. Use it to decorate, fish and care for your animals.", 16, INK)
 	_heading("Life")
@@ -1168,8 +1191,8 @@ func _menu() -> void:
 		content.add_child(hb)
 
 const PAD_CONTROLS := [
-	["On foot", [["Left stick", "Walk  (click it to jog)"], ["Right stick", "Look around"], ["D-pad up / down", "Zoom"],
-		["X", "Interact, talk, get in the tractor"], ["A", "Use what's in your hand"],
+	["On foot", [["Left stick", "Walk  (click it to jog)"], ["Right stick", "Look around"],
+		["X", "Interact, talk, get in the tractor"], ["A", "Use what's in your hand on the plot you look at"],
 		["Hold LT", "Item wheel: point with a stick, let go"], ["LB / RB", "Previous / next tool"], ["Y", "Next seed or fertilizer"]]],
 	["Tractor", [["Left stick", "Drive"], ["A", "Raise or lower the implement"], ["Hold LT", "Pick an implement"], ["LB / RB", "Previous / next implement"], ["Y", "Next seed"], ["X", "Get out"]]],
 	["Menus", [["Select", "Skills journal"], ["Start", "This menu"], ["D-pad / left stick", "Move between buttons"], ["A", "Press"], ["B", "Back / close"], ["LB / RB", "Switch tab"]]],
@@ -1182,8 +1205,8 @@ func _menu_controls() -> void:
 		return
 	_text("Using a controller? Press any button to see the controller layout.", 14, SOFT)
 	var groups := [
-		["On foot", [["W A S D", "Walk"], ["Shift", "Jog"], ["Right mouse + move", "Look around"], ["Mouse wheel", "Zoom"],
-			["E", "Interact, talk, get in the tractor"], ["Space / left click", "Use what's in your hand"],
+		["On foot", [["W A S D", "Walk"], ["Shift", "Jog"], ["Mouse", "Look around"], ["Mouse wheel", "Previous / next tool"],
+			["E / right click", "Interact, talk, get in the tractor"], ["Space / left click", "Use what's in your hand"],
 			["Hold Tab", "Item wheel: point and let go"], ["1 - 5", "Quick-pick a tool"], ["Q", "Next seed or fertilizer"]]],
 		["Tractor", [["W A S D", "Drive"], ["Space", "Raise or lower the implement"], ["Hold Tab", "Pick an implement"], ["Q", "Next seed"], ["E", "Get out"]]],
 		["Menus", [["K", "Skills journal"], ["H", "How to play"], ["F5", "Save now"], ["Esc", "This menu / close menus"]]],

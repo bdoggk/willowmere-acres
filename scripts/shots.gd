@@ -30,6 +30,19 @@ func _shot(name: String) -> void:
 	img.save_png(out.path_join(name + ".png"))
 	print("saved ", name)
 
+const MARKET_VIEW := Vector3(28, 0, -19)
+
+## A first-person view from pos, looking along yaw/pitch, holding tool.
+func _fp(name: String, pos: Vector3, yaw: float, pitch: float, tool: int) -> void:
+	if not only.is_empty() and not (name in only):
+		return
+	m.player.global_position = pos
+	m.yaw = yaw
+	m.pitch = pitch
+	m.tool = tool
+	m.player.set_tool_look(tool)
+	await _shot(name)
+
 func _grow_field(id: String, crop: String, g: float) -> void:
 	G.owned[id] = true
 	for c in G.cells[id]:
@@ -73,6 +86,26 @@ func _run() -> void:
 	m.pitch = 0.3
 	m.dist = 13.0
 	await _shot("farmhouse")
+	# first person views
+	await _fp("fp_field", Vector3(-22, 0, 2), PI / 2, 0.55, 1)
+	await _fp("fp_yard", Vector3(10, 0, -12), 0.25, 0.05, 2)
+	await _fp("fp_market", MARKET_VIEW, 0.0, 0.08, 0)
+	await _fp("fp_pond", Vector3(70, 0, 40), PI, 0.3, 3)
+	if only.is_empty() or "fp_tractor" in only:
+		m.tractor.global_position = Vector3(-20, 0, 0)
+		m.tractor.heading = -PI / 2
+		m.tractor.rotation.y = m.tractor.heading
+		m.player.global_position = Vector3(-18, 0, 2)
+		m._enter_tractor()
+		m.tractor.set_imp("plow")
+		m.pitch = 0.15
+		await _shot("fp_tractor")
+		m.look_off = 2.4
+		m.last_drag = Time.get_ticks_msec() / 1000.0 + 1000.0
+		await _shot("fp_tractor_back")
+		m.look_off = 0.0
+		m.tractor.speed = 0
+		m._exit_tractor()
 	if only.is_empty() or "settings" in only or "settings_gfx" in only or "settings_audio" in only or "settings_game" in only:
 		m.hud.open("menu", "Controls")
 		await _shot("settings")

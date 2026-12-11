@@ -151,6 +151,39 @@ func _move(d: Vector3) -> void:
 	var v := Vector2(d.dot(right), -d.dot(fwd))
 	_lstick(v.limit_length(1.0))
 
+## First person: turn the view (right stick, like a player) until it looks at p.
+## With ground=true, also tilt down so the aiming dot lands on p.
+func _face(p: Vector3, ground: bool = false) -> void:
+	for k in range(120):
+		var pp: Vector3 = m.player.global_position
+		var to := Vector2(p.x - pp.x, p.z - pp.z)
+		var err := wrapf(atan2(-to.x, -to.y) - float(m.yaw), -PI, PI)
+		var perr := 0.0
+		if ground:
+			perr = atan2(m.EYE, maxf(0.5, to.length())) - float(m.pitch)
+		if absf(err) < 0.05 and absf(perr) < 0.05:
+			break
+		var rx := clampf(-err * 3.0, -1.0, 1.0)
+		var ry := clampf(perr * 3.0, -1.0, 1.0)
+		# the stick has a dead zone: small corrections still need a firm nudge
+		if absf(err) >= 0.05:
+			rx = signf(rx) * maxf(absf(rx), 0.3)
+		else:
+			rx = 0.0
+		if absf(perr) >= 0.05:
+			ry = signf(ry) * maxf(absf(ry), 0.3)
+		else:
+			ry = 0.0
+		_rstick(Vector2(rx, ry))
+		await get_tree().process_frame
+	_rstick(Vector2.ZERO)
+	await _frames(2)
+
+## While walking, turn the view towards where you're going (people look ahead).
+func _look_along(d: Vector3) -> void:
+	var err := wrapf(atan2(-d.x, -d.z) - float(m.yaw), -PI, PI)
+	_rstick(Vector2(clampf(-err * 2.0, -1.0, 1.0) if absf(err) > 0.2 else 0.0, 0.0))
+
 # ================================================================= navigation grids
 func _build_grids() -> void:
 	await get_tree().physics_frame
@@ -235,6 +268,7 @@ func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 			d = d.rotated(Vector3.UP, detour)
 			detour_t -= dt
 		_move(d)
+		_look_along(d)
 		await get_tree().process_frame
 		t += dt
 		check_t += dt
@@ -259,6 +293,7 @@ func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 					i = 0
 				stuck = maxi(0, stuck - 1)
 	_lstick(Vector2.ZERO)
+	_rstick(Vector2.ZERO)
 	await _frames(3)
 	var ok := _flat(m.player.global_position).distance_to(_flat(target)) < tol + 0.6
 	if not ok:
@@ -341,6 +376,7 @@ func _get_in() -> bool:
 	var fwd := Vector3(sin(hd), 0, cos(hd))
 	for spot in [tp + side * 2.8, tp - side * 2.8, tp - fwd * 3.6, tp + fwd * 3.6]:
 		await _walk_to(spot, 1.2, 45.0)
+		await _face(m.tractor.global_position)
 		await _frames(3)
 		if not m.cur_inter.is_empty() and m.cur_inter["label"] == "Drive the tractor":
 			break
@@ -430,10 +466,12 @@ func _interact_at(label: String) -> bool:
 	if pos == Vector3.ZERO:
 		return false
 	await _walk_to(pos, maxf(1.0, r - 1.2), 120.0)
+	await _face(pos)
 	await _frames(3)
 	if m.cur_inter.is_empty() or m.cur_inter["label"] != label:
 		# step in a little closer
 		await _walk_to(pos, 0.6, 15.0)
+		await _face(pos)
 		await _frames(3)
 	if m.cur_inter.is_empty() or m.cur_inter["label"] != label:
 		_issue("no_prompt", "possible", "Standing at '%s' but the prompt says '%s'" % [label, m.hud.prompt_lbl.text])
@@ -967,12 +1005,9 @@ func _use_on_plot(f: Node, i: int) -> bool:
 	var stand := cc + Vector3(0, 0, 1.6)
 	if not await _walk_to(stand, 0.5, 40.0):
 		return false
-	# face the plot: a short nudge towards it
-	_move((cc - stand).normalized() * 0.35)
-	await _frames(6)
-	_lstick(Vector2.ZERO)
-	await _frames(3)
-	var hit: Dictionary = m._cell_at(m.player.front_point())
+	# look down at the plot so the aiming dot is on it
+	await _face(cc, true)
+	var hit: Dictionary = m._cell_at(m.aim_point())
 	if hit.is_empty() or hit["f"] != f or int(hit["i"]) != i:
 		return false
 	var before := JSON.stringify(G.cells[f.fid][i])
@@ -1048,6 +1083,7 @@ func _pet_dog() -> void:
 	cur_task = "petting Biscuit"
 	var f0 := G.fun
 	await _walk_to(m.dog.global_position, 1.8, 40.0)
+	await _face(m.dog.global_position)
 	await _frames(3)
 	if not m.cur_inter.is_empty() and m.cur_inter["label"] == "Pet Biscuit":
 		await _press(JOY_BUTTON_X)
@@ -1061,9 +1097,7 @@ func _fish(tries: int) -> void:
 	var dir := (_flat(m.HOUSE) - _flat(m.POND)).normalized()
 	var spot: Vector3 = m.POND + dir * (m.POND_R + 1.2)
 	await _walk_to(spot, 1.0, 150.0)
-	_move(-dir * 0.3)
-	await _frames(5)
-	_lstick(Vector2.ZERO)
+	await _face(m.POND)
 	for k in range(tries):
 		if m.cur_inter.is_empty() or m.cur_inter["label"] != "Fish in the pond":
 			_issue("fish_prompt", "possible", "At the pond edge but no fishing prompt")

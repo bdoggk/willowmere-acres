@@ -133,12 +133,20 @@ func _run() -> void:
 	print("rosa: ", G.talk_rosa().substr(0, 40))
 	# hand tools
 	m.player.global_position = Vector3(-50, 0, -14)
-	m.player.face = 0.0
+	m.yaw = PI          # look along +z, into the field
+	m.pitch = 0.75      # and down at the plot in front
+	await _wait(0.1)
+	var ap: Vector3 = m.aim_point()
+	var aimed: Dictionary = m._cell_at(ap)
+	print("FP aim point ", snappedf(Vector2(ap.x + 50, ap.z + 14).length(), 0.1), " m ahead, plot under the dot: ", not aimed.is_empty())
+	var states := []
 	for tl in [1, 2, 3, 4, 0]:
 		m.tool = tl
 		m.tool_cd = 0
 		m._use_tool()
-	print("hand tools ok, cell: ", G.cells["A"][0])
+		var c: Dictionary = G.cells[aimed["f"].fid][aimed["i"]]
+		states.append("%d%s%s" % [c["s"], "w" if c["w"] else "", "f" if c["f"] != "" else ""])
+	print("hand tools on the aimed plot (state after hoe, seeds, can, fertilizer, hands): ", states)
 	m._start_fishing()
 	m.fishing = {"state": "bite", "t": 1.0}
 	G.say("Something's biting! Press A!")
@@ -278,17 +286,15 @@ func _pad_tests() -> void:
 	await _wait(0.3)
 	await _axis(JOY_AXIS_RIGHT_X, 0.0)
 	print("PAD look: yaw changed ", snappedf(y0 - m.yaw, 0.01))
-	# zoom with the d-pad (held)
-	var d0: float = m.dist
-	var ev := InputEventJoypadButton.new()
-	ev.button_index = JOY_BUTTON_DPAD_UP
-	ev.pressed = true
-	Input.parse_input_event(ev)
-	await _wait(0.3)
-	ev = ev.duplicate()
-	ev.pressed = false
-	Input.parse_input_event(ev)
-	print("PAD zoom: dist ", snappedf(d0, 0.1), " -> ", snappedf(m.dist, 0.1))
+	# look up and down: pitch is limited so you can't flip over
+	await _axis(JOY_AXIS_RIGHT_Y, -1.0)
+	await _wait(2.0)
+	await _axis(JOY_AXIS_RIGHT_Y, 0.0)
+	var p_up: float = m.pitch
+	await _axis(JOY_AXIS_RIGHT_Y, 1.0)
+	await _wait(2.5)
+	await _axis(JOY_AXIS_RIGHT_Y, 0.0)
+	print("PAD look up/down: pitch ", snappedf(p_up, 0.01), " .. ", snappedf(m.pitch, 0.01), " | camera at eye height: ", snappedf(m.cam.global_position.y, 0.1), " hands shown: ", m.player.vm["holder"].visible)
 	# LB / RB tools
 	m._pick_slot(0)
 	await _btn(JOY_BUTTON_RIGHT_SHOULDER)
@@ -356,6 +362,7 @@ func _pad_tests() -> void:
 	print("PAD journal closed: ", not m.hud.journal.visible)
 	# X gets into the tractor when standing next to it, A lowers the implement, X gets out
 	m.player.global_position = m.tractor.global_position + Vector3(2.2, 0, 0)
+	m.yaw = PI / 2   # looking at the tractor (it's to the -x side)
 	await _wait(0.2)
 	await _btn(JOY_BUTTON_X)
 	var in_t: bool = m.driving
@@ -366,7 +373,7 @@ func _pad_tests() -> void:
 	await _axis(JOY_AXIS_LEFT_Y, -1.0)
 	await _wait(0.8)
 	await _axis(JOY_AXIS_LEFT_Y, 0.0)
-	print("PAD drive moved ", snappedf(tp0.distance_to(m.tractor.global_position), 0.1), " m")
+	print("PAD drive moved ", snappedf(tp0.distance_to(m.tractor.global_position), 0.1), " m | third-person camera ", snappedf(m.cam.global_position.distance_to(m.tractor.global_position), 0.1), " m from the tractor, hands hidden: ", not m.player.vm["holder"].visible)
 	await _wait(1.5)
 	await _btn(JOY_BUTTON_X)
 	print("PAD got out: ", not m.driving)

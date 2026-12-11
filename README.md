@@ -6,6 +6,9 @@ grain hopper, silo, market prices, buying land) with home-life sim gameplay
 (needs, mood, cooking, sleeping, decorating and painting your house, a friendship
 with your neighbour Rosa, a dog, animals and fishing).
 
+You play in first person on foot (the dot in the middle of the screen is where
+your tools land), and the camera swings out behind the tractor when you drive.
+
 ## Play on Windows
 1. Unzip `WillowmereAcres-Windows.zip`.
 2. Double-click `WillowmereAcres.exe`.
@@ -29,8 +32,9 @@ Handhelds start on Medium graphics. You can change it in Settings (Start).
 | Key | Action |
 |---|---|
 | W A S D / arrow keys | Walk or drive |
-| Hold right mouse + move | Look around |
-| Mouse wheel | Zoom |
+| Mouse | Look around (first person; the dot in the middle is where your tools land) |
+| Mouse wheel | Previous / next tool |
+| Right click | Same as E |
 | E | Interact, get in or out of the tractor, reel in a fish |
 | Space or left click | Use tool / raise or lower the tractor implement |
 | Hold Tab | Item wheel: point the mouse at a tool, seed or fertilizer and let go to hold it (in the tractor: pick an implement). Seeds and fertilizers appear as you unlock them |
@@ -50,7 +54,6 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 |---|---|
 | Left stick | Walk or drive (push gently to walk slowly). Click it to jog |
 | Right stick | Look around |
-| D-pad up / down | Zoom |
 | A | Use tool / raise or lower the tractor implement |
 | X | Interact, get in or out of the tractor, reel in a fish |
 | Y | Next seed type (next fertilizer while holding fertilizer) |
