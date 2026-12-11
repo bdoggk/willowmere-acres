@@ -268,6 +268,7 @@ func _run() -> void:
 	await _life_tests()
 	await _mail_tests()
 	await _fair_tests()
+	_goal_tests()
 	print("AUTOTEST done")
 	get_tree().quit()
 
@@ -664,3 +665,24 @@ func _fair_tests() -> void:
 	G.fair_entered = 0
 	G.load_game()
 	print("FAIR survives save/load: ", G.fair_entered == 7, " ribbons ", G.stats.get("ribbons", []).size())
+
+func _goal_tests() -> void:
+	G.goals_done = []
+	G.stats["harvested"] = 25
+	G.stats["fish"] = 3
+	var cash := G.money
+	var rep: Array = G.new_day(false)
+	var lines := rep.filter(func(r): return String(r).begins_with("Valley goal"))
+	print("GOALS reached overnight: ", lines, " | paid ", G.money - cash >= 100.0, " | done ", G.goals_done)
+	cash = G.money
+	rep = G.new_day(false)
+	print("GOALS pay once: ", rep.filter(func(r): return String(r).contains("First harvest")).is_empty())
+	print("GOALS angler progress ", G.goal_value("fish"), " / 15 | gold ribbons ", G.goal_value("gold_ribbons"), " | fields ", G.goal_value("fields"))
+	m.toggle_journal("stats")
+	print("GOALS journal open on stats: ", m.hud.journal.visible)
+	m.toggle_journal()
+	G.save_game()
+	var keep := G.goals_done.duplicate()
+	G.goals_done = []
+	G.load_game()
+	print("GOALS survive save/load: ", G.goals_done == keep)

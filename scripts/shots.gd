@@ -169,6 +169,16 @@ func _run() -> void:
 		m.hud.journal.set_tab("character")
 		await _shot("character")
 		m.toggle_journal()
+	if only.is_empty() or "journal_goals" in only:
+		G.stats["harvested"] = 64
+		G.stats["fish"] = 9
+		G.stats["orders"] = 6
+		G.stats["foraged"] = 11
+		G.stats["wood"] = 24
+		G.goals_done = ["first_harvest", "supplier"]
+		m.toggle_journal("stats")
+		await _shot("journal_goals")
+		m.toggle_journal()
 	if only.is_empty() or "wheel" in only:
 		G.xp = G.xp_for(6)
 		G.skills = ["seed_carrot", "seed_corn", "compost", "seed_tomato", "seed_pumpkin", "quickgrow", "seed_strawberry"]

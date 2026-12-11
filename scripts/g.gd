@@ -40,6 +40,8 @@ var CUSTOMERS := {}
 var BUILDS := {}            # woodcutting numbers ("chop") and the workbench projects
 var LETTERS := {}           # the mailbox: welcome, season, thank-you and chatter letters
 var FAIRS := {}             # the seasonal fair and its basket contest
+var GOALS: Array = []       # long-term valley goals shown in the journal
+const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills"]
 var PROJECTS: Array = []
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
@@ -149,6 +151,13 @@ func load_data() -> void:
 			data_errors.append("builds.json: \"chop\" is missing \"%s\"" % key)
 	LETTERS = _read("letters.json", ["thanks_chance"])
 	FAIRS = _read("festivals.json", ["open", "close"])
+	GOALS = _read("goals.json", []).get("goals", [])
+	for gl in GOALS:
+		for key in ["id", "title", "desc", "kind", "target", "reward"]:
+			if not gl.has(key):
+				data_errors.append("goals.json: a goal is missing \"%s\"" % key)
+		if not (String(gl.get("kind", "")) in GOAL_KINDS):
+			data_errors.append("goals.json: goal \"%s\" has an unknown kind \"%s\"" % [gl.get("id", "?"), gl.get("kind", "")])
 	if FAIRS.get("fairs", []).size() != 4:
 		data_errors.append("festivals.json: \"fairs\" needs one fair for each of the 4 seasons")
 	for key in ["day_of_season", "open", "close", "tiers", "letter"]:
@@ -243,6 +252,7 @@ var thanks_due: Array = []    # customers whose orders you filled today
 var next_chatter := 4         # the day the next chatty letter is due
 var vfriend := {}             # villager id -> friendship points (0..100)
 var fair_entered := 0         # the day you last entered a fair basket
+var goals_done: Array = []    # ids of valley goals already rewarded
 var gifted := {}              # villager id -> day you last gave them a gift
 const FRIEND_CHAT := 3
 const FRIEND_GIFT := 8
@@ -487,6 +497,7 @@ func new_game() -> void:
 	vfriend = {}
 	gifted = {}
 	fair_entered = 0
+	goals_done = []
 	forage = []
 	spawn_forage()
 
@@ -1310,6 +1321,7 @@ func new_day(passed_out: bool) -> Array:
 			rep.append("The sheep's fleeces are thick: %d bags of wool ready to shear." % wool_ready())
 	_new_day_woodwork(rep, se, passed_out)
 	_new_day_mail(rep, se, old_season)
+	_new_day_goals(rep)
 	spawn_forage()
 	roll_prices()
 	for o in orders.duplicate():
@@ -1492,7 +1504,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "goals_done": goals_done,
 		"weather": weather, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1617,6 +1629,7 @@ func load_game() -> bool:
 			vfriend[id] = clampi(int(vf[id]), 0, 100)
 	gifted = d.get("gifted", {})
 	fair_entered = int(d.get("fair_entered", 0))
+	goals_done = d.get("goals_done", [])
 	if d.has("forage"):
 		forage = []
 		for f in d["forage"]:
@@ -1696,6 +1709,41 @@ func give_gift(id: String, item: String) -> void:
 	var nm := String(ITEMS[item]["name"]).to_lower()
 	say("%s: \"%s\"  Friendship +%d" % [CUSTOMERS[id]["name"], lines[(day + id.length()) % lines.size()] % nm, FRIEND_GIFT])
 	stats["gifts"] = int(stats.get("gifts", 0)) + 1
+
+# ---------------- valley goals ----------------
+func goal_value(kind: String) -> float:
+	match kind:
+		"harvested", "orders", "fish", "wood", "foraged":
+			return float(stats.get(kind, 0))
+		"earned":
+			return float(stats.get("earned", 0.0))
+		"built":
+			return float(built.size())
+		"friends":
+			return float(CUSTOMERS.keys().filter(func(id): return id != "rosa" and friend_level(id) >= 3).size())
+		"ribbons":
+			return float(stats.get("ribbons", []).size())
+		"gold_ribbons":
+			return float(stats.get("ribbons", []).filter(func(r): return String(r).begins_with("Gold") or String(r).begins_with("Grand")).size())
+		"fields":
+			return float(FIELDS.filter(func(f): return not f.get("greenhouse", false) and owned.get(f["id"], false)).size())
+		"animals":
+			return float(chickens + cows + pigs + sheep)
+		"skills":
+			return float(skills.size())
+	return 0.0
+
+func goal_reached(gl: Dictionary) -> bool:
+	return goal_value(String(gl["kind"])) >= float(gl["target"])
+
+## Each morning, goals you've reached pay out once.
+func _new_day_goals(rep: Array) -> void:
+	for gl in GOALS:
+		if not (gl["id"] in goals_done) and goal_reached(gl):
+			goals_done.append(gl["id"])
+			money += float(gl["reward"])
+			gain_xp(25)
+			rep.append("Valley goal reached: %s! +%s" % [gl["title"], money_text(float(gl["reward"]))])
 
 # ---------------- seasonal fair ----------------
 func is_fair_day(d: int = -1) -> bool:

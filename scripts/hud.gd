@@ -1125,7 +1125,7 @@ func _villager() -> void:
 		return
 	for it in opts:
 		var item: String = it
-		_row("Give 1 %s" % String(G.ITEMS[item]["name"]).to_lower(), "You have %d. Friendship +%d, Fun +3." % [int(G.inv[item]), G.FRIEND_GIFT],
+		_row("Give %s" % String(G.ITEMS[item]["name"]).to_lower(), "You have %d. Friendship +%d, Fun +3." % [int(G.inv[item]), G.FRIEND_GIFT],
 			[["Give", func(): G.give_gift(villager_id, item), true]])
 
 ## The farmhouse mailbox: the open letter on top, then every letter, newest first.

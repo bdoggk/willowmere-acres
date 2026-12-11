@@ -1341,7 +1341,7 @@ func _chat_villagers() -> void:
 			if G.can_gift(id) and not opts.is_empty():
 				var it: String = opts[0]
 				var n0 := int(G.inv[it])
-				await _menu_press("Give 1 %s" % String(G.ITEMS[it]["name"]).to_lower(), "Give")
+				await _menu_press("Give %s" % String(G.ITEMS[it]["name"]).to_lower(), "Give")
 				if int(G.inv[it]) != n0 - 1 or G.can_gift(id):
 					_issue("gift", "bug", "Giving %s to %s didn't work" % [it, G.CUSTOMERS[id]["name"]])
 				else:
