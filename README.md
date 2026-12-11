@@ -17,6 +17,14 @@ If the game runs slowly, use the **Graphics** button on the title screen to swit
 Ultra (the default: sharpest, longest-reaching shadows and stronger bounce light), High (soft shadows, reflections, volumetric light, depth of field), Medium and Low.
 Your save is stored in `%APPDATA%\Godot\app_userdata\Willowmere Acres\`. The game saves every morning, when you quit, every few minutes (change it in Esc, Game) and when you press F5. The previous save is kept as `willowmere_save.json.bak`, and the game loads it by itself if the main save is ever damaged.
 
+## Play on Android (early test build)
+
+1. Copy `WillowmereAcres.apk` to your phone or tablet and open it.
+2. If Android asks, allow your file manager or browser to "install unknown apps".
+3. **There are no touch controls yet.** For now you need a keyboard and mouse connected to the device (Bluetooth or USB-C).
+
+Phones start on Medium graphics. You can change it in Settings (Esc).
+
 ## Controls
 | Key | Action |
 |---|---|
@@ -75,3 +83,14 @@ To rebuild the .exe: **Project → Export → Windows Desktop → Export Project
 - **Economy simulator:** `godot --headless --path . --script res://tools/economy_sim.gd -- --runs=300 --days=28`
   prints crop profit per day (with each fertilizer), animal payback times and how five strategies do over many runs.
 - **Automated test:** `godot --headless --path . -- --autotest`
+
+### Building the Android APK
+
+You need Godot's Android export templates, `apksigner` and `zipalign` (Android build-tools), and a Java JDK. Set the Android SDK path in Godot's Editor Settings. The release key is not in git: pass it with environment variables:
+
+```
+GODOT_ANDROID_KEYSTORE_RELEASE_PATH=android/release.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=willowmere GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=... godot --headless --export-release "Android" build/WillowmereAcres.apk
+```
+
+Keep `release.keystore` safe: Android only installs an update over the old app if it is signed with the same key. Run the game on a computer with `-- --phone` to try the phone graphics limits.
+
