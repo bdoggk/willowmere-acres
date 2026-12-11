@@ -1,0 +1,132 @@
+#include "WmHUD.h"
+
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "WmCharacter.h"
+#include "WmGameMode.h"
+
+namespace
+{
+	FString MoneyText(double V)
+	{
+		return TEXT("$") + FText::AsNumber(FMath::RoundToInt64(V)).ToString();
+	}
+
+	const FLinearColor Cream(1.f, 0.95f, 0.85f);
+	const FLinearColor Gold(1.f, 0.85f, 0.4f);
+	const FLinearColor Dim(0.8f, 0.8f, 0.78f);
+}
+
+void AWmHUD::Panel(float X, float Y, float W, float H, float Alpha)
+{
+	DrawRect(FLinearColor(0.05f, 0.04f, 0.03f, Alpha), X, Y, W, H);
+}
+
+void AWmHUD::Text(const FString& S, float X, float Y, float Scale, const FLinearColor& Color, bool bCentre)
+{
+	UFont* Font = GEngine->GetLargeFont();
+	float W = 0.f, H = 0.f;
+	if (bCentre)
+	{
+		GetTextSize(S, W, H, Font, Scale * UI);
+	}
+	// soft shadow so text reads on bright sky and snow
+	DrawText(S, FLinearColor(0, 0, 0, 0.6f), X - W * 0.5f + 1.5f * UI, Y + 1.5f * UI, Font, Scale * UI);
+	DrawText(S, Color, X - W * 0.5f, Y, Font, Scale * UI);
+}
+
+void AWmHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	AWmGameMode* G = GetWorld()->GetAuthGameMode<AWmGameMode>();
+	AWmCharacter* P = Cast<AWmCharacter>(GetOwningPawn());
+	if (!G || !Canvas)
+	{
+		return;
+	}
+	UI = Canvas->ClipY / 1080.f;
+	const float CX = Canvas->ClipX * 0.5f;
+	const float CY = Canvas->ClipY * 0.5f;
+
+	// ---- day, time, money (top left)
+	Panel(20 * UI, 20 * UI, 330 * UI, 128 * UI);
+	Text(FString::Printf(TEXT("Day %d  -  %s"), G->Day, *G->SeasonName()), 36 * UI, 30 * UI, 1.0f, Cream);
+	Text(FString::Printf(TEXT("%s   %s"), *Wm::ClockText(G->Time), G->bRain ? TEXT("Rain") : TEXT("Fair")), 36 * UI, 66 * UI, 1.0f, Cream);
+	Text(MoneyText(G->Money), 36 * UI, 102 * UI, 1.0f, Gold);
+
+	// ---- harvest store (under it)
+	FString Store;
+	for (const FString& K : G->CropOrder)
+	{
+		const int32 N = G->Inv.FindRef(K);
+		if (N > 0)
+		{
+			Store += FString::Printf(TEXT("%s%s %d"), Store.IsEmpty() ? TEXT("") : TEXT("   "), *G->Crops[K].Name, N);
+		}
+	}
+	if (!Store.IsEmpty())
+	{
+		Text(TEXT("Harvest: ") + Store, 36 * UI, 160 * UI, 0.75f, Dim);
+	}
+
+	if (P)
+	{
+		// ---- crosshair and hint
+		DrawRect(FLinearColor(1, 1, 1, 0.8f), CX - 2 * UI, CY - 2 * UI, 4 * UI, 4 * UI);
+		if (!P->Prompt.IsEmpty())
+		{
+			Text(P->Prompt, CX, CY + 50 * UI, 0.85f, Cream, true);
+		}
+
+		// ---- tool bar (bottom centre)
+		const float BW = 150 * UI, BH = 58 * UI, Gap = 10 * UI;
+		const float X0 = CX - (BW * 4 + Gap * 3) * 0.5f;
+		const float Y0 = Canvas->ClipY - 110 * UI;
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const bool bSel = int32(P->Tool) == i;
+			const float X = X0 + i * (BW + Gap);
+			if (bSel)
+			{
+				DrawRect(Gold, X - 3 * UI, Y0 - 3 * UI, BW + 6 * UI, BH + 6 * UI);
+			}
+			Panel(X, Y0, BW, BH, bSel ? 0.8f : 0.5f);
+			const FString Key = P->bPad ? TEXT("") : FString::Printf(TEXT("%d  "), i + 1);
+			Text(Key + Wm::ToolName(EWmTool(i)), X + BW * 0.5f, Y0 + 14 * UI, 0.8f, bSel ? Gold : Cream, true);
+		}
+		const FWmCrop* Seed = G->Crops.Find(G->SelSeed);
+		if (Seed)
+		{
+			Text(FString::Printf(TEXT("Seeds: %s  x%d   (%s next seed)"), *Seed->Name, G->Seeds.FindRef(G->SelSeed), P->bPad ? TEXT("Y") : TEXT("Q")),
+				CX, Y0 + BH + 12 * UI, 0.75f, Dim, true);
+		}
+		if (P->bPad)
+		{
+			Text(TEXT("LB / RB change tool"), CX, Y0 - 34 * UI, 0.7f, Dim, true);
+		}
+	}
+
+	// ---- controls reminder (bottom left)
+	const TCHAR* Help = (P && P->bPad)
+		? TEXT("Left stick move (click to jog)   Right stick look   A use   X interact   Start save")
+		: TEXT("WASD move   Shift jog   Mouse look   Click/Space use   E interact   F5 save   F9 load   Esc quit");
+	Text(Help, 24 * UI, Canvas->ClipY - 36 * UI, 0.6f, Dim);
+
+	// ---- messages (top centre)
+	float TY = 30 * UI;
+	for (const FWmToast& T : G->Toasts)
+	{
+		Panel(CX - 420 * UI, TY - 6 * UI, 840 * UI, 42 * UI, 0.5f);
+		Text(T.Text, CX, TY, 0.85f, Cream, true);
+		TY += 50 * UI;
+	}
+
+	// ---- sleep fade
+	if (G->SleepFade > 0.f)
+	{
+		const float A = FMath::Clamp(G->SleepFade / 1.2f, 0.f, 1.f);
+		DrawRect(FLinearColor(0.01f, 0.01f, 0.03f, A), 0, 0, Canvas->ClipX, Canvas->ClipY);
+		Text(FString::Printf(TEXT("Day %d"), G->Day), CX, CY - 30 * UI, 1.6f, FLinearColor(1, 0.95f, 0.85f, A), true);
+	}
+}

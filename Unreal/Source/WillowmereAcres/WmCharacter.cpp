@@ -1,0 +1,450 @@
+#include "WmCharacter.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/LocalPlayer.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "WmBuild.h"
+#include "WmField.h"
+#include "WmGameMode.h"
+
+namespace
+{
+	constexpr float WalkSpeed = 380.f;
+	constexpr float JogSpeed = 700.f;
+	constexpr float Reach = 480.f;       // how far you can work, in cm
+	constexpr float MouseDegrees = 0.12f;
+	constexpr float PadDegreesPerSec = 140.f;
+}
+
+AWmCharacter::AWmCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	GetCapsuleComponent()->InitCapsuleSize(34.f, 90.f);
+	bUseControllerRotationYaw = true;
+	bUseControllerRotationPitch = false;
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+	GetCharacterMovement()->bOrientRotationToMovement = false;
+	GetCharacterMovement()->MaxStepHeight = 35.f;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(GetCapsuleComponent());
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, 70.f));   // eyes about 1.6 m above the ground
+	Camera->bUsePawnControlRotation = true;
+	Camera->SetFieldOfView(80.f);
+
+	ToolRoot = CreateDefaultSubobject<USceneComponent>(TEXT("ToolRoot"));
+	ToolRoot->SetupAttachment(Camera);
+	ToolRoot->SetRelativeLocation(FVector(48.f, 24.f, -30.f));
+
+	ToolHandle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ToolHandle"));
+	ToolHandle->SetupAttachment(ToolRoot);
+	ToolHead = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ToolHead"));
+	ToolHead->SetupAttachment(ToolRoot);
+	for (UStaticMeshComponent* C : {ToolHandle.Get(), ToolHead.Get()})
+	{
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+	}
+}
+
+AWmGameMode* AWmCharacter::Game() const
+{
+	return GetWorld() ? GetWorld()->GetAuthGameMode<AWmGameMode>() : nullptr;
+}
+
+void AWmCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	UpdateToolModel();
+}
+
+// ---------------------------------------------------------------- input
+
+void AWmCharacter::BuildInput()
+{
+	if (Context)
+	{
+		return;
+	}
+	Context = NewObject<UInputMappingContext>(this, TEXT("WmContext"));
+
+	auto Action = [this](const TCHAR* Name, EInputActionValueType Type) {
+		UInputAction* A = NewObject<UInputAction>(this, Name);
+		A->ValueType = Type;
+		Actions.Add(Name, A);
+		return A;
+	};
+	auto Swizzle = [this]() { return NewObject<UInputModifierSwizzleAxis>(Context); };
+	auto Negate = [this]() { return NewObject<UInputModifierNegate>(Context); };
+	auto DeadZone = [this]() {
+		UInputModifierDeadZone* D = NewObject<UInputModifierDeadZone>(Context);
+		D->LowerThreshold = 0.18f;
+		return D;
+	};
+	auto Map = [this](UInputAction* A, const FKey& Key, TArray<UInputModifier*> Mods = {}) {
+		FEnhancedActionKeyMapping& M = Context->MapKey(A, Key);
+		for (UInputModifier* Mod : Mods)
+		{
+			M.Modifiers.Add(Mod);
+		}
+	};
+
+	UInputAction* Move = Action(TEXT("Move"), EInputActionValueType::Axis2D);
+	Map(Move, EKeys::W, {Swizzle()});
+	Map(Move, EKeys::S, {Swizzle(), Negate()});
+	Map(Move, EKeys::D);
+	Map(Move, EKeys::A, {Negate()});
+	Map(Move, EKeys::Up, {Swizzle()});
+	Map(Move, EKeys::Down, {Swizzle(), Negate()});
+	Map(Move, EKeys::Right);
+	Map(Move, EKeys::Left, {Negate()});
+
+	Map(Action(TEXT("MovePad"), EInputActionValueType::Axis2D), EKeys::Gamepad_Left2D, {DeadZone()});
+	Map(Action(TEXT("Look"), EInputActionValueType::Axis2D), EKeys::Mouse2D);
+	Map(Action(TEXT("LookPad"), EInputActionValueType::Axis2D), EKeys::Gamepad_Right2D, {DeadZone()});
+
+	UInputAction* Use = Action(TEXT("Use"), EInputActionValueType::Boolean);
+	Map(Use, EKeys::LeftMouseButton);
+	Map(Use, EKeys::SpaceBar);
+	Map(Use, EKeys::Gamepad_FaceButton_Bottom);
+
+	UInputAction* Interact = Action(TEXT("Interact"), EInputActionValueType::Boolean);
+	Map(Interact, EKeys::E);
+	Map(Interact, EKeys::Gamepad_FaceButton_Left);
+
+	Map(Action(TEXT("Jog"), EInputActionValueType::Boolean), EKeys::LeftShift);
+	Map(Action(TEXT("JogToggle"), EInputActionValueType::Boolean), EKeys::Gamepad_LeftThumbstick);
+
+	UInputAction* NextSeed = Action(TEXT("NextSeed"), EInputActionValueType::Boolean);
+	Map(NextSeed, EKeys::Q);
+	Map(NextSeed, EKeys::Gamepad_FaceButton_Top);
+
+	UInputAction* NextTool = Action(TEXT("NextTool"), EInputActionValueType::Boolean);
+	Map(NextTool, EKeys::Gamepad_RightShoulder);
+	Map(NextTool, EKeys::MouseScrollDown);
+	UInputAction* PrevTool = Action(TEXT("PrevTool"), EInputActionValueType::Boolean);
+	Map(PrevTool, EKeys::Gamepad_LeftShoulder);
+	Map(PrevTool, EKeys::MouseScrollUp);
+
+	Map(Action(TEXT("Tool1"), EInputActionValueType::Boolean), EKeys::One);
+	Map(Action(TEXT("Tool2"), EInputActionValueType::Boolean), EKeys::Two);
+	Map(Action(TEXT("Tool3"), EInputActionValueType::Boolean), EKeys::Three);
+	Map(Action(TEXT("Tool4"), EInputActionValueType::Boolean), EKeys::Four);
+
+	UInputAction* Save = Action(TEXT("Save"), EInputActionValueType::Boolean);
+	Map(Save, EKeys::F5);
+	Map(Save, EKeys::Gamepad_Special_Right);
+	Map(Action(TEXT("Load"), EInputActionValueType::Boolean), EKeys::F9);
+	Map(Action(TEXT("Quit"), EInputActionValueType::Boolean), EKeys::Escape);
+}
+
+void AWmCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+	BuildInput();
+	if (APlayerController* PC = Cast<APlayerController>(Controller))
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			Sub->AddMappingContext(Context, 0);
+		}
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
+	}
+}
+
+void AWmCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+	BuildInput();
+	UEnhancedInputComponent* In = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!In)
+	{
+		return;
+	}
+	auto A = [this](const TCHAR* Name) { return Actions.FindRef(Name).Get(); };
+	In->BindAction(A(TEXT("Move")), ETriggerEvent::Triggered, this, &AWmCharacter::OnMove);
+	In->BindAction(A(TEXT("MovePad")), ETriggerEvent::Triggered, this, &AWmCharacter::OnMovePad);
+	In->BindAction(A(TEXT("Look")), ETriggerEvent::Triggered, this, &AWmCharacter::OnLook);
+	In->BindAction(A(TEXT("LookPad")), ETriggerEvent::Triggered, this, &AWmCharacter::OnLookPad);
+	In->BindAction(A(TEXT("LookPad")), ETriggerEvent::Completed, this, &AWmCharacter::OnLookPad);
+	In->BindAction(A(TEXT("Use")), ETriggerEvent::Started, this, &AWmCharacter::OnUse);
+	In->BindAction(A(TEXT("Interact")), ETriggerEvent::Started, this, &AWmCharacter::OnInteract);
+	In->BindAction(A(TEXT("Jog")), ETriggerEvent::Started, this, &AWmCharacter::OnJogStart);
+	In->BindAction(A(TEXT("Jog")), ETriggerEvent::Completed, this, &AWmCharacter::OnJogStop);
+	In->BindAction(A(TEXT("JogToggle")), ETriggerEvent::Started, this, &AWmCharacter::OnJogToggle);
+	In->BindAction(A(TEXT("NextSeed")), ETriggerEvent::Started, this, &AWmCharacter::OnNextSeed);
+	In->BindAction(A(TEXT("NextTool")), ETriggerEvent::Started, this, &AWmCharacter::OnNextTool);
+	In->BindAction(A(TEXT("PrevTool")), ETriggerEvent::Started, this, &AWmCharacter::OnPrevTool);
+	In->BindAction(A(TEXT("Tool1")), ETriggerEvent::Started, this, &AWmCharacter::OnTool1);
+	In->BindAction(A(TEXT("Tool2")), ETriggerEvent::Started, this, &AWmCharacter::OnTool2);
+	In->BindAction(A(TEXT("Tool3")), ETriggerEvent::Started, this, &AWmCharacter::OnTool3);
+	In->BindAction(A(TEXT("Tool4")), ETriggerEvent::Started, this, &AWmCharacter::OnTool4);
+	In->BindAction(A(TEXT("Save")), ETriggerEvent::Started, this, &AWmCharacter::OnSave);
+	In->BindAction(A(TEXT("Load")), ETriggerEvent::Started, this, &AWmCharacter::OnLoad);
+	In->BindAction(A(TEXT("Quit")), ETriggerEvent::Started, this, &AWmCharacter::OnQuit);
+}
+
+void AWmCharacter::OnMove(const FInputActionValue& V)
+{
+	bPad = false;
+	const FVector2D In = V.Get<FVector2D>().GetClampedToMaxSize(1.f);
+	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), In.Y);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), In.X);
+}
+
+void AWmCharacter::OnMovePad(const FInputActionValue& V)
+{
+	bPad = true;
+	const FVector2D In = V.Get<FVector2D>();
+	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+	// Push the stick gently to walk slowly: movement input keeps the stick's size.
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), In.Y);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), In.X);
+}
+
+void AWmCharacter::OnLook(const FInputActionValue& V)
+{
+	const FVector2D In = V.Get<FVector2D>();
+	if (!In.IsNearlyZero())
+	{
+		bPad = false;
+	}
+	if (Controller)
+	{
+		FRotator R = Controller->GetControlRotation();
+		R.Yaw += In.X * MouseDegrees;
+		R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch) + In.Y * MouseDegrees, -85.f, 85.f);
+		Controller->SetControlRotation(R);
+	}
+}
+
+void AWmCharacter::OnLookPad(const FInputActionValue& V)
+{
+	PadLook = V.Get<FVector2D>();
+	if (!PadLook.IsNearlyZero())
+	{
+		bPad = true;
+	}
+}
+
+void AWmCharacter::OnUse() { UseTool(); }
+
+void AWmCharacter::OnInteract()
+{
+	AWmGameMode* G = Game();
+	if (G && bNearDoor && G->SleepFade <= 0.f)
+	{
+		G->Sleep();
+	}
+}
+
+void AWmCharacter::OnJogStart()
+{
+	bJog = true;
+	GetCharacterMovement()->MaxWalkSpeed = JogSpeed;
+}
+
+void AWmCharacter::OnJogStop()
+{
+	bJog = false;
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+}
+
+void AWmCharacter::OnJogToggle()
+{
+	bJog ? OnJogStop() : OnJogStart();
+}
+
+void AWmCharacter::OnNextSeed()
+{
+	if (AWmGameMode* G = Game())
+	{
+		G->NextSeed();
+		SelectTool(EWmTool::Seeds);
+	}
+}
+
+void AWmCharacter::OnNextTool() { SelectTool(EWmTool((uint8(Tool) + 1) % uint8(EWmTool::Count))); }
+void AWmCharacter::OnPrevTool() { SelectTool(EWmTool((uint8(Tool) + uint8(EWmTool::Count) - 1) % uint8(EWmTool::Count))); }
+void AWmCharacter::OnTool1() { SelectTool(EWmTool::Hoe); }
+void AWmCharacter::OnTool2() { SelectTool(EWmTool::Seeds); }
+void AWmCharacter::OnTool3() { SelectTool(EWmTool::Can); }
+void AWmCharacter::OnTool4() { SelectTool(EWmTool::Hand); }
+
+void AWmCharacter::OnSave()
+{
+	if (AWmGameMode* G = Game())
+	{
+		G->Say(G->SaveGame() ? TEXT("Game saved.") : TEXT("Could not save the game."), 2.f);
+	}
+}
+
+void AWmCharacter::OnLoad()
+{
+	if (AWmGameMode* G = Game())
+	{
+		G->Say(G->LoadGame() ? TEXT("Save loaded.") : TEXT("No save to load yet."), 2.f);
+	}
+}
+
+void AWmCharacter::OnQuit()
+{
+	AWmGameMode* G = Game();
+	const double Now = FPlatformTime::Seconds();
+	if (Now < QuitArmedUntil)
+	{
+		if (G)
+		{
+			G->SaveGame();
+		}
+		UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(Controller), EQuitPreference::Quit, false);
+		return;
+	}
+	QuitArmedUntil = Now + 3.0;
+	if (G)
+	{
+		G->Say(TEXT("Press Esc again to save and quit."), 3.f);
+	}
+}
+
+// ---------------------------------------------------------------- tools
+
+void AWmCharacter::SelectTool(EWmTool NewTool)
+{
+	Tool = NewTool;
+	UpdateToolModel();
+}
+
+void AWmCharacter::UseTool()
+{
+	AWmGameMode* G = Game();
+	if (!G || G->SleepFade > 0.f)
+	{
+		return;
+	}
+	Swing = 1.f;
+	if (TargetCell < 0)
+	{
+		return;
+	}
+	const FString Msg = G->Act(TargetCell, Tool);
+	if (!Msg.IsEmpty())
+	{
+		G->Say(Msg, 2.5f);
+	}
+}
+
+void AWmCharacter::UpdateToolModel()
+{
+	ToolHandle->SetVisibility(false);
+	ToolHead->SetVisibility(false);
+	const FLinearColor Wood = WmBuild::Hex(TEXT("8a6a45"));
+	auto Set = [](UStaticMeshComponent* C, const TCHAR* MeshName, const FVector& Size, const FVector& Pos, const FRotator& Rot, const FLinearColor& Col) {
+		C->SetStaticMesh(WmBuild::Mesh(MeshName));
+		C->SetMaterial(0, WmBuild::Mat(Col));
+		C->SetRelativeScale3D(Size);
+		C->SetRelativeLocation(Pos * 100.f);
+		C->SetRelativeRotation(Rot);
+		C->SetVisibility(true);
+	};
+	switch (Tool)
+	{
+	case EWmTool::Hoe:
+		Set(ToolHandle, TEXT("Cylinder"), FVector(0.03f, 0.03f, 0.7f), FVector(0.f, 0.f, 0.05f), FRotator(-35.f, 0.f, 0.f), Wood);
+		Set(ToolHead, TEXT("Cube"), FVector(0.05f, 0.16f, 0.09f), FVector(0.2f, 0.f, 0.32f), FRotator(-35.f, 0.f, 0.f), WmBuild::Hex(TEXT("7d8288")));
+		break;
+	case EWmTool::Seeds:
+		Set(ToolHead, TEXT("Sphere"), FVector(0.2f, 0.18f, 0.22f), FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("cdb98a")));
+		Set(ToolHandle, TEXT("Cylinder"), FVector(0.08f, 0.08f, 0.05f), FVector(0.f, 0.f, 0.12f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("a68c5c")));
+		break;
+	case EWmTool::Can:
+		Set(ToolHead, TEXT("Cylinder"), FVector(0.17f, 0.17f, 0.2f), FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("4f8a78")));
+		Set(ToolHandle, TEXT("Cylinder"), FVector(0.025f, 0.025f, 0.26f), FVector(0.12f, 0.f, 0.06f), FRotator(-55.f, 0.f, 0.f), WmBuild::Hex(TEXT("4f8a78")));
+		break;
+	default:
+		break;
+	}
+}
+
+void AWmCharacter::SetView(const FVector& Pos, float Yaw, float Pitch)
+{
+	SetActorLocation(Pos, false, nullptr, ETeleportType::TeleportPhysics);
+	if (Controller)
+	{
+		Controller->SetControlRotation(FRotator(Pitch, Yaw, 0.f));
+	}
+}
+
+void AWmCharacter::UpdateTarget()
+{
+	AWmGameMode* G = Game();
+	TargetCell = -1;
+	if (!G || !G->Field)
+	{
+		return;
+	}
+	const FVector From = Camera->GetComponentLocation();
+	const FVector To = From + Camera->GetForwardVector() * Reach;
+	FHitResult Hit;
+	FCollisionQueryParams Params(TEXT("WmTarget"), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Params))
+	{
+		TargetCell = G->Field->IndexAt(Hit.ImpactPoint);
+	}
+	G->Field->SetHighlight(TargetCell);
+}
+
+void AWmCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (Controller && !PadLook.IsNearlyZero())
+	{
+		FRotator R = Controller->GetControlRotation();
+		R.Yaw += PadLook.X * PadDegreesPerSec * DeltaSeconds;
+		R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch) + PadLook.Y * PadDegreesPerSec * 0.7f * DeltaSeconds, -85.f, 85.f);
+		Controller->SetControlRotation(R);
+	}
+
+	UpdateTarget();
+
+	// A little swing of the held tool when it is used
+	Swing = FMath::Max(0.f, Swing - DeltaSeconds * 4.f);
+	ToolRoot->SetRelativeRotation(FRotator(-45.f * FMath::Sin(Swing * PI), 0.f, 0.f));
+
+	AWmGameMode* G = Game();
+	bNearDoor = FVector::Dist2D(GetActorLocation(), Wm::DoorPos()) < 300.f;
+	Prompt.Reset();
+	if (!G)
+	{
+		return;
+	}
+	if (bNearDoor)
+	{
+		Prompt = FString::Printf(TEXT("%s  Sleep until morning"), bPad ? TEXT("[X]") : TEXT("[E]"));
+	}
+	else if (TargetCell >= 0)
+	{
+		const FString H = G->Hint(TargetCell, Tool);
+		if (H.StartsWith(TEXT("i:")))
+		{
+			Prompt = H.Mid(2);   // information only, nothing to press
+		}
+		else if (!H.IsEmpty())
+		{
+			Prompt = FString::Printf(TEXT("%s  %s"), bPad ? TEXT("[A]") : TEXT("[Click]"), *H);
+		}
+	}
+}
