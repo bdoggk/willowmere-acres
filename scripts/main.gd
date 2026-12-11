@@ -10,6 +10,7 @@ const SfxScript := preload("res://scripts/sfx.gd")
 const WoodworkScript := preload("res://scripts/woodwork.gd")
 const LifeScript := preload("res://scripts/life.gd")
 const FairScript := preload("res://scripts/fair.gd")
+const PropsScript := preload("res://scripts/props.gd")
 
 const BOUND := 98.0
 const HOUSE := Vector3(0, 0, -32)
@@ -225,6 +226,7 @@ var sfx: Node
 var woodwork: Node3D
 var life: Node3D
 var fair: Node3D
+var props: Node3D
 
 func _ready() -> void:
 	randomize()
@@ -274,6 +276,10 @@ func _ready() -> void:
 	fair.m = self
 	add_child(fair)
 	fair.build()
+	props = PropsScript.new()
+	props.m = self
+	add_child(props)
+	props.build()
 	_build_camera()
 	_build_weather()
 	_build_highlight()

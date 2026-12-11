@@ -116,6 +116,7 @@ All of the game is in `scripts/`:
 - `woodwork.gd`: the woodlot, the woodshed and the things you build there
 - `life.gd`: villagers, wildlife and foraging
 - `fair.gd`: the seasonal fair green by the market
+- `props.gd`: roadside dressing: signpost, lamp posts, scarecrows, wheelbarrow
 - `field.gd`: fields and crops
 - `tractor.gd`, `player.gd`, `animal.gd`: vehicles and characters
 - `hud.gd`: interface and menus

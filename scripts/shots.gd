@@ -107,6 +107,12 @@ func _run() -> void:
 			m.hud.open("mail")
 			await _shot("mail_menu")
 			m.hud.close_modal()
+	if _want(["fp_signpost", "fp_lamps_dusk", "fp_scarecrow"]):
+		G.time = 10 * 60
+		await _fp_at("fp_signpost", m.props.SIGN_AT + Vector3(2.6, 0, 3.2), m.props.SIGN_AT + Vector3(0, 2.0, 0))
+		await _fp_at("fp_scarecrow", Vector3(-21.0, 0, 23.5), Vector3(-24.6, 1.5, 19.6))
+		G.time = 19 * 60 + 50
+		await _fp_at("fp_lamps_dusk", Vector3(-12, 0, -17), Vector3(-40, 2.0, -17))
 	if _want(["fp_fair", "fair_menu", "fp_fair_night"]):
 		G.day = 21
 		G.weather = "sun"
