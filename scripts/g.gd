@@ -209,6 +209,8 @@ var vol_amb := 70
 var vol_sfx := 80
 var fullscreen := false
 var vsync := true
+## Minutes between autosaves (0 = off).
+var autosave_min := 5
 var xp := 0.0
 var skills: Array = []
 
@@ -313,6 +315,7 @@ func load_settings() -> void:
 		gfx = clampi(int(cf.get_value("graphics", "quality_v2", 3)), 0, 3)
 		fullscreen = bool(cf.get_value("graphics", "fullscreen", false))
 		vsync = bool(cf.get_value("graphics", "vsync", true))
+		autosave_min = int(cf.get_value("game", "autosave_minutes", 5))
 		vol_master = clampi(int(cf.get_value("audio", "master", 80)), 0, 100)
 		vol_amb = clampi(int(cf.get_value("audio", "ambience", 70)), 0, 100)
 		vol_sfx = clampi(int(cf.get_value("audio", "effects", 80)), 0, 100)
@@ -322,6 +325,7 @@ func save_settings() -> void:
 	cf.set_value("graphics", "quality_v2", gfx)
 	cf.set_value("graphics", "fullscreen", fullscreen)
 	cf.set_value("graphics", "vsync", vsync)
+	cf.set_value("game", "autosave_minutes", autosave_min)
 	cf.set_value("audio", "master", vol_master)
 	cf.set_value("audio", "ambience", vol_amb)
 	cf.set_value("audio", "effects", vol_sfx)
@@ -511,6 +515,29 @@ func fish_count() -> int:
 	for k in FISH:
 		t += int(inv[k])
 	return t
+
+## Days of growth a crop gains overnight (same formula the night cycle uses).
+func growth_per_night(watered: bool, fert: String) -> float:
+	var fg: float = float(FERTS[fert]["grow"]) if FERTS.has(fert) else 0.0
+	var gr := (1.0 if watered else (0.75 if has_skill("deep_roots") else 0.5)) + fg * (2.0 if has_skill("rich_soil") else 1.0)
+	return gr * (1.15 if has_skill("green_thumb") else 1.0)
+
+## Frost kills crops on the last night of autumn. Returns a warning if a crop sown today
+## can't be ripe by that morning, even watered every day ("" = it's fine).
+func frost_warning(crop: String) -> String:
+	if season() != 2:
+		return ""
+	var nights := 7 - day_in_season()
+	var need := float(CROPS[crop]["days"])
+	var nm: String = CROPS[crop]["name"]
+	if nights <= 0:
+		return "Frost comes tonight: %s sown today won't survive." % nm.to_lower()
+	if growth_per_night(true, "") * nights >= need:
+		return ""
+	for f in unlocked_ferts():
+		if growth_per_night(true, f) * nights >= need:
+			return "%s won't ripen before the frost (%d night%s left) unless you fertilize and water them." % [nm, nights, "" if nights == 1 else "s"]
+	return "%s won't ripen before the winter frost: only %d night%s of autumn left." % [nm, nights, "" if nights == 1 else "s"]
 
 func in_season(crop: String) -> bool:
 	return season() in CROPS[crop]["seasons"]
@@ -924,10 +951,7 @@ func new_day(passed_out: bool) -> Array:
 		for c in cells[f["id"]]:
 			if int(c["s"]) == 2 and not c["d"]:
 				var was_ripe := is_ripe(c)
-				var fk := fert_of(c)
-				var fg: float = float(FERTS[fk]["grow"]) if FERTS.has(fk) else 0.0
-				var gr := (1.0 if c["w"] else (0.75 if has_skill("deep_roots") else 0.5)) + fg * (2.0 if has_skill("rich_soil") else 1.0)
-				c["g"] = float(c["g"]) + gr * (1.15 if has_skill("green_thumb") else 1.0)
+				c["g"] = float(c["g"]) + growth_per_night(bool(c["w"]), fert_of(c))
 				if not was_ripe:
 					grown += 1
 				if winter_coming:
@@ -1077,9 +1101,12 @@ func new_day(passed_out: bool) -> Array:
 
 # ---------------- save / load ----------------
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return FileAccess.file_exists(SAVE_PATH) or FileAccess.file_exists(SAVE_PATH + ".bak")
 
-func save_game() -> void:
+## Real-world time of the last successful save (for the menu).
+var last_saved := ""
+
+func save_game() -> bool:
 	var d := {
 		"money": money, "day": day, "time": time, "energy": energy, "hunger": hunger, "fun": fun,
 		"inv": inv, "seeds": seeds, "ferts": ferts, "sel_fert": sel_fert, "feed": feed, "fuel": fuel, "hopper": hopper,
@@ -1089,22 +1116,50 @@ func save_game() -> void:
 		"weather": weather, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
-		"tractor_heading": tractor_heading,
+		"tractor_heading": tractor_heading, "sheep_shorn_day": sheep_shorn_day,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d))
-		f.close()
+	# Write to a temporary file first and check it, so a crash or power cut mid-save
+	# can never leave a half-written save. The previous save is kept as a .bak copy.
+	var text := JSON.stringify(d)
+	var tmp := SAVE_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_error("Could not write save file: %s" % error_string(FileAccess.get_open_error()))
+		return false
+	f.store_string(text)
+	f.close()
+	var check := FileAccess.get_file_as_string(tmp)
+	if check != text:
+		push_error("Save file check failed; keeping the previous save.")
+		return false
+	var bak := SAVE_PATH + ".bak"
+	if FileAccess.file_exists(SAVE_PATH):
+		if FileAccess.file_exists(bak):
+			DirAccess.remove_absolute(bak)
+		DirAccess.rename_absolute(SAVE_PATH, bak)
+	if DirAccess.rename_absolute(tmp, SAVE_PATH) != OK:
+		push_error("Could not finish saving.")
+		return false
+	last_saved = Time.get_time_string_from_system().substr(0, 5)
+	return true
+
+## Reads a save file; returns {} if it's missing or damaged.
+func _read_save(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return d if typeof(d) == TYPE_DICTIONARY else {}
 
 func load_game() -> bool:
-	if not has_save():
-		return false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if f == null:
-		return false
-	var d = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(d) != TYPE_DICTIONARY:
+	var d := _read_save(SAVE_PATH)
+	if d.is_empty():
+		# main save missing or damaged: fall back to the unfinished new save, then the backup
+		d = _read_save(SAVE_PATH + ".tmp")
+	if d.is_empty():
+		d = _read_save(SAVE_PATH + ".bak")
+		if not d.is_empty():
+			say("Your last save was damaged, so the backup was loaded.")
+	if d.is_empty():
 		return false
 	new_game()
 	money = float(d.get("money", money))
@@ -1178,4 +1233,5 @@ func load_game() -> bool:
 	var tp: Array = d.get("tractor_pos", [10, -19])
 	tractor_pos = Vector3(float(tp[0]), 0, float(tp[1]))
 	tractor_heading = float(d.get("tractor_heading", 0.0))
+	sheep_shorn_day = int(d.get("sheep_shorn_day", -1))
 	return true

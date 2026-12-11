@@ -487,6 +487,25 @@ func _build_tractor() -> void:
 	v.add_child(hop_bar)
 	trac_panel.visible = false
 
+var saved_badge: Label
+
+## Small "Saved" badge in the bottom-right corner that fades out.
+func show_saved() -> void:
+	if saved_badge == null:
+		saved_badge = _caps("\u2713  Saved", 11, SOFT)
+		saved_badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		saved_badge.offset_left = -120
+		saved_badge.offset_top = -40
+		saved_badge.offset_right = -20
+		saved_badge.offset_bottom = -18
+		saved_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		saved_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(saved_badge)
+	saved_badge.modulate.a = 1.0
+	var tw := saved_badge.create_tween()
+	tw.tween_interval(1.6)
+	tw.tween_property(saved_badge, "modulate:a", 0.0, 0.8)
+
 func _build_toasts() -> void:
 	toasts = VBoxContainer.new()
 	toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -839,10 +858,7 @@ func _home() -> void:
 				[["Sleep", func(): main.sleep(), can_sleep]])
 			_row("Take a nap", "2 hours. Energy +28.", [["Nap", func(): G.nap(), true]])
 			_row("Read a book by the window", "1 hour. Fun +25.", [["Read", func(): G.read_book(), true]])
-			_row("Save the game", "The game also saves every morning.", [["Save", func():
-				main.store_positions()
-				G.save_game()
-				G.say("Game saved."), true]])
+			_row("Save the game", "The game also saves every morning, when you quit, and every few minutes (Esc, Game).", [["Save", func(): main.save_now(), true]])
 		"Kitchen":
 			_text("Home cooking from your own produce restores the most Hunger.")
 			_row("Pantry snack", "Bread and jam. Free once a day. Hunger +22.", [["Eat", func(): G.pantry_snack(), G.pantry_day != G.day]])
@@ -965,7 +981,7 @@ func _help() -> void:
 	_tabs([])
 	_text("Grow crops, raise animals and look after yourself and your home. Keep Energy, Hunger and Fun up and you'll be Joyful, which gets you better prices.", 17, INK)
 	_heading("Controls")
-	_text("WASD or arrow keys: walk or drive\nHold right mouse button and move: look around  ·  Mouse wheel: zoom\nE: interact, get in or out of the tractor\nSpace or left click: use tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  Esc: settings or close menus", 16, INK)
+	_text("WASD or arrow keys: walk or drive\nHold right mouse button and move: look around  ·  Mouse wheel: zoom\nE: interact, get in or out of the tractor\nSpace or left click: use tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
 	_heading("Farming")
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops. Use it to decorate, fish and care for your animals.", 16, INK)
 	_heading("Life")
@@ -974,8 +990,10 @@ func _help() -> void:
 # ---------------- settings menu (Esc) ----------------
 func _menu() -> void:
 	modal_title.text = "Settings"
-	_tabs(["Controls", "Graphics", "Audio"])
+	_tabs(["Controls", "Graphics", "Audio", "Game"])
 	match cur_tab:
+		"Game":
+			_menu_game()
 		"Controls":
 			_menu_controls()
 		"Graphics":
@@ -988,6 +1006,14 @@ func _menu() -> void:
 		content.add_child(gap)
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 10)
+		var sv := Button.new()
+		sv.text = "SAVE"
+		sv.focus_mode = Control.FOCUS_NONE
+		sv.pressed.connect(func():
+			main.save_now()
+			refresh())
+		if cur_tab != "Game":
+			hb.add_child(sv)
 		var res := Button.new()
 		res.text = "RESUME"
 		res.focus_mode = Control.FOCUS_NONE
@@ -997,8 +1023,8 @@ func _menu() -> void:
 		sq.text = "SAVE & QUIT"
 		sq.focus_mode = Control.FOCUS_NONE
 		sq.pressed.connect(func():
-			G.save_game()
-			get_tree().quit())
+			if main.save_now("auto"):
+				get_tree().quit())
 		hb.add_child(sq)
 		content.add_child(hb)
 
@@ -1008,7 +1034,7 @@ func _menu_controls() -> void:
 			["E", "Interact, talk, get in the tractor"], ["Space / left click", "Use what's in your hand"],
 			["Hold Tab", "Item wheel: point and let go"], ["1 - 5", "Quick-pick a tool"], ["Q", "Next seed or fertilizer"]]],
 		["Tractor", [["W A S D", "Drive"], ["Space", "Raise or lower the implement"], ["Hold Tab", "Pick an implement"], ["Q", "Next seed"], ["E", "Get out"]]],
-		["Menus", [["K", "Skills journal"], ["H", "How to play"], ["Esc", "This menu / close menus"]]],
+		["Menus", [["K", "Skills journal"], ["H", "How to play"], ["F5", "Save now"], ["Esc", "This menu / close menus"]]],
 	]
 	for g in groups:
 		_heading(g[0])
@@ -1049,6 +1075,18 @@ func _menu_graphics() -> void:
 	_row("Quality", desc[G.gfx], qb)
 	_row("Display", "Fullscreen fills your monitor.", [["Windowed", _set_display.bind(0, -1), true, not G.fullscreen], ["Fullscreen", _set_display.bind(1, -1), true, G.fullscreen]])
 	_row("V-Sync", "Stops screen tearing. Turn off for the highest frame rate.", [["On", _set_display.bind(-1, 1), true, G.vsync], ["Off", _set_display.bind(-1, 0), true, not G.vsync]])
+
+func _set_autosave(m: int) -> void:
+	G.autosave_min = m
+	G.save_settings()
+
+func _menu_game() -> void:
+	var opts := []
+	for m in [0, 2, 5, 10]:
+		opts.append(["Off" if m == 0 else "%d min" % m, _set_autosave.bind(m), true, G.autosave_min == m])
+	_row("Autosave", "Saves quietly in the background while you play. The game also saves every morning and when you quit.", opts)
+	var when := ("Last saved at %s." % G.last_saved) if G.last_saved != "" else "Not saved yet this session."
+	_row("Save now", when + "  Shortcut: F5.", [["Save", func(): main.save_now(), main.started and not title_scr.visible]])
 
 func _menu_audio() -> void:
 	for a in [["Master", "vol_master", "Everything"], ["Ambience", "vol_amb", "Wind, rain, birds and crickets"], ["Effects", "vol_sfx", "Tractor engine, menus and pickups"]]:
@@ -1189,9 +1227,10 @@ func show_title() -> void:
 		title_scr.add_child(el)
 	continue_btn.visible = G.has_save()
 	if G.has_save():
-		var f := FileAccess.open(G.SAVE_PATH, FileAccess.READ)
-		var d = JSON.parse_string(f.get_as_text()) if f else null
-		var dn := int(d.get("day", 1)) if typeof(d) == TYPE_DICTIONARY else 1
+		var d := G._read_save(G.SAVE_PATH)
+		if d.is_empty():
+			d = G._read_save(G.SAVE_PATH + ".bak")
+		var dn := int(d.get("day", 1))
 		continue_btn.text = "CONTINUE   ·   DAY %d" % dn
 
 func hide_title() -> void:

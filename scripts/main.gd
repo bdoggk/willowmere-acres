@@ -1524,6 +1524,12 @@ func _cell_at(p: Vector3) -> Dictionary:
 			return {"f": f, "i": i}
 	return {}
 
+## Warns (at most every 20 s) when sowing a crop that can't ripen before the autumn frost.
+func _frost_check() -> void:
+	var w := G.frost_warning(G.sel_seed)
+	if w != "":
+		_toast_once("frost", w, 20.0)
+
 func _toast_once(key: String, msg: String, cd: float = 4.0) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now < float(toast_cd.get(key, -100.0)):
@@ -1579,6 +1585,7 @@ func _use_tool() -> void:
 			r = f.act(i, "seed")
 			if r == "ok":
 				G.use_energy(0.5)
+				_frost_check()
 		3:
 			r = f.act(i, "water")
 			if r == "ok":
@@ -1608,6 +1615,8 @@ func _tractor_work() -> void:
 				r = f.act(i, "plow")
 			"seeder":
 				r = f.act(i, "seed")
+				if r == "ok":
+					_frost_check()
 			"sprayer":
 				r = f.act(i, "water")
 			"harvester":
@@ -1668,6 +1677,24 @@ func _tractor_services(delta: float) -> void:
 # =====================================================================
 # Day cycle
 # =====================================================================
+## The one place every save goes through: records where you and the tractor are, then saves.
+## kind: "auto" shows a quiet corner badge, "manual" also says so in a message.
+func save_now(kind: String = "manual") -> bool:
+	if not started:
+		return false
+	store_positions()
+	var ok := G.save_game()
+	autosave_t = 0.0
+	if ok:
+		hud.show_saved()
+		if kind == "manual":
+			G.say("Game saved.")
+	else:
+		G.say("Couldn't save the game. Check there's free disk space.")
+	return ok
+
+var autosave_t := 0.0
+
 func store_positions() -> void:
 	G.player_pos = player.global_position if not driving else tractor.global_transform * Vector3(-2.3, 0, -0.8)
 	G.player_pos.y = 0
@@ -1805,6 +1832,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				hud.close_modal()
 			return
 		match k:
+			KEY_F5:
+				save_now("manual")
 			KEY_H:
 				hud.open("help")
 			KEY_E:
@@ -1901,6 +1930,10 @@ func _primary() -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	if started and G.autosave_min > 0 and not hud.is_open():
+		autosave_t += delta
+		if autosave_t >= G.autosave_min * 60.0:
+			save_now("auto")
 	var now := Time.get_ticks_msec() / 1000.0
 	if not started:
 		title_t += delta
@@ -1999,5 +2032,4 @@ func _cam_apply(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and started:
-		store_positions()
-		G.save_game()
+		save_now("auto")

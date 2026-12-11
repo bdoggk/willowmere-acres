@@ -70,7 +70,7 @@ func _run() -> void:
 	m.pitch = 0.3
 	m.dist = 13.0
 	await _shot("farmhouse")
-	if only.is_empty() or "settings" in only or "settings_gfx" in only or "settings_audio" in only:
+	if only.is_empty() or "settings" in only or "settings_gfx" in only or "settings_audio" in only or "settings_game" in only:
 		m.hud.open("menu", "Controls")
 		await _shot("settings")
 		m.hud.cur_tab = "Graphics"
@@ -79,6 +79,10 @@ func _run() -> void:
 		m.hud.cur_tab = "Audio"
 		m.hud.refresh()
 		await _shot("settings_audio")
+		m.save_now("auto")
+		m.hud.cur_tab = "Game"
+		m.hud.refresh()
+		await _shot("settings_game")
 		m.hud.close_modal()
 	if only.is_empty() or "skills" in only or "character" in only or "seeds_tree" in only:
 		G.xp = G.xp_for(5) + 40
