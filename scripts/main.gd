@@ -352,6 +352,13 @@ func apply_gfx() -> void:
 	var n := grass_inst.multimesh.instance_count
 	grass_inst.multimesh.visible_instance_count = [n / 5, (n * 2) / 5, (n * 3) / 5, -1][q]
 	cam_attr.dof_blur_far_enabled = q >= 2
+	# Phones (Mobile renderer): 4x MSAA and 8K shadow maps cost a lot of memory there,
+	# and 4x MSAA crashed some drivers in testing, so keep to 2x and 4K.
+	# (--phone on the command line tests this on a computer.)
+	if OS.has_feature("mobile") or "--phone" in OS.get_cmdline_user_args():
+		if get_viewport().msaa_3d > Viewport.MSAA_2X:
+			get_viewport().msaa_3d = Viewport.MSAA_2X
+		RenderingServer.directional_shadow_atlas_set_size(mini([2048, 4096, 4096, 8192][q], 4096), true)
 
 func apply_display() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if G.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)

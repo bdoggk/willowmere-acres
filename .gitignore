@@ -1,3 +1,5 @@
 .godot/
 build/
 *.zip
+android/release.keystore
+android/KEYSTORE-PASSWORD.txt

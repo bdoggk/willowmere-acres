@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7mwmgo2f3p2h"
 path.s3tc="res://.godot/imported/grassground_a.png-e51e992076aba5f4b10fe2c4432dc614.s3tc.ctex"
+path.etc2="res://.godot/imported/grassground_a.png-e51e992076aba5f4b10fe2c4432dc614.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/grassground_a.png"
-dest_files=["res://.godot/imported/grassground_a.png-e51e992076aba5f4b10fe2c4432dc614.s3tc.ctex"]
+dest_files=["res://.godot/imported/grassground_a.png-e51e992076aba5f4b10fe2c4432dc614.s3tc.ctex", "res://.godot/imported/grassground_a.png-e51e992076aba5f4b10fe2c4432dc614.etc2.ctex"]
 
 [params]
 

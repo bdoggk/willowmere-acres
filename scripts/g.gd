@@ -311,8 +311,10 @@ const GFX_NAMES := ["Low", "Medium", "High", "Ultra"]
 
 func load_settings() -> void:
 	var cf := ConfigFile.new()
+	# Phones start on Medium graphics, computers on Ultra; either can be changed in Settings.
+	gfx = 1 if OS.has_feature("mobile") or "--phone" in OS.get_cmdline_user_args() else 3
 	if cf.load(SETTINGS_PATH) == OK:
-		gfx = clampi(int(cf.get_value("graphics", "quality_v2", 3)), 0, 3)
+		gfx = clampi(int(cf.get_value("graphics", "quality_v2", gfx)), 0, 3)
 		fullscreen = bool(cf.get_value("graphics", "fullscreen", false))
 		vsync = bool(cf.get_value("graphics", "vsync", true))
 		autosave_min = int(cf.get_value("game", "autosave_minutes", 5))
