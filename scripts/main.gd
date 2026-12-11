@@ -249,6 +249,8 @@ var grass_mat: ShaderMaterial
 var grass_inst: MultiMeshInstance3D
 var flower_inst: MultiMeshInstance3D
 var bed_flowers: MultiMeshInstance3D
+var box_blooms: Node3D
+var box_sprigs: Node3D
 var mail_flag: Node3D
 const MAILBOX := Vector3(4.5, 0, -20.2)
 var canopy_mm: MultiMesh
@@ -947,6 +949,9 @@ func _apply_season() -> void:
 	flower_inst.visible = se <= 1
 	if bed_flowers:
 		bed_flowers.visible = se <= 2
+	if box_blooms:
+		box_blooms.visible = se != 3
+		box_sprigs.visible = se == 3
 	var meadow: Color = [Color("6f9a45"), Color("7d9a42"), Color("9a8f4a"), Color("e6ebee")][se]
 	for f in fields:
 		f.set_season_meadow(meadow)
@@ -1440,12 +1445,25 @@ func _build_decor() -> void:
 	# flower boxes
 	var fl := Node3D.new()
 	add_child(fl)
+	box_blooms = Node3D.new()
+	box_sprigs = Node3D.new()
+	fl.add_child(box_blooms)
+	fl.add_child(box_sprigs)
+	box_sprigs.visible = false
 	for wx in [-3.6, 3.6]:
 		B.box(fl, Vector3(1.9, 0.35, 0.4), hpos + Vector3(wx, 1.55, 4.75), B.mat("7a5530"))
+		B.box(fl, Vector3(1.8, 0.04, 0.32), hpos + Vector3(wx, 1.72, 4.75), B.mat("4a3626", 0.95))
 		for k in range(7):
 			var col: String = ["e84d6a", "f2d64b", "f4f1ea", "9a7cd8"][k % 4]
-			B.sphere(fl, 0.17, hpos + Vector3(wx - 0.8 + k * 0.27, 1.82, 4.75), B.mat(col, 0.7), Vector3.ONE, 8)
-			B.sphere(fl, 0.15, hpos + Vector3(wx - 0.7 + k * 0.25, 1.75, 4.9), B.mat("4f8a3c", 0.8), Vector3.ONE, 6)
+			B.sphere(box_blooms, 0.17, hpos + Vector3(wx - 0.8 + k * 0.27, 1.82, 4.75), B.mat(col, 0.7), Vector3.ONE, 8)
+			B.sphere(box_blooms, 0.15, hpos + Vector3(wx - 0.7 + k * 0.25, 1.75, 4.9), B.mat("4f8a3c", 0.8), Vector3.ONE, 6)
+			# trailing ivy spilling over the front edge
+			if k % 2 == 0:
+				B.sphere(box_blooms, 0.06, hpos + Vector3(wx - 0.75 + k * 0.25, 1.5 - (k % 3) * 0.06, 4.97), B.mat("3f7a32", 0.8), Vector3(0.8, 2.6, 0.6), 6)
+			# winter: evergreen boughs, red berries and a dusting of snow
+			B.sphere(box_sprigs, 0.16, hpos + Vector3(wx - 0.78 + k * 0.26, 1.8, 4.78), B.mat("2f5a36", 0.85), Vector3(1.4, 0.7, 1.0), 7)
+			B.sphere(box_sprigs, 0.11, hpos + Vector3(wx - 0.78 + k * 0.26, 1.9, 4.74), B.mat("eef2f6", 0.75), Vector3(1.4, 0.45, 1.0), 7)
+			B.sphere(box_sprigs, 0.035, hpos + Vector3(wx - 0.7 + k * 0.26, 1.86, 4.92), B.mat("b8282a", 0.4), Vector3.ONE, 6)
 	decor_nodes["flowers"] = fl
 	# lanterns
 	var la := Node3D.new()
