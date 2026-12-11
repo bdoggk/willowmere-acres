@@ -65,10 +65,22 @@ void sky() {
 	if (!AT_CUBEMAP_PASS && h > 0.0) {
 		vec2 uv = d.xz / (h + 0.18) * 0.18 + vec2(time_off, time_off * 0.37);
 		float n = fbm(uv);
-		float c = smoothstep(0.98 - cloud_cover, 1.18 - cloud_cover, n);
-		float under = fbm(uv * 1.3 + vec2(0.05, 0.02));
-		vec3 lit = mix(vec3(1.0), hor_col, 0.2) + sun_col * pow(sd, 6.0) * 0.5;
-		vec3 cc = mix(lit, lit * vec3(0.62, 0.66, 0.72), smoothstep(0.45, 0.95, under));
+		// a broad, slow mask gathers the cloud into separate heaps with clear sky between
+		float big = texture(cloud_noise, uv * 0.23 + vec2(0.41, 0.13)).r;
+		float dens = n + (big - 0.5) * 0.55;
+		float c = smoothstep(0.9 - cloud_cover, 1.04 - cloud_cover, dens);
+		// self-shadowing: where the cloud is thicker toward the sun, this side is in shade
+		vec2 sdir = vec2(0.6, 0.4);
+		if (LIGHT0_ENABLED) {
+			sdir = normalize(LIGHT0_DIRECTION.xz + vec2(0.0001));
+		}
+		float toward = fbm(uv + sdir * 0.035);
+		float shade = clamp((toward - n) * 5.0 + 0.35, 0.0, 1.0);
+		float under = smoothstep(0.55, 1.05, dens);
+		vec3 lit = mix(vec3(1.0), hor_col, 0.18) + sun_col * pow(sd, 6.0) * 0.5;
+		vec3 cc = mix(lit, lit * vec3(0.6, 0.64, 0.72), clamp(shade * 0.7 + under * 0.35, 0.0, 1.0));
+		// thin edges facing the sun glow
+		cc += sun_col * pow(sd, 5.0) * (1.0 - c) * 0.8 * (1.0 - night);
 		cc *= mix(1.0, 0.55, cloud_dark);
 		cc *= mix(1.0, 0.1, night);
 		col = mix(col, cc, c * smoothstep(0.0, 0.12, h));

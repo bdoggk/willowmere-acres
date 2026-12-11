@@ -101,20 +101,53 @@ func _build_tool(t: Node3D, kind: int) -> void:
 		c.queue_free()
 	match kind:
 		1:
-			B.box(t, Vector3(0.05, 0.05, 1.1), Vector3(0, 0, 0.35), B.mat("8a6a45"))
-			B.box(t, Vector3(0.28, 0.04, 0.16), Vector3(0, -0.06, 0.9), B.mat("8a8f96", 0.4, 0.6))
+			# hoe: turned ash handle, steel ferrule and swan neck, a slightly tilted blade
+			var ash := B.mat("b08a5a", 0.6)
+			var steel := B.mat("6c727a", 0.35, 0.75)
+			B.cyl(t, 0.022, 0.026, 1.12, Vector3(0, 0, 0.35), ash, Vector3(PI / 2.0, 0, 0), 10)
+			B.cyl(t, 0.03, 0.03, 0.09, Vector3(0, 0, 0.93), steel, Vector3(PI / 2.0, 0, 0), 10)
+			B.cyl(t, 0.012, 0.014, 0.16, Vector3(0, -0.06, 0.99), steel, Vector3(0.55, 0, 0), 6)
+			B.box(t, Vector3(0.24, 0.12, 0.012), Vector3(0, -0.16, 1.03), steel, Vector3(-0.3, 0, 0))
+			B.box(t, Vector3(0.24, 0.018, 0.014), Vector3(0, -0.222, 1.012), B.mat("d9dde2", 0.2, 0.9), Vector3(-0.3, 0, 0))
 		2:
-			B.box(t, Vector3(0.26, 0.3, 0.16), Vector3(0, -0.12, 0.05), B.mat("d8c9a0"))
+			# a tied burlap seed sack with a printed label
+			var burlap := B.tmat("fabric", "c8b088", 3.0, 0.95)
+			B.sphere(t, 0.15, Vector3(0, -0.15, 0.05), burlap, Vector3(1.0, 1.15, 0.75), 14)
+			B.cyl(t, 0.05, 0.08, 0.08, Vector3(0, 0.0, 0.05), burlap, Vector3.ZERO, 10)
+			B.cyl(t, 0.055, 0.055, 0.02, Vector3(0, 0.0, 0.05), B.mat("8a6a3a", 0.9), Vector3.ZERO, 10)
+			B.sphere(t, 0.06, Vector3(0, 0.07, 0.05), burlap, Vector3(1.0, 0.7, 0.8), 10)
+			B.box(t, Vector3(0.14, 0.1, 0.01), Vector3(0, -0.15, 0.163), B.mat("eee2c4", 0.8))
+			B.box(t, Vector3(0.06, 0.04, 0.012), Vector3(0, -0.14, 0.166), B.mat("5f8f3a", 0.8))
 		3:
-			B.cyl(t, 0.13, 0.15, 0.3, Vector3(0, -0.12, 0.08), B.mat("5f8f70", 0.4, 0.5))
-			B.box(t, Vector3(0.04, 0.04, 0.3), Vector3(0, -0.05, 0.3), B.mat("5f8f70", 0.4, 0.5), Vector3(0.6, 0, 0))
+			# watering can: body with a rolled rim, long spout with a rose, carry handle
+			var tin := B.mat("5f8f70", 0.4, 0.5)
+			B.cyl(t, 0.12, 0.14, 0.26, Vector3(0, -0.12, 0.08), tin, Vector3.ZERO, 18)
+			B.cyl(t, 0.125, 0.125, 0.025, Vector3(0, 0.01, 0.08), B.mat("4f7a5f", 0.4, 0.5), Vector3.ZERO, 18)
+			B.cyl(t, 0.014, 0.022, 0.34, Vector3(0, -0.1, 0.32), tin, Vector3(1.0, 0, 0), 8)
+			B.cyl(t, 0.045, 0.02, 0.05, Vector3(0, 0.005, 0.48), B.mat("b8bcc0", 0.35, 0.7), Vector3(1.0, 0, 0), 10)
+			var arc := TorusMesh.new()
+			arc.inner_radius = 0.1
+			arc.outer_radius = 0.12
+			arc.rings = 16
+			arc.ring_segments = 6
+			var hm := B.mesh_inst(t, arc, Vector3(0, 0.02, 0.06), tin, Vector3(0, 0, PI / 2.0))
+			hm.scale = Vector3(1, 1, 0.9)
 		4:
-			B.box(t, Vector3(0.24, 0.32, 0.14), Vector3(0, -0.12, 0.05), B.mat("4f6f9a"))
+			# a blue feed sack, folded over at the top
+			var cloth := B.tmat("fabric", "4f6f9a", 3.0, 0.95)
+			B.box(t, Vector3(0.24, 0.3, 0.13), Vector3(0, -0.13, 0.05), cloth)
+			B.box(t, Vector3(0.25, 0.06, 0.14), Vector3(0, 0.03, 0.06), cloth, Vector3(0.25, 0, 0))
+			B.box(t, Vector3(0.15, 0.1, 0.01), Vector3(0, -0.12, 0.118), B.mat("eee2c4", 0.8))
 		5:
-			# axe: ash handle, steel head with a bright edge
-			B.box(t, Vector3(0.05, 0.05, 0.85), Vector3(0, 0, 0.3), B.mat("b08a5a", 0.7))
-			B.box(t, Vector3(0.06, 0.13, 0.2), Vector3(0, -0.05, 0.66), B.mat("5c6168", 0.35, 0.7))
-			B.box(t, Vector3(0.03, 0.02, 0.2), Vector3(0, -0.125, 0.66), B.mat("d9dde2", 0.2, 0.9))
+			# axe: curved ash handle, steel head with a flared bit and a bright edge
+			var ash := B.mat("b08a5a", 0.6)
+			B.cyl(t, 0.022, 0.028, 0.86, Vector3(0, 0, 0.3), ash, Vector3(PI / 2.0, 0, 0), 10)
+			B.cyl(t, 0.032, 0.032, 0.04, Vector3(0, 0, -0.11), ash, Vector3(PI / 2.0, 0, 0), 10)
+			var head := B.mat("5c6168", 0.35, 0.7)
+			B.box(t, Vector3(0.06, 0.07, 0.11), Vector3(0, 0.0, 0.66), head)
+			B.box(t, Vector3(0.045, 0.11, 0.1), Vector3(0, -0.08, 0.66), head)
+			B.box(t, Vector3(0.03, 0.035, 0.15), Vector3(0, -0.145, 0.66), head)
+			B.box(t, Vector3(0.032, 0.012, 0.16), Vector3(0, -0.165, 0.66), B.mat("d9dde2", 0.2, 0.9))
 
 func walk(dir: Vector3, run: bool, delta: float) -> void:
 	var spd := 6.5 if run else 4.2
