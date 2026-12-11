@@ -25,6 +25,7 @@ var tex_dirty := false
 var sign_node: Node3D
 var meadow := Color("6f8f45")
 var grass_mmi: MultiMeshInstance3D
+var fringe_mmi: MultiMeshInstance3D
 const TUFTS := 6
 static var tuft_mesh: ArrayMesh
 
@@ -102,11 +103,53 @@ func attach_grass(mat: Material) -> void:
 	grass_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grass_mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(grass_mmi)
+	_build_fringe(mat)
 	crops_dirty = true
+
+## A ragged band of taller grass along the field's edge, so the worked soil doesn't
+## meet the lawn in a ruler-straight line.
+func _build_fringe(mat: Material) -> void:
+	var w := cw * G.CELL
+	var h := ch * G.CELL
+	var pts: Array = []
+	var step := 0.32
+	var sides := [[Vector3(x0, 0, z0), Vector3(1, 0, 0), w, Vector3(0, 0, -1)], [Vector3(x0 + w, 0, z0), Vector3(0, 0, 1), h, Vector3(1, 0, 0)],
+		[Vector3(x0 + w, 0, z0 + h), Vector3(-1, 0, 0), w, Vector3(0, 0, 1)], [Vector3(x0, 0, z0 + h), Vector3(0, 0, -1), h, Vector3(-1, 0, 0)]]
+	var k := 0
+	for sd in sides:
+		var o: Vector3 = sd[0]
+		var dir: Vector3 = sd[1]
+		var ln: float = sd[2]
+		var out: Vector3 = sd[3]
+		var cnt := int(ln / step)
+		for j in range(cnt + 1):
+			k += 1
+			# most tufts sit just outside the soil, a few creep in over the edge
+			var off := -0.15 + _hash(k, 3) * 0.75
+			pts.append(o + dir * (j * step + (_hash(k, 7) - 0.5) * 0.25) + out * off)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = tuft_mesh
+	mm.instance_count = pts.size()
+	for i in range(pts.size()):
+		var p: Vector3 = pts[i]
+		var sc := 0.75 + _hash(i, 41) * 0.55
+		var bas := Basis(Vector3.UP, _hash(i, 43) * TAU) * Basis.from_scale(Vector3(sc, sc * (0.9 + _hash(i, 47) * 0.6), sc))
+		mm.set_instance_transform(i, Transform3D(bas, p + Vector3(0, 0.02, 0)))
+		mm.set_instance_color(i, Color(0.38, 0.6, 0.2).lerp(Color(0.52, 0.68, 0.24), _hash(i, 53)).darkened(_hash(i, 59) * 0.2))
+	fringe_mmi = MultiMeshInstance3D.new()
+	fringe_mmi.multimesh = mm
+	fringe_mmi.material_override = mat
+	fringe_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fringe_mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(fringe_mmi)
 
 func set_grass_visible(on: bool) -> void:
 	if grass_mmi:
 		grass_mmi.visible = on
+	if fringe_mmi:
+		fringe_mmi.visible = on
 
 func _rebuild_grass() -> void:
 	if grass_mmi == null:
