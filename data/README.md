@@ -11,7 +11,7 @@ Check your change with the simulator before playing:
 | File | What it controls |
 |---|---|
 | `crops.json` | Each crop: `days` to grow, `seed` cost, `yield` per plot, `seasons` it can be planted in, `skill` that unlocks it (none = available from the start). `nx`/`nz` = how many plants are drawn per plot. |
-| `items.json` | Base sell price of everything (crops, eggs, milk, wool, truffles, fish). Daily market prices move between 80% and 125% of this. `"fish": true` marks pond catches. |
+| `items.json` | Base sell price of everything (crops, eggs, milk, wool, truffles, fish). Daily market prices move between 80% and 125% of this. `"fish": true` marks pond catches, `"forage": true` things you find growing wild. |
 | `fertilizers.json` | `price` per bag, `grow` = extra days of growth each night, `bonus` = extra crops at harvest, `skill` that unlocks it. |
 | `animals.json` | `price`, `max` you can own, `feed` scoops eaten per day, `feed_alt` = crops they eat when there's no feed, `product` and how many per day (`per_day`; below 1 = a chance), `skill_bonus` = extra output from a skill. Sheep with `"grazes": true` eat free outside winter. |
 | `economy.json` | Starting money, feed and paint prices, hopper upgrade, chance of rain per season. |
@@ -21,7 +21,7 @@ Check your change with the simulator before playing:
 | `recipes.json` | Cooking: ingredients needed, Hunger and Fun restored. |
 | `decor.json` | Home decorations and house paint colours. |
 | `dialogue.json` | Rosa's chit-chat lines. |
-| `orders.json` | The order board by the market: reputation `tiers` (name, points needed), `price_bonus_per_tier` (sale price bonus per standing), `pay` / `pay_per_tier` (reward = goods' worth x this), and the `customers` who post orders (name, place, `likes` = items they ask for, `notes` = the line pinned with the order). |
+| `orders.json` | The order board by the market: reputation `tiers` (name, points needed), `price_bonus_per_tier` (sale price bonus per standing), `pay` / `pay_per_tier` (reward = goods' worth x this), and the `customers` who post orders (name, place, `likes` = items they ask for, `notes` = the line pinned with the order).. Customers with a `visit` hour also walk to the stand each day: `look` = shirt, trousers, hair and skin colours, hat, apron; `chat` = what they say. |
 | `builds.json` | Woodcutting: `swings` per tree, `energy` and game `minutes` per swing, lumber per tree (`wood_min`..`wood_max`), `regrow_days`, `firewood_price` per lumber. `projects` = what the workbench builds: `wood`, `price`, `desc`. The project ids are used by the game, so change numbers and text but keep the ids. |
 
 Skill *effects* (what "Green Thumb" actually does) are game rules and live in `scripts/g.gd`.

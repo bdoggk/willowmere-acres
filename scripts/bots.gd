@@ -1212,6 +1212,8 @@ func _day_life() -> void:
 	await _fish(3)
 	await _woodcut(3)
 	await _build_project()
+	await _forage(3)
+	await _chat_villagers()
 	cur_task = "chatting with Rosa"
 	if await _interact_at("Rosa's market stand"):
 		await _tab("Rosa")
@@ -1271,6 +1273,59 @@ func _woodcut(n: int) -> void:
 			_log("felled a tree: lumber %d -> %d" % [w0, G.wood])
 			if felled == 1:
 				await _shot("timber", "Felling a tree in the woodlot")
+
+## Picks up to n of today's wild finds, nearest first.
+func _forage(n: int) -> void:
+	cur_task = "foraging"
+	for k in range(n):
+		if G.forage.is_empty():
+			return
+		var pp: Vector3 = m.player.global_position
+		var best := -1
+		var bd := 1e9
+		for i in range(G.forage.size()):
+			var d := Vector2(float(G.forage[i]["x"]) - pp.x, float(G.forage[i]["z"]) - pp.z).length()
+			if d < bd:
+				bd = d
+				best = i
+		var f: Dictionary = G.forage[best]
+		var p := Vector3(float(f["x"]), 0, float(f["z"]))
+		await _walk_to(p, 1.0, 150.0)
+		await _face(p, true)
+		await _frames(3)
+		var want: String = m.life._find_label(String(f["k"]))
+		if m.cur_inter.get("label", "") != want:
+			_issue("no_prompt", "possible", "Standing at %s but the prompt says '%s'" % [G.forage_name(String(f["k"])), m.hud.prompt_lbl.text])
+			return
+		var n0 := G.forage.size()
+		await _press(JOY_BUTTON_X)
+		await _frames(3)
+		if G.forage.size() != n0 - 1:
+			_issue("forage", "bug", "Pressed interact on %s but it wasn't picked" % G.forage_name(String(f["k"])))
+			return
+		counters["foraged"] = int(counters.get("foraged", 0)) + 1
+		_log("foraged %s" % G.forage_name(String(f["k"])))
+
+## Says hello to any villager visiting the market right now.
+func _chat_villagers() -> void:
+	for v in m.life.villagers:
+		var node: Node3D = v["node"]
+		if not node.visible:
+			continue
+		var label := "Talk to %s" % G.CUSTOMERS[v["id"]]["name"]
+		cur_task = "chatting with a villager"
+		await _walk_to(node.position, 1.5, 60.0)
+		await _face(node.position)
+		await _frames(3)
+		if m.cur_inter.get("label", "") == label:
+			var day0 := int(G.chatted.get(v["id"], 0))
+			await _press(JOY_BUTTON_X)
+			await _frames(3)
+			if int(G.chatted.get(v["id"], 0)) != G.day and day0 != G.day:
+				_issue("chat", "bug", "Talked to %s but it didn't count" % G.CUSTOMERS[v["id"]]["name"])
+			else:
+				counters["chats"] = int(counters.get("chats", 0)) + 1
+				_log("chatted with %s" % G.CUSTOMERS[v["id"]]["name"])
 
 ## Builds the first workbench project the bot can afford.
 func _build_project() -> void:

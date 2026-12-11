@@ -92,6 +92,11 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   woodshed east of the house and build a picnic table by the pond, a compost bin (free fertilizer every morning),
   beehives (honey to sell or deliver), a wood stove (home comfort, full energy on winter mornings) and a
   greenhouse whose 12 beds grow any crop in any season, safe from the winter frost. Spare lumber sells as firewood.
+- **A living valley:** every morning wild things turn up around the farm, the woodlot and the pond: mushrooms
+  (spring, autumn), blackberries (summer, autumn), holly (winter) and fallen branches (lumber). Look for the
+  little twinkle in the grass. Mushroom soup and blackberry pie use them. Villagers from the order board walk in
+  to Rosa's stand through the day; stop for a chat (Fun +5 once a day each). Ducks paddle on the pond, songbirds
+  scatter when you come close, rabbits bolt, butterflies visit the flowers and fireflies come out on warm nights.
 
 ## Editing the game
 Install Godot 4.3 (free, godotengine.org), choose **Import**, and select this folder's `project.godot`.
@@ -99,6 +104,7 @@ All of the game is in `scripts/`:
 - `g.gd`: game state, economy, crops, prices, recipes, saving
 - `main.gd`: world building, day/night, weather, seasons, controls
 - `woodwork.gd`: the woodlot, the woodshed and the things you build there
+- `life.gd`: villagers, wildlife and foraging
 - `field.gd`: fields and crops
 - `tractor.gd`, `player.gd`, `animal.gd`: vehicles and characters
 - `hud.gd`: interface and menus

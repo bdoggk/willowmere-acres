@@ -97,6 +97,7 @@ func _run() -> void:
 		await _shot("orders_menu")
 		m.hud.close_modal()
 	await _woodwork_shots()
+	await _life_shots()
 	if only.is_empty() or "fp_tractor" in only:
 		m.tractor.global_position = Vector3(-20, 0, 0)
 		m.tractor.heading = -PI / 2
@@ -375,3 +376,32 @@ func _woodwork_shots() -> void:
 		G.day = 3
 		G.weather = "sun"
 		m._apply_all()
+
+func _life_shots() -> void:
+	var names := ["fp_villagers", "fp_forage", "fp_ducks", "fp_butterflies", "fp_birds", "fp_rabbit", "fp_fireflies"]
+	if not _want(names):
+		return
+	var lf: Node3D = m.life
+	G.day = 3
+	G.weather = "sun"
+	m._apply_all()
+	G.time = 12 * 60 + 10
+	await _fp_at("fp_villagers", Vector3(27, 0, -15.5), Vector3(28, 1.2, -24))
+	G.time = 10 * 60
+	G.forage = [{"k": "mushroom", "x": 8.6, "z": 5.8}, {"k": "blackberry", "x": 10.0, "z": 5.4}, {"k": "holly", "x": 11.6, "z": 5.9}, {"k": "branch", "x": 10.2, "z": 7.0}]
+	m._apply_all()
+	await _fp_at("fp_forage", Vector3(10.1, 0, 9.0), Vector3(10.1, 0.1, 6.0))
+	await _fp_at("fp_ducks", Vector3(63, 0, 42), m.POND + Vector3(0, 0.3, 0))
+	for bf in lf.butterflies:
+		bf["home"] = Vector3(-3.6, 0, -21.5) if randf() < 0.5 else Vector3(3.6, 0, -22)
+	await _fp_at("fp_butterflies", Vector3(-1.0, 0, -17.0), Vector3(0, 1.4, -24.0))
+	var fl: Dictionary = lf.birds[0]
+	await _fp_at("fp_birds", fl["home"] + Vector3(0, 0, 6.2), fl["home"])
+	var rb: Dictionary = lf.rabbits[0]
+	var rn: Node3D = rb["node"]
+	rn.position = rb["home"]
+	rb["target"] = rb["home"]
+	rb["wait"] = 99.0
+	await _fp_at("fp_rabbit", rn.position + Vector3(0.5, 0, 6.5), rn.position + Vector3(0, 0.2, 0))
+	G.time = 22.5 * 60
+	await _fp_at("fp_fireflies", Vector3(60, 0, 43), m.POND + Vector3(0, 0.8, 0))

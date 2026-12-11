@@ -265,6 +265,7 @@ func _run() -> void:
 	var ok := G.load_game()
 	print("save/load ", ok, " day ", G.day, " money ", G.money, " skills ", G.skills, " xp ", int(G.xp))
 	await _woodwork_tests()
+	await _life_tests()
 	print("AUTOTEST done")
 	get_tree().quit()
 
@@ -483,3 +484,61 @@ func _woodwork_tests() -> void:
 	G.load_game()
 	m._apply_all()
 	print("WOOD survives save/load: ", JSON.stringify([G.wood, G.trees, G.built]) == keep)
+
+## Foraging, villagers and wildlife.
+func _life_tests() -> void:
+	var lf: Node3D = m.life
+	G.day = 3
+	G.weather = "sun"
+	G.time = 10 * 60
+	G.spawn_forage()
+	m._apply_all()
+	var kinds := G.forage.map(func(f): return f["k"])
+	print("LIFE forage spots ", G.forage_spots.size(), " | today ", G.forage.size(), " finds: ", kinds)
+	# walk up to a find, look down at it and pick it
+	var f0: Dictionary = G.forage[0]
+	var fp := Vector3(float(f0["x"]), 0, float(f0["z"]))
+	m.player.global_position = fp + Vector3(0, 0, 1.3)
+	m.yaw = 0.0
+	m.pitch = 0.9
+	await _wait(0.15)
+	var lbl: String = m.cur_inter.get("label", "")
+	var k0: String = f0["k"]
+	var before: int = G.wood if k0 == "branch" else int(G.inv[k0])
+	var n0 := G.forage.size()
+	if not m.cur_inter.is_empty():
+		m.cur_inter["act"].call()
+	await _wait(0.1)
+	var after: int = G.wood if k0 == "branch" else int(G.inv[k0])
+	print("LIFE forage prompt '", lbl, "' picked ", k0, " ", before, " -> ", after, " | finds left ", n0, " -> ", G.forage.size(), " | model hidden ", not lf.forage_nodes[G.forage.size()].visible)
+	# a villager at the stand mid-visit
+	var v: Dictionary = lf.villagers[0]
+	var path: Array = v["path"]
+	G.time = float(v["t0"]) + lf._path_len(path) / lf.WALK + 10.0
+	await _wait(0.1)
+	var node: Node3D = v["node"]
+	var at_stand: bool = node.visible and node.position.distance_to(path[-1]) < 0.1
+	m.player.global_position = node.position + Vector3(0, 0, 1.5)
+	m.yaw = 0.0
+	m.pitch = 0.2
+	await _wait(0.15)
+	var vl: String = m.cur_inter.get("label", "")
+	var fun0 := G.fun
+	if not m.cur_inter.is_empty():
+		m.cur_inter["act"].call()
+	print("LIFE villager ", v["id"], " at the stand ", at_stand, " | prompt '", vl, "' | chat fun ", snappedf(fun0, 0.1), " -> ", snappedf(G.fun, 0.1))
+	G.time = float(v["t0"]) - 30.0
+	await _wait(0.1)
+	print("LIFE villager hidden before the visit: ", not node.visible)
+	# wildlife by day, fireflies at night
+	G.time = 11 * 60
+	await _wait(0.1)
+	print("LIFE day: ducks ", lf.ducks[0].visible, " butterflies ", lf.butterflies[0]["node"].visible, " fireflies ", lf.fly_inst.visible)
+	G.time = 22 * 60
+	await _wait(0.1)
+	print("LIFE night: butterflies ", lf.butterflies[0]["node"].visible, " fireflies ", lf.fly_inst.visible, " villagers out ", lf.villagers.filter(func(x): return x["node"].visible).size())
+	G.save_game()
+	var keep := JSON.stringify(G.forage)
+	G.forage = []
+	G.load_game()
+	print("LIFE forage survives save/load: ", JSON.stringify(G.forage) == keep)

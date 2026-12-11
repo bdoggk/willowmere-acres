@@ -55,6 +55,21 @@
 		"name": "Honey",
 		"price": 42
 	},
+	"mushroom": {
+		"name": "Wild mushrooms",
+		"price": 16,
+		"forage": true
+	},
+	"blackberry": {
+		"name": "Blackberries",
+		"price": 9,
+		"forage": true
+	},
+	"holly": {
+		"name": "Holly sprigs",
+		"price": 14,
+		"forage": true
+	},
 	"perch": {
 		"name": "Perch",
 		"price": 18,

@@ -8,6 +8,7 @@ const AnimalScript := preload("res://scripts/animal.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
 const WoodworkScript := preload("res://scripts/woodwork.gd")
+const LifeScript := preload("res://scripts/life.gd")
 
 const BOUND := 98.0
 const HOUSE := Vector3(0, 0, -32)
@@ -219,6 +220,7 @@ var title_t := 0.0
 var day_f := 1.0
 var sfx: Node
 var woodwork: Node3D
+var life: Node3D
 
 func _ready() -> void:
 	randomize()
@@ -260,6 +262,10 @@ func _ready() -> void:
 	_build_nature()
 	woodwork.build_all()
 	_build_people()
+	life = LifeScript.new()
+	life.m = self
+	add_child(life)
+	life.build()
 	_build_camera()
 	_build_weather()
 	_build_highlight()
@@ -272,6 +278,7 @@ func _ready() -> void:
 	G.toast.connect(func(_m): sfx.play_blip())
 	_register_interactables()
 	woodwork.register(interactables)
+	life.register(interactables)
 	apply_gfx()
 	var scripted := false
 	for a in OS.get_cmdline_user_args():
@@ -1895,6 +1902,7 @@ func _new_day(passed_out: bool) -> void:
 func _apply_all() -> void:
 	_update_board()
 	woodwork.refresh_builds()
+	life.refresh_forage()
 	_apply_season()
 	_apply_decor()
 	_sync_animals()
@@ -1905,6 +1913,7 @@ func _apply_all() -> void:
 func _on_world_changed() -> void:
 	_update_board()
 	woodwork.refresh_builds()
+	life.refresh_forage()
 	_apply_decor()
 	_sync_animals()
 	for f in fields:

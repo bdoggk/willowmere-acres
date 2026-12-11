@@ -219,6 +219,11 @@ var built := {}            # workbench projects that have been built
 var honey_wait := 0
 var compost_wait := 0
 var picnic_day := 0
+# foraging: what grows wild each season (season numbers), and today's finds around the farm
+const FORAGE := {"mushroom": [0, 2], "blackberry": [1, 2], "holly": [3], "branch": [0, 1, 2, 3]}
+var forage: Array = []        # [{k: kind, x, z}]
+var forage_spots: Array = []  # Vector2 places things can turn up (set by the world at startup)
+var chatted := {}             # villager id -> day you last chatted
 var weather := "sun"
 var mult := {}
 var owned := {}
@@ -451,6 +456,9 @@ func new_game() -> void:
 	honey_wait = 0
 	compost_wait = 0
 	picnic_day = 0
+	chatted = {}
+	forage = []
+	spawn_forage()
 
 func blank_cell() -> Dictionary:
 	return {"s": 0, "c": "", "g": 0.0, "w": false, "f": "", "d": false}
@@ -1000,6 +1008,9 @@ func order_pool() -> Array:
 		pool.append("truffle")
 	if built.get("beehives", false) and season() != 3:
 		pool.append("honey")
+	for k in FORAGE:
+		if k != "branch" and season() in FORAGE[k] and int(stats.get("foraged", 0)) >= 3:
+			pool.append(k)
 	pool.append_array(["perch", "trout"])
 	if int(stats.get("fish", 0)) >= 5:
 		pool.append("catfish")
@@ -1015,6 +1026,8 @@ func _order_qty(it: String) -> int:
 			return 1 + randi() % 3
 		"honey":
 			return 2 + randi() % 4
+		"mushroom", "blackberry", "holly":
+			return 3 + randi() % 4
 		"pumpkin":
 			return 4 + randi() % 6
 		"perch", "trout":
@@ -1264,6 +1277,7 @@ func new_day(passed_out: bool) -> Array:
 		if wool_ready() > before:
 			rep.append("The sheep's fleeces are thick: %d bags of wool ready to shear." % wool_ready())
 	_new_day_woodwork(rep, se, passed_out)
+	spawn_forage()
 	roll_prices()
 	for o in orders.duplicate():
 		if day > int(o["due"]):
@@ -1377,6 +1391,57 @@ func _new_day_woodwork(rep: Array, se: int, passed_out: bool) -> void:
 	if built.get("stove", false) and se == 3 and not passed_out:
 		energy = maxf(energy, 100.0)
 
+# ---------------- foraging & villagers ----------------
+## Scatters today's wild finds over the forage spots: 9 a day, in season.
+func spawn_forage() -> void:
+	forage = []
+	if forage_spots.is_empty():
+		return
+	var kinds := []
+	for k in FORAGE:
+		if season() in FORAGE[k] and k != "branch":
+			kinds.append(k)
+	var spots := forage_spots.duplicate()
+	spots.shuffle()
+	for i in range(mini(9, spots.size())):
+		var k: String = "branch" if kinds.is_empty() or randf() < 0.3 else kinds[randi() % kinds.size()]
+		var p: Vector2 = spots[i]
+		forage.append({"k": k, "x": p.x, "z": p.y})
+
+func forage_name(k: String) -> String:
+	return "a fallen branch" if k == "branch" else String(ITEMS[k]["name"]).to_lower()
+
+func pick_forage(i: int) -> void:
+	if i < 0 or i >= forage.size():
+		return
+	var f: Dictionary = forage[i]
+	forage.remove_at(i)
+	var k: String = f["k"]
+	stats["foraged"] = int(stats.get("foraged", 0)) + 1
+	gain_xp(3)
+	fun = minf(100, fun + 2)
+	if k == "branch":
+		wood += 2
+		say("You picked up a fallen branch: +2 lumber.")
+	else:
+		var n := 2 + randi() % 3 + (1 if has_skill("green_thumb") else 0)
+		inv[k] = int(inv[k]) + n
+		say("You foraged %d %s." % [n, String(ITEMS[k]["name"]).to_lower()])
+	world_changed.emit()
+
+## A friendly word with a villager visiting the market: once a day each, Fun +5.
+func chat_villager(id: String) -> void:
+	var c: Dictionary = CUSTOMERS[id]
+	var lines: Array = c.get("chat", ["Lovely day for it."])
+	var line: String = lines[(day + id.length()) % lines.size()]
+	if int(chatted.get(id, 0)) != day:
+		chatted[id] = day
+		fun = minf(100, fun + 5)
+		pass_time(10)
+		say("%s: \"%s\"  Fun +5" % [c["name"], line])
+	else:
+		say("%s: \"%s\"" % [c["name"], line])
+
 # ---------------- save / load ----------------
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH) or FileAccess.file_exists(SAVE_PATH + ".bak")
@@ -1391,7 +1456,7 @@ func save_game() -> bool:
 		"hop_cap": hop_cap, "imps": imps, "chickens": chickens, "cows": cows, "pigs": pigs, "sheep": sheep, "truffle_wait": truffle_wait, "wool_grow": wool_grow, "pigs_day": pigs_day, "sheep_day": sheep_day, "eggs_wait": eggs_wait,
 		"milk_wait": milk_wait, "decor": decor, "paint": paint, "friend": friend, "talked_day": talked_day,
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
-		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day,
+		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"weather": weather, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1499,6 +1564,12 @@ func load_game() -> bool:
 	honey_wait = int(d.get("honey_wait", 0))
 	compost_wait = int(d.get("compost_wait", 0))
 	picnic_day = int(d.get("picnic_day", 0))
+	chatted = d.get("chatted", {})
+	if d.has("forage"):
+		forage = []
+		for f in d["forage"]:
+			if FORAGE.has(str(f.get("k", ""))):
+				forage.append({"k": str(f["k"]), "x": float(f["x"]), "z": float(f["z"])})
 	# saves from before the order board had a single order from Rosa
 	var old: Dictionary = d.get("order", {})
 	if orders.is_empty() and not old.is_empty() and old.has("item"):
