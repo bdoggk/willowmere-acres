@@ -38,6 +38,16 @@ func _grow_field(id: String, crop: String, g: float) -> void:
 func _run() -> void:
 	await _frames(30)
 	await _shot("title")
+	if only.is_empty() or "title_settings" in only:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = KEY_ESCAPE
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		await _frames(5)
+		m.hud.cur_tab = "Graphics"
+		m.hud.refresh()
+		await _shot("title_settings")
+		m.hud.close_modal()
 	m.start_game(false)
 	m.hud.close_modal()
 	_grow_field("A", "wheat", 3.0)

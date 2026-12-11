@@ -1795,8 +1795,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if k == KEY_ESCAPE:
 			if hud.modal.visible:
 				hud.close_modal()
-			elif started and not hud.title_scr.visible:
-				hud.open("menu")
+			elif started or hud.title_scr.visible:
+				hud.open("menu", "Controls")
 			return
 		if not started:
 			return

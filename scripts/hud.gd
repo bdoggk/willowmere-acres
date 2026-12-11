@@ -732,6 +732,14 @@ func _row(title: String, sub: String, buttons: Array, right: String = "") -> voi
 		bt.disabled = not b[2]
 		bt.focus_mode = Control.FOCUS_NONE
 		bt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if b.size() > 3 and b[3]:
+			# the current choice in a settings row: shown lit up, not greyed out
+			bt.disabled = false
+			var on := _frame(Color(ACCENT, 0.45), ACCENT_HI, 1, 20, 18)
+			on.content_margin_top = 7
+			on.content_margin_bottom = 7
+			for st in ["normal", "hover", "pressed"]:
+				bt.add_theme_stylebox_override(st, on)
 		var cb: Callable = b[1]
 		bt.pressed.connect(func():
 			cb.call()
@@ -1037,10 +1045,10 @@ func _menu_graphics() -> void:
 	var desc := ["Fastest. Fewer grass tufts, basic shadows.", "Balanced for older PCs.", "Soft shadows, reflections, light shafts, depth of field.", "Everything on: densest grass, sharpest long shadows."]
 	var qb := []
 	for i in range(4):
-		qb.append([G.GFX_NAMES[i], _set_gfx.bind(i), G.gfx != i])
-	_row("Quality", desc[G.gfx], qb, G.GFX_NAMES[G.gfx])
-	_row("Display", "Fullscreen fills your monitor.", [["Windowed", _set_display.bind(0, -1), G.fullscreen], ["Fullscreen", _set_display.bind(1, -1), not G.fullscreen]], "Fullscreen" if G.fullscreen else "Windowed")
-	_row("V-Sync", "Stops screen tearing. Turn off for the highest frame rate.", [["On", _set_display.bind(-1, 1), not G.vsync], ["Off", _set_display.bind(-1, 0), G.vsync]], "On" if G.vsync else "Off")
+		qb.append([G.GFX_NAMES[i], _set_gfx.bind(i), true, G.gfx == i])
+	_row("Quality", desc[G.gfx], qb)
+	_row("Display", "Fullscreen fills your monitor.", [["Windowed", _set_display.bind(0, -1), true, not G.fullscreen], ["Fullscreen", _set_display.bind(1, -1), true, G.fullscreen]])
+	_row("V-Sync", "Stops screen tearing. Turn off for the highest frame rate.", [["On", _set_display.bind(-1, 1), true, G.vsync], ["Off", _set_display.bind(-1, 0), true, not G.vsync]])
 
 func _menu_audio() -> void:
 	for a in [["Master", "vol_master", "Everything"], ["Ambience", "vol_amb", "Wind, rain, birds and crickets"], ["Effects", "vol_sfx", "Tractor engine, menus and pickups"]]:
