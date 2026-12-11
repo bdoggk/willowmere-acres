@@ -21,5 +21,6 @@ Check your change with the simulator before playing:
 | `recipes.json` | Cooking: ingredients needed, Hunger and Fun restored. |
 | `decor.json` | Home decorations and house paint colours. |
 | `dialogue.json` | Rosa's chit-chat lines. |
+| `orders.json` | The order board by the market: reputation `tiers` (name, points needed), `price_bonus_per_tier` (sale price bonus per standing), `pay` / `pay_per_tier` (reward = goods' worth x this), and the `customers` who post orders (name, place, `likes` = items they ask for, `notes` = the line pinned with the order). |
 
 Skill *effects* (what "Green Thumb" actually does) are game rules and live in `scripts/g.gd`.

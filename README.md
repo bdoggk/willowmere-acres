@@ -84,7 +84,9 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   and Homestead (better prices, hearty meals, fishing, Rosa's friendship). Each skill needs the one above it
   and a minimum level. You start with wheat, potatoes and basic fertilizer. With the fertilizer tool (5) selected,
   Q switches fertilizer type.
-  Fill Rosa's orders for big rewards and friendship.
+  Fill requests on the **order board** beside Rosa's stand: the baker, the school, the inn, the weaver,
+  the chef and Rosa each post orders with a due date. Deliveries pay well and build your reputation,
+  which raises your sale prices and, at Trusted grower, opens a fourth order slot.
 
 ## Editing the game
 Install Godot 4.3 (free, godotengine.org), choose **Import**, and select this folder's `project.godot`.

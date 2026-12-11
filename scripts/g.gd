@@ -35,6 +35,8 @@ var BRANCHES: Array = []
 var SKILLS := {}
 var ANIMALS := {}
 var ECON := {}
+var ORDERS_CFG := {}
+var CUSTOMERS := {}
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
 ## True when a data file couldn't be read at all (the game can't start).
@@ -125,6 +127,13 @@ func load_data() -> void:
 	ANIMALS = _read("animals.json", ["per_day", "good_layers", "dairy_hand"])
 	_need("animals.json", ANIMALS, ["name", "price", "max", "feed", "feed_alt", "product", "per_day"])
 	ECON = _read("economy.json", ["spring", "summer", "autumn"])
+	ORDERS_CFG = _read("orders.json", ["price_bonus_per_tier", "pay", "pay_per_tier"])
+	CUSTOMERS = {}
+	for c in ORDERS_CFG.get("customers", []):
+		CUSTOMERS[c["id"]] = c
+		for it in c.get("likes", []):
+			if not ITEMS.has(it):
+				data_errors.append("orders.json: \"%s\" likes \"%s\", which isn't in items.json" % [c["id"], it])
 	# cross-checks between files
 	for k in CROPS:
 		if not ITEMS.has(k):
@@ -190,7 +199,8 @@ var talked_day := 0
 var pantry_day := 0
 var hens_day := 0
 var cows_day := 0
-var order := {}
+var orders: Array = []      # the order board: [{who, items: {item: qty}, due, reward, note}]
+var reputation := 0        # reputation in the valley, from delivered orders
 var weather := "sun"
 var mult := {}
 var owned := {}
@@ -412,7 +422,9 @@ func new_game() -> void:
 	tractor_pos = Vector3(10, 0, -19)
 	tractor_heading = 0.0
 	roll_prices()
-	order = make_order()
+	orders = []
+	reputation = 0
+	fill_orders(true)
 
 func blank_cell() -> Dictionary:
 	return {"s": 0, "c": "", "g": 0.0, "w": false, "f": "", "d": false}
@@ -481,7 +493,7 @@ func mood_label() -> String:
 	return "Gloomy"
 
 func price_bonus() -> float:
-	var b := 1.0 + friend / 1000.0
+	var b := 1.0 + friend / 1000.0 + rep_tier() * float(ORDERS_CFG.get("price_bonus_per_tier", 0.0))
 	if mood() > 78:
 		b *= 1.1
 	if has_skill("silver_tongue"):
@@ -605,13 +617,26 @@ func sell(item: String, n: int) -> void:
 	gain_xp(v / 25.0)
 	say("Sold %d %s for %s" % [n, ITEMS[item]["name"].to_lower(), money_text(v)])
 
+## How many of each item the open board orders ask for, so "Sell everything" can keep them.
+func order_reserve() -> Dictionary:
+	var r := {}
+	for o in orders:
+		for it in o["items"]:
+			r[it] = int(r.get(it, 0)) + int(o["items"][it])
+	return r
+
+## What "Sell everything" would sell: everything except goods saved for board orders.
+func sellable(k: String) -> int:
+	return maxi(0, int(inv[k]) - int(order_reserve().get(k, 0)))
+
 func sell_everything() -> void:
 	var total := 0.0
+	var res := order_reserve()
 	for k in ITEM_ORDER:
-		var n := int(inv[k])
+		var n := maxi(0, int(inv[k]) - int(res.get(k, 0)))
 		if n > 0:
 			total += price(k) * n
-			inv[k] = 0
+			inv[k] = int(inv[k]) - n
 	if total > 0:
 		money += total
 		stats["earned"] = float(stats["earned"]) + total
@@ -908,7 +933,32 @@ func friend_label() -> String:
 		return "Friendly"
 	return "Acquaintance"
 
-func make_order() -> Dictionary:
+# ---------------- the order board ----------------
+## Reputation tier: 0 = Newcomer ... (see data/orders.json)
+func rep_tier() -> int:
+	var t := 0
+	var tiers: Array = ORDERS_CFG.get("tiers", [])
+	for i in range(tiers.size()):
+		if reputation >= int(tiers[i]["rep"]):
+			t = i
+	return t
+
+func rep_name() -> String:
+	var tiers: Array = ORDERS_CFG.get("tiers", [])
+	return String(tiers[rep_tier()]["name"]) if not tiers.is_empty() else ""
+
+## Reputation needed for the next tier (or -1 at the top).
+func rep_next() -> int:
+	var tiers: Array = ORDERS_CFG.get("tiers", [])
+	return int(tiers[rep_tier() + 1]["rep"]) if rep_tier() + 1 < tiers.size() else -1
+
+func order_slots() -> int:
+	return 3 + (1 if rep_tier() >= 2 else 0)
+
+## Things you could produce right now: crops in season you've unlocked, animal
+## products from animals you own, and fish (the pond is always there; catfish
+## once you've some fishing behind you).
+func order_pool() -> Array:
 	var pool := []
 	var se := season()
 	for k in CROP_ORDER:
@@ -920,39 +970,118 @@ func make_order() -> Dictionary:
 		pool.append("milk")
 	if sheep > 0:
 		pool.append("wool")
-	if pool.is_empty():
-		return {}
-	var it: String = pool[randi() % pool.size()]
-	var qty := 0
+	if pigs > 0:
+		pool.append("truffle")
+	pool.append_array(["perch", "trout"])
+	if int(stats.get("fish", 0)) >= 5:
+		pool.append("catfish")
+	return pool
+
+func _order_qty(it: String) -> int:
 	match it:
 		"egg":
-			qty = 6 + randi() % 7
+			return 6 + randi() % 7
 		"milk", "wool":
-			qty = 3 + randi() % 4
+			return 3 + randi() % 4
+		"truffle":
+			return 1 + randi() % 3
 		"pumpkin":
-			qty = 4 + randi() % 6
+			return 4 + randi() % 6
+		"perch", "trout":
+			return 2 + randi() % 3
+		"catfish":
+			return 1 + randi() % 2
 		"sunflower", "strawberry", "lavender":
-			qty = 12 + randi() % 20
-		_:
-			qty = 25 + randi() % 50
-	var pay := 1.7 * (1.25 if has_skill("rosas_favourite") else 1.0)
-	return {"item": it, "qty": qty, "due": day + 3 + randi() % 3, "reward": int(round(ITEMS[it]["price"] * qty * pay))}
+			return 12 + randi() % 20
+	return 25 + randi() % 50
 
-func deliver_order() -> void:
-	if order.is_empty():
+## A new order from a customer who wants something you can make ({} if nobody can).
+## exclude: customers who already have an order on the board.
+func make_order(exclude: Array = []) -> Dictionary:
+	var pool := order_pool()
+	var who := []
+	for id in CUSTOMERS:
+		if id in exclude:
+			continue
+		var want: Array = (CUSTOMERS[id]["likes"] as Array).filter(func(it): return it in pool)
+		if not want.is_empty():
+			who.append([id, want])
+	if who.is_empty():
+		return {}
+	var pick: Array = who[randi() % who.size()]
+	var want: Array = (pick[1] as Array).duplicate()
+	want.shuffle()
+	var n := 2 if want.size() >= 2 and randf() < 0.4 else 1
+	var items := {}
+	var worth := 0.0
+	for it in want.slice(0, n):
+		var q := _order_qty(it)
+		if n == 2:
+			q = maxi(1, int(round(q * 0.6)))
+		items[it] = q
+		worth += float(ITEMS[it]["price"]) * q
+	var pay := float(ORDERS_CFG.get("pay", 1.5)) + rep_tier() * float(ORDERS_CFG.get("pay_per_tier", 0.0))
+	if pick[0] == "rosa" and has_skill("rosas_favourite"):
+		pay *= 1.25
+	var notes: Array = CUSTOMERS[pick[0]].get("notes", [""])
+	# Always leave time to grow the slowest crop from seed, plus a day to gather it.
+	var lead := 3
+	for it in items:
+		if CROPS.has(it):
+			lead = maxi(lead, int(CROPS[it]["days"]) + 1)
+	return {"who": pick[0], "items": items, "due": day + lead + randi() % 3,
+		"reward": int(round(worth * pay)), "note": notes[randi() % notes.size()]}
+
+## Tops the board up. Each morning an empty slot fills with a fair chance, and
+## the board is never left empty. all = fill every slot (new game).
+func fill_orders(all: bool = false) -> Array:
+	var added := []
+	while orders.size() < order_slots():
+		if not all and not orders.is_empty() and randf() > 0.55:
+			break
+		var o := make_order(orders.map(func(x): return x["who"]))
+		if o.is_empty():
+			break
+		orders.append(o)
+		added.append(o)
+	return added
+
+func can_deliver(o: Dictionary) -> bool:
+	for it in o["items"]:
+		if int(inv.get(it, 0)) < int(o["items"][it]):
+			return false
+	return true
+
+func order_text(o: Dictionary) -> String:
+	var parts := []
+	for it in o["items"]:
+		parts.append("%d %s" % [int(o["items"][it]), String(ITEMS[it]["name"]).to_lower()])
+	return " and ".join(parts)
+
+func deliver_order(i: int) -> void:
+	if i < 0 or i >= orders.size():
 		return
-	var it: String = order["item"]
-	var q := int(order["qty"])
-	if int(inv[it]) < q:
-		say("You need %d %s. You have %d." % [q, ITEMS[it]["name"].to_lower(), int(inv[it])])
+	var o: Dictionary = orders[i]
+	if not can_deliver(o):
+		say("Not enough yet for %s's order." % CUSTOMERS[o["who"]]["name"])
 		return
-	inv[it] -= q
-	money += float(order["reward"])
-	stats["earned"] = float(stats["earned"]) + float(order["reward"])
-	friend = mini(100, friend + (15 if has_skill("rosas_favourite") else 10))
+	for it in o["items"]:
+		inv[it] = int(inv[it]) - int(o["items"][it])
+	var reward := float(o["reward"])
+	money += reward
+	stats["earned"] = float(stats["earned"]) + reward
+	stats["orders"] = int(stats.get("orders", 0)) + 1
+	var tier0 := rep_tier()
+	reputation += o["items"].size() + (1 if o["items"].size() > 1 else 0)
+	if o["who"] == "rosa":
+		friend = mini(100, friend + (15 if has_skill("rosas_favourite") else 10))
 	gain_xp(30)
-	say("Order delivered! +%s and Rosa beams at you." % money_text(float(order["reward"])))
-	order = {}
+	orders.remove_at(i)
+	say("Delivered to %s! +%s" % [CUSTOMERS[o["who"]]["name"], money_text(reward)])
+	if rep_tier() > tier0:
+		var pct := int(round(rep_tier() * float(ORDERS_CFG.get("price_bonus_per_tier", 0.0)) * 100))
+		say("Word gets around: you're now a %s! Sale prices +%d%%%s" % [rep_name(), pct, ", and a fourth order slot opens." if rep_tier() == 2 else "."])
+	world_changed.emit()
 
 # ---------------- day cycle ----------------
 func new_day(passed_out: bool) -> Array:
@@ -1102,13 +1231,15 @@ func new_day(passed_out: bool) -> Array:
 		if wool_ready() > before:
 			rep.append("The sheep's fleeces are thick: %d bags of wool ready to shear." % wool_ready())
 	roll_prices()
-	if not order.is_empty() and day > int(order["due"]):
-		rep.append("Rosa found someone else to fill her order. No hard feelings.")
-		order = {}
-	if order.is_empty() and day % 2 == 0:
-		order = make_order()
-		if not order.is_empty():
-			rep.append("Rosa has a new order for you at the market stand.")
+	for o in orders.duplicate():
+		if day > int(o["due"]):
+			rep.append("%s found another supplier for their order. No hard feelings." % CUSTOMERS[o["who"]]["name"])
+			orders.erase(o)
+	var added := fill_orders()
+	if added.size() == 1:
+		rep.append("New on the order board: %s wants %s." % [CUSTOMERS[added[0]["who"]]["name"], order_text(added[0])])
+	elif added.size() > 1:
+		rep.append("%d new orders on the board by Rosa's stand." % added.size())
 	save_game()
 	return rep
 
@@ -1125,7 +1256,7 @@ func save_game() -> bool:
 		"inv": inv, "seeds": seeds, "ferts": ferts, "sel_fert": sel_fert, "feed": feed, "fuel": fuel, "hopper": hopper,
 		"hop_cap": hop_cap, "imps": imps, "chickens": chickens, "cows": cows, "pigs": pigs, "sheep": sheep, "truffle_wait": truffle_wait, "wool_grow": wool_grow, "pigs_day": pigs_day, "sheep_day": sheep_day, "eggs_wait": eggs_wait,
 		"milk_wait": milk_wait, "decor": decor, "paint": paint, "friend": friend, "talked_day": talked_day,
-		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "order": order,
+		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"weather": weather, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1219,7 +1350,17 @@ func load_game() -> bool:
 	pantry_day = int(d.get("pantry_day", 0))
 	hens_day = int(d.get("hens_day", 0))
 	cows_day = int(d.get("cows_day", 0))
-	order = d.get("order", {})
+	orders = d.get("orders", [])
+	reputation = int(d.get("reputation", 0))
+	# saves from before the order board had a single order from Rosa
+	var old: Dictionary = d.get("order", {})
+	if orders.is_empty() and not old.is_empty() and old.has("item"):
+		orders = [{"who": "rosa", "items": {old["item"]: int(old["qty"])}, "due": int(old["due"]), "reward": int(old["reward"]), "note": ""}]
+	for o in orders:
+		var fixed := {}
+		for it in o["items"]:
+			fixed[it] = int(o["items"][it])
+		o["items"] = fixed
 	weather = str(d.get("weather", "sun"))
 	mult = d.get("mult", mult)
 	owned = d.get("owned", owned)

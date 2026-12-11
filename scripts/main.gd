@@ -1009,8 +1009,62 @@ func _build_buildings() -> void:
 	sign.position = Vector3(0, 2.86, 0.85)
 	m.add_child(sign)
 	B.solid(m, Vector3(6.2, 3, 1.5), Vector3(0, 1.5, 0))
+	_build_order_board(m)
 	for k in range(3):
 		B.box(m, Vector3(0.9, 0.7, 0.9), Vector3(3.8, 0.35 + k * 0.0, -0.5 + k * 1.0), B.tmat("boards", "c09a6a", 1.2, 0.85), Vector3(0, k * 0.4, 0))
+
+## The order board: a little roofed notice board left of the stand. Paper notes
+## pinned to it show how many orders are up (see _update_board).
+const BOARD_LOCAL := Vector3(-5.6, 0, 1.2)
+var board_notes: Node3D
+
+func _build_order_board(m: Node3D) -> void:
+	var b := Node3D.new()
+	b.position = BOARD_LOCAL
+	b.rotation.y = 0.25
+	m.add_child(b)
+	var wood := B.tmat("boards", "8a6440", 1.0, 0.85)
+	var dark := B.tmat("planks", "5e4128", 0.8, 0.9)
+	for px in [-1.05, 1.05]:
+		B.box(b, Vector3(0.14, 2.5, 0.14), Vector3(px, 1.25, 0), dark)
+	B.box(b, Vector3(2.0, 1.25, 0.08), Vector3(0, 1.55, 0), B.tmat("planks", "c9a77a", 0.9, 0.9))
+	# frame
+	for y in [0.92, 2.18]:
+		B.box(b, Vector3(2.16, 0.08, 0.12), Vector3(0, y, 0.02), wood)
+	# little gable roof
+	B.box(b, Vector3(2.5, 0.06, 0.62), Vector3(0, 2.62, 0.17), B.mat("7d2e26", 0.8), Vector3(0.42, 0, 0))
+	B.box(b, Vector3(2.5, 0.06, 0.62), Vector3(0, 2.62, -0.17), B.mat("7d2e26", 0.8), Vector3(-0.42, 0, 0))
+	var sign := Label3D.new()
+	sign.text = "ORDERS"
+	sign.font_size = 48
+	sign.pixel_size = 0.005
+	sign.modulate = Color("f4efe2")
+	sign.outline_size = 8
+	sign.outline_modulate = Color("3a2a1a")
+	sign.double_sided = false
+	sign.position = Vector3(0, 2.38, 0.08)
+	b.add_child(sign)
+	board_notes = Node3D.new()
+	b.add_child(board_notes)
+	B.solid(b, Vector3(2.3, 2.6, 0.4), Vector3(0, 1.3, 0))
+	_update_board()
+
+const NOTE_SPOTS := [Vector2(-0.6, 1.75), Vector2(0.05, 1.82), Vector2(0.65, 1.7), Vector2(-0.3, 1.25), Vector2(0.45, 1.25)]
+
+func _update_board() -> void:
+	if board_notes == null:
+		return
+	for c in board_notes.get_children():
+		c.queue_free()
+	var papers := ["f6f0dc", "efe3c2", "f3ead8", "e9e1cf", "f6eedd"]
+	for i in range(mini(G.orders.size(), NOTE_SPOTS.size())):
+		var sp: Vector2 = NOTE_SPOTS[i]
+		var tilt := sin(i * 2.3) * 0.12
+		B.box(board_notes, Vector3(0.42, 0.52, 0.012), Vector3(sp.x, sp.y, 0.05), B.mat(papers[i], 0.9), Vector3(0, 0, tilt))
+		# a few scribbled lines and a red pin
+		for k in range(3):
+			B.box(board_notes, Vector3(0.28 - k * 0.05, 0.018, 0.004), Vector3(sp.x - k * 0.02, sp.y + 0.12 - k * 0.09, 0.058), B.mat("6b6256", 0.9), Vector3(0, 0, tilt))
+		B.sphere(board_notes, 0.028, Vector3(sp.x, sp.y + 0.22, 0.065), B.mat("c8342b", 0.4), Vector3.ONE, 8)
 
 # =====================================================================
 # Decorations (bought from the home menu)
@@ -1450,6 +1504,7 @@ func _register_interactables() -> void:
 		{"pos": COOP + Vector3(-1.4, 0, 3.6), "r": 3.0, "label": "Chicken coop", "act": func(): hud.open("coop")},
 		{"pos": BARN + Vector3(0, 0, 7.5), "r": 3.8, "label": "Dairy barn", "act": func(): hud.open("barn")},
 		{"pos": SILO + Vector3(0, 0, 5.5), "r": 3.0, "label": "Silo storage", "act": func(): hud.open("silo")},
+		{"pos": MARKET + BOARD_LOCAL + Vector3(0.4, 0, 1.6), "r": 2.4, "label": "Order board", "act": func(): hud.open("orders")},
 		{"pos": Vector3(PIG_PEN.get_center().x, 0, PIG_PEN.end.y + 1.2), "r": 3.0, "label": "Pig sty", "act": func(): hud.open("sty")},
 		{"pos": Vector3(SHEEP_PEN.get_center().x, 0, SHEEP_PEN.end.y + 1.2), "r": 3.2, "label": "Sheep meadow", "act": func(): hud.open("fold")},
 	]
@@ -1819,6 +1874,7 @@ func _new_day(passed_out: bool) -> void:
 	hud.open("report")
 
 func _apply_all() -> void:
+	_update_board()
 	_apply_season()
 	_apply_decor()
 	_sync_animals()
@@ -1827,6 +1883,7 @@ func _apply_all() -> void:
 	_update_sky()
 
 func _on_world_changed() -> void:
+	_update_board()
 	_apply_decor()
 	_sync_animals()
 	for f in fields:

@@ -91,6 +91,11 @@ func _run() -> void:
 	await _fp("fp_yard", Vector3(10, 0, -12), 0.25, 0.05, 2)
 	await _fp("fp_market", MARKET_VIEW, 0.0, 0.08, 0)
 	await _fp("fp_pond", Vector3(70, 0, 40), PI, 0.3, 3)
+	await _fp("fp_board", Vector3(23.4, 0, -22.4), 0.26, 0.12, 0)
+	if only.is_empty() or "orders_menu" in only:
+		m.hud.open("orders")
+		await _shot("orders_menu")
+		m.hud.close_modal()
 	if only.is_empty() or "fp_tractor" in only:
 		m.tractor.global_position = Vector3(-20, 0, 0)
 		m.tractor.heading = -PI / 2

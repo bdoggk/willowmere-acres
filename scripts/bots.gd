@@ -715,7 +715,31 @@ func _sleep() -> void:
 		await _shot("morning_report", "Morning report on day %d" % G.day)
 		await _close_all()
 
+## Fills any order on the board the bot already has the goods for (before selling them off).
+func _deliver_orders() -> void:
+	var ready := G.orders.filter(func(o): return G.can_deliver(o))
+	if ready.is_empty():
+		return
+	cur_task = "delivering orders"
+	if not await _interact_at("Order board"):
+		return
+	for o in ready:
+		var m0 := G.money
+		var r0 := G.reputation
+		var n0 := G.orders.size()
+		if not await _menu_press(G.order_text(o), "Deliver"):
+			_issue("deliver", "bug", "Had the goods for '%s' but the Deliver button wasn't usable" % G.order_text(o))
+			continue
+		await _frames(3)
+		if G.orders.size() != n0 - 1 or G.money <= m0 or G.reputation <= r0:
+			_issue("deliver", "bug", "Delivering '%s' didn't pay or count (money %s -> %s, rep %d -> %d)" % [G.order_text(o), G.money_text(m0), G.money_text(G.money), r0, G.reputation])
+		else:
+			counters["orders"] = int(counters.get("orders", 0)) + 1
+			_log("delivered '%s' to %s: +%s, reputation %d" % [G.order_text(o), o["who"], G.money_text(G.money - m0), G.reputation])
+	await _close_all()
+
 func _sell_all() -> void:
+	await _deliver_orders()
 	cur_task = "selling at Rosa's"
 	if await _interact_at("Rosa's market stand"):
 		await _tab("Sell")

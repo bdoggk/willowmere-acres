@@ -838,6 +838,8 @@ func refresh() -> void:
 			_barn()
 		"silo":
 			_silo()
+		"orders":
+			_orders()
 		"report":
 			_report()
 		"help":
@@ -936,9 +938,18 @@ func _market() -> void:
 				var kk: String = k
 				_row(G.ITEMS[k]["name"], "You have %d  ·  %s each%s" % [n, G.money_text(G.price(k)) if G.price(k) >= 10 else "$%.2f" % G.price(k), arrow],
 					[["Sell 10", func(): G.sell(kk, 10), n > 0], ["Sell all", func(): G.sell(kk, 99999), n > 0]])
-				if n > 0:
+				if G.sellable(k) > 0:
 					any = true
-			_row("Sell everything", "Sell all produce in storage at today's prices.", [["Sell everything", func(): G.sell_everything(), any]])
+			var keep := G.order_reserve()
+			var kept := []
+			for k in G.ITEM_ORDER:
+				var kn := mini(int(G.inv[k]), int(keep.get(k, 0)))
+				if kn > 0:
+					kept.append("%d %s" % [kn, String(G.ITEMS[k]["name"]).to_lower()])
+			var sub := "Sell all produce in storage at today's prices."
+			if not kept.is_empty():
+				sub = "Sells everything except what your board orders need (keeps %s)." % ", ".join(kept)
+			_row("Sell everything", sub, [["Sell everything", func(): G.sell_everything(), any]])
 		"Buy":
 			_heading("Seeds")
 			for k in G.CROP_ORDER:
@@ -995,13 +1006,37 @@ func _market() -> void:
 			if rosa_line != "":
 				_text("\"%s\"" % rosa_line, 18, INK)
 			_row("Have a chat", "Takes 15 minutes. Fun +6.", [["Chat", func(): rosa_line = G.talk_rosa(), true]])
-			_heading("Rosa's order")
-			if G.order.is_empty():
-				_text("No order right now. She posts new ones every couple of days.")
-			else:
-				var it: String = G.order["item"]
-				_row("%d %s" % [int(G.order["qty"]), G.ITEMS[it]["name"].to_lower()], "Due in %d days  ·  Reward %s  ·  You have %d" % [maxi(0, int(G.order["due"]) - G.day), G.money_text(float(G.order["reward"])), int(G.inv[it])],
-					[["Deliver", func(): G.deliver_order(), int(G.inv[it]) >= int(G.order["qty"])]])
+			_heading("Orders")
+			_text("Rosa pins orders from around the valley on the board beside the stand: %d up right now. Your reputation: %s." % [G.orders.size(), G.rep_name()])
+
+## The order board beside Rosa's stand: requests from around the valley.
+func _orders() -> void:
+	modal_title.text = "Order Board"
+	_tabs([])
+	var nxt := G.rep_next()
+	_heading("Your reputation  ·  %s" % G.rep_name())
+	if nxt > 0:
+		_text("%d / %d to the next standing. Each delivery helps; orders with two goods count extra. Every standing raises your sale prices%s." % [G.reputation, nxt, ", and the third one opens a fourth order slot" if G.rep_tier() < 2 else ""])
+	else:
+		_text("Everyone in the valley knows your name. (%d)" % G.reputation)
+	if G.orders.is_empty():
+		_heading("No orders right now")
+		_text("New orders go up in the morning. Grow, fish and raise animals, and the valley will come asking.")
+		return
+	for i in range(G.orders.size()):
+		var o: Dictionary = G.orders[i]
+		var c: Dictionary = G.CUSTOMERS.get(o["who"], {"name": o["who"], "from": ""})
+		var days := int(o["due"]) - G.day
+		_heading("%s  ·  %s" % [c["name"], c["from"]])
+		if String(o.get("note", "")) != "":
+			_text("\"%s\"" % o["note"], 16, INK)
+		var have := []
+		for it in o["items"]:
+			have.append("%d of %d %s" % [mini(int(G.inv.get(it, 0)), int(o["items"][it])), int(o["items"][it]), String(G.ITEMS[it]["name"]).to_lower()])
+		var due := "Due today" if days <= 0 else ("Due tomorrow" if days == 1 else "Due in %d days" % days)
+		var idx := i
+		_row(G.order_text(o), "%s  ·  You have %s" % [due, ", ".join(have)],
+			[["Deliver", func(): G.deliver_order(idx), G.can_deliver(o)]], G.money_text(float(o["reward"])))
 
 func _home() -> void:
 	modal_title.text = "Home Sweet Home"

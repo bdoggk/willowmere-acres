@@ -131,6 +131,32 @@ func _run() -> void:
 	await _wait(0.1)
 	print("decor ", G.decor.size(), " cows ", m.cows.size(), " hens ", m.hens.size(), " field B owned ", G.owned.get("B", false))
 	print("rosa: ", G.talk_rosa().substr(0, 40))
+	# order board: fill, deliver, reputation, save/load round trip
+	G.orders = []
+	G.fill_orders(true)
+	var whos := G.orders.map(func(o): return o["who"])
+	var o0: Dictionary = G.orders[0]
+	for it in o0["items"]:
+		G.inv[it] = int(o0["items"][it]) + 1
+	var m0 := G.money
+	var r0 := G.reputation
+	var n0 := G.orders.size()
+	G.deliver_order(0)
+	print("ORDERS board ", n0, " from ", whos, " (all different: ", whos.size() == whos.duplicate().reduce(func(acc, w): return acc if w in acc else acc + [w], []).size(), ") | delivered '", G.order_text(o0), "' +$", G.money - m0, " (reward ", o0["reward"], ") rep ", r0, " -> ", G.reputation, " left ", G.orders.size())
+	var o1: Dictionary = G.orders[0]
+	var it1: String = o1["items"].keys()[0]
+	G.inv[it1] = int(o1["items"][it1]) + 5
+	G.sell_everything()
+	print("ORDERS sell everything keeps ", G.inv[it1], " ", it1, " for the order (needs ", G.order_reserve()[it1], ")")
+	G.save_game()
+	var saved_orders := JSON.stringify(G.orders)
+	G.orders = []
+	G.load_game()
+	print("ORDERS survive save/load: ", JSON.stringify(G.orders) == saved_orders, " | board notes ", m.board_notes.get_child_count() > 0)
+	m.hud.open("orders")
+	await _wait(0.1)
+	print("ORDERS menu rows: ", m.hud.content.get_child_count())
+	m.hud.close_modal()
 	# hand tools
 	m.player.global_position = Vector3(-50, 0, -14)
 	m.yaw = PI          # look along +z, into the field
