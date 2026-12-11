@@ -24,7 +24,7 @@
 			"visit": 12.5, "look": ["5a6a8a", "4a4a4a", "3a2a20", "c98f6a", true, ""],
 			"chat": ["Did you know a single hive can visit a million flowers? The children were amazed.", "I'm teaching the class about seasons. Your farm is my favourite example.", "Lunch duty again. Forty children, forty opinions about carrots."]},
 		{"id": "inn", "name": "Dottie Fenwick", "from": "the Brambly Inn",
-			"likes": ["trout", "perch", "catfish", "potato", "egg", "tomato", "corn", "honey", "mushroom", "blackberry"],
+			"likes": ["trout", "perch", "catfish", "potato", "egg", "tomato", "corn", "honey", "mushroom", "blackberry", "sunfish", "pike"],
 			"notes": ["Fish supper night. The fishermen are all at sea.", "Travellers are booked in for the fair.", "My cook says your produce is the only produce."],
 			"visit": 10.5, "look": ["7a3a4a", "3a3a4a", "8a4a2a", "d9a37c", false, ""],
 			"chat": ["The inn's full of travellers this week. Everyone asks where the good food comes from.", "A pond like yours, and no one fishing it? Shame. Oh wait, you do!", "Come by the Brambly Inn some evening. First cider's on me."]},
@@ -34,7 +34,7 @@
 			"visit": 15.0, "look": ["6a8a5a", "7a5a3a", "d8d0c8", "b88a6a", false, ""],
 			"chat": ["Feel this yarn. Soft as clouds, and it came from sheep just like yours.", "Lavender in the drawers keeps the moths away. Old trick.", "The loom never sleeps in winter. Nor do I, it seems."]},
 		{"id": "chef", "name": "Chef Arlo Quint", "from": "Riverside Table",
-			"likes": ["truffle", "strawberry", "tomato", "catfish", "lavender", "milk", "honey", "mushroom"],
+			"likes": ["truffle", "strawberry", "tomato", "catfish", "lavender", "milk", "honey", "mushroom", "pike"],
 			"notes": ["A food critic is coming. Only the finest.", "New tasting menu. Surprise me.", "Truffles! Or anything that sings."],
 			"visit": 17.0, "look": ["f4f1ea", "2a2a2a", "2a1a10", "8a5a3a", false, "f4f1ea"],
 			"chat": ["Wild mushrooms after an autumn rain. Nothing finer. Look under the trees!", "Taste is simple: grow it with care, cook it with respect.", "My critics want truffles. My heart wants a good potato."]}

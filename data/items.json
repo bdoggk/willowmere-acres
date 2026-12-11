@@ -84,5 +84,20 @@
 		"name": "Catfish",
 		"price": 48,
 		"fish": true
+	},
+	"sunfish": {
+		"name": "Sunfish",
+		"price": 22,
+		"fish": true
+	},
+	"pike": {
+		"name": "Pike",
+		"price": 40,
+		"fish": true
+	},
+	"golden_carp": {
+		"name": "Golden carp",
+		"price": 180,
+		"fish": true
 	}
 }

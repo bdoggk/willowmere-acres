@@ -1055,7 +1055,24 @@ func order_pool() -> Array:
 	pool.append_array(["perch", "trout"])
 	if int(stats.get("fish", 0)) >= 5:
 		pool.append("catfish")
+		pool.append("sunfish" if season() <= 1 else "pike")
 	return pool
+
+## What bites: a rare golden carp, catfish (more at dusk), the season's fish
+## (sunfish in spring and summer, pike in autumn and winter), trout or perch.
+func roll_fish() -> String:
+	var angler := 1.6 if has_skill("angler") else 1.0
+	var dusk := time > 1080 or time < 420
+	var r := randf()
+	var gold := 0.015 * angler
+	if r < gold:
+		return "golden_carp"
+	var cat := (0.2 if dusk else 0.08) * angler
+	if r < gold + cat:
+		return "catfish"
+	if r < gold + cat + 0.24:
+		return "sunfish" if season() <= 1 else "pike"
+	return "trout" if r < gold + cat + 0.24 + 0.28 else "perch"
 
 func _order_qty(it: String) -> int:
 	match it:
@@ -1073,8 +1090,10 @@ func _order_qty(it: String) -> int:
 			return 4 + randi() % 6
 		"perch", "trout":
 			return 2 + randi() % 3
-		"catfish":
+		"catfish", "pike":
 			return 1 + randi() % 2
+		"sunfish":
+			return 2 + randi() % 3
 		"sunflower", "strawberry", "lavender":
 			return 12 + randi() % 20
 	return 25 + randi() % 50

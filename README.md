@@ -102,6 +102,8 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   market under bunting and string lights: the Blossom, Midsummer, Harvest and Lantern fairs. Bring a harvest
   basket with one of each good you have; the more kinds, the better the ribbon (bronze, silver, gold, grand
   champion) and the prize money. Rosa writes two days ahead.
+- **Fishing:** perch and trout all year, catfish more often at dusk, sunfish in spring and summer, pike in
+  autumn and winter, and once in a long while a golden carp worth a small fortune.
 - **Valley goals:** fourteen long-term milestones in the journal's Stats page (harvests, orders, fish,
   lumber, animals, friends, ribbons, fields, buildings, earnings), each paying a reward the morning after.
 - **Mail:** the red flag on the mailbox by the front gate goes up when a letter comes. Neighbours write when a

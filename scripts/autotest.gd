@@ -269,6 +269,7 @@ func _run() -> void:
 	await _mail_tests()
 	await _fair_tests()
 	_goal_tests()
+	_fish_tests()
 	print("AUTOTEST done")
 	get_tree().quit()
 
@@ -686,3 +687,16 @@ func _goal_tests() -> void:
 	G.goals_done = []
 	G.load_game()
 	print("GOALS survive save/load: ", G.goals_done == keep)
+
+func _fish_tests() -> void:
+	G.time = 12 * 60
+	for d in [3, 17]:
+		G.day = d
+		var n := {}
+		for i in range(4000):
+			var k := G.roll_fish()
+			n[k] = int(n.get(k, 0)) + 1
+		print("FISH ", G.season_name(), " 4000 casts: ", n)
+	G.day = 17
+	G.stats["fish"] = 6
+	print("FISH autumn order pool has pike: ", "pike" in G.order_pool(), " | golden carp sells for ", G.ITEMS["golden_carp"]["price"])

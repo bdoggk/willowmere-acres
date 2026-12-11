@@ -1802,15 +1802,15 @@ func _start_fishing() -> void:
 func _reel() -> void:
 	hud.drop_toast("Something's biting")
 	if fishing.get("state", "") == "bite":
-		var r := randf()
-		var dusk := G.time > 1080 or G.time < 420
-		var catfish_p := (0.2 if dusk else 0.08) * (1.6 if G.has_skill("angler") else 1.0)
-		var k := "catfish" if r < catfish_p else ("trout" if r < catfish_p + 0.32 else "perch")
-		G.inv[k] = int(G.inv[k]) + 1
+		var k := G.roll_fish()
+		G.inv[k] = int(G.inv.get(k, 0)) + 1
 		G.stats["fish"] = int(G.stats["fish"]) + 1
-		G.gain_xp(8)
-		G.fun = minf(100, G.fun + 6)
-		G.say("You caught a %s! Fun +6" % G.ITEMS[k]["name"].to_lower())
+		G.gain_xp(40 if k == "golden_carp" else 8)
+		G.fun = minf(100, G.fun + (20 if k == "golden_carp" else 6))
+		if k == "golden_carp":
+			G.say("A golden carp! The rarest fish in the pond flashes in the sun. Fun +20")
+		else:
+			G.say("You caught a %s! Fun +6" % G.ITEMS[k]["name"].to_lower())
 	else:
 		G.say("You reeled in too early.")
 	fishing = {}
