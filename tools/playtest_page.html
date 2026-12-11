@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Willowmere Acres bot playtest</title>
+<meta name="claude:search" content="A playtest report for a cozy farming game: four bots played several in-game days through controller input while a checker looked for bugs. The page shows the bugs found with screenshot evidence and whether each was fixed, then a sideways-scrolling gallery of each bot's day with captions and a diary. Similar to a QA test report or a game devlog photo journal.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a farmhand's logbook from a week of test play; warm, plain, exact about bugs.
+   IDEA: a photo diary pinned up in the barn: each bot's day as a strip of snapshots.
+   PICTURE: a real screenshot from the run, full width, with the finding written over its foot.
+   COLOUR and TYPE: evening field green, paper white, barn red for bugs; Fraunces titles, Nunito Sans text.
+   LAYOUT: hero shot, the bug list (the reason for the page), then one gallery strip per bot. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6ef,#111a14);--panel:light-dark(#ffffff,#1a261d);--ink:light-dark(#18231b,#e9eee4);--soft:light-dark(#4f5d52,#a9b6aa);
+--line:light-dark(#d6dfd2,#2b3a2f);--red:#c8423a;--amber:light-dark(#9a6b12,#d9a63c);--green:light-dark(#2f6b3a,#7cc28a);--grey:light-dark(#6b746c,#8f9a90)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.08;text-wrap:balance;margin:0}
+h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:6px}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.wrap{max-width:1240px;margin:auto}
+.hero{position:relative;background:#0c130e;min-height:min(62vh,620px);display:flex;align-items:flex-end;overflow:hidden}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(6,12,8,.88))}
+.hero .wrap{position:relative;z-index:1;width:100%;padding:0 max(5vw,16px) clamp(24px,4vw,48px);color:#f2f5ee}
+.hero h1{font-size:clamp(32px,5vw,52px);max-width:22ch}
+.hero p{max-width:62ch;margin:12px 0 0;color:#d5ddd2;font-size:17px}
+.figs{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:22px}
+.figs b{display:block;font:700 clamp(26px,3vw,34px) Fraunces,Georgia,serif;color:#fff}
+.figs span{font-size:13px;color:#c3ccc0}
+.lede{color:var(--soft);max-width:70ch;margin:0 0 22px}
+.bugs{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.bug{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;background:var(--panel);border-radius:10px;padding:12px;align-items:start}
+.bug.noimg{grid-template-columns:minmax(0,1fr)}
+.bug button.thumb{padding:0;border:0;background:none;cursor:zoom-in;border-radius:6px;overflow:hidden;display:block}
+.bug .thumb img{width:132px;aspect-ratio:16/9;object-fit:cover;display:block}
+.bug h3{font:700 16.5px/1.35 "Nunito Sans",system-ui,sans-serif}
+.bug p{margin:4px 0 0;color:var(--soft);font-size:15px}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:1px 9px;border-radius:20px;margin-right:6px;white-space:nowrap}
+.fixed{background:light-dark(#dcefdf,#1f3a26);color:var(--green)}.open{background:light-dark(#f8e0de,#3d1f1c);color:var(--red)}
+.watch{background:light-dark(#f6ead0,#3a2f17);color:var(--amber)}.botnote{background:light-dark(#e7ebe6,#252e27);color:var(--grey)}
+.meta{font-size:13px;color:var(--soft)}
+.bot{border-top:1px solid var(--line)}
+.bothead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:baseline}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--soft);font-size:15px}.stats b{color:var(--ink)}
+.strip{position:relative;margin-top:16px}
+.scroller{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;scrollbar-width:thin}
+.shot{flex:0 0 min(560px,86%);scroll-snap-align:start;margin:0;background:var(--panel);border-radius:10px;overflow:hidden}
+.shot button{display:block;width:100%;padding:0;border:0;background:#0c130e;cursor:zoom-in}
+.shot img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.shot figcaption{padding:10px 12px 12px;font-size:15px}.shot figcaption span{display:block;font-size:13px;color:var(--soft)}
+.nav{display:flex;gap:8px;margin-top:8px}
+.nav button,.close{font:700 15px "Nunito Sans",sans-serif;min-height:44px;min-width:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.diary{margin:0;padding-left:18px;color:var(--soft);font-size:14.5px;columns:2 340px;column-gap:36px}.diary li{break-inside:avoid;margin:2px 0}
+table{border-collapse:collapse;font-size:14.5px;margin-top:10px}th,td{padding:5px 14px 5px 0;text-align:left;border-bottom:1px solid var(--line)}td.n{text-align:right;white-space:nowrap}
+.box{position:fixed;inset:0;background:rgba(5,9,6,.92);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;z-index:9}
+.box.on{display:flex}.box img{max-width:100%;max-height:82vh;border-radius:6px}.box p{color:#e3e9df;max-width:900px;text-align:center}
+.box .close{position:absolute;top:14px;right:14px}
+.note{font-size:13px;color:var(--soft)}
+@media(max-width:600px){.bug{grid-template-columns:minmax(0,1fr)}.bug .thumb img{width:100%}.hero{min-height:70vh}}
+@media(prefers-reduced-motion:no-preference){.scroller{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header class="hero" id="hero"><img id="heroimg" alt=""><div class="wrap"><h1 id="title">Bot playtest</h1><p id="sub">Loading the playtest results…</p><div class="figs" id="figs"></div></div></header>
+<section class="band"><div class="wrap">
+<h2>What the bots found</h2>
+<p class="lede" id="buglede"></p>
+<ul class="bugs" id="bugs"></ul>
+</div></section>
+<main id="bots"></main>
+<section class="band"><div class="wrap"><p class="note" id="foot"></p></div></section>
+<div class="box" id="box" role="dialog" aria-modal="true" aria-label="Screenshot"><button class="close" id="boxclose">Close</button><img id="boximg" alt=""><p id="boxcap"></p></div>
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const STATUS={fixed:['fixed','Fixed in this build'],open:['open','Open'],watch:['watch','Worth a look'],bot:['botnote','Bot limitation']};
+let lastFocus=null;
+function openBox(src,cap){lastFocus=document.activeElement;$('boximg').src=src;$('boximg').alt=cap;$('boxcap').textContent=cap;$('box').classList.add('on');$('boxclose').focus()}
+function closeBox(){$('box').classList.remove('on');$('boximg').src='';if(lastFocus)lastFocus.focus()}
+$('boxclose').addEventListener('click',closeBox);
+$('box').addEventListener('click',e=>{if(e.target.id==='box')closeBox()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('box').classList.contains('on'))closeBox()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-src]');if(b)openBox(b.dataset.src,b.dataset.cap)});
+function money(v){return '$'+Math.round(v).toLocaleString('en-US')}
+function render(d){
+  $('title').textContent=d.title;$('sub').textContent=d.subtitle;
+  if(d.hero){$('heroimg').src=d.hero.src;$('heroimg').alt=d.hero.caption}
+  $('figs').innerHTML=d.figures.map(f=>`<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
+  $('buglede').textContent=d.bug_lede;
+  $('bugs').innerHTML=d.findings.map(b=>{const st=STATUS[b.status]||STATUS.open;const img=b.shot?`<button class="thumb" data-src="${esc(b.shot)}" data-cap="${esc(b.title)}"><img src="${esc(b.shot)}" alt="Screenshot: ${esc(b.title)}" loading="lazy"></button>`:'';
+    return `<li class="bug${img?'':' noimg'}">${img}<div><h3><span class="chip ${st[0]}">${st[1]}</span>${esc(b.title)}</h3><p>${esc(b.detail)}</p><p class="meta">${esc(b.where)}</p></div></li>`}).join('');
+  $('bots').innerHTML=d.bots.map((b,i)=>`<section class="band bot"><div class="wrap">
+    <div class="bothead"><h2>${esc(b.label)}</h2><div class="stats"><span>Played to <b>day ${esc(b.final_day)}</b></span><span>Ended with <b>${money(b.money)}</b></span><span>Level <b>${esc(b.level)}</b></span><span><b>${b.shots.length}</b> pictures</span></div></div>
+    <p class="lede">${esc(b.desc)}</p>
+    <div class="strip"><div class="scroller" id="sc${i}" tabindex="0" aria-label="${esc(b.label)} pictures">${b.shots.map(s=>`<figure class="shot"><button data-src="${esc(s.src)}" data-cap="${esc(s.caption+' · day '+s.day+', '+s.time)}"><img src="${esc(s.src)}" alt="${esc(s.caption)}" loading="lazy"></button><figcaption>${esc(s.caption)}<span>Day ${esc(s.day)}, ${esc(s.time)} · ${esc(s.season)}</span></figcaption></figure>`).join('')}</div>
+    <div class="nav"><button data-sc="${i}" data-dir="-1" aria-label="Previous pictures">Previous</button><button data-sc="${i}" data-dir="1" aria-label="Next pictures">Next</button></div></div>
+    ${b.daily.length?`<table><thead><tr><th>Morning of</th><th>Season</th><th>Weather</th><th>Money</th></tr></thead><tbody>${b.daily.map(r=>`<tr><td>Day ${esc(r.day)}</td><td>${esc(r.season)}</td><td>${esc(r.weather)}</td><td class="n">${money(r.money)}</td></tr>`).join('')}</tbody></table>`:''}
+    <details><summary>Diary (${b.timeline.length} entries)</summary><ul class="diary">${b.timeline.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
+  </div></section>`).join('');
+  $('foot').textContent=d.footnote;
+}
+function step(i,dir){const sc=$('sc'+i);if(!sc)return;const w=sc.querySelector('.shot');sc.scrollBy({left:dir*((w?w.clientWidth:400)+14),behavior:'smooth'})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(b)step(+b.dataset.sc,+b.dataset.dir)});
+document.addEventListener('keydown',e=>{const sc=e.target.closest&&e.target.closest('.scroller');if(!sc)return;if(e.key==='ArrowRight'){e.preventDefault();step(+sc.id.slice(2),1)}if(e.key==='ArrowLeft'){e.preventDefault();step(+sc.id.slice(2),-1)}});
+fetch('data.json').then(r=>r.json()).then(render).catch(()=>{$('sub').textContent='The results file (data.json) could not be loaded.'});
+}
+</script>
+</body>
+</html>

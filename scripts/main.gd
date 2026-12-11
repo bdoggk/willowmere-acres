@@ -990,14 +990,19 @@ func _build_buildings() -> void:
 		B.box(m, Vector3(1.0, 0.35, 0.8), Vector3(x, 1.38, 0.1), B.tmat("boards", "c09a6a", 1.2, 0.85))
 		for q in range(5):
 			B.sphere(m, 0.13, Vector3(x - 0.3 + (q % 3) * 0.3, 1.6, 0.1 + (q / 3) * 0.25 - 0.1), B.mat(produce[k][0], 0.6), Vector3.ONE, 8)
+	# Sign board hung from the front posts, under the awning (a floating label
+	# used to cut through the awning's tilted front edge).
+	B.box(m, Vector3(4.8, 0.62, 0.06), Vector3(0, 2.86, 0.81), B.tmat("planks", "efe6d2", 0.8, 0.9))
+	for bx in [-2.0, 2.0]:
+		B.box(m, Vector3(0.04, 0.3, 0.04), Vector3(bx, 3.3, 0.79), B.mat("3a3a3a", 0.6, 0.5))
 	var sign := Label3D.new()
 	sign.text = "Rosa's Fresh Market"
 	sign.font_size = 72
-	sign.pixel_size = 0.007
+	sign.pixel_size = 0.0055
 	sign.modulate = Color("23351f")
-	sign.outline_modulate = Color("f4efe2")
-	sign.outline_size = 18
-	sign.position = Vector3(0, 3.95, 0.9)
+	sign.outline_size = 0
+	sign.double_sided = false
+	sign.position = Vector3(0, 2.86, 0.85)
 	m.add_child(sign)
 	B.solid(m, Vector3(6.2, 3, 1.5), Vector3(0, 1.5, 0))
 	for k in range(3):

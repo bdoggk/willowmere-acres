@@ -679,8 +679,8 @@ func apply_focus(keep: int = -1) -> void:
 	var list := []
 	_focusables(where, list)
 	for c in list:
-		if c is BaseButton:
-			c.focus_mode = Control.FOCUS_ALL if G.pad else Control.FOCUS_NONE
+		# sliders too: with a controller, left/right on a focused slider changes it
+		c.focus_mode = Control.FOCUS_ALL if G.pad else Control.FOCUS_NONE
 	if not G.pad:
 		var f := get_viewport().gui_get_focus_owner()
 		if f:
@@ -700,8 +700,14 @@ func apply_focus(keep: int = -1) -> void:
 					break
 		if pick == null:
 			pick = list[0]
-	pick.grab_focus.call_deferred()
+	_grab.call_deferred(pick)
 	_wire_neighbors(list)
+
+## Deferred focus grab that tolerates the page having changed in the meantime
+## (rebuilt, hidden, or switched back to mouse mode).
+func _grab(c: Control) -> void:
+	if is_instance_valid(c) and c.is_visible_in_tree() and c.focus_mode != Control.FOCUS_NONE:
+		c.grab_focus()
 
 ## Explicit d-pad routes, because Godot's own guess skips right-aligned buttons
 ## (down from the autosave choices jumped past Save to Save & Quit). Controls on

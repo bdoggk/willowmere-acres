@@ -46,7 +46,9 @@ func open_wheel(list: Array, current: int, heading: String) -> void:
 	title = heading
 	_moved = false
 	visible = true
-	if is_inside_tree():
+	# Centre the mouse for mouse aiming. Not with a controller: the jump would
+	# register as mouse movement and switch the game back to mouse mode.
+	if is_inside_tree() and not G.pad:
 		get_viewport().warp_mouse(get_viewport_rect().size / 2.0)
 	queue_redraw()
 

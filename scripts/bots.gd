@@ -285,11 +285,15 @@ func _drive_to(target: Vector3, tol: float = 3.0, max_s: float = 120.0, direct: 
 		var dist := tp.distance_to(_flat(target))
 		if dist < tol:
 			break
-		while i < path.size() - 1 and tp.distance_to(path[i]) < 4.0:
+		# aim well ahead: the tractor turns in a ~5 m circle, so a point closer than
+		# that can't be reached by steering alone and the bot would circle it forever
+		while i < path.size() - 1 and tp.distance_to(path[i]) < 9.0:
 			i += 1
 		var look: Vector3 = path[i]
 		var want := atan2(look.x - tp.x, look.z - tp.z)
 		var err := wrapf(want - float(tr.heading), -PI, PI)
+		if reverse_t <= 0.0 and absf(err) > 1.9 and tp.distance_to(look) < 11.0:
+			reverse_t = 1.6   # target behind and close: back up while turning (three-point turn)
 		var steer := clampf(err * 2.2, -1.0, 1.0)
 		var thr := 1.0 if dist > 10.0 else 0.6
 		if absf(err) > 1.3:
@@ -320,9 +324,12 @@ func _drive_to(target: Vector3, tol: float = 3.0, max_s: float = 120.0, direct: 
 	while absf(float(tr.speed)) > 0.4 and w < 120:
 		await get_tree().process_frame
 		w += 1
-	var ok := _flat(tr.global_position).distance_to(_flat(target)) < tol + 1.0
+	var left := _flat(tr.global_position).distance_to(_flat(target))
+	var ok := left < tol + 1.0
 	if not ok:
 		counters["drives_failed"] += 1
+		var why := "out of the tractor" if not m.driving else ("new day" if G.day != day0 else ("stuck" if stuck >= 6 else "out of time"))
+		_log("drive to (%d, %d) failed: %s, %.0f m short, path %d/%d" % [int(target.x), int(target.z), why, left, i, path.size()])
 	return ok
 
 func _get_in() -> bool:
@@ -529,6 +536,11 @@ func _bad(v: float) -> bool:
 	return is_nan(v) or is_inf(v)
 
 func _check_state() -> void:
+	if not G.pad:
+		# the bot only ever uses the controller, so this switch came from the game itself
+		_issue("pad_lost", "bug", "Controller mode switched off by itself (task: %s)" % cur_task)
+		_axis(JOY_AXIS_LEFT_X, 0.8)
+		_axis(JOY_AXIS_LEFT_X, 0.0)
 	for k in ["money", "energy", "hunger", "fun", "fuel", "time", "xp"]:
 		var v := float(G.get(k))
 		if _bad(v):
@@ -580,6 +592,7 @@ func _check_state() -> void:
 func _on_new_day() -> void:
 	daily.append({"day": G.day, "money": snappedf(G.money, 0.01), "energy": int(G.energy), "season": G.season_name(), "weather": G.weather, "xp": int(G.xp), "level": G.level()})
 	_log("new day: money %s, %s, %s" % [G.money_text(G.money), G.season_name(), G.weather])
+	_write_report()
 	G.save_game()
 	var a := FileAccess.get_file_as_string(G.SAVE_PATH)
 	if not G.load_game():
@@ -684,13 +697,24 @@ func _wait_until(minute: float) -> void:
 func _run() -> void:
 	await _frames(20)
 	_log("bot '%s' starting (seed %d, %d days)" % [persona, seed_n, days])
+	var t0 := Time.get_ticks_msec()
 	await _build_grids()
+	var solid := 0
+	for x in range(-GRID, GRID + 1):
+		for z in range(-GRID, GRID + 1):
+			if walk_grid.is_point_solid(Vector2i(x, z)):
+				solid += 1
+	_log("navigation map built in %.1f s: %d of %d cells blocked for walking" % [(Time.get_ticks_msec() - t0) / 1000.0, solid, (GRID * 2 + 1) * (GRID * 2 + 1)])
+	if solid < 200:
+		_issue("navmap", "bot", "Navigation map found almost no obstacles (%d cells); collision queries may have failed" % solid)
 	# start from the title screen with the controller, like a player
 	_axis(JOY_AXIS_LEFT_X, 0.8)
 	await _frames(2)
 	_axis(JOY_AXIS_LEFT_X, 0.0)
 	await _frames(4)
+	t0 = Time.get_ticks_msec()
 	await _shot("title", "Title screen in controller mode")
+	_log("first picture took %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	var f: Control = get_viewport().gui_get_focus_owner()
 	if f == null:
 		_issue("title_focus", "bug", "Title screen has nothing selected with a controller")
@@ -730,8 +754,17 @@ func _run() -> void:
 
 func _finish() -> void:
 	_lstick(Vector2.ZERO)
+	finished = true
+	_write_report()
+	print("BOT ", persona, " done: ", issues.size(), " issues, ", shots.size(), " pictures")
+	get_tree().quit()
+
+## Also called every morning, so a run cut short by a timeout still leaves a report.
+var finished := false
+
+func _write_report() -> void:
 	var rep := {
-		"persona": persona, "seed": seed_n, "days_played": days, "final_day": G.day,
+		"finished": finished, "persona": persona, "seed": seed_n, "days_played": days, "final_day": G.day,
 		"money": snappedf(G.money, 0.01), "level": G.level(), "skills": G.skills,
 		"wall_seconds": (Time.get_ticks_msec() - wall_start) / 1000.0,
 		"counters": counters, "issues": issues, "shots": shots, "daily": daily, "timeline": timeline,
@@ -741,8 +774,6 @@ func _finish() -> void:
 	var f := FileAccess.open(out.path_join("report.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(rep, "  "))
 	f.close()
-	print("BOT ", persona, " done: ", issues.size(), " issues, ", shots.size(), " pictures")
-	get_tree().quit()
 
 # ---------------------------------------------------------------- farmer
 func _sweep(fid: String, imp: String) -> void:
@@ -767,7 +798,13 @@ func _sweep(fid: String, imp: String) -> void:
 			k += 3
 	var shot_taken := false
 	var flip := false
+	var day0 := G.day
 	for lx in order:
+		if not m.driving or G.day != day0:
+			return
+		if G.time > 19 * 60:
+			_log("getting late, leaving the rest of the field")
+			break
 		if G.fuel < 8.0:
 			_log("low on fuel, stopping")
 			break
@@ -795,6 +832,8 @@ func _sweep(fid: String, imp: String) -> void:
 	_log("after %s: %s" % [imp, str(_count(fid))])
 
 func _unload() -> void:
+	if not m.driving:
+		return
 	if G.hopper_total() <= 0:
 		return
 	cur_task = "unloading at the silo"
@@ -809,6 +848,8 @@ func _unload() -> void:
 		_issue("unload", "possible", "Parked at the silo for 20 s but the hopper still has %d" % G.hopper_total())
 
 func _refuel() -> void:
+	if not m.driving:
+		return
 	if G.fuel > 45.0 or G.money < 40:
 		return
 	cur_task = "refuelling"
@@ -876,7 +917,7 @@ func _day_farmer() -> void:
 		if c["meadow"] + c["stubble"] + c["dead"] > 20:
 			await _sweep(fid, "plow")
 			c = _count(fid)
-		if c["plowed"] >= 20:
+		if c["plowed"] >= 20 and m.driving:
 			if not await _pick_seed():
 				await _get_out()
 				await _buy_seeds()

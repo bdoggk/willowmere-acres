@@ -55,7 +55,8 @@ def main() -> None:
             md.append(f"- **{b['persona']}**: did not finish (crash or timeout); see {b['dir']}/log.txt")
             continue
         n = {s: sum(1 for i in b["issues"] if i["severity"] == s) for s in order}
-        md.append(f"- **{b['persona']}**: played to day {b['final_day']}, ended with ${b['money']:,.0f}, level {b['level']}; "
+        cut = "" if b.get("finished", True) else " (stopped early: timeout or crash, report from its last morning)"
+        md.append(f"- **{b['persona']}**{cut}: played to day {b['final_day']}, ended with ${b['money']:,.0f}, level {b['level']}; "
                   f"{n['bug']} bugs, {n['possible']} possible, {n['bot']} bot notes, {len(b['engine_errors'])} engine errors; "
                   f"{b['wall_seconds']/60:.0f} min")
     md.append("")
