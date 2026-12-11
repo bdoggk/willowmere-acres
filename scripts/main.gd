@@ -82,8 +82,8 @@ void sky() {
 const WATER_CODE := """
 shader_type spatial;
 render_mode specular_schlick_ggx;
-uniform vec3 deep : source_color = vec3(0.06, 0.18, 0.21);
-uniform vec3 shallow : source_color = vec3(0.24, 0.4, 0.34);
+uniform vec3 deep : source_color = vec3(0.035, 0.12, 0.13);
+uniform vec3 shallow : source_color = vec3(0.16, 0.3, 0.24);
 uniform sampler2D wave_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform vec3 center = vec3(0.0);
 uniform float radius = 10.0;
@@ -97,11 +97,15 @@ void fragment() {
 	float d = clamp(length(wp.xz - center.xz) / radius, 0.0, 1.0);
 	float depth = 1.0 - d * d;
 	vec3 c = mix(shallow, deep, smoothstep(0.0, 0.7, depth));
-	float foam = smoothstep(0.92, 1.0, d) * (0.55 + 0.45 * sin(TIME * 1.4 + wp.x * 2.0 + wp.z * 1.7));
-	ALBEDO = mix(c, vec3(0.86, 0.89, 0.87), foam * 0.55);
-	ROUGHNESS = mix(0.02, 0.45, foam);
+	// a muddy, sunlit bed shows through near the bank
+	c = mix(c, vec3(0.075, 0.065, 0.035), smoothstep(0.82, 0.99, d) * 0.65);
+	float foam = smoothstep(0.965, 1.0, d) * (0.55 + 0.45 * sin(TIME * 1.4 + wp.x * 2.0 + wp.z * 1.7));
+	// looking down into the pond shows its colour; skimming across it shows the sky
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	ALBEDO = mix(c * (1.0 - fres * 0.35), vec3(0.45, 0.48, 0.45), foam * 0.4);
+	ROUGHNESS = mix(0.05, 0.4, foam);
 	METALLIC = 0.0;
-	SPECULAR = 0.7;
+	SPECULAR = mix(0.35, 0.6, fres);
 }
 """
 const PATH_CODE := """
@@ -1027,20 +1031,26 @@ func _build_buildings() -> void:
 	B.sphere(self, 3.85, SILO + Vector3(0, 14, 0), metal, Vector3(1, 0.45, 1), 32)
 	for y in range(1, 14, 2):
 		B.cyl(self, 3.86, 3.86, 0.12, SILO + Vector3(0, y, 0), B.mat("9aa0a6", 0.4, 0.6), Vector3.ZERO, 32)
-	for y in range(0, 14):
-		B.box(self, Vector3(0.6, 0.06, 0.08), SILO + Vector3(0, y + 0.5, 3.9), B.mat("6a6f74", 0.5, 0.5))
-	B.cyl(self, 0.5, 0.5, 2.5, SILO + Vector3(0, 4.5, 4.5), B.mat("d9b23a", 0.5, 0.3), Vector3(0.6, 0, 0), 12)
+	_silo_details(metal)
 	B.solid_cyl(self, 3.9, 16, SILO + Vector3(0, 8, 0))
 	var bin := SILO + Vector3(9, 0, -1)
 	B.cyl(self, 3.0, 3.0, 7, bin + Vector3(0, 3.5, 0), metal, Vector3.ZERO, 28)
 	B.cyl(self, 0.3, 3.1, 1.8, bin + Vector3(0, 7.9, 0), metal, Vector3.ZERO, 28)
+	# bin: concrete pad, stiffening bands, a cap vent and a hatch near the ground
+	B.cyl(self, 3.35, 3.4, 0.3, bin + Vector3(0, 0.15, 0), B.tmat("stone", "b9b5aa", 0.8, 0.95), Vector3.ZERO, 28)
+	for y in [1.6, 3.4, 5.2]:
+		B.cyl(self, 3.05, 3.05, 0.1, bin + Vector3(0, y, 0), B.mat("9aa0a6", 0.4, 0.6), Vector3.ZERO, 28)
+	B.cyl(self, 0.38, 0.38, 0.3, bin + Vector3(0, 8.9, 0), B.mat("9aa0a6", 0.4, 0.6), Vector3.ZERO, 12)
+	B.cyl(self, 0.0, 0.55, 0.3, bin + Vector3(0, 9.2, 0), B.mat("8a9096", 0.4, 0.6), Vector3.ZERO, 12)
+	B.box(self, Vector3(1.0, 1.0, 0.1), bin + Vector3(-1.6, 1.0, 2.55), B.mat("8a9096", 0.4, 0.6), Vector3(0, -0.56, 0))
 	B.solid_cyl(self, 3.1, 10, bin + Vector3(0, 5, 0))
 	var sl := Label3D.new()
 	sl.text = "GRAIN"
 	sl.font_size = 96
-	sl.pixel_size = 0.012
+	sl.pixel_size = 0.009
 	sl.modulate = Color("8c3b2c")
-	sl.position = SILO + Vector3(0, 10, 3.9)
+	sl.outline_size = 0
+	sl.position = SILO + Vector3(0, 10.4, 3.88)
 	add_child(sl)
 	# ---- fuel pump & tank ----
 	var p := Node3D.new()
@@ -1149,6 +1159,63 @@ func _build_buildings() -> void:
 		B.box(m, Vector3(0.9, 0.7, 0.9), Vector3(3.8, 0.35 + k * 0.0, -0.5 + k * 1.0), B.tmat("boards", "c09a6a", 1.2, 0.85), Vector3(0, k * 0.4, 0))
 
 ## Produce heaped in a market crate (local to the crate, its floor at y 0.05).
+## Silo dressing: concrete footing, a caged ladder, roof railing and vent,
+## and a yellow fill pipe running up the side from a ground hopper.
+func _silo_details(metal: Material) -> void:
+	var steel := B.mat("6a6f74", 0.5, 0.5)
+	var paint := B.mat("d9b23a", 0.5, 0.3)
+	B.cyl(self, 4.15, 4.25, 0.35, SILO + Vector3(0, 0.17, 0), B.tmat("stone", "b9b5aa", 0.8, 0.95), Vector3.ZERO, 40)
+	# ladder on the farm side, with hoops from head height up
+	var lad := Node3D.new()
+	lad.position = SILO
+	lad.rotation.y = -0.9
+	add_child(lad)
+	for sx in [-0.28, 0.28]:
+		B.box(lad, Vector3(0.06, 14.6, 0.06), Vector3(sx, 7.5, 3.98), steel)
+	for y in range(0, 15):
+		B.box(lad, Vector3(0.56, 0.05, 0.05), Vector3(0, y + 0.5, 3.98), steel)
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 0.42
+	hoop.outer_radius = 0.47
+	hoop.rings = 16
+	hoop.ring_segments = 6
+	for y in range(3, 15, 2):
+		B.mesh_inst(lad, hoop, Vector3(0, y + 0.2, 4.15), steel)
+	for a in [-1.2, 0.0, 1.2]:
+		B.box(lad, Vector3(0.04, 12.0, 0.04), Vector3(sin(a) * 0.45, 9.0, 4.15 + cos(a) * 0.45), steel)
+	# railing round the roof edge, and a vent cap on the very top
+	var rail := TorusMesh.new()
+	rail.inner_radius = 3.68
+	rail.outer_radius = 3.74
+	rail.rings = 48
+	rail.ring_segments = 6
+	B.mesh_inst(self, rail, SILO + Vector3(0, 14.95, 0), steel)
+	for k in range(16):
+		var a := k * TAU / 16.0
+		B.box(self, Vector3(0.05, 0.95, 0.05), SILO + Vector3(cos(a) * 3.71, 14.5, sin(a) * 3.71), steel)
+	B.cyl(self, 0.5, 0.5, 0.45, SILO + Vector3(0, 15.85, 0), metal, Vector3.ZERO, 16)
+	B.cyl(self, 0.0, 0.75, 0.4, SILO + Vector3(0, 16.25, 0), B.mat("8a9096", 0.4, 0.6), Vector3.ZERO, 16)
+	# fill pipe: up the side, then over the roof to the centre
+	var pa := 0.95
+	var out := Vector3(sin(pa), 0, cos(pa))
+	var pb := SILO + out * 4.25
+	B.cyl(self, 0.17, 0.17, 15.0, pb + Vector3(0, 8.0, 0), paint, Vector3.ZERO, 12)
+	for y in [3.0, 7.0, 11.0, 14.5]:
+		B.box(self, Vector3(0.12, 0.12, 0.5), SILO + out * 4.0 + Vector3(0, y, 0), steel, Vector3(0, pa, 0))
+	B.sphere(self, 0.2, pb + Vector3(0, 15.5, 0), paint)
+	var run := SILO + out * 2.2 + Vector3(0, 15.5, 0)
+	B.cyl(self, 0.15, 0.15, 4.1, run, paint, Vector3(PI / 2.0, pa, 0), 12)
+	B.cyl(self, 0.15, 0.22, 0.5, SILO + out * 0.3 + Vector3(0, 15.5, 0), paint, Vector3(PI / 2.0, pa, 0), 12)
+	# the ground hopper the pipe starts from, on short legs
+	var hp := pb + out * 0.6
+	B.cyl(self, 0.75, 0.2, 0.8, hp + Vector3(0, 1.0, 0), paint, Vector3.ZERO, 4)
+	for k in range(4):
+		var la := k * PI / 2.0 + PI / 4.0
+		B.box(self, Vector3(0.08, 0.7, 0.08), hp + Vector3(cos(la) * 0.42, 0.35, sin(la) * 0.42), steel)
+	# access door at the foot
+	var da := -0.35
+	B.box(self, Vector3(1.1, 1.7, 0.08), SILO + Vector3(sin(da), 0, cos(da)) * 3.84 + Vector3(0, 1.2, 0), B.mat("8a9096", 0.4, 0.6), Vector3(0, da, 0))
+
 func _produce(c: Node3D, kind: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = kind.hash()
@@ -1438,7 +1505,7 @@ func _build_pond() -> void:
 	sand.bottom_radius = POND_R + 1.6
 	sand.height = 0.04
 	sand.radial_segments = 48
-	B.mesh_inst(self, sand, POND + Vector3(0, 0.01, 0), B.tmat("soil", "f0dcb0", 0.6, 1.0), Vector3.ZERO, false)
+	B.mesh_inst(self, sand, POND + Vector3(0, 0.01, 0), B.tmat("soil", "9a9a78", 0.6, 1.0), Vector3.ZERO, false)
 	var wm := ShaderMaterial.new()
 	var wsh := Shader.new()
 	wsh.code = WATER_CODE
@@ -1466,21 +1533,7 @@ func _build_pond() -> void:
 	B.solid_cyl(self, POND_R - 0.8, 3, POND + Vector3(0, 1.5, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	for k in range(60):
-		var a := rng.randf() * TAU
-		if absf(wrapf(a - 3.6, -PI, PI)) < 0.35:
-			continue
-		var rr := POND_R + rng.randf_range(-0.6, 0.8)
-		var hgt := rng.randf_range(0.8, 1.7)
-		B.cyl(self, 0.02, 0.04, hgt, POND + Vector3(cos(a) * rr, hgt / 2.0, sin(a) * rr), B.mat("6f8a3a", 0.9), Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(-0.15, 0.15)), 4)
-	for k in range(6):
-		var a := rng.randf() * TAU
-		var pad := CylinderMesh.new()
-		pad.top_radius = 0.5
-		pad.bottom_radius = 0.5
-		pad.height = 0.02
-		pad.radial_segments = 12
-		B.mesh_inst(self, pad, POND + Vector3(cos(a), 0.07, sin(a)) * Vector3(rng.randf_range(3, 8), 1, rng.randf_range(3, 8)), B.mat("4f8a3c", 0.8), Vector3.ZERO, false)
+	_pond_plants(rng)
 	# small dock on the west side
 	var dock := Node3D.new()
 	dock.position = POND + Vector3(-POND_R + 1.0, 0, -4.0)
@@ -1489,6 +1542,98 @@ func _build_pond() -> void:
 	B.box(dock, Vector3(1.6, 0.15, 4.0), Vector3(0, 0.35, 1.0), B.tmat("planks", "a8845a", 0.8, 0.85), Vector3(0, PI / 2.0, 0))
 	for p in [Vector3(-1.5, 0.2, 0.5), Vector3(1.5, 0.2, 0.5), Vector3(-1.5, 0.2, 1.5), Vector3(1.5, 0.2, 1.5)]:
 		B.box(dock, Vector3(0.15, 0.6, 0.15), p, B.mat("5a4030"))
+
+## Cattail clumps round the bank, notched lily pads with flowers, and stones at the waterline.
+func _pond_plants(rng: RandomNumberGenerator) -> void:
+	# --- one cattail clump: arching blades plus a few stems with brown seed heads ---
+	var blade := _diamond(1.0, 0.07)
+	var cparts := []
+	for k in range(9):
+		var yaw := k * TAU / 9.0 + rng.randf_range(-0.3, 0.3)
+		var lean := rng.randf_range(0.08, 0.38)
+		var ln := rng.randf_range(0.9, 1.5)
+		var g := Color(0.42, 0.56, 0.24).lerp(Color(0.56, 0.62, 0.3), rng.randf())
+		cparts.append([blade, B.xf(Vector3(rng.randf_range(-0.08, 0.08), 0, rng.randf_range(-0.08, 0.08)), Vector3(0, yaw, PI / 2.0 - lean), Vector3(ln, 1, 1)), g])
+	for k in range(3):
+		var hgt := rng.randf_range(1.3, 1.8)
+		var off := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12))
+		cparts.append([B.cyl_mesh(0.008, 0.014, hgt, 4), B.xf(off + Vector3(0, hgt / 2.0, 0)), Color(0.45, 0.55, 0.28)])
+		cparts.append([B.cyl_mesh(0.032, 0.032, 0.22, 6), B.xf(off + Vector3(0, hgt - 0.18, 0)), Color(0.36, 0.22, 0.12)])
+		cparts.append([B.cyl_mesh(0.0, 0.006, 0.12, 3), B.xf(off + Vector3(0, hgt - 0.01, 0)), Color(0.55, 0.5, 0.35)])
+	var cmesh := B.merge(cparts)
+	var cpts := []
+	var a := 0.0
+	while a < TAU:
+		a += rng.randf_range(0.08, 0.2)
+		# keep the dock and a few open spots clear so the water can be reached and seen
+		if absf(wrapf(a - 3.6, -PI, PI)) < 0.4 or sin(a * 3.0 + 1.0) > 0.55:
+			continue
+		for n in range(rng.randi_range(1, 2)):
+			var rr := POND_R + rng.randf_range(-0.7, 0.6)
+			var aa := a + rng.randf_range(-0.05, 0.05)
+			cpts.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.75, 1.2)), POND + Vector3(cos(aa) * rr, 0.02, sin(aa) * rr)))
+	var cmm := MultiMesh.new()
+	cmm.transform_format = MultiMesh.TRANSFORM_3D
+	cmm.use_colors = true
+	cmm.mesh = cmesh
+	cmm.instance_count = cpts.size()
+	for i in range(cpts.size()):
+		cmm.set_instance_transform(i, cpts[i])
+		cmm.set_instance_color(i, Color(1, 1, 1).darkened(rng.randf() * 0.15))
+	var ci := MultiMeshInstance3D.new()
+	ci.multimesh = cmm
+	ci.material_override = B.new_plant_mat(0.035, 0.45, 1.5)
+	add_child(ci)
+	# --- lily pads: a disc with a notch cut out, and some open flowers ---
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var segs := 16
+	for s in range(segs):
+		var a0 := 0.45 + (TAU - 0.5) * s / segs
+		var a1 := 0.45 + (TAU - 0.5) * (s + 1) / segs
+		st.set_color(Color(0.3, 0.5, 0.2))
+		st.add_vertex(Vector3(0, 0.012, 0))
+		st.set_color(Color(0.36, 0.56, 0.24))
+		st.add_vertex(Vector3(cos(a1), 0, sin(a1)))
+		st.add_vertex(Vector3(cos(a0), 0, sin(a0)))
+	var pad_mesh := st.commit()
+	var petal := _diamond(0.16, 0.08)
+	var lparts := []
+	for k in range(8):
+		lparts.append([petal, B.xf(Vector3(0, 0.03, 0), Vector3(0, k * TAU / 8.0, 0.35)), Color(0.98, 0.9, 0.93)])
+	for k in range(6):
+		lparts.append([petal, B.xf(Vector3(0, 0.04, 0), Vector3(0, k * TAU / 6.0 + 0.3, 0.85), Vector3(0.7, 1, 0.8)), Color(0.96, 0.72, 0.82)])
+	lparts.append([B.cyl_mesh(0.03, 0.035, 0.04, 8), B.xf(Vector3(0, 0.05, 0)), Color(0.95, 0.78, 0.25)])
+	var lily_mesh := B.merge(lparts)
+	var pad_m := StandardMaterial3D.new()
+	pad_m.vertex_color_use_as_albedo = true
+	pad_m.albedo_color = Color(1.05, 1.1, 1.0)
+	pad_m.roughness = 0.45
+	pad_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for k in range(14):
+		var pa := rng.randf() * TAU
+		var pr := rng.randf_range(2.5, POND_R - 1.2)
+		var p := POND + Vector3(cos(pa) * pr, 0.065, sin(pa) * pr)
+		var sz := rng.randf_range(0.28, 0.55)
+		var pm := B.mesh_inst(self, pad_mesh, p, pad_m, Vector3(0, rng.randf() * TAU, 0), false)
+		pm.scale = Vector3(sz, 1, sz)
+		# little satellite pads beside the bigger ones
+		if rng.randf() < 0.6:
+			var q := B.mesh_inst(self, pad_mesh, p + Vector3(rng.randf_range(-0.7, 0.7), 0.002, rng.randf_range(-0.7, 0.7)), pad_m, Vector3(0, rng.randf() * TAU, 0), false)
+			q.scale = Vector3(sz * 0.55, 1, sz * 0.55)
+		if k % 3 == 0:
+			B.mesh_inst(self, lily_mesh, p + Vector3(sz * 0.3, 0.01, 0), B.plant_mat(0.0, 0.0, 1.0), Vector3(0, rng.randf() * TAU, 0), false)
+	# --- stones half sunk along the waterline ---
+	var stone_m := B.tmat("stone", "77756a", 1.2, 0.9)
+	for k in range(26):
+		var sa := rng.randf() * TAU
+		if absf(wrapf(sa - 3.6, -PI, PI)) < 0.3:
+			continue
+		var sr := POND_R + rng.randf_range(0.0, 1.3)
+		var rr := rng.randf_range(0.16, 0.42)
+		var r := B.mesh_inst(self, B.rock_mesh(rr, k + 3), POND + Vector3(cos(sa) * sr, -0.02, sin(sa) * sr), stone_m, Vector3(0, rng.randf() * TAU, 0))
+		r.scale = Vector3(rr, rr * rng.randf_range(0.7, 1.0), rr * rng.randf_range(0.8, 1.3))
 
 # =====================================================================
 # Characters, camera, weather, highlight
