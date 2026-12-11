@@ -68,7 +68,7 @@ void sky() {
 		// a broad, slow mask gathers the cloud into separate heaps with clear sky between
 		float big = texture(cloud_noise, uv * 0.23 + vec2(0.41, 0.13)).r;
 		float dens = n + (big - 0.5) * 0.55;
-		float c = smoothstep(0.9 - cloud_cover, 1.04 - cloud_cover, dens);
+		float c = smoothstep(0.87 - cloud_cover, 1.01 - cloud_cover, dens);
 		// self-shadowing: where the cloud is thicker toward the sun, this side is in shade
 		vec2 sdir = vec2(0.6, 0.4);
 		if (LIGHT0_ENABLED) {
@@ -209,6 +209,7 @@ var bush_seeds: Array = []
 var grass_mat: ShaderMaterial
 var grass_inst: MultiMeshInstance3D
 var flower_inst: MultiMeshInstance3D
+var bed_flowers: MultiMeshInstance3D
 var mail_flag: Node3D
 const MAILBOX := Vector3(4.5, 0, -20.2)
 var canopy_mm: MultiMesh
@@ -902,6 +903,8 @@ func _apply_season() -> void:
 	grass_inst.visible = se != 3
 	grass_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(1.08, 1.02, 0.82), Color(1.45, 1.08, 0.55), Color(1, 1, 1)][se])
 	flower_inst.visible = se <= 1
+	if bed_flowers:
+		bed_flowers.visible = se <= 2
 	var meadow: Color = [Color("6f9a45"), Color("7d9a42"), Color("9a8f4a"), Color("e6ebee")][se]
 	for f in fields:
 		f.set_season_meadow(meadow)
@@ -1462,6 +1465,7 @@ func _build_decor() -> void:
 		for y in [0.35, 0.75]:
 			B.box(pf, Vector3(0.05, 0.08, a.distance_to(e)), mid + Vector3(0, y, 0), white, Vector3(0, rot, 0))
 	decor_nodes["fence"] = pf
+	_flower_beds()
 	# porch swing
 	var sw := Node3D.new()
 	sw.position = hpos + Vector3(-3.8, 3.6, 6.4)
@@ -1474,6 +1478,67 @@ func _build_decor() -> void:
 	B.box(swing_seat, Vector3(2.0, 0.6, 0.08), Vector3(0, -2.15, -0.3), white)
 	B.box(swing_seat, Vector3(0.5, 0.3, 0.3), Vector3(-0.5, -2.25, -0.1), B.mat("c8574a", 0.95))
 	decor_nodes["swing"] = sw
+
+## Front garden: two beds between the porch and the picket fence, edged with stones,
+## with clipped shrubs at the ends and rows of tulips and daisies between.
+func _flower_beds() -> void:
+	var soil := B.tmat("soil", "5e4a38", 0.6, 1.0)
+	var edge := B.tmat("stone", "a8a296", 1.5, 0.9)
+	var shrub_mesh := B.leaf_canopy([[Vector3(0, 0.38, 0), 0.4], [Vector3(0.22, 0.32, 0.1), 0.3], [Vector3(-0.2, 0.34, -0.08), 0.3]], 26, 0.42, 5)
+	var shrub_m := B.foliage_mat("leaves_a", 0.002, 0.02, 0.8, 0.25, 0.3)
+	# a plain mesh has no per-instance colour, so the boxwood green comes from the tint
+	shrub_m.set_shader_parameter("tint", Color("3f7a2c"))
+	# one flower: stem, two leaves, five petals and an eye; coloured per instance
+	var leaf := _diamond(0.1, 0.035)
+	var petal := _diamond(0.055, 0.04)
+	var fp := [[B.cyl_mesh(0.007, 0.012, 0.42, 4), B.xf(Vector3(0, 0.21, 0)), Color(0.4, 0.62, 0.26)]]
+	for lf in [[0.1, 0.3], [0.18, 3.4]]:
+		fp.append([leaf, B.xf(Vector3(0, lf[0], 0), Vector3(0, lf[1], 0.6)), Color(0.36, 0.58, 0.24)])
+	for k in range(5):
+		fp.append([petal, B.xf(Vector3(0, 0.42, 0), Vector3(0, k * TAU / 5.0, 0.55)), Color(1, 1, 1)])
+	fp.append([B.cyl_mesh(0.014, 0.02, 0.025, 6), B.xf(Vector3(0, 0.43, 0)), Color(0.9, 0.7, 0.25)])
+	var fmesh := B.merge(fp)
+	var cols := [Color("e84d6a"), Color("f2d64b"), Color("f4f1ea"), Color("9a7cd8"), Color("ee8a3a")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var pts := []
+	for side in [-1.0, 1.0]:
+		var c := HOUSE + Vector3(side * 4.7, 0, 8.25)
+		var bed := B.box(self, Vector3(3.2, 0.12, 1.0), c + Vector3(0, 0.06, 0), soil)
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# edging stones round the front and ends
+		var n := 0
+		for k in range(15):
+			var ex := -1.6 + k * (3.2 / 14.0)
+			n += 1
+			var st := B.mesh_inst(self, B.rock_mesh(0.12, k + 2), c + Vector3(ex, 0.03, 0.52), edge, Vector3(0, rng.randf() * TAU, 0))
+			st.scale = Vector3(0.13, 0.1, 0.11)
+		for ez in [-0.25, 0.15]:
+			for ex in [-1.62, 1.62]:
+				var st2 := B.mesh_inst(self, B.rock_mesh(0.12, n), c + Vector3(ex, 0.03, ez), edge, Vector3(0, rng.randf() * TAU, 0))
+				st2.scale = Vector3(0.12, 0.1, 0.13)
+				n += 1
+		for ex in [-1.25, 1.25]:
+			var sh := B.mesh_inst(self, shrub_mesh, c + Vector3(ex, 0.08, 0), shrub_m, Vector3(0, rng.randf() * TAU, 0))
+			sh.scale = Vector3.ONE * rng.randf_range(0.9, 1.05)
+		for k in range(34):
+			var px := rng.randf_range(-0.85, 0.85)
+			var pz := rng.randf_range(-0.35, 0.35)
+			var col: Color = cols[(k + int(side + 1.0)) % cols.size()]
+			pts.append([c + Vector3(px, 0.1, pz), col])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = fmesh
+	mm.instance_count = pts.size()
+	for i in range(pts.size()):
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.15, 1.55)), pts[i][0]))
+		mm.set_instance_color(i, pts[i][1])
+	bed_flowers = MultiMeshInstance3D.new()
+	bed_flowers.multimesh = mm
+	bed_flowers.material_override = B.new_plant_mat(0.15, 0.3, 0.45)
+	bed_flowers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bed_flowers)
 
 func _apply_decor() -> void:
 	for k in decor_nodes:

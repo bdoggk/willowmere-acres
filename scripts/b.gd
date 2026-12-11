@@ -504,6 +504,42 @@ static func box_mesh(size: Vector3) -> BoxMesh:
 	return b
 
 # ---------------- crops ----------------
+## A soft, pointed leaf lying along +z with a raised midrib: base at the origin.
+static var _leaf_cache := {}
+static func leaf_mesh(l: float, w: float, fold: float = 0.25) -> ArrayMesh:
+	var key := "%.3f|%.3f|%.2f" % [l, w, fold]
+	if _leaf_cache.has(key):
+		return _leaf_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 6
+	var mid := []
+	var left := []
+	var right := []
+	for i in range(n + 1):
+		var t := float(i) / n
+		var hw := w * 0.5 * pow(sin(PI * clampf(t * 0.92 + 0.04, 0.0, 1.0)), 0.75)
+		var z := t * l
+		var droop := -0.18 * l * t * t
+		mid.append(Vector3(0, droop, z))
+		left.append(Vector3(-hw, droop - hw * fold, z))
+		right.append(Vector3(hw, droop - hw * fold, z))
+	for i in range(n):
+		for side in [left, right]:
+			var q0: Vector3 = mid[i]
+			var q1: Vector3 = side[i]
+			var q3: Vector3 = mid[i + 1]
+			var q := [q0, q1, side[i + 1], q3]
+			var nrm: Vector3 = (q1 - q0).cross(q3 - q0).normalized()
+			if nrm.y < 0.0:
+				nrm = -nrm
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(nrm)
+				st.add_vertex(q[k])
+	var m := st.commit()
+	_leaf_cache[key] = m
+	return m
+
 static func crop_mesh(kind: String) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
@@ -512,14 +548,27 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 	var green := Color(0.36, 0.6, 0.24)
 	match kind:
 		"wheat":
-			for i in range(8):
+			# slim stems, a few arching leaves, and nodding spindle heads with whiskers
+			var head_lo := cyl_mesh(0.03, 0.014, 0.07, 5)
+			var head_hi := cyl_mesh(0.01, 0.03, 0.13, 5)
+			var awn := cyl_mesh(0.0, 0.003, 0.13, 3)
+			for i in range(10):
 				var o := Vector3(rng.randf_range(-0.22, 0.22), 0, rng.randf_range(-0.22, 0.22))
-				var tilt := Vector3(rng.randf_range(-0.22, 0.22), 0, rng.randf_range(-0.22, 0.22))
+				var tilt := Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.2, 0.2))
 				var hgt := rng.randf_range(0.85, 1.15)
 				var b := Basis.from_euler(tilt)
-				parts.append([cyl_mesh(0.008, 0.03, hgt, 3), Transform3D(b, o + b * Vector3(0, hgt / 2.0, 0)), white])
-				if i < 6:
-					parts.append([cyl_mesh(0.035, 0.03, 0.2, 4), Transform3D(b, o + b * Vector3(0, hgt + 0.06, 0)), Color(1.05, 1.0, 0.85)])
+				parts.append([cyl_mesh(0.006, 0.016, hgt, 3), Transform3D(b, o + b * Vector3(0, hgt / 2.0, 0)), white])
+				if i < 4:
+					var lb := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(0.5, 0.9))
+					parts.append([box_mesh(Vector3(0.028, 0.004, 0.38)), Transform3D(lb, o + Vector3(0, 0.2, 0) + lb * Vector3(0, 0, 0.17)), Color(0.88, 0.95, 0.75)])
+				if i < 8:
+					var top := o + b * Vector3(0, hgt, 0)
+					var hb := b * Basis(Vector3.RIGHT, rng.randf_range(0.15, 0.45)) * Basis(Vector3.UP, rng.randf() * TAU)
+					parts.append([head_lo, Transform3D(hb, top + hb * Vector3(0, 0.035, 0)), Color(1.05, 1.0, 0.85)])
+					parts.append([head_hi, Transform3D(hb, top + hb * Vector3(0, 0.135, 0)), Color(1.05, 1.0, 0.85)])
+					for k in range(3):
+						var ab := hb * Basis(Vector3.UP, k * TAU / 3.0) * Basis(Vector3.RIGHT, 0.25)
+						parts.append([awn, Transform3D(ab, top + hb * Vector3(0, 0.16, 0) + ab * Vector3(0, 0.065, 0)), Color(1.1, 1.05, 0.9)])
 		"corn":
 			parts.append([cyl_mesh(0.035, 0.06, 2.3, 5), xf(Vector3(0, 1.15, 0)), green])
 			for i in range(6):
@@ -561,10 +610,15 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 				o += o.normalized() * 0.05
 				parts.append([sph_mesh(0.055, 0.1, 8), xf(o), Color(0.9, 0.18, 0.12)])
 		"strawberry":
-			for i in range(7):
-				var o := Vector3(rng.randf_range(-0.2, 0.2), 0.1, rng.randf_range(-0.2, 0.2))
-				var bb := Basis.from_euler(Vector3(-0.5, i * 0.9, 0))
-				parts.append([sph_mesh(0.15, 0.045, 7), Transform3D(bb.scaled(Vector3(1, 1, 1.2)), o + Vector3(0, 0.06, 0)), Color(0.28, 0.55, 0.22)])
+			# trifoliate leaves on short stalks, arching out from the crown
+			var sleaf := leaf_mesh(0.13, 0.1, 0.2)
+			for i in range(6):
+				var yaw := i * TAU / 6.0 + rng.randf_range(-0.2, 0.2)
+				var stalk_end := Basis(Vector3.UP, yaw) * Vector3(0, 0.12, 0.12)
+				parts.append([cyl_mesh(0.006, 0.008, 0.17, 3), Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.78), Basis(Vector3.UP, yaw) * Vector3(0, 0.06, 0.06)), Color(0.32, 0.5, 0.22)])
+				for j in range(3):
+					var lb := Basis(Vector3.UP, yaw + (j - 1) * 0.75) * Basis(Vector3.RIGHT, -0.25)
+					parts.append([sleaf, Transform3D(lb, stalk_end), Color(0.28, 0.55, 0.22).lerp(Color(0.34, 0.6, 0.26), rng.randf())])
 			for i in range(6):
 				var a := i * TAU / 6 + 0.4
 				var rr := 0.2 + (i % 2) * 0.07
@@ -572,10 +626,12 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 			for i in range(3):
 				parts.append([sph_mesh(0.03, 0.02, 6), xf(Vector3(rng.randf_range(-0.12, 0.12), 0.22, rng.randf_range(-0.12, 0.12))), Color(1, 1, 0.95)])
 		"pumpkin":
+			# broad leaves sprawling on stems around the fruit
+			var pleaf := leaf_mesh(0.5, 0.48, 0.18)
 			for i in range(6):
 				var yb := Basis(Vector3.UP, i * 1.05 + 0.5)
-				var bb := yb * Basis(Vector3.RIGHT, 0.12)
-				parts.append([sph_mesh(0.26, 0.03, 6), Transform3D(bb.scaled(Vector3(1, 1, 1.3)), yb * Vector3(0, 0, 0.6) + Vector3(0, 0.04, 0)), Color(0.3, 0.55, 0.22)])
+				parts.append([cyl_mesh(0.012, 0.016, 0.45, 4), Transform3D(yb * Basis(Vector3.RIGHT, 1.35), yb * Vector3(0, 0.07, 0.3)), Color(0.38, 0.55, 0.24)])
+				parts.append([pleaf, Transform3D(yb * Basis(Vector3.RIGHT, -0.12), yb * Vector3(0, 0.12, 0.42)), Color(0.3, 0.55, 0.22).lerp(Color(0.36, 0.6, 0.26), rng.randf())])
 			for i in range(8):
 				var a := i * TAU / 8
 				parts.append([sph_mesh(0.27, 0.56, 10), xf(Vector3(cos(a) * 0.23, 0.27, sin(a) * 0.23), Vector3(0, -a, 0), Vector3(0.7, 1, 1)), Color(0.85, 0.24, 0.02)])

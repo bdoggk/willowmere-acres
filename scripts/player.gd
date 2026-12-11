@@ -111,7 +111,7 @@ func _build_tool(t: Node3D, kind: int) -> void:
 			B.box(t, Vector3(0.24, 0.018, 0.014), Vector3(0, -0.222, 1.012), B.mat("d9dde2", 0.2, 0.9), Vector3(-0.3, 0, 0))
 		2:
 			# a tied burlap seed sack with a printed label
-			var burlap := B.tmat("fabric", "c8b088", 3.0, 0.95)
+			var burlap := B.tmat("fabric", "a08660", 3.0, 0.95)
 			B.sphere(t, 0.15, Vector3(0, -0.15, 0.05), burlap, Vector3(1.0, 1.15, 0.75), 14)
 			B.cyl(t, 0.05, 0.08, 0.08, Vector3(0, 0.0, 0.05), burlap, Vector3.ZERO, 10)
 			B.cyl(t, 0.055, 0.055, 0.02, Vector3(0, 0.0, 0.05), B.mat("8a6a3a", 0.9), Vector3.ZERO, 10)
