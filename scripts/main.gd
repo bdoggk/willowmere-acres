@@ -1066,12 +1066,63 @@ func _build_buildings() -> void:
 	for k in range(8):
 		var col: StandardMaterial3D = B.mat("c8463a" if k % 2 == 0 else "f4efe2", 0.9)
 		B.box(m, Vector3(0.8, 0.08, 3.2), Vector3(-2.8 + k * 0.8, 3.45, -0.5), col, Vector3(-0.22, 0, 0))
-	var produce := [["e0b84a", "crate"], ["b98a52", "crate"], ["f2c230", "crate"], ["f5b800", "crate"], ["c8342b", "crate"]]
-	for k in range(produce.size()):
+	# crates of produce, each its own shape, tilted toward the customer
+	var kinds := ["potato", "carrot", "corn", "tomato", "apple"]
+	for k in range(kinds.size()):
 		var x := -2.4 + k * 1.2
-		B.box(m, Vector3(1.0, 0.35, 0.8), Vector3(x, 1.38, 0.1), B.tmat("boards", "c09a6a", 1.2, 0.85))
-		for q in range(5):
-			B.sphere(m, 0.13, Vector3(x - 0.3 + (q % 3) * 0.3, 1.6, 0.1 + (q / 3) * 0.25 - 0.1), B.mat(produce[k][0], 0.6), Vector3.ONE, 8)
+		var crate := Node3D.new()
+		crate.position = Vector3(x, 1.2, 0.1)
+		crate.rotation.x = 0.18
+		m.add_child(crate)
+		var slat := B.tmat("boards", "c09a6a", 1.2, 0.85)
+		B.box(crate, Vector3(1.0, 0.05, 0.8), Vector3(0, 0.03, 0), slat)
+		for sz in [-0.38, 0.38]:
+			B.box(crate, Vector3(1.0, 0.28, 0.04), Vector3(0, 0.15, sz), slat)
+		for sx in [-0.48, 0.48]:
+			B.box(crate, Vector3(0.04, 0.28, 0.8), Vector3(sx, 0.15, 0), slat)
+		_produce(crate, kinds[k])
+	# a sheaf of wheat and a pumpkin at the ends of the counter
+	for j in range(14):
+		var an := j * 2.4
+		B.cyl(m, 0.006, 0.01, 0.8, Vector3(-2.95 + cos(an) * 0.05, 1.62, 0.55 + sin(an) * 0.05), B.mat("d8b45a", 0.85), Vector3(sin(an) * 0.1, 0, cos(an) * 0.1), 4)
+		B.capsule(m, 0.018, 0.1, Vector3(-2.95 + cos(an) * 0.09, 2.05, 0.55 + sin(an) * 0.09), B.mat("caa04a", 0.8), Vector3(sin(an) * 0.2, 0, cos(an) * 0.2))
+	B.sphere(m, 0.22, Vector3(2.85, 1.38, 0.5), B.mat("e07b2a", 0.6), Vector3(1, 0.8, 1), 14)
+	B.cyl(m, 0.02, 0.025, 0.1, Vector3(2.85, 1.58, 0.5), B.mat("5a4030"), Vector3.ZERO, 5)
+	# Rosa stands on a low platform behind the counter so you can see her over the crates
+	B.box(m, Vector3(5.6, 0.5, 1.5), Vector3(0, 0.25, -1.55), B.tmat("planks", "8f6a48", 0.8, 0.85))
+	# hanging baskets of flowers on the front posts
+	for px in [-2.9, 2.9]:
+		B.box(m, Vector3(0.35, 0.04, 0.04), Vector3(px + signf(px) * 0.16, 2.55, 0.7), B.mat("3a3a3a", 0.6, 0.5))
+		B.cyl(m, 0.003, 0.003, 0.3, Vector3(px + signf(px) * 0.3, 2.4, 0.7), B.mat("3a3a3a", 0.6, 0.5), Vector3.ZERO, 3)
+		var bx: float = px + signf(px) * 0.3
+		B.sphere(m, 0.2, Vector3(bx, 2.17, 0.7), B.tmat("planks", "a07a4a", 0.3, 0.9), Vector3(1, 0.6, 1), 10)
+		B.sphere(m, 0.2, Vector3(bx, 2.27, 0.7), B.mat("4f7a34", 0.8), Vector3(1.1, 0.5, 1.1), 10)
+		for f in range(7):
+			var fa := f * TAU / 7.0
+			B.sphere(m, 0.045, Vector3(bx + cos(fa) * 0.16, 2.3 - (f % 2) * 0.06, 0.7 + sin(fa) * 0.16), B.mat(["e88ab0", "f2c14e", "f4f1ea"][f % 3], 0.6), Vector3.ONE, 6)
+	# a hanging scale and a chalkboard of today's prices on an easel
+	B.box(m, Vector3(0.03, 0.4, 0.03), Vector3(1.5, 2.6, 0.2), B.mat("3a3a3a", 0.6, 0.5))
+	B.cyl(m, 0.12, 0.12, 0.08, Vector3(1.5, 2.34, 0.2), B.mat("c9ced4", 0.3, 0.8), Vector3(PI / 2.0, 0, 0), 14)
+	B.cyl(m, 0.17, 0.12, 0.05, Vector3(1.5, 2.12, 0.2), B.mat("c9ced4", 0.3, 0.8), Vector3.ZERO, 14)
+	var easel := Node3D.new()
+	easel.position = Vector3(-3.7, 0, 1.4)
+	easel.rotation.y = 0.35
+	m.add_child(easel)
+	for lx in [-0.3, 0.3]:
+		B.box(easel, Vector3(0.05, 1.3, 0.05), Vector3(lx, 0.62, 0), wood, Vector3(-0.12, 0, 0))
+	B.box(easel, Vector3(0.05, 1.25, 0.05), Vector3(0, 0.6, -0.3), wood, Vector3(0.35, 0, 0))
+	B.box(easel, Vector3(0.72, 0.62, 0.04), Vector3(0, 0.98, 0.05), B.mat("4a2e1c", 0.8), Vector3(-0.12, 0, 0))
+	B.box(easel, Vector3(0.64, 0.54, 0.02), Vector3(0, 0.98, 0.08), B.mat("27302a", 0.95), Vector3(-0.12, 0, 0))
+	var chalk := Label3D.new()
+	chalk.text = "FRESH TODAY\npotatoes · carrots\ncorn · tomatoes\neggs & milk"
+	chalk.font_size = 26
+	chalk.pixel_size = 0.0042
+	chalk.modulate = Color("eeeadf")
+	chalk.outline_size = 0
+	chalk.double_sided = false
+	chalk.position = Vector3(0, 0.98, 0.1)
+	chalk.rotation.x = -0.12
+	easel.add_child(chalk)
 	# Sign board hung from the front posts, under the awning (a floating label
 	# used to cut through the awning's tilted front edge).
 	B.box(m, Vector3(4.8, 0.62, 0.06), Vector3(0, 2.86, 0.81), B.tmat("planks", "efe6d2", 0.8, 0.9))
@@ -1090,6 +1141,37 @@ func _build_buildings() -> void:
 	_build_order_board(m)
 	for k in range(3):
 		B.box(m, Vector3(0.9, 0.7, 0.9), Vector3(3.8, 0.35 + k * 0.0, -0.5 + k * 1.0), B.tmat("boards", "c09a6a", 1.2, 0.85), Vector3(0, k * 0.4, 0))
+
+## Produce heaped in a market crate (local to the crate, its floor at y 0.05).
+func _produce(c: Node3D, kind: String) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = kind.hash()
+	for q in range(14 if kind != "corn" else 8):
+		var p := Vector3(rng.randf_range(-0.38, 0.38), 0.13 + rng.randf() * 0.12, rng.randf_range(-0.28, 0.28))
+		var r := Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
+		match kind:
+			"potato":
+				B.sphere(c, 0.085, p, B.mat(["b98a52", "a87a46", "c29a62"][q % 3], 0.9), Vector3(1.3, 0.85, 1.0), 8).rotation = r
+			"carrot":
+				var cr := Node3D.new()
+				cr.position = p
+				cr.rotation = Vector3(PI / 2.0 + rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)
+				c.add_child(cr)
+				B.cyl(cr, 0.045, 0.008, 0.3, Vector3.ZERO, B.mat("e07a2a", 0.7), Vector3.ZERO, 7)
+				B.cyl(cr, 0.004, 0.012, 0.12, Vector3(0, 0.2, 0), B.mat("4f8a34", 0.8), Vector3(0.3, 0, 0), 4)
+			"corn":
+				var co := Node3D.new()
+				co.position = p
+				co.rotation = Vector3(PI / 2.0, rng.randf_range(-0.5, 0.5), 0)
+				c.add_child(co)
+				B.capsule(co, 0.06, 0.32, Vector3.ZERO, B.mat("f2c230", 0.6))
+				B.cyl(co, 0.07, 0.03, 0.18, Vector3(0, -0.17, 0.0), B.mat("9ab05a", 0.8), Vector3.ZERO, 6)
+			"tomato":
+				B.sphere(c, 0.075, p, B.mat(["c8342b", "d6402e", "b82e26"][q % 3], 0.35), Vector3(1.0, 0.85, 1.0), 10)
+				B.cyl(c, 0.03, 0.03, 0.012, p + Vector3(0, 0.064, 0), B.mat("4f7a34", 0.8), Vector3.ZERO, 5)
+			"apple":
+				B.sphere(c, 0.075, p, B.mat(["b8302a", "d65a2e", "9ab040"][q % 3], 0.4), Vector3(1.0, 0.92, 1.0), 10)
+				B.cyl(c, 0.006, 0.006, 0.05, p + Vector3(0, 0.08, 0), B.mat("5a4030"), Vector3.ZERO, 3)
 
 ## The order board: a little roofed notice board left of the stand. Paper notes
 ## pinned to it show how many orders are up (see _update_board).
@@ -1426,7 +1508,7 @@ func _build_people() -> void:
 	dr.visible = false
 	var rn := Node3D.new()
 	add_child(rn)
-	rn.position = MARKET + Vector3(0, 0, -1.6)
+	rn.position = MARKET + Vector3(0, 0.5, -1.6)
 	rosa = B.person(rn, "b5523b", "4a3a5a", "3a2418", "c98f6a", false, "f3ead6", "3a6a4a")
 	rosa["node"] = rn
 	dog = Node3D.new()
