@@ -37,6 +37,106 @@ func build() -> void:
 	var wb: Vector3 = m.BARN + Vector3(9.5, 0, 7.5)
 	if not m._blocked(wb.x, wb.z, 0.6):
 		_wheelbarrow(wb, post)
+	_power_line()
+	_distant_farms()
+
+## Neighbouring farmsteads and a chapel out on the hills beyond the farm's edge,
+## so the valley reads as lived-in. Low detail: they're only seen from afar.
+func _distant_farms() -> void:
+	var sites := [
+		[Vector2(150, -60), 0.5, "farm"], [Vector2(-160, 30), 2.2, "farm"], [Vector2(40, 175), 3.4, "farm"],
+		[Vector2(-90, -165), 1.1, "farm"], [Vector2(175, 120), 4.0, "farm"], [Vector2(120, -170), 0.2, "chapel"],
+	]
+	var walls := [B.wmat("siding", "e8e0cc", 0.5, 0.85, 1.0, 0.6), B.wmat("siding", "d8c49a", 0.5, 0.85, 1.0, 0.6), B.wmat("siding", "c9d2d6", 0.5, 0.85, 1.0, 0.6)]
+	var barn_m := B.wmat("boards", "a84a36", 0.5, 0.85, 1.0, 0.8)
+	var roof_a := B.mat("5a4a44", 0.8)
+	var roof_b := B.tmat("metal", "70767e", 0.12, 0.45, 0.3, 0.6)
+	var stone := B.wmat("stone", "aaa498", 0.7, 0.9, 1.4, 0.8)
+	for i in range(sites.size()):
+		var s: Array = sites[i]
+		var at: Vector2 = s[0]
+		var n := Node3D.new()
+		n.position = Vector3(at.x, float(m._height(at.x, at.y)) - 0.4, at.y)
+		n.rotation.y = float(s[1])
+		add_child(n)
+		if s[2] == "chapel":
+			B.box(n, Vector3(7, 6, 12), Vector3(0, 1.5, 0), stone)
+			B.roof(n, 7, 12, 3.5, 4.5, stone, roof_a, 0.4)
+			B.box(n, Vector3(3, 9, 3), Vector3(0, 3.0, 7.2), stone)
+			B.cyl(n, 0.0, 2.1, 6.0, Vector3(0, 10.5, 7.2), roof_a, Vector3.ZERO, 4)
+			B.box(n, Vector3(1.0, 1.6, 0.1), Vector3(0, 6.0, 8.75), B.mat("2a2624"))
+			continue
+		# a plinth sinks into sloping ground so nothing floats
+		B.box(n, Vector3(9, 3, 7), Vector3(0, -0.6, 0), stone)
+		B.box(n, Vector3(8, 4, 6), Vector3(0, 2.4, 0), walls[i % walls.size()])
+		B.roof(n, 8, 6, 2.6, 4.4, walls[i % walls.size()], roof_a, 0.4)
+		for wx in [-2.2, 2.2]:
+			B.box(n, Vector3(1.2, 1.1, 0.1), Vector3(wx, 2.6, 3.02), m.window_mat)
+		B.box(n, Vector3(10, 4, 9), Vector3(14, -0.2, 2), stone)
+		B.box(n, Vector3(9, 6, 8), Vector3(14, 3.0, 2), barn_m)
+		B.roof(n, 9, 8, 3.6, 6.0, barn_m, roof_b, 0.4)
+		B.cyl(n, 2.0, 2.0, 11, Vector3(20.5, 5.0, -2), B.tmat("metal", "c8ccd0", 0.3, 0.35, 0.7), Vector3.ZERO, 16)
+		B.sphere(n, 2.05, Vector3(20.5, 10.5, -2), B.tmat("metal", "c8ccd0", 0.3, 0.35, 0.7), Vector3(1, 0.45, 1), 16)
+
+## A country power line: wooden poles marching in from the northern hills, between the
+## pig and sheep pens, ending in a service drop to the back of the farmhouse.
+## The spots were checked by hand against the pens, sty, sheep shed and farmhouse.
+func _power_line() -> void:
+	var pole_m := B.wmat("boards", "6b5640", 1.2, 0.9, 1.0, 0.6)
+	var arm_m := B.tmat("planks", "5e4a36", 0.8, 0.9)
+	var glass := B.mat("7fa89a", 0.15, 0.1)
+	var tops := []
+	var zs := [-44.0, -59.0, -74.0, -89.0, -104.0, -119.0, -135.0, -152.0, -170.0]
+	for i in range(zs.size()):
+		var z: float = zs[i]
+		var x := -6.0 - (z + 44.0) * 0.04    # the line drifts gently as it leaves the farm
+		var gy: float = m._height(x, z)
+		var p := Node3D.new()
+		p.position = Vector3(x, gy - 0.1, z)
+		p.rotation.y = 0.06
+		add_child(p)
+		B.cyl(p, 0.11, 0.15, 8.2, Vector3(0, 4.1, 0), pole_m, Vector3.ZERO, 10)
+		B.box(p, Vector3(2.1, 0.13, 0.13), Vector3(0, 7.5, 0.16), arm_m)
+		for sx in [-0.8, 0.8]:
+			B.box(p, Vector3(0.05, 0.05, 0.7), Vector3(sx * 0.6, 7.25, 0.16), B.mat("4a4440", 0.6, 0.4), Vector3(0, 0, sx * 1.1))
+		var pts := []
+		for ix in [-0.85, 0.0, 0.85]:
+			var iy := 7.65 if ix != 0.0 else 8.35
+			var iz := 0.16 if ix != 0.0 else 0.0
+			B.cyl(p, 0.035, 0.06, 0.18, Vector3(ix, iy - 0.05, iz), glass, Vector3.ZERO, 8)
+			pts.append(p.position + Basis(Vector3.UP, p.rotation.y) * Vector3(ix, iy + 0.04, iz))
+		# a grey transformer can on the pole nearest the house
+		if i == 0:
+			B.cyl(p, 0.28, 0.28, 0.8, Vector3(0, 6.3, -0.32), B.mat("8a9096", 0.45, 0.5), Vector3.ZERO, 14)
+			B.cyl(p, 0.3, 0.3, 0.05, Vector3(0, 6.72, -0.32), B.mat("7a8086", 0.45, 0.5), Vector3.ZERO, 14)
+		tops.append(pts)
+	var parts := []
+	for i in range(tops.size() - 1):
+		for w in range(3):
+			_wire(parts, tops[i][w], tops[i + 1][w], 0.55)
+	# service drop from the transformer to a bracket on the back of the farmhouse
+	var bracket: Vector3 = m.HOUSE + Vector3(-5.4, 4.5, -4.62)
+	B.box(self, Vector3(0.06, 0.4, 0.14), bracket + Vector3(0, -0.1, 0.06), B.mat("4a4440", 0.6, 0.4))
+	_wire(parts, Vector3(-6.0, 6.55, -44.3), bracket, 0.35)
+	var wire_m := B.mat("1e1c1a", 0.6, 0.2)
+	var mi := MeshInstance3D.new()
+	mi.mesh = B.merge(parts)
+	mi.material_override = wire_m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+## A sagging wire between two points as a chain of thin cylinders.
+func _wire(parts: Array, a: Vector3, e: Vector3, sag: float) -> void:
+	var n := 10
+	var seg := B.cyl_mesh(0.016, 0.016, 1.0, 4)
+	var prev := a
+	for k in range(1, n + 1):
+		var t := float(k) / n
+		var p := a.lerp(e, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		var d := p - prev
+		var bas := Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(1, d.length(), 1))
+		parts.append([seg, Transform3D(bas, prev + d * 0.5), Color(0.12, 0.11, 0.1)])
+		prev = p
 
 func _signpost(post: Material, plank: Material) -> void:
 	var s := Node3D.new()

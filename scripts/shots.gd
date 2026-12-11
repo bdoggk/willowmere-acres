@@ -107,8 +107,12 @@ func _run() -> void:
 			m.hud.open("mail")
 			await _shot("mail_menu")
 			m.hud.close_modal()
-	if _want(["fp_signpost", "fp_lamps_dusk", "fp_scarecrow"]):
+	if _want(["fp_signpost", "fp_lamps_dusk", "fp_scarecrow", "fp_powerline", "fp_barn", "fp_valley", "fp_chapel"]):
 		G.time = 10 * 60
+		await _fp_at("fp_powerline", Vector3(3.0, 0, -45.0), Vector3(-6.0, 4.0, -80.0))
+		await _fp_at("fp_barn", Vector3(-30.0, 0, -22.0), m.BARN + Vector3(0, 5.0, 0))
+		await _fp_at("fp_valley", Vector3(92.0, 0, -45.0), Vector3(150.0, 8.0, -60.0))
+		await _fp_at("fp_chapel", Vector3(75.0, 0, -95.0), Vector3(120.0, 12.0, -170.0))
 		await _fp_at("fp_signpost", m.props.SIGN_AT + Vector3(2.6, 0, 3.2), m.props.SIGN_AT + Vector3(0, 2.0, 0))
 		await _fp_at("fp_scarecrow", Vector3(-21.0, 0, 23.5), Vector3(-24.6, 1.5, 19.6))
 		G.time = 19 * 60 + 50
