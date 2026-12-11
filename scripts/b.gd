@@ -439,6 +439,10 @@ static func roof(parent: Node3D, w: float, d: float, h: float, y: float, wall_m:
 		var nrm := Vector3(sgn * sin(ang), cos(ang), 0) * 0.14
 		var p := Vector3(sgn * w / 4.0, y + h / 2.0, 0) + nrm + Vector3(sgn * over * 0.5 * cos(ang), -over * 0.5 * sin(ang), 0)
 		box(parent, Vector3(slab_w, 0.22, d + 1.2), p, roof_m, Vector3(0, 0, -sgn * ang))
+		# a blanket of snow on top, shown only in winter (main toggles the "snowcap" group)
+		var sn := box(parent, Vector3(slab_w - 0.1, 0.1, d + 1.1), p + nrm / 0.14 * 0.16, mat("eef2f6", 0.75), Vector3(0, 0, -sgn * ang))
+		sn.visible = false
+		sn.add_to_group("snowcap")
 
 ## Merge primitive meshes into one ArrayMesh with per-part vertex colours.
 static func merge(parts: Array, lump: float = 0.0, lump_freq: float = 1.0, shade_y: Vector2 = Vector2.ZERO) -> ArrayMesh:
@@ -571,17 +575,24 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 						parts.append([awn, Transform3D(ab, top + hb * Vector3(0, 0.16, 0) + ab * Vector3(0, 0.065, 0)), Color(1.1, 1.05, 0.9)])
 		"corn":
 			parts.append([cyl_mesh(0.035, 0.06, 2.3, 5), xf(Vector3(0, 1.15, 0)), green])
-			for i in range(6):
+			# long ribbon leaves that rise from the stalk and arch over
+			var cleaf := leaf_mesh(1.0, 0.13, 0.35)
+			for i in range(7):
 				var a := i * 2.4
-				var y := 0.5 + i * 0.28
-				var b := Basis.from_euler(Vector3(0, a, 0)) * Basis.from_euler(Vector3(-0.9, 0, 0))
-				parts.append([box_mesh(Vector3(0.14, 0.015, 0.95)), Transform3D(b, Vector3(0, y, 0) + b * Vector3(0, 0, 0.45)), Color(0.32, 0.58, 0.22)])
+				var y := 0.35 + i * 0.26
+				var b := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -0.8 + i * 0.03)
+				parts.append([cleaf, Transform3D(b, Vector3(0, y, 0)), Color(0.32, 0.58, 0.22).lerp(Color(0.4, 0.64, 0.26), rng.randf())])
 			parts.append([cyl_mesh(0.07, 0.08, 0.38, 6), xf(Vector3(0.1, 1.3, 0.02), Vector3(0, 0, -0.35)), Color(0.96, 0.82, 0.35)])
 			parts.append([cyl_mesh(0.0, 0.05, 0.4, 4), xf(Vector3(0, 2.5, 0)), Color(0.85, 0.75, 0.45)])
 		"potato":
-			for i in range(4):
-				var o := Vector3(rng.randf_range(-0.25, 0.25), 0.22, rng.randf_range(-0.25, 0.25))
-				parts.append([sph_mesh(0.32, 0.42, 8), xf(o), Color(0.3, 0.55, 0.22).lerp(Color(0.42, 0.62, 0.26), rng.randf())])
+			# a leafy mound: layered leaves fanning out from the centre
+			var pl := leaf_mesh(0.3, 0.17, 0.3)
+			for i in range(16):
+				var yaw := i * 2.39996
+				var y := 0.04 + (i % 4) * 0.08
+				var lb := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.75 + (i % 4) * 0.22)
+				parts.append([pl, Transform3D(lb, Vector3(0, y, 0)), Color(0.3, 0.55, 0.22).lerp(Color(0.42, 0.62, 0.26), rng.randf())])
+			parts.append([sph_mesh(0.12, 0.14, 8), xf(Vector3(0, 0.3, 0)), Color(0.32, 0.56, 0.23)])
 			for i in range(3):
 				var o := Vector3(rng.randf_range(-0.2, 0.2), 0.48, rng.randf_range(-0.2, 0.2))
 				parts.append([sph_mesh(0.06, 0.1, 6), xf(o), Color(0.95, 0.92, 1.0)])
@@ -598,13 +609,23 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 				var b := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), i * 0.9, rng.randf_range(-0.5, 0.5)))
 				var hgt := rng.randf_range(0.32, 0.45)
 				parts.append([cyl_mesh(0.006, 0.012, hgt, 3), Transform3D(b, b * Vector3(0, hgt / 2.0, 0)), green])
-				parts.append([box_mesh(Vector3(0.09, 0.01, 0.16)), Transform3D(b, b * Vector3(0, hgt * 0.8, 0.05)), Color(0.34, 0.62, 0.24)])
+				# feathery fronds: small leaflets up each stalk
+				for j in range(3):
+					var fb := b * Basis(Vector3.UP, j * 2.1) * Basis(Vector3.RIGHT, -0.2)
+					parts.append([leaf_mesh(0.09, 0.05, 0.2), Transform3D(fb, b * Vector3(0, hgt * (0.55 + j * 0.15), 0)), Color(0.34, 0.62, 0.24)])
 			parts.append([cyl_mesh(0.045, 0.03, 0.06, 8), xf(Vector3(0, 0.02, 0)), Color(0.95, 0.5, 0.14)])
 		"tomato":
 			parts.append([cyl_mesh(0.015, 0.018, 1.25, 4), xf(Vector3(0.06, 0.62, 0)), Color(0.55, 0.42, 0.28)])
-			for i in range(7):
-				var o := Vector3(rng.randf_range(-0.16, 0.16), 0.2 + i * 0.14, rng.randf_range(-0.16, 0.16))
-				parts.append([sph_mesh(rng.randf_range(0.12, 0.16), 0.2, 7), xf(o), Color(0.3, 0.55, 0.22).lerp(Color(0.4, 0.62, 0.26), rng.randf())])
+			# leaves climbing the stake, a soft clump of foliage at the top
+			var tl := leaf_mesh(0.26, 0.15, 0.3)
+			for i in range(12):
+				var yaw := i * 2.39996
+				var y := 0.15 + i * 0.085
+				var lb := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.35)
+				parts.append([tl, Transform3D(lb, Vector3(0.03, y, 0)), Color(0.3, 0.55, 0.22).lerp(Color(0.4, 0.62, 0.26), rng.randf())])
+			for i in range(3):
+				var o := Vector3(rng.randf_range(-0.08, 0.08), 0.95 + i * 0.08, rng.randf_range(-0.08, 0.08))
+				parts.append([sph_mesh(0.1, 0.14, 7), xf(o), Color(0.32, 0.57, 0.23)])
 			for i in range(6):
 				var o := Vector3(rng.randf_range(-0.18, 0.18), rng.randf_range(0.3, 0.95), rng.randf_range(-0.18, 0.18))
 				o += o.normalized() * 0.05
@@ -643,7 +664,11 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 				var o := Vector3(rng.randf_range(-0.08, 0.08), 0, rng.randf_range(-0.08, 0.08))
 				parts.append([cyl_mesh(0.006, 0.01, hgt, 3), Transform3D(b, o + b * Vector3(0, hgt / 2.0, 0)), Color(0.45, 0.6, 0.4)])
 				parts.append([cyl_mesh(0.012, 0.025, 0.16, 5), Transform3D(b, o + b * Vector3(0, hgt + 0.05, 0)), Color(0.6, 0.45, 0.85)])
-			parts.append([sph_mesh(0.18, 0.18, 8), xf(Vector3(0, 0.08, 0)), Color(0.42, 0.56, 0.38)])
+			# a low cushion of narrow silvery leaves
+			var lv := leaf_mesh(0.2, 0.045, 0.2)
+			for i in range(14):
+				var lb := Basis(Vector3.UP, i * 2.39996) * Basis(Vector3.RIGHT, -0.5 - (i % 3) * 0.2)
+				parts.append([lv, Transform3D(lb, Vector3(0, 0.02 + (i % 3) * 0.03, 0)), Color(0.45, 0.58, 0.42)])
 	return merge(parts)
 
 # ---------------- people & animals ----------------

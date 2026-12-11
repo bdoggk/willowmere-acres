@@ -893,6 +893,9 @@ func _apply_season() -> void:
 	ground_mat.set_shader_parameter("grass_b", gb)
 	ground_mat.set_shader_parameter("flowers", [1.0, 0.7, 0.15, 0.0][se])
 	ground_mat.set_shader_parameter("snow", 1.0 if se == 3 else 0.0)
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group("snowcap"):
+			(n as Node3D).visible = se == 3
 	for pm in path_mats:
 		pm.set_shader_parameter("grass_col", ga.darkened(0.1) if se != 3 else Color("d8dde0"))
 	if bush_mm:
