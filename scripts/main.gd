@@ -7,6 +7,7 @@ const TractorScript := preload("res://scripts/tractor.gd")
 const AnimalScript := preload("res://scripts/animal.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
+const WoodworkScript := preload("res://scripts/woodwork.gd")
 
 const BOUND := 98.0
 const HOUSE := Vector3(0, 0, -32)
@@ -217,6 +218,7 @@ var swing_seat: Node3D
 var title_t := 0.0
 var day_f := 1.0
 var sfx: Node
+var woodwork: Node3D
 
 func _ready() -> void:
 	randomize()
@@ -238,6 +240,10 @@ func _ready() -> void:
 			_set_pad(false))
 	noise.seed = 7
 	noise.frequency = 0.012
+	woodwork = WoodworkScript.new()
+	woodwork.m = self
+	add_child(woodwork)
+	woodwork.plan_trees()
 	_build_env()
 	_build_ground()
 	_build_paths()
@@ -252,6 +258,7 @@ func _ready() -> void:
 		f.setup(d)
 		fields.append(f)
 	_build_nature()
+	woodwork.build_all()
 	_build_people()
 	_build_camera()
 	_build_weather()
@@ -264,6 +271,7 @@ func _ready() -> void:
 	add_child(sfx)
 	G.toast.connect(func(_m): sfx.play_blip())
 	_register_interactables()
+	woodwork.register(interactables)
 	apply_gfx()
 	var scripted := false
 	for a in OS.get_cmdline_user_args():
@@ -608,7 +616,7 @@ func _blocked(x: float, z: float, pad: float) -> bool:
 	for r in rects:
 		if x > r.position.x - pad and x < r.end.x + pad and z > r.position.y - pad and z < r.end.y + pad:
 			return true
-	return false
+	return woodwork != null and woodwork.blocked(x, z, pad)
 
 func _build_nature() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -637,7 +645,7 @@ func _build_nature() -> void:
 		var z := rng.randf_range(-260, 260)
 		var r := maxf(absf(x), absf(z))
 		var inside := r < BOUND
-		if inside and (rng.randf() > 0.25 or _blocked(x, z, 4.0)):
+		if inside and (rng.randf() > 0.25 or _blocked(x, z, 4.0) or woodwork.reserved(x, z)):
 			continue
 		if r > 102 and r < 108:
 			continue
@@ -647,6 +655,10 @@ func _build_nature() -> void:
 			pine_pts.append(p)
 		else:
 			round_pts.append(p)
+	# the woodlot's trees go last, so they can be felled and regrown by index
+	var wood_first := round_pts.size()
+	for wp in woodwork.pts:
+		round_pts.append(wp)
 	var tmm := MultiMesh.new()
 	tmm.transform_format = MultiMesh.TRANSFORM_3D
 	tmm.use_colors = true
@@ -680,7 +692,9 @@ func _build_nature() -> void:
 		ptm.set_instance_transform(i, t)
 		pine_seeds.append(p[3])
 	var bark := B.tmat("bark", "8a6a4e", 1.5, 0.95, 0.0, 1.5)
-	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, B.foliage_mat("leaves_a", 0.004, 0.035, 6.0, 0.0, 0.4)], [pine_mm, B.foliage_mat("needles_a", 0.002, 0.012, 8.0, 0.0, 0.25)]]:
+	var leaves := B.foliage_mat("leaves_a", 0.004, 0.035, 6.0, 0.0, 0.4)
+	woodwork.attach(tmm, canopy_mm, wood_first, bark, leaves)
+	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, B.foliage_mat("needles_a", 0.002, 0.012, 8.0, 0.0, 0.25)]]:
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm[0]
 		inst.material_override = mm[1]
@@ -1533,6 +1547,8 @@ func _find_interact() -> Dictionary:
 	var pp := player.global_position
 	var cands := []
 	for it in interactables:
+		if it.has("cond") and not it["cond"].call():
+			continue
 		cands.append([it["pos"], float(it["r"]), it])
 	cands.append([tractor.global_position, 4.0, {"label": "Drive the tractor", "act": _enter_tractor}])
 	cands.append([dog.global_position, 2.4, {"label": "Pet Biscuit", "act": _pet_dog}])
@@ -1671,6 +1687,8 @@ func _update_fishing(delta: float) -> void:
 # =====================================================================
 func _cell_at(p: Vector3) -> Dictionary:
 	for f in fields:
+		if not f.visible:
+			continue
 		var i: int = f.index_at(p)
 		if i >= 0:
 			return {"f": f, "i": i}
@@ -1737,7 +1755,8 @@ func _use_tool() -> void:
 			r = f.act(i, "seed")
 			if r == "ok":
 				G.use_energy(0.5)
-				_frost_check()
+				if not f.def.get("greenhouse", false):
+					_frost_check()
 		3:
 			r = f.act(i, "water")
 			if r == "ok":
@@ -1875,6 +1894,7 @@ func _new_day(passed_out: bool) -> void:
 
 func _apply_all() -> void:
 	_update_board()
+	woodwork.refresh_builds()
 	_apply_season()
 	_apply_decor()
 	_sync_animals()
@@ -1884,6 +1904,7 @@ func _apply_all() -> void:
 
 func _on_world_changed() -> void:
 	_update_board()
+	woodwork.refresh_builds()
 	_apply_decor()
 	_sync_animals()
 	for f in fields:

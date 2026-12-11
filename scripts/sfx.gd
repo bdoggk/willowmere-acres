@@ -10,6 +10,8 @@ var crickets: AudioStreamPlayer
 var chirps: Array = []
 var blip: AudioStreamPlayer
 var pop: AudioStreamPlayer
+var chop: AudioStreamPlayer
+var thud: AudioStreamPlayer
 var bird_t := 2.0
 var rng := RandomNumberGenerator.new()
 
@@ -27,6 +29,8 @@ func _ready() -> void:
 		chirps.append(_player(_chirp_wav(i), -14.0, false, "Ambience"))
 	blip = _player(_blip_wav(660.0, 0.07), -16.0, false, "Effects")
 	pop = _player(_blip_wav(420.0, 0.12), -12.0, false, "Effects")
+	chop = _player(_knock_wav(0.16, 210.0, 0.55), -6.0, false, "Effects")
+	thud = _player(_knock_wav(0.7, 70.0, 0.9), -4.0, false, "Effects")
 	apply_volumes()
 
 ## Applies the volume sliders from the settings menu (0-100 each).
@@ -127,6 +131,29 @@ func _blip_wav(freq: float, dur: float) -> AudioStreamWAV:
 		var k := float(i) / n
 		s[i] = sin(TAU * freq * (1.0 + k * 0.5) * float(i) / RATE) * (1.0 - k) * 0.4
 	return _to_wav(s, false)
+
+## A woody knock: a short burst of filtered noise over a falling low tone.
+func _knock_wav(dur: float, freq: float, body: float) -> AudioStreamWAV:
+	var n := int(RATE * dur)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	var ph := 0.0
+	for i in range(n):
+		var k := float(i) / n
+		lp = lp * 0.6 + rng.randf_range(-1, 1) * 0.4
+		ph += TAU * freq * (1.0 - k * 0.45) / RATE
+		var env := exp(-k * 7.0)
+		s[i] = (lp * (1.0 - body) * exp(-k * 18.0) + sin(ph) * body * env) * 0.8
+	return _to_wav(s, false)
+
+func play_chop() -> void:
+	chop.pitch_scale = rng.randf_range(0.85, 1.1)
+	chop.play()
+
+func play_thud() -> void:
+	thud.pitch_scale = rng.randf_range(0.9, 1.05)
+	thud.play()
 
 func play_blip() -> void:
 	blip.pitch_scale = rng.randf_range(0.9, 1.15)

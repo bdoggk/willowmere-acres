@@ -1210,6 +1210,8 @@ func _day_life() -> void:
 	if G.season() != 3:
 		await _hand_plant("A", 4)
 	await _fish(3)
+	await _woodcut(3)
+	await _build_project()
 	cur_task = "chatting with Rosa"
 	if await _interact_at("Rosa's market stand"):
 		await _tab("Rosa")
@@ -1238,6 +1240,58 @@ func _day_life() -> void:
 				break
 		await _close_all()
 	await _wait_until(19 * 60)
+
+## Walks to the woodlot and fells up to n grown trees, like a player with the axe.
+func _woodcut(n: int) -> void:
+	cur_task = "chopping wood"
+	var ww: Node3D = m.woodwork
+	var felled := 0
+	for i in range(ww.pts.size()):
+		if felled >= n or G.energy < 30:
+			break
+		if float(G.trees[i]) < 1.0:
+			continue
+		var p: Vector3 = ww.pts[i][0]
+		p.y = 0
+		await _walk_to(p, 1.6, 150.0)
+		await _face(p)
+		await _frames(3)
+		if m.cur_inter.get("label", "") != "Chop down the tree":
+			_issue("no_prompt", "possible", "Standing at a grown tree but the prompt says '%s'" % m.hud.prompt_lbl.text)
+			continue
+		var w0 := G.wood
+		for k in range(int(G.chop_cfg("swings"))):
+			await _press(JOY_BUTTON_X)
+			await _wait(0.6)
+		if G.wood <= w0 or float(G.trees[i]) >= 1.0:
+			_issue("chop", "bug", "Swung the axe %d times at a tree but it didn't come down (lumber %d -> %d)" % [int(G.chop_cfg("swings")), w0, G.wood])
+		else:
+			felled += 1
+			counters["trees"] = int(counters.get("trees", 0)) + 1
+			_log("felled a tree: lumber %d -> %d" % [w0, G.wood])
+			if felled == 1:
+				await _shot("timber", "Felling a tree in the woodlot")
+
+## Builds the first workbench project the bot can afford.
+func _build_project() -> void:
+	var pick := {}
+	for pr in G.PROJECTS:
+		if G.can_build(pr["id"]) and G.money >= float(pr["price"]) + 300:
+			pick = pr
+			break
+	if pick.is_empty():
+		return
+	cur_task = "building at the workbench"
+	if await _interact_at("Workbench"):
+		var n0 := G.built.size()
+		if await _menu_press(String(pick["name"]), "Build"):
+			if G.built.size() != n0 + 1 or not G.built.get(pick["id"], false):
+				_issue("build", "bug", "Pressed Build on '%s' but it wasn't built" % pick["name"])
+			else:
+				counters["built"] = int(counters.get("built", 0)) + 1
+				_log("built the %s (lumber left %d)" % [pick["name"], G.wood])
+				await _shot("built_" + String(pick["id"]), "Building the %s at the workbench" % String(pick["name"]).to_lower())
+		await _close_all()
 
 # ---------------------------------------------------------------- chaos
 const CHAOS_BUTTONS := [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER,

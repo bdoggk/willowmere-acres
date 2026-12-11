@@ -51,6 +51,10 @@
 		"name": "Truffles",
 		"price": 55
 	},
+	"honey": {
+		"name": "Honey",
+		"price": 42
+	},
 	"perch": {
 		"name": "Perch",
 		"price": 18,

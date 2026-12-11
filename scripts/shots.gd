@@ -96,6 +96,7 @@ func _run() -> void:
 		m.hud.open("orders")
 		await _shot("orders_menu")
 		m.hud.close_modal()
+	await _woodwork_shots()
 	if only.is_empty() or "fp_tractor" in only:
 		m.tractor.global_position = Vector3(-20, 0, 0)
 		m.tractor.heading = -PI / 2
@@ -303,3 +304,74 @@ func _run() -> void:
 	m.dist = 18.0
 	await _shot("winter")
 	get_tree().quit()
+
+func _want(names: Array) -> bool:
+	if only.is_empty():
+		return true
+	for n in names:
+		if n in only:
+			return true
+	return false
+
+## Looks from pos at a point (first person).
+func _fp_at(name: String, pos: Vector3, at: Vector3, tool: int = 0) -> void:
+	var d := at - pos
+	var yaw := atan2(-d.x, -d.z)
+	var pitch := atan2(m.EYE - at.y, Vector2(d.x, d.z).length())
+	await _fp(name, pos, yaw, pitch, tool)
+
+func _woodwork_shots() -> void:
+	var names := ["fp_woodlot", "fp_chop", "fp_fall", "fp_woodshed", "build_menu", "fp_greenhouse", "fp_greenhouse_in", "fp_hives", "fp_picnic", "fp_compost", "fp_greenhouse_winter", "fp_smoke"]
+	if not _want(names):
+		return
+	var ww: Node3D = m.woodwork
+	G.time = 10 * 60
+	var tp: Vector3 = ww.pts[0][0]
+	await _fp_at("fp_woodlot", Vector3(ww.WOODLOT.end.x + 6, 0, ww.WOODLOT.get_center().y), Vector3(ww.WOODLOT.get_center().x, 3.0, ww.WOODLOT.get_center().y))
+	var stand := tp + Vector3(1.2, 0, 1.6)
+	stand.y = 0
+	await _fp_at("fp_chop", stand, tp + Vector3(0, 1.3, 0))
+	if _want(["fp_chop", "fp_fall"]):
+		m.player.global_position = stand
+		for k in range(3):
+			ww.chop_cd = 0.0
+			ww.chop(0)
+			await _frames(4)
+		await get_tree().create_timer(0.75).timeout
+		if "fp_fall" in only or only.is_empty():
+			var img := get_viewport().get_texture().get_image()
+			img.save_png(out.path_join("fp_fall.png"))
+			print("saved fp_fall")
+	await _fp_at("fp_woodshed", ww.SHOP + Vector3(-1.5, 0, 6.0), ww.SHOP + Vector3(0, 1.2, 0))
+	if _want(["build_menu"]):
+		G.wood = 34
+		m.hud.open("build")
+		await _shot("build_menu")
+		m.hud.close_modal()
+	G.wood = 300
+	G.money = 50000.0
+	for pr in G.PROJECTS:
+		G.build(pr["id"])
+	G.cells["G"][0]["s"] = 1
+	for i in range(12):
+		G.cells["G"][i] = {"s": 2, "c": ["tomato", "strawberry", "carrot", "lavender"][i % 4], "g": 3.5 + (i % 3), "w": i % 2 == 0, "f": "", "d": false}
+	G.honey_wait = 5
+	G.world_changed.emit()
+	await _frames(5)
+	var ghc := Vector3(ww.GH.get_center().x, 1.5, ww.GH.get_center().y)
+	await _fp_at("fp_greenhouse", Vector3(-1.0, 0, 9.0), ghc)
+	await _fp_at("fp_greenhouse_in", Vector3(-8.6, 0, 1.5), ghc + Vector3(-3, -1.2, 0))
+	await _fp_at("fp_hives", ww.HIVES + Vector3(0.8, 0, 4.2), ww.HIVES + Vector3(0, 0.6, 0))
+	await _fp_at("fp_picnic", ww.PICNIC + Vector3(-3.5, 0, 2.5), ww.PICNIC + Vector3(0, 0.6, 0))
+	await _fp_at("fp_compost", ww.COMPOST + Vector3(3.6, 0, 1.5), ww.COMPOST + Vector3(0, 0.5, 0))
+	if _want(["fp_greenhouse_winter", "fp_smoke"]):
+		G.day = 24
+		G.weather = "snow"
+		m._apply_all()
+		G.time = 8.4 * 60
+		await get_tree().create_timer(3.0).timeout
+		await _fp_at("fp_smoke", Vector3(9, 0, -16), Vector3(2, 6.5, -33))
+		await _fp_at("fp_greenhouse_winter", Vector3(-1.0, 0, 9.0), ghc)
+		G.day = 3
+		G.weather = "sun"
+		m._apply_all()

@@ -25,5 +25,15 @@
 		"cw": 12,
 		"ch": 8,
 		"price": 2500
+	},
+	{
+		"id": "G",
+		"name": "Greenhouse",
+		"x0": -21,
+		"z0": -3,
+		"cw": 4,
+		"ch": 3,
+		"price": 0,
+		"greenhouse": true
 	}
 ]

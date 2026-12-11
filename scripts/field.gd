@@ -184,7 +184,10 @@ func refresh_all() -> void:
 		_draw_cell(i)
 	_upload()
 	crops_dirty = true
-	sign_node.visible = not is_owned()
+	var glass: bool = def.get("greenhouse", false)
+	sign_node.visible = not is_owned() and not glass
+	# the greenhouse beds only exist once it's been built
+	visible = is_owned() or not glass
 
 func mark(i: int) -> void:
 	_draw_cell(i)
@@ -310,7 +313,7 @@ func act(i: int, action: String) -> String:
 				var k := G.sel_seed
 				if not G.crop_unlocked(k):
 					return "locked"
-				if not G.in_season(k):
+				if not G.in_season(k) and not def.get("greenhouse", false):
 					return "season"
 				if int(G.seeds[k]) <= 0:
 					return "noseed"

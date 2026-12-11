@@ -11,22 +11,22 @@
 	"pay_per_tier": 0.08,
 	"customers": [
 		{"id": "rosa", "name": "Rosa", "from": "the market stand",
-			"likes": ["wheat", "potato", "carrot", "corn", "tomato", "strawberry", "pumpkin", "sunflower", "lavender", "egg", "milk", "wool"],
+			"likes": ["wheat", "potato", "carrot", "corn", "tomato", "strawberry", "pumpkin", "sunflower", "lavender", "egg", "milk", "wool", "honey"],
 			"notes": ["My regulars keep asking for these. Can you help?", "The stand looks bare without them!", "I promised a customer. Please don't let me down."]},
 		{"id": "bakery", "name": "Mabel Hollis", "from": "Hollis Bakery",
-			"likes": ["wheat", "egg", "milk", "strawberry", "pumpkin"],
+			"likes": ["wheat", "egg", "milk", "strawberry", "pumpkin", "honey"],
 			"notes": ["Big wedding cake this week. I need the good stuff.", "The morning loaves won't bake themselves.", "Pie season! Bring what you can."]},
 		{"id": "school", "name": "Mr. Penhallow", "from": "the village school kitchen",
 			"likes": ["potato", "carrot", "corn", "tomato", "milk", "egg"],
 			"notes": ["Forty hungry children and an empty pantry.", "Soup day on Friday. Vegetables, please!", "The children voted for your carrots. Truly."]},
 		{"id": "inn", "name": "Dottie Fenwick", "from": "the Brambly Inn",
-			"likes": ["trout", "perch", "catfish", "potato", "egg", "tomato", "corn"],
+			"likes": ["trout", "perch", "catfish", "potato", "egg", "tomato", "corn", "honey"],
 			"notes": ["Fish supper night. The fishermen are all at sea.", "Travellers are booked in for the fair.", "My cook says your produce is the only produce."]},
 		{"id": "weaver", "name": "Odessa Marsh", "from": "the weaving shed",
 			"likes": ["wool", "lavender", "sunflower"],
 			"notes": ["Winter blankets don't weave themselves.", "Dyed yarn sells best with lavender sachets.", "A big order from the city. I need help."]},
 		{"id": "chef", "name": "Chef Arlo Quint", "from": "Riverside Table",
-			"likes": ["truffle", "strawberry", "tomato", "catfish", "lavender", "milk"],
+			"likes": ["truffle", "strawberry", "tomato", "catfish", "lavender", "milk", "honey"],
 			"notes": ["A food critic is coming. Only the finest.", "New tasting menu. Surprise me.", "Truffles! Or anything that sings."]}
 	]
 }

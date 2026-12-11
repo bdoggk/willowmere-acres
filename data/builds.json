@@ -1,0 +1,48 @@
+{
+	"chop": {
+		"swings": 3,
+		"energy": 4,
+		"minutes": 4,
+		"wood_min": 4,
+		"wood_max": 6,
+		"regrow_days": 6,
+		"firewood_price": 4
+	},
+	"projects": [
+		{
+			"id": "picnic",
+			"name": "Picnic table",
+			"wood": 12,
+			"price": 0,
+			"desc": "A sturdy table in the shade by the pond. Stop for lunch once a day: Fun +20, Hunger +10."
+		},
+		{
+			"id": "compost",
+			"name": "Compost bin",
+			"wood": 15,
+			"price": 0,
+			"desc": "Turns kitchen scraps and stalks into a bag of basic fertilizer every morning (holds up to 6)."
+		},
+		{
+			"id": "beehives",
+			"name": "Beehives",
+			"wood": 20,
+			"price": 250,
+			"desc": "Three hives beside the meadow flowers. The bees make honey from spring to autumn; collect it at the hives."
+		},
+		{
+			"id": "stove",
+			"name": "Wood stove",
+			"wood": 30,
+			"price": 400,
+			"desc": "A cast-iron stove for the farmhouse. Home comfort +2, and in winter you wake with full energy."
+		},
+		{
+			"id": "greenhouse",
+			"name": "Greenhouse",
+			"wood": 60,
+			"price": 2500,
+			"desc": "A glass house with 12 beds west of the farm path. Any crop grows in it in any season, and the winter frost can't reach it. Water it by hand."
+		}
+	]
+}

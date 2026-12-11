@@ -1,0 +1,617 @@
+extends Node3D
+## Woodcutting and building: the woodlot southwest of the fields, the woodshed and
+## workbench beside the farmhouse, and the projects you build there with lumber.
+
+const WOODLOT := Rect2(-88, 46, 34, 36)
+const SHOP := Vector3(12, 0, -35)          # woodshed + workbench, east of the farmhouse
+const HIVES := Vector3(-31, 0, 27)         # between the home field and the south field
+const COMPOST := Vector3(-66, 0, 3)        # west edge of the home field
+const PICNIC := Vector3(54, 0, 36)         # in the shade by the pond
+const GH := Rect2(-22.5, -4.5, 15, 12)     # greenhouse footprint (beds: x -21..-9, z -3..6)
+const GH_H := 2.6                          # eave height
+const GH_RIDGE := 4.3
+const CHIMNEY := Vector3(3.0, 8.8, -33.5)  # top of the farmhouse chimney
+
+var m: Node3D
+var pts: Array = []        # woodlot trees: [position, scale, rotation, seed]
+var first := 0             # index of the first woodlot tree in main's tree multimeshes
+var trunk_mm: MultiMesh
+var canopy_mm: MultiMesh
+var trunk_mat: Material
+var canopy_mat: Material
+var stumps: Array = []
+var swings := {}
+var chop_cd := 0.0         # a short pause between swings (game time)
+var axe_t := 0.0
+var nodes := {}
+var site: Node3D
+var woodpile: Node3D
+var pile_shown := -1
+var smoke: GPUParticles3D
+var bees: Array = []
+
+func _init() -> void:
+	name = "Woodwork"
+
+# ------------------------------------------------------------------ woodlot
+## Where the woodlot trees stand (main adds them to its tree multimeshes).
+func plan_trees() -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	pts = []
+	var tries := 0
+	while pts.size() < G.WOODLOT_N and tries < 4000:
+		tries += 1
+		var p := Vector3(rng.randf_range(WOODLOT.position.x + 2.0, WOODLOT.end.x - 2.0), -0.1, rng.randf_range(WOODLOT.position.y + 2.0, WOODLOT.end.y - 2.0))
+		var ok := true
+		for q in pts:
+			if p.distance_to(q[0]) < 5.2:
+				ok = false
+				break
+		if ok:
+			pts.append([p, rng.randf_range(0.85, 1.15), rng.randf() * TAU, rng.randf()])
+	return pts
+
+## True where the woodlot or a building plot is, so main keeps other trees away.
+func reserved(x: float, z: float) -> bool:
+	return WOODLOT.grow(3.0).has_point(Vector2(x, z)) or GH.grow(2.5).has_point(Vector2(x, z))
+
+## Spots that bushes, rocks and flowers should keep clear of.
+func blocked(x: float, z: float, pad: float) -> bool:
+	if GH.grow(1.0 + pad).has_point(Vector2(x, z)):
+		return true
+	for c in [[SHOP, 4.5], [HIVES, 3.5], [COMPOST, 2.0], [PICNIC, 2.5]]:
+		var p: Vector3 = c[0]
+		if Vector2(x - p.x, z - p.z).length() < float(c[1]) + pad:
+			return true
+	return false
+
+func attach(tmm: MultiMesh, cmm: MultiMesh, first_index: int, tmat: Material, cmat: Material) -> void:
+	trunk_mm = tmm
+	canopy_mm = cmm
+	first = first_index
+	trunk_mat = tmat
+	canopy_mat = cmat
+	var bark := B.tmat("bark", "7a5c42", 1.2, 0.95)
+	var grain := B.mat("d8b88a", 0.9)
+	for i in range(pts.size()):
+		var p: Vector3 = pts[i][0]
+		var s := Node3D.new()
+		s.position = Vector3(p.x, 0, p.z)
+		s.rotation.y = pts[i][2]
+		add_child(s)
+		B.cyl(s, 0.33, 0.42, 0.5, Vector3(0, 0.25, 0), bark, Vector3.ZERO, 12)
+		B.cyl(s, 0.31, 0.31, 0.03, Vector3(0, 0.505, 0), grain, Vector3.ZERO, 16)
+		# growth rings: thin discs, each a hair above the last
+		var rings := [[0.25, "c9a676"], [0.235, "d8b88a"], [0.17, "c9a676"], [0.155, "d8b88a"], [0.09, "c49c6a"], [0.03, "8a6a45"]]
+		for k in range(rings.size()):
+			B.cyl(s, rings[k][0], rings[k][0], 0.03, Vector3(0, 0.507 + k * 0.002, 0), B.mat(rings[k][1], 0.9), Vector3.ZERO, 16)
+		# roots flaring out at the base, tapering into the ground
+		for k in range(5):
+			var a := k * TAU / 5.0 + 0.4
+			var piv := Node3D.new()
+			piv.rotation.y = -a
+			s.add_child(piv)
+			B.cyl(piv, 0.025, 0.13, 0.6, Vector3(0.36, 0.06, 0), bark, Vector3(0, 0, -1.72), 8)
+		stumps.append(s)
+		B.solid_cyl(self, 0.42, 2.0, Vector3(p.x, 1.0, p.z))
+	refresh_trees()
+
+func refresh_trees() -> void:
+	if trunk_mm == null:
+		return
+	for i in range(pts.size()):
+		_set_tree(i, Basis())
+
+func _tree_xf(i: int, tilt: Basis) -> Transform3D:
+	var g := float(G.trees[i]) if i < G.trees.size() else 1.0
+	var p: Vector3 = pts[i][0]
+	if g < 0.12:
+		return Transform3D(Basis().scaled(Vector3.ONE * 0.001), p + Vector3(0, -2, 0))
+	var s := lerpf(0.26, 1.0, clampf((g - 0.12) / 0.88, 0.0, 1.0)) * float(pts[i][1])
+	return Transform3D(tilt * Basis(Vector3.UP, pts[i][2]).scaled(Vector3.ONE * s), p)
+
+func _set_tree(i: int, tilt: Basis) -> void:
+	var t := _tree_xf(i, tilt)
+	trunk_mm.set_instance_transform(first + i, t)
+	canopy_mm.set_instance_transform(first + i, t)
+	stumps[i].visible = i < G.trees.size() and float(G.trees[i]) < 0.6
+
+## Called from main when the player presses interact at a grown tree.
+func chop(i: int) -> void:
+	if chop_cd > 0.0 or float(G.trees[i]) < 1.0:
+		return
+	if not G.use_energy(G.chop_cfg("energy")):
+		return
+	chop_cd = 0.45
+	m.player.do_swing()
+	_hold_axe()
+	G.pass_time(G.chop_cfg("minutes"))
+	m.sfx.play_chop()
+	swings[i] = int(swings.get(i, 0)) + 1
+	var need := int(G.chop_cfg("swings"))
+	if int(swings[i]) >= need:
+		swings.erase(i)
+		_fell(i)
+	else:
+		_shake(i)
+		var left := need - int(swings[i])
+		G.say("Thwack! %d more swing%s to fell it." % [left, "" if left == 1 else "s"])
+
+func _hold_axe() -> void:
+	m.player.set_tool_look(5)
+	axe_t = 2.5
+
+func _shake(i: int) -> void:
+	var away := _away(i)
+	var axis := Vector3.UP.cross(away).normalized()
+	var tw := create_tween()
+	tw.tween_method(func(k: float): _set_tree(i, Basis(axis, sin(k * PI * 3.0) * 0.035 * (1.0 - k))), 0.0, 1.0, 0.45)
+
+func _away(i: int) -> Vector3:
+	var p: Vector3 = pts[i][0]
+	var away: Vector3 = p - m.player.global_position
+	away.y = 0
+	if away.length() < 0.01:
+		away = Vector3(0, 0, -1)
+	return away.normalized()
+
+func _fell(i: int) -> void:
+	var col := canopy_mm.get_instance_color(first + i)
+	var t := _tree_xf(i, Basis())
+	var away := _away(i)
+	var n := G.fell_tree(i)
+	refresh_trees()
+	# a copy of the tree topples away from you, then settles into the ground
+	var pivot := Node3D.new()
+	add_child(pivot)
+	pivot.global_position = t.origin
+	var trunk := MeshInstance3D.new()
+	trunk.mesh = trunk_mm.mesh
+	trunk.material_override = trunk_mat
+	trunk.transform = Transform3D(t.basis, Vector3.ZERO)
+	pivot.add_child(trunk)
+	var crown := MeshInstance3D.new()
+	crown.mesh = canopy_mm.mesh
+	var cm := (canopy_mat as ShaderMaterial).duplicate() as ShaderMaterial
+	cm.set_shader_parameter("tint", col)
+	crown.material_override = cm
+	crown.transform = trunk.transform
+	pivot.add_child(crown)
+	var axis := Vector3.UP.cross(away).normalized()
+	var tw := create_tween()
+	tw.tween_method(func(a: float): pivot.basis = Basis(axis, a), 0.0, 1.42, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): m.sfx.play_thud())
+	tw.tween_method(func(a: float): pivot.basis = Basis(axis, a), 1.42, 1.34, 0.12).set_trans(Tween.TRANS_SINE)
+	tw.tween_method(func(a: float): pivot.basis = Basis(axis, a), 1.34, 1.42, 0.18).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(1.2)
+	tw.tween_method(func(k: float): pivot.basis = Basis(axis, 1.42).scaled(Vector3.ONE * maxf(0.001, 1.0 - k)), 0.0, 1.0, 0.7)
+	tw.tween_callback(pivot.queue_free)
+	G.say("Timber! The tree gave %d lumber (%d in the woodshed)." % [n, G.wood])
+	G.world_changed.emit()
+
+# ------------------------------------------------------------------ buildings
+func build_all() -> void:
+	_build_shop()
+	_build_site()
+	_build_smoke()
+	refresh_builds()
+
+## The interactables this adds to main's list. "cond" hides one when it doesn't apply.
+func register(list: Array) -> void:
+	list.append({"pos": SHOP + Vector3(-0.6, 0, 1.2), "r": 3.0, "label": "Workbench", "act": func(): m.hud.open("build")})
+	list.append({"pos": HIVES, "r": 3.6, "label": "Beehives", "act": G.collect_honey, "cond": func(): return G.built.get("beehives", false)})
+	list.append({"pos": COMPOST, "r": 2.6, "label": "Compost bin", "act": G.collect_compost, "cond": func(): return G.built.get("compost", false)})
+	list.append({"pos": PICNIC, "r": 2.8, "label": "Picnic table", "act": G.picnic, "cond": func(): return G.built.get("picnic", false)})
+	for i in range(pts.size()):
+		var idx := i
+		var p: Vector3 = pts[i][0]
+		list.append({"pos": Vector3(p.x, 0, p.z), "r": 2.4, "label": "Chop down the tree", "act": func(): chop(idx), "cond": func(): return float(G.trees[idx]) >= 1.0, "tree": idx})
+
+func refresh_builds() -> void:
+	for id in ["picnic", "compost", "beehives", "greenhouse"]:
+		var want: bool = G.built.get(id, false)
+		if want and not nodes.has(id):
+			match id:
+				"picnic":
+					nodes[id] = _build_picnic()
+				"compost":
+					nodes[id] = _build_compost()
+				"beehives":
+					nodes[id] = _build_hives()
+				"greenhouse":
+					nodes[id] = _build_greenhouse()
+		elif not want and nodes.has(id):
+			nodes[id].queue_free()
+			nodes.erase(id)
+	site.visible = not G.built.get("greenhouse", false)
+	_update_pile()
+	refresh_trees()
+
+func _process(delta: float) -> void:
+	chop_cd = maxf(0.0, chop_cd - delta)
+	if axe_t > 0.0:
+		axe_t -= delta
+		if axe_t <= 0.0:
+			m.player.set_tool_look(m.tool)
+	if smoke:
+		var hr := G.time / 60.0
+		smoke.emitting = G.built.get("stove", false) and (G.season() == 3 or hr < 9.0 or hr > 18.0)
+	if not bees.is_empty():
+		var awake := G.season() != 3 and G.time > 420 and G.time < 1170 and G.weather != "rain"
+		var t := Time.get_ticks_msec() / 1000.0
+		for k in range(bees.size()):
+			var b: Node3D = bees[k]
+			b.visible = awake
+			if awake:
+				var ph := k * 1.7
+				var c: Vector3 = b.get_meta("home")
+				b.position = c + Vector3(sin(t * 1.3 + ph) * (0.5 + 0.3 * sin(t * 0.7 + ph)), 0.35 + sin(t * 2.1 + ph) * 0.25, cos(t * 1.1 + ph * 1.3) * 0.5)
+
+func _update_pile() -> void:
+	var want := mini(36, int(ceil(G.wood / 2.0)))
+	if want == pile_shown:
+		return
+	pile_shown = want
+	for c in woodpile.get_children():
+		c.queue_free()
+	var bark := B.tmat("bark", "7a5c42", 1.0, 0.95)
+	var end_grain := B.mat("dcc092", 0.85)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for k in range(want):
+		# rows of 6 logs, stacked 6 high, lying front-to-back
+		var row := k / 6
+		var col := k % 6
+		var x := -0.75 + col * 0.3 + (0.15 if row % 2 == 1 else 0.0)
+		var y := 0.14 + row * 0.26
+		var r := rng.randf_range(0.12, 0.15)
+		var ll := rng.randf_range(0.9, 1.05)
+		B.cyl(woodpile, r, r, ll, Vector3(x, y, 0), bark, Vector3(PI / 2.0, 0, 0), 9)
+		B.cyl(woodpile, r * 0.9, r * 0.9, 0.012, Vector3(x, y, ll / 2.0), end_grain, Vector3(PI / 2.0, 0, 0), 9)
+
+func _build_shop() -> void:
+	var s := Node3D.new()
+	s.position = SHOP
+	add_child(s)
+	var post := B.wmat("boards", "6a4a35", 1.0, 0.8, 1.0, 0.4)
+	var plank := B.wmat("planks", "a8845a", 0.6, 0.85, 1.0, 0.6)
+	var roof_m := B.wmat("shingles", "6c5f5a", 0.5, 0.9, 1.3, 0.3, 0.0, 0.5)
+	# open-fronted lean-to: tall at the front, low at the back
+	for p in [Vector3(-2.4, 1.45, 1.0), Vector3(2.4, 1.45, 1.0)]:
+		B.box(s, Vector3(0.18, 2.9, 0.18), p, post)
+	for p in [Vector3(-2.4, 1.15, -1.3), Vector3(2.4, 1.15, -1.3)]:
+		B.box(s, Vector3(0.18, 2.3, 0.18), p, post)
+	B.box(s, Vector3(4.9, 2.3, 0.1), Vector3(0, 1.15, -1.35), plank)
+	for sx in [-2.45, 2.45]:
+		B.box(s, Vector3(0.1, 2.3, 2.3), Vector3(sx, 1.15, -0.15), plank)
+	B.box(s, Vector3(5.4, 0.12, 3.1), Vector3(0, 2.68, -0.15), roof_m, Vector3(-0.25, 0, 0))
+	B.box(s, Vector3(5.0, 0.06, 2.5), Vector3(0, 0.03, -0.15), B.tmat("planks", "8f7150", 0.8, 0.9))
+	# workbench along the back wall, left side
+	var top := B.tmat("planks", "b89464", 0.6, 0.8)
+	B.box(s, Vector3(2.2, 0.1, 0.8), Vector3(-1.1, 0.9, -0.8), top)
+	for p in [Vector3(-2.1, 0.43, -1.1), Vector3(-0.1, 0.43, -1.1), Vector3(-2.1, 0.43, -0.5), Vector3(-0.1, 0.43, -0.5)]:
+		B.box(s, Vector3(0.1, 0.86, 0.1), p, post)
+	B.box(s, Vector3(2.0, 0.06, 0.6), Vector3(-1.1, 0.3, -0.8), plank)
+	# vise, saw, mallet and a few boards on the bench; tools hung on the wall
+	var steel := B.mat("5c6168", 0.35, 0.7)
+	B.box(s, Vector3(0.25, 0.16, 0.2), Vector3(-1.95, 1.03, -0.45), steel)
+	B.box(s, Vector3(0.7, 0.012, 0.18), Vector3(-0.9, 0.96, -0.7), B.mat("c9ced4", 0.25, 0.85), Vector3(0, 0.3, 0))
+	B.box(s, Vector3(0.14, 0.05, 0.05), Vector3(-0.5, 0.97, -0.57), B.mat("8a5a3a"), Vector3(0, 0.3, 0))
+	B.box(s, Vector3(1.6, 0.04, 0.22), Vector3(-1.2, 0.98, -1.0), B.tmat("planks", "c9a676", 0.5, 0.8))
+	B.box(s, Vector3(1.4, 0.04, 0.2), Vector3(-1.1, 1.02, -0.98), B.tmat("planks", "b89060", 0.5, 0.8), Vector3(0, 0.05, 0))
+	for k in range(3):
+		var hx := -2.0 + k * 0.6
+		B.box(s, Vector3(0.04, 0.7, 0.04), Vector3(hx, 1.75, -1.27), B.mat("b08a5a", 0.7))
+	B.box(s, Vector3(0.05, 0.18, 0.22), Vector3(-2.0, 2.0, -1.24), steel)
+	B.box(s, Vector3(0.3, 0.05, 0.05), Vector3(-1.4, 1.45, -1.25), steel)
+	B.box(s, Vector3(0.05, 0.25, 0.12), Vector3(-0.8, 1.42, -1.25), steel)
+	# woodpile on the right: grows with your lumber
+	woodpile = Node3D.new()
+	woodpile.position = Vector3(1.3, 0.06, -0.55)
+	s.add_child(woodpile)
+	# chopping block out front with an axe resting in it
+	var bark := B.tmat("bark", "7a5c42", 1.0, 0.95)
+	B.cyl(s, 0.34, 0.38, 0.55, Vector3(1.6, 0.27, 1.9), bark, Vector3.ZERO, 12)
+	B.cyl(s, 0.32, 0.32, 0.02, Vector3(1.6, 0.555, 1.9), B.mat("dcc092", 0.85), Vector3.ZERO, 12)
+	var axe := Node3D.new()
+	axe.position = Vector3(1.6, 0.6, 1.9)
+	axe.rotation = Vector3(0.0, 0.6, -0.5)
+	s.add_child(axe)
+	B.box(axe, Vector3(0.05, 0.8, 0.05), Vector3(0, 0.38, 0), B.mat("b08a5a", 0.7))
+	B.box(axe, Vector3(0.2, 0.13, 0.06), Vector3(0.05, 0.0, 0), steel)
+	# sign over the front
+	var lbl := Label3D.new()
+	lbl.text = "WOODSHED"
+	lbl.font_size = 64
+	lbl.pixel_size = 0.005
+	lbl.modulate = Color("f3ead6")
+	lbl.outline_modulate = Color("3a2a1e")
+	lbl.outline_size = 10
+	lbl.position = Vector3(0, 2.62, 1.1)
+	s.add_child(lbl)
+	B.solid(s, Vector3(5.0, 2.4, 0.5), Vector3(0, 1.2, -1.15))
+	B.solid(s, Vector3(2.3, 1.0, 0.9), Vector3(-1.1, 0.5, -0.8))
+	B.solid(s, Vector3(2.0, 1.8, 1.2), Vector3(1.3, 0.9, -0.6))
+	for sx in [-2.45, 2.45]:
+		B.solid(s, Vector3(0.2, 2.4, 2.3), Vector3(sx, 1.2, -0.15))
+	B.solid_cyl(s, 0.4, 1.0, Vector3(1.6, 0.5, 1.9))
+
+## Before it's built, the greenhouse plot is staked out with string and a sign.
+func _build_site() -> void:
+	site = Node3D.new()
+	add_child(site)
+	var stake := B.mat("b08a5a", 0.8)
+	var string := B.mat("f0e6cc", 0.9)
+	var c := [Vector3(GH.position.x, 0, GH.position.y), Vector3(GH.end.x, 0, GH.position.y), Vector3(GH.end.x, 0, GH.end.y), Vector3(GH.position.x, 0, GH.end.y)]
+	for k in range(4):
+		var a: Vector3 = c[k]
+		var e: Vector3 = c[(k + 1) % 4]
+		B.box(site, Vector3(0.07, 0.7, 0.07), a + Vector3(0, 0.35, 0), stake)
+		var mid := (a + e) / 2.0
+		var ln := a.distance_to(e)
+		var rot := atan2(e.x - a.x, e.z - a.z)
+		B.box(site, Vector3(0.015, 0.015, ln), mid + Vector3(0, 0.55, 0), string, Vector3(0, rot, 0))
+	var sg := Node3D.new()
+	sg.position = Vector3(GH.end.x + 0.6, 0, GH.position.y + GH.size.y / 2.0)
+	sg.rotation.y = PI / 2.0
+	site.add_child(sg)
+	B.box(sg, Vector3(0.1, 1.3, 0.1), Vector3(0, 0.65, 0), stake)
+	B.box(sg, Vector3(1.5, 0.75, 0.06), Vector3(0, 1.2, 0.05), B.mat("f3ead6"))
+	var lbl := Label3D.new()
+	lbl.text = "GREENHOUSE\nSITE\nbuild at the woodshed"
+	lbl.font_size = 48
+	lbl.pixel_size = 0.0045
+	lbl.modulate = Color("6a4a35")
+	lbl.outline_size = 0
+	lbl.position = Vector3(0, 1.2, 0.09)
+	sg.add_child(lbl)
+
+func _build_smoke() -> void:
+	smoke = GPUParticles3D.new()
+	smoke.amount = 26
+	smoke.lifetime = 5.0
+	smoke.emitting = false
+	smoke.position = CHIMNEY
+	smoke.visibility_aabb = AABB(Vector3(-6, -1, -6), Vector3(12, 14, 12))
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.15, 1, 0)
+	pm.spread = 12.0
+	pm.initial_velocity_min = 0.5
+	pm.initial_velocity_max = 0.9
+	pm.gravity = Vector3(0.35, 0.25, 0.1)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.0
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.35))
+	sc.add_point(Vector2(1, 1.6))
+	var sct := CurveTexture.new()
+	sct.curve = sc
+	pm.scale_curve = sct
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0.42, 0.4, 0.38, 0.0))
+	gr.set_color(1, Color(0.62, 0.61, 0.6, 0.0))
+	gr.add_point(0.1, Color(0.4, 0.38, 0.36, 0.7))
+	gr.add_point(0.55, Color(0.55, 0.54, 0.53, 0.35))
+	var grt := GradientTexture1D.new()
+	grt.gradient = gr
+	pm.color_ramp = grt
+	smoke.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(1.1, 1.1)
+	var qm := StandardMaterial3D.new()
+	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qm.vertex_color_use_as_albedo = true
+	qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var puff := GradientTexture2D.new()
+	puff.fill = GradientTexture2D.FILL_RADIAL
+	puff.fill_from = Vector2(0.5, 0.5)
+	puff.fill_to = Vector2(0.5, 0.0)
+	var pg := Gradient.new()
+	pg.set_color(0, Color(1, 1, 1, 1))
+	pg.set_color(1, Color(1, 1, 1, 0))
+	puff.gradient = pg
+	qm.albedo_texture = puff
+	q.material = qm
+	smoke.draw_pass_1 = q
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(smoke)
+
+func _build_picnic() -> Node3D:
+	var n := Node3D.new()
+	n.position = PICNIC
+	n.rotation.y = 0.5
+	add_child(n)
+	var wood := B.tmat("planks", "a87e50", 0.6, 0.85)
+	var leg := B.wmat("boards", "7a5638", 1.0, 0.8, 1.0, 0.4)
+	for k in range(4):
+		B.box(n, Vector3(2.1, 0.06, 0.2), Vector3(0, 0.78, -0.33 + k * 0.22), wood)
+	for sz in [-0.85, 0.85]:
+		for k in range(2):
+			B.box(n, Vector3(2.1, 0.05, 0.16), Vector3(0, 0.45, sz - 0.09 + k * 0.18), wood)
+	for sx in [-0.8, 0.8]:
+		for a in [-0.55, 0.55]:
+			B.box(n, Vector3(0.09, 1.0, 0.09), Vector3(sx, 0.4, a * 0.85), leg, Vector3(a * 0.9, 0, 0))
+		B.box(n, Vector3(0.09, 0.08, 2.0), Vector3(sx, 0.4, 0), leg)
+	# a checked cloth, a basket and a jug of lemonade
+	B.box(n, Vector3(0.9, 0.01, 0.75), Vector3(0.2, 0.815, 0), B.tmat("fabric", "d24a3e", 2.0, 0.95))
+	B.cyl(n, 0.2, 0.17, 0.22, Vector3(-0.5, 0.92, 0.05), B.tmat("boards", "c49a5c", 2.0, 0.9), Vector3.ZERO, 10)
+	B.box(n, Vector3(0.04, 0.2, 0.36), Vector3(-0.5, 1.08, 0.05), B.mat("8a6a45"))
+	B.cyl(n, 0.07, 0.08, 0.22, Vector3(0.45, 0.93, -0.15), B.mat("f2e08a", 0.15), Vector3.ZERO, 10)
+	B.solid(n, Vector3(2.1, 0.9, 2.0), Vector3(0, 0.45, 0))
+	return n
+
+func _build_compost() -> Node3D:
+	var n := Node3D.new()
+	n.position = COMPOST
+	n.rotation.y = PI / 2.0
+	add_child(n)
+	var slat := B.wmat("planks", "8a6a45", 0.6, 0.9, 1.0, 1.0, 0.0, 0.5)
+	for sx in [-0.8, 0.8]:
+		for k in range(4):
+			B.box(n, Vector3(0.06, 0.16, 1.3), Vector3(sx, 0.12 + k * 0.22, 0), slat)
+	for k in range(4):
+		B.box(n, Vector3(1.66, 0.16, 0.06), Vector3(0, 0.12 + k * 0.22, -0.65), slat)
+	for k in range(2):
+		B.box(n, Vector3(1.66, 0.16, 0.06), Vector3(0, 0.12 + k * 0.22, 0.65), slat)
+	for p in [Vector3(-0.8, 0.5, -0.65), Vector3(0.8, 0.5, -0.65), Vector3(-0.8, 0.5, 0.65), Vector3(0.8, 0.5, 0.65)]:
+		B.box(n, Vector3(0.1, 1.0, 0.1), p, B.mat("5a4030"))
+	var soil := StandardMaterial3D.new()
+	soil.albedo_color = Color("5e4532")
+	soil.roughness = 1.0
+	soil.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	B.box(n, Vector3(1.55, 0.5, 1.25), Vector3(0, 0.3, 0), soil)
+	for k in range(7):
+		B.sphere(n, rng.randf_range(0.25, 0.38), Vector3(rng.randf_range(-0.45, 0.45), 0.55, rng.randf_range(-0.35, 0.35)), soil, Vector3(1.2, 0.45, 1.0), 10)
+	for k in range(5):
+		B.box(n, Vector3(0.25, 0.02, 0.06), Vector3(-0.4 + k * 0.2, 0.71, -0.2 + (k % 2) * 0.3), B.mat(["c9a64a", "7a9a3a", "b5823c"][k % 3]), Vector3(0, k * 0.9, 0))
+	# pitchfork leaning on the side
+	var f := Node3D.new()
+	f.position = Vector3(1.0, 0, 0.2)
+	f.rotation.z = 0.25
+	n.add_child(f)
+	B.box(f, Vector3(0.04, 1.4, 0.04), Vector3(0, 0.75, 0), B.mat("b08a5a", 0.7))
+	for k in range(3):
+		B.box(f, Vector3(0.015, 0.3, 0.015), Vector3(0, 0.12, -0.08 + k * 0.08), B.mat("5c6168", 0.35, 0.7))
+	B.solid(n, Vector3(1.7, 1.0, 1.4), Vector3(0, 0.5, 0))
+	return n
+
+func _build_hives() -> Node3D:
+	var n := Node3D.new()
+	n.position = HIVES
+	add_child(n)
+	var stand := B.wmat("boards", "6a4a35", 1.0, 0.8, 1.0, 0.4)
+	bees = []
+	var cols := ["f4efe2", "f2dc8c", "dfe8dc"]
+	for k in range(3):
+		var h := Node3D.new()
+		h.position = Vector3(-1.8 + k * 1.8, 0, 0)
+		h.rotation.y = (k - 1) * 0.12
+		n.add_child(h)
+		var paint := B.wmat("planks", cols[k], 0.5, 0.8, 0.8, 0.7, 0.25, 0.0, "c8b89a")
+		B.box(h, Vector3(0.8, 0.08, 0.7), Vector3(0, 0.35, 0), stand)
+		for sx in [-0.3, 0.3]:
+			for sz in [-0.25, 0.25]:
+				B.box(h, Vector3(0.08, 0.35, 0.08), Vector3(sx, 0.17, sz), stand)
+		for s in range(3):
+			B.box(h, Vector3(0.6, 0.26, 0.5), Vector3(0, 0.53 + s * 0.27, 0), paint)
+			B.box(h, Vector3(0.62, 0.015, 0.52), Vector3(0, 0.4 + s * 0.27, 0), B.mat("a89a7a"))
+		B.box(h, Vector3(0.72, 0.07, 0.62), Vector3(0, 1.235, 0), B.wmat("shingles", "8a7a6a", 0.5, 0.9, 1.3, 0.3))
+		B.box(h, Vector3(0.66, 0.06, 0.56), Vector3(0, 1.29, 0), B.wmat("shingles", "8a7a6a", 0.5, 0.9, 1.3, 0.3))
+		B.box(h, Vector3(0.3, 0.035, 0.02), Vector3(0, 0.43, 0.255), B.mat("2a2018"))
+		B.box(h, Vector3(0.36, 0.03, 0.1), Vector3(0, 0.41, 0.3), stand)
+		for b in range(4):
+			var bee := Node3D.new()
+			n.add_child(bee)
+			bee.set_meta("home", h.position + Vector3(0, 0.5, 0.6))
+			B.sphere(bee, 0.03, Vector3.ZERO, B.mat("e0b030", 0.6), Vector3(1, 0.9, 1.4), 6)
+			B.sphere(bee, 0.022, Vector3(0, 0.025, 0), B.mat("f4f4ff", 0.3), Vector3(1.6, 0.3, 0.8), 6)
+			bees.append(bee)
+	# wildflowers around the hives
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for k in range(26):
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(1.2, 3.2)
+		var p := Vector3(cos(a) * r, 0, sin(a) * r * 0.7 + 0.4)
+		B.cyl(n, 0.008, 0.012, 0.45, p + Vector3(0, 0.22, 0), B.mat("5a8a3a"), Vector3.ZERO, 4)
+		B.sphere(n, 0.06, p + Vector3(0, 0.46, 0), B.mat(["f2d64b", "9a7cd8", "f4f1ea", "e8873a"][k % 4], 0.7), Vector3(1, 0.6, 1), 6)
+	B.solid(n, Vector3(5.0, 1.4, 0.8), Vector3(0, 0.7, 0))
+	return n
+
+func _build_greenhouse() -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	var c := Vector3(GH.get_center().x, 0, GH.get_center().y)
+	var w := GH.size.x
+	var d := GH.size.y
+	var frame := B.mat("f2f0ea", 0.5)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.82, 0.93, 0.96, 0.16)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.04
+	glass.metallic_specular = 1.0
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var brick := B.wmat("stone", "a8664e", 0.9, 0.9, 1.4, 0.6, 0.0, 0.2)
+	var x0 := GH.position.x
+	var x1 := GH.end.x
+	var z0 := GH.position.y
+	var z1 := GH.end.y
+	var door_z := c.z
+	# brick-paved floor and low brick walls
+	B.box(n, Vector3(w, 0.04, d), c + Vector3(0, -0.006, 0), B.tmat("stone", "b09a84", 0.6, 0.95))
+	var knee := 0.6
+	B.box(n, Vector3(w, knee, 0.22), Vector3(c.x, knee / 2.0, z0), brick)
+	B.box(n, Vector3(w, knee, 0.22), Vector3(c.x, knee / 2.0, z1), brick)
+	B.box(n, Vector3(0.22, knee, d), Vector3(x0, knee / 2.0, c.z), brick)
+	# east wall: a doorway facing the farm path
+	var gap := 2.2
+	var seg := (d - gap) / 2.0
+	B.box(n, Vector3(0.22, knee, seg), Vector3(x1, knee / 2.0, z0 + seg / 2.0), brick)
+	B.box(n, Vector3(0.22, knee, seg), Vector3(x1, knee / 2.0, z1 - seg / 2.0), brick)
+	# glass walls above the bricks
+	var gh := GH_H - knee
+	B.box(n, Vector3(w, gh, 0.03), Vector3(c.x, knee + gh / 2.0, z0), glass)
+	B.box(n, Vector3(w, gh, 0.03), Vector3(c.x, knee + gh / 2.0, z1), glass)
+	B.box(n, Vector3(0.03, gh, d), Vector3(x0, knee + gh / 2.0, c.z), glass)
+	B.box(n, Vector3(0.03, gh, seg), Vector3(x1, knee + gh / 2.0, z0 + seg / 2.0), glass)
+	B.box(n, Vector3(0.03, gh, seg), Vector3(x1, knee + gh / 2.0, z1 - seg / 2.0), glass)
+	B.box(n, Vector3(0.03, GH_H - 2.3, gap), Vector3(x1, 2.3 + (GH_H - 2.3) / 2.0, c.z), glass)
+	# white frame: posts every 1.5 m, sills and eaves
+	var nx := int(round(w / 1.5))
+	for k in range(nx + 1):
+		var x := x0 + w * k / nx
+		for z in [z0, z1]:
+			B.box(n, Vector3(0.08, GH_H, 0.08), Vector3(x, GH_H / 2.0, z), frame)
+	var nz := int(round(d / 1.5))
+	for k in range(nz + 1):
+		var z := z0 + d * k / nz
+		B.box(n, Vector3(0.08, GH_H, 0.08), Vector3(x0, GH_H / 2.0, z), frame)
+		if absf(z - door_z) > gap / 2.0 - 0.05:
+			B.box(n, Vector3(0.08, GH_H, 0.08), Vector3(x1, GH_H / 2.0, z), frame)
+	for z in [door_z - gap / 2.0, door_z + gap / 2.0]:
+		B.box(n, Vector3(0.1, GH_H, 0.1), Vector3(x1, GH_H / 2.0, z), frame)
+	B.box(n, Vector3(0.1, 0.1, gap), Vector3(x1, 2.3, door_z), frame)
+	for z in [z0, z1]:
+		B.box(n, Vector3(w + 0.1, 0.08, 0.1), Vector3(c.x, knee, z), frame)
+		B.box(n, Vector3(w + 0.1, 0.1, 0.12), Vector3(c.x, GH_H, z), frame)
+	for x in [x0, x1]:
+		B.box(n, Vector3(0.12, 0.1, d + 0.1), Vector3(x, GH_H, c.z), frame)
+	# glass gable roof, ridge running east-west
+	var rise := GH_RIDGE - GH_H
+	var half := d / 2.0
+	var slope := sqrt(rise * rise + half * half)
+	var ang := atan2(rise, half)
+	for side in [-1.0, 1.0]:
+		var mid := Vector3(c.x, GH_H + rise / 2.0, c.z + side * half / 2.0)
+		B.box(n, Vector3(w + 0.2, 0.03, slope + 0.15), mid, glass, Vector3(side * ang, 0, 0))
+		for k in range(nx + 1):
+			var x := x0 + w * k / nx
+			B.box(n, Vector3(0.07, 0.07, slope + 0.1), Vector3(x, mid.y, mid.z), frame, Vector3(side * ang, 0, 0))
+	B.box(n, Vector3(w + 0.3, 0.12, 0.14), Vector3(c.x, GH_RIDGE, c.z), frame)
+	# gable ends: glass triangles framed in white
+	for x in [x0, x1]:
+		for side in [-1.0, 1.0]:
+			B.box(n, Vector3(0.03, rise * 0.55, half * 0.9), Vector3(x, GH_H + rise * 0.3, c.z + side * half * 0.45), glass)
+		B.box(n, Vector3(0.08, rise, 0.08), Vector3(x, GH_H + rise / 2.0, c.z), frame)
+	# potting bench and pots along the west wall
+	var top := B.tmat("planks", "b89464", 0.6, 0.8)
+	B.box(n, Vector3(0.7, 0.06, 4.0), Vector3(x0 + 0.55, 0.85, c.z), top)
+	for z in [c.z - 1.8, c.z + 1.8]:
+		B.box(n, Vector3(0.6, 0.85, 0.06), Vector3(x0 + 0.55, 0.42, z), top)
+	for k in range(6):
+		var pz := c.z - 1.6 + k * 0.62
+		B.cyl(n, 0.11, 0.08, 0.16, Vector3(x0 + 0.55, 0.96, pz), B.mat("b5603a", 0.8), Vector3.ZERO, 10)
+		B.sphere(n, 0.12, Vector3(x0 + 0.55, 1.1, pz), B.mat(["4f8a3c", "5f9a3a", "3f7a34"][k % 3], 0.8), Vector3(1, 0.8, 1), 8)
+	# watering can by the door
+	B.cyl(n, 0.14, 0.15, 0.3, Vector3(x1 - 0.5, 0.17, z1 - 0.5), B.mat("5f8f70", 0.4, 0.5), Vector3.ZERO, 12)
+	# walls you can't walk through (with the doorway open)
+	B.solid(n, Vector3(w, 2.6, 0.2), Vector3(c.x, 1.3, z0))
+	B.solid(n, Vector3(w, 2.6, 0.2), Vector3(c.x, 1.3, z1))
+	B.solid(n, Vector3(0.2, 2.6, d), Vector3(x0, 1.3, c.z))
+	B.solid(n, Vector3(0.2, 2.6, seg), Vector3(x1, 1.3, z0 + seg / 2.0))
+	B.solid(n, Vector3(0.2, 2.6, seg), Vector3(x1, 1.3, z1 - seg / 2.0))
+	return n

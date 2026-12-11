@@ -110,6 +110,11 @@ func _build_tool(t: Node3D, kind: int) -> void:
 			B.box(t, Vector3(0.04, 0.04, 0.3), Vector3(0, -0.05, 0.3), B.mat("5f8f70", 0.4, 0.5), Vector3(0.6, 0, 0))
 		4:
 			B.box(t, Vector3(0.24, 0.32, 0.14), Vector3(0, -0.12, 0.05), B.mat("4f6f9a"))
+		5:
+			# axe: ash handle, steel head with a bright edge
+			B.box(t, Vector3(0.05, 0.05, 0.85), Vector3(0, 0, 0.3), B.mat("b08a5a", 0.7))
+			B.box(t, Vector3(0.06, 0.13, 0.2), Vector3(0, -0.05, 0.66), B.mat("5c6168", 0.35, 0.7))
+			B.box(t, Vector3(0.03, 0.02, 0.2), Vector3(0, -0.125, 0.66), B.mat("d9dde2", 0.2, 0.9))
 
 func walk(dir: Vector3, run: bool, delta: float) -> void:
 	var spd := 6.5 if run else 4.2

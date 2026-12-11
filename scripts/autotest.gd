@@ -264,6 +264,7 @@ func _run() -> void:
 	G.save_game()
 	var ok := G.load_game()
 	print("save/load ", ok, " day ", G.day, " money ", G.money, " skills ", G.skills, " xp ", int(G.xp))
+	await _woodwork_tests()
 	print("AUTOTEST done")
 	get_tree().quit()
 
@@ -411,3 +412,74 @@ func _pad_tests() -> void:
 	await get_tree().process_frame
 	print("PAD key press -> pad mode ", G.pad, " prompt key ", G.k("E"))
 
+
+## Woodcutting, the workbench projects and the greenhouse.
+func _woodwork_tests() -> void:
+	var ww: Node3D = m.woodwork
+	m.hud.close_modal()
+	G.energy = 100.0
+	# walk up to a woodlot tree and look at it: the prompt should offer to chop it
+	var tp: Vector3 = ww.pts[0][0]
+	m.player.global_position = Vector3(tp.x, 0, tp.z + 1.7)
+	m.yaw = 0.0
+	m.pitch = 0.1
+	await _wait(0.15)
+	var lbl: String = m.cur_inter.get("label", "")
+	var w0 := G.wood
+	for k in range(3):
+		ww.chop_cd = 0.0
+		m.cur_inter["act"].call()
+		await _wait(0.05)
+	print("WOOD prompt '", lbl, "' | after 3 swings: tree growth ", G.trees[0], " lumber ", w0, " -> ", G.wood, " | axe in hand ", m.player.vm_kind == 5)
+	await _wait(0.3)
+	var lbl2: String = m.cur_inter.get("label", "")
+	print("WOOD felled tree no longer offers a chop: ", lbl2 != "Chop down the tree", " ('", lbl2, "')")
+	for k in range(int(G.chop_cfg("regrow_days"))):
+		G._new_day_woodwork([], 0, false)
+	print("WOOD regrown after ", int(G.chop_cfg("regrow_days")), " nights: ", G.trees[0])
+	# workbench menu and building everything
+	m.hud.open("build")
+	await _wait(0.1)
+	print("WOOD workbench rows: ", m.hud.content.get_child_count())
+	m.hud.close_modal()
+	G.wood = 200
+	G.money = 20000.0
+	var c0 := G.comfort()
+	for pr in G.PROJECTS:
+		G.build(pr["id"])
+	await _wait(0.1)
+	print("WOOD built ", G.built.keys(), " lumber left ", G.wood, " comfort ", c0, " -> ", G.comfort(), " | models ", ww.nodes.keys(), " | greenhouse beds shown ", m.fields[3].visible, " site hidden ", not ww.site.visible)
+	# the greenhouse: sow out of season, and the frost can't reach it
+	G.day = 21
+	G.sel_seed = "wheat"
+	G.seeds["wheat"] = 50
+	var gh: Node3D = m.fields[3]
+	var fa: Node3D = m.fields[0]
+	G.cells["A"][0] = {"s": 1, "c": "", "g": 0.0, "w": false, "f": "", "d": false}
+	var r_a: String = fa.act(0, "seed")
+	var r_gh: String = gh.act(0, "seed")
+	G.new_day(false)
+	print("WOOD frost night: sowed field '", r_a, "' greenhouse '", r_gh, "' | now ", G.season_name(), ": field crop dead ", G.cells["A"][0]["d"], ", greenhouse crop dead ", G.cells["G"][0]["d"])
+	G.cells["A"][1] = {"s": 1, "c": "", "g": 0.0, "w": false, "f": "", "d": false}
+	G.sel_seed = "potato"
+	G.seeds["potato"] = 5
+	print("WOOD sowing potatoes in winter: field '", fa.act(1, "seed"), "' greenhouse '", gh.act(1, "seed"), "'")
+	# honey, compost and the picnic
+	G.honey_wait = 4
+	var h0 := int(G.inv["honey"])
+	G.collect_honey()
+	G.compost_wait = 2
+	var f0 := int(G.ferts["basic"])
+	G.collect_compost()
+	G.fun = 50.0
+	G.picnic()
+	print("WOOD honey +", int(G.inv["honey"]) - h0, " compost +", int(G.ferts["basic"]) - f0, " picnic fun ", G.fun)
+	# save and load
+	G.trees[2] = 0.5
+	G.save_game()
+	var keep := JSON.stringify([G.wood, G.trees, G.built])
+	G.wood = 0
+	G.built = {}
+	G.load_game()
+	m._apply_all()
+	print("WOOD survives save/load: ", JSON.stringify([G.wood, G.trees, G.built]) == keep)

@@ -37,6 +37,8 @@ var ANIMALS := {}
 var ECON := {}
 var ORDERS_CFG := {}
 var CUSTOMERS := {}
+var BUILDS := {}            # woodcutting numbers ("chop") and the workbench projects
+var PROJECTS: Array = []
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
 ## True when a data file couldn't be read at all (the game can't start).
@@ -134,6 +136,15 @@ func load_data() -> void:
 		for it in c.get("likes", []):
 			if not ITEMS.has(it):
 				data_errors.append("orders.json: \"%s\" likes \"%s\", which isn't in items.json" % [c["id"], it])
+	BUILDS = _read("builds.json", [])
+	PROJECTS = BUILDS.get("projects", [])
+	for pr in PROJECTS:
+		for key in ["id", "name", "wood", "price", "desc"]:
+			if not pr.has(key):
+				data_errors.append("builds.json: a project is missing \"%s\"" % key)
+	for key in ["swings", "energy", "minutes", "wood_min", "wood_max", "regrow_days", "firewood_price"]:
+		if not BUILDS.get("chop", {}).has(key):
+			data_errors.append("builds.json: \"chop\" is missing \"%s\"" % key)
 	# cross-checks between files
 	for k in CROPS:
 		if not ITEMS.has(k):
@@ -201,6 +212,13 @@ var hens_day := 0
 var cows_day := 0
 var orders: Array = []      # the order board: [{who, items: {item: qty}, due, reward, note}]
 var reputation := 0        # reputation in the valley, from delivered orders
+const WOODLOT_N := 16
+var wood := 0              # lumber, from chopping trees in the woodlot
+var trees: Array = []      # woodlot trees: growth 0..1 (1 = grown and ready to chop)
+var built := {}            # workbench projects that have been built
+var honey_wait := 0
+var compost_wait := 0
+var picnic_day := 0
 var weather := "sun"
 var mult := {}
 var owned := {}
@@ -425,6 +443,14 @@ func new_game() -> void:
 	orders = []
 	reputation = 0
 	fill_orders(true)
+	wood = 0
+	trees = []
+	for i in range(WOODLOT_N):
+		trees.append(1.0)
+	built = {}
+	honey_wait = 0
+	compost_wait = 0
+	picnic_day = 0
 
 func blank_cell() -> Dictionary:
 	return {"s": 0, "c": "", "g": 0.0, "w": false, "f": "", "d": false}
@@ -471,7 +497,7 @@ func mood() -> float:
 	return (energy + hunger + fun) / 3.0
 
 func comfort() -> int:
-	return decor.size() * (2 if has_skill("cozy_home") else 1)
+	return decor.size() * (2 if has_skill("cozy_home") else 1) + (2 if built.get("stove", false) else 0)
 
 func mood_label() -> String:
 	var m := mood()
@@ -972,6 +998,8 @@ func order_pool() -> Array:
 		pool.append("wool")
 	if pigs > 0:
 		pool.append("truffle")
+	if built.get("beehives", false) and season() != 3:
+		pool.append("honey")
 	pool.append_array(["perch", "trout"])
 	if int(stats.get("fish", 0)) >= 5:
 		pool.append("catfish")
@@ -985,6 +1013,8 @@ func _order_qty(it: String) -> int:
 			return 3 + randi() % 4
 		"truffle":
 			return 1 + randi() % 3
+		"honey":
+			return 2 + randi() % 4
 		"pumpkin":
 			return 4 + randi() % 6
 		"perch", "trout":
@@ -1090,13 +1120,14 @@ func new_day(passed_out: bool) -> Array:
 	var winter_coming := season(day + 1) == 3 and old_season != 3
 	var grown := 0
 	for f in FIELDS:
+		var glass: bool = f.get("greenhouse", false)
 		for c in cells[f["id"]]:
 			if int(c["s"]) == 2 and not c["d"]:
 				var was_ripe := is_ripe(c)
 				c["g"] = float(c["g"]) + growth_per_night(bool(c["w"]), fert_of(c))
 				if not was_ripe:
 					grown += 1
-				if winter_coming:
+				if winter_coming and not glass:
 					c["d"] = true
 			c["w"] = false
 	day += 1
@@ -1115,7 +1146,7 @@ func new_day(passed_out: bool) -> Array:
 	if se != old_season:
 		rep.append("%s has arrived!" % SEASONS[se])
 		if se == 3:
-			rep.append("Frost has withered the remaining crops. Plow the fields again in spring.")
+			rep.append("Frost has withered the remaining crops. Plow the fields again in spring." + (" The greenhouse kept its beds safe." if built.get("greenhouse", false) else ""))
 	var r := randf()
 	if se == 3:
 		weather = "snow" if r < 0.45 else ("cloud" if r < 0.7 else "sun")
@@ -1124,6 +1155,8 @@ func new_day(passed_out: bool) -> Array:
 		weather = "rain" if r < rain_p else ("cloud" if r < rain_p + 0.25 else "sun")
 	if weather == "rain":
 		for f in FIELDS:
+			if f.get("greenhouse", false):
+				continue
 			for c in cells[f["id"]]:
 				if int(c["s"]) == 2:
 					c["w"] = true
@@ -1230,6 +1263,7 @@ func new_day(passed_out: bool) -> Array:
 			rep.append("%d sheep went hungry. In winter they need 1 feed or 1 wheat each." % (sheep - feds))
 		if wool_ready() > before:
 			rep.append("The sheep's fleeces are thick: %d bags of wool ready to shear." % wool_ready())
+	_new_day_woodwork(rep, se, passed_out)
 	roll_prices()
 	for o in orders.duplicate():
 		if day > int(o["due"]):
@@ -1242,6 +1276,106 @@ func new_day(passed_out: bool) -> Array:
 		rep.append("%d new orders on the board by Rosa's stand." % added.size())
 	save_game()
 	return rep
+
+# ---------------- woodcutting & building ----------------
+func chop_cfg(key: String) -> float:
+	return float(BUILDS["chop"][key])
+
+func project(id: String) -> Dictionary:
+	for pr in PROJECTS:
+		if pr["id"] == id:
+			return pr
+	return {}
+
+func can_build(id: String) -> bool:
+	var pr := project(id)
+	return not pr.is_empty() and not built.get(id, false) and wood >= int(pr["wood"]) and money >= float(pr["price"])
+
+func build(id: String) -> void:
+	if not can_build(id):
+		return
+	var pr := project(id)
+	wood -= int(pr["wood"])
+	money -= float(pr["price"])
+	built[id] = true
+	stats["built"] = int(stats.get("built", 0)) + 1
+	gain_xp(25)
+	if id == "greenhouse":
+		owned["G"] = true
+		# the beds come dug and ready to sow
+		for c in cells["G"]:
+			if int(c["s"]) == 0:
+				c["s"] = 1
+	say("You built the %s!" % String(pr["name"]).to_lower())
+	world_changed.emit()
+
+## A tree in the woodlot comes down: returns the lumber it gave.
+func fell_tree(i: int) -> int:
+	if i < 0 or i >= trees.size() or float(trees[i]) < 1.0:
+		return 0
+	trees[i] = 0.0
+	var n := randi_range(int(chop_cfg("wood_min")), int(chop_cfg("wood_max")))
+	wood += n
+	stats["wood"] = int(stats.get("wood", 0)) + n
+	gain_xp(6)
+	return n
+
+func sell_wood(n: int) -> void:
+	n = mini(n, wood)
+	if n <= 0:
+		return
+	var v := chop_cfg("firewood_price") * n
+	wood -= n
+	money += v
+	stats["earned"] = float(stats["earned"]) + v
+	say("Sold %d firewood for %s" % [n, money_text(v)])
+
+func collect_honey() -> void:
+	if honey_wait <= 0:
+		say("The bees are still busy. Come back tomorrow.")
+		return
+	inv["honey"] = int(inv["honey"]) + honey_wait
+	say("You collected %d jars of honey." % honey_wait)
+	gain_xp(honey_wait * 1.5)
+	honey_wait = 0
+	world_changed.emit()
+
+func collect_compost() -> void:
+	if compost_wait <= 0:
+		say("The compost needs another night.")
+		return
+	ferts["basic"] = int(ferts.get("basic", 0)) + compost_wait
+	say("You shovelled out %d bags of compost (basic fertilizer)." % compost_wait)
+	compost_wait = 0
+	world_changed.emit()
+
+func picnic() -> void:
+	if picnic_day == day:
+		say("You've had your picnic today. Come back tomorrow.")
+		return
+	picnic_day = day
+	pass_time(40)
+	fun = minf(100, fun + 20)
+	hunger = minf(100, hunger + 10)
+	say("Bread, cheese and a view of the pond. Fun +20, Hunger +10")
+
+func _new_day_woodwork(rep: Array, se: int, passed_out: bool) -> void:
+	var regrow := 1.0 / chop_cfg("regrow_days")
+	for i in range(trees.size()):
+		if float(trees[i]) < 1.0:
+			trees[i] = minf(1.0, float(trees[i]) + regrow * (0.5 if se == 3 else 1.0))
+	if built.get("beehives", false) and se != 3:
+		var made := 0
+		for h in range(3):
+			if randf() < 0.7:
+				made += 1
+		honey_wait = mini(12, honey_wait + made)
+		if made > 0 and honey_wait >= 3:
+			rep.append("The beehives are heavy with honey (%d jars)." % honey_wait)
+	if built.get("compost", false):
+		compost_wait = mini(6, compost_wait + 1)
+	if built.get("stove", false) and se == 3 and not passed_out:
+		energy = maxf(energy, 100.0)
 
 # ---------------- save / load ----------------
 func has_save() -> bool:
@@ -1257,6 +1391,7 @@ func save_game() -> bool:
 		"hop_cap": hop_cap, "imps": imps, "chickens": chickens, "cows": cows, "pigs": pigs, "sheep": sheep, "truffle_wait": truffle_wait, "wool_grow": wool_grow, "pigs_day": pigs_day, "sheep_day": sheep_day, "eggs_wait": eggs_wait,
 		"milk_wait": milk_wait, "decor": decor, "paint": paint, "friend": friend, "talked_day": talked_day,
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
+		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day,
 		"weather": weather, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1352,6 +1487,18 @@ func load_game() -> bool:
 	cows_day = int(d.get("cows_day", 0))
 	orders = d.get("orders", [])
 	reputation = int(d.get("reputation", 0))
+	wood = int(d.get("wood", 0))
+	var st: Array = d.get("trees", [])
+	for i in range(mini(st.size(), WOODLOT_N)):
+		trees[i] = clampf(float(st[i]), 0.0, 1.0)
+	built = {}
+	var bd: Dictionary = d.get("built", {})
+	for k in bd:
+		if bool(bd[k]) and PROJECTS.any(func(pr): return pr["id"] == k):
+			built[k] = true
+	honey_wait = int(d.get("honey_wait", 0))
+	compost_wait = int(d.get("compost_wait", 0))
+	picnic_day = int(d.get("picnic_day", 0))
 	# saves from before the order board had a single order from Rosa
 	var old: Dictionary = d.get("order", {})
 	if orders.is_empty() and not old.is_empty() and old.has("item"):

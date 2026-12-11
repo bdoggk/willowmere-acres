@@ -647,15 +647,20 @@ func _build_stats() -> void:
 	v.add_child(_lbl("A LIFE IN THE VALLEY", 14, ACCENT_HI, serif_wide))
 	v.add_child(_line(420, Color(1, 1, 1, 0.18)))
 	var fields := 0
-	for k in G.owned:
-		if G.owned[k]:
+	var land := 0
+	for f in G.FIELDS:
+		if f.get("greenhouse", false):
+			continue
+		land += 1
+		if G.owned.get(f["id"], false):
 			fields += 1
 	var rows := [
 		["Days on the farm", str(G.day)],
 		["Total earned", G.money_text(float(G.stats.get("earned", 0.0)))],
 		["Crops harvested", str(int(G.stats.get("harvested", 0)))],
 		["Fish caught", str(int(G.stats.get("fish", 0)))],
-		["Fields owned", "%d of %d" % [fields, G.FIELDS.size()]],
+		["Fields owned", "%d of %d" % [fields, land]],
+		["Lumber chopped  ·  Built", "%d  ·  %d of %d" % [int(G.stats.get("wood", 0)), G.built.size(), G.PROJECTS.size()]],
 		["Hens  ·  Cows", "%d  ·  %d" % [G.chickens, G.cows]],
 		["Home comfort", str(G.comfort())],
 		["Rosa", G.friend_label()],

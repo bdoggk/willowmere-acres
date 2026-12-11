@@ -72,7 +72,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 - **Needs:** Energy, Hunger and Fun. Sleep, nap, cook, read, sit on the bench or swing,
   pet Biscuit the dog, cuddle the hens, brush the cows, fish, chat with Rosa.
   A Joyful mood gives +10% sale prices.
-- **Seasons:** 7 days each. Frost in winter kills crops; it's a time to decorate, fish and look after animals.
+- **Seasons:** 7 days each. Frost in winter kills crops outdoors; it's a time to chop wood, build, fish and look after animals (or grow in the greenhouse).
 - **Progression:** buy more fields, a water sprayer, a bigger hopper, hens, cows, pigs, sheep and house decorations.
 - **Pigs and sheep:** pigs live in the sty north of the coop. Fed pigs (feed, potatoes, carrots or pumpkins) sniff out
   valuable truffles overnight. Sheep graze for free outside winter in the meadow behind the house and grow a fleece
@@ -87,12 +87,18 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   Fill requests on the **order board** beside Rosa's stand: the baker, the school, the inn, the weaver,
   the chef and Rosa each post orders with a due date. Deliveries pay well and build your reputation,
   which raises your sale prices and, at Trusted grower, opens a fourth order slot.
+- **Woodcutting and building:** fell grown trees in the woodlot southwest of the fields (look at a tree and press
+  interact three times). Stumps sprout and regrow in about six days. Take the lumber to the workbench in the
+  woodshed east of the house and build a picnic table by the pond, a compost bin (free fertilizer every morning),
+  beehives (honey to sell or deliver), a wood stove (home comfort, full energy on winter mornings) and a
+  greenhouse whose 12 beds grow any crop in any season, safe from the winter frost. Spare lumber sells as firewood.
 
 ## Editing the game
 Install Godot 4.3 (free, godotengine.org), choose **Import**, and select this folder's `project.godot`.
 All of the game is in `scripts/`:
 - `g.gd`: game state, economy, crops, prices, recipes, saving
 - `main.gd`: world building, day/night, weather, seasons, controls
+- `woodwork.gd`: the woodlot, the woodshed and the things you build there
 - `field.gd`: fields and crops
 - `tractor.gd`, `player.gd`, `animal.gd`: vehicles and characters
 - `hud.gd`: interface and menus

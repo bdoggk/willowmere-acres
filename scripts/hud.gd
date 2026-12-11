@@ -840,6 +840,8 @@ func refresh() -> void:
 			_silo()
 		"orders":
 			_orders()
+		"build":
+			_workbench()
 		"report":
 			_report()
 		"help":
@@ -950,6 +952,9 @@ func _market() -> void:
 			if not kept.is_empty():
 				sub = "Sells everything except what your board orders need (keeps %s)." % ", ".join(kept)
 			_row("Sell everything", sub, [["Sell everything", func(): G.sell_everything(), any]])
+			if G.wood > 0:
+				_row("Firewood", "You have %d lumber  ·  %s a bundle. Keep what you need for building!" % [G.wood, G.money_text(G.chop_cfg("firewood_price"))],
+					[["Sell 10", func(): G.sell_wood(10), true], ["Sell all", func(): G.sell_wood(99999), true]])
 		"Buy":
 			_heading("Seeds")
 			for k in G.CROP_ORDER:
@@ -1008,6 +1013,22 @@ func _market() -> void:
 			_row("Have a chat", "Takes 15 minutes. Fun +6.", [["Chat", func(): rosa_line = G.talk_rosa(), true]])
 			_heading("Orders")
 			_text("Rosa pins orders from around the valley on the board beside the stand: %d up right now. Your reputation: %s." % [G.orders.size(), G.rep_name()])
+
+## The workbench in the woodshed: build things for the farm with lumber from the woodlot.
+func _workbench() -> void:
+	modal_title.text = "Workbench"
+	_tabs([])
+	_heading("Lumber  ·  %d" % G.wood)
+	var grown := G.trees.filter(func(t): return float(t) >= 1.0).size()
+	_text("Chop trees in the woodlot, southwest past the fields: %d swings each with your axe. Stumps sprout again and grow back in about %d days. %d of %d trees are grown right now." % [int(G.chop_cfg("swings")), int(G.chop_cfg("regrow_days")), grown, G.trees.size()])
+	_heading("Build")
+	for pr in G.PROJECTS:
+		var id: String = pr["id"]
+		var done: bool = G.built.get(id, false)
+		var cost := "%d lumber" % int(pr["wood"])
+		if float(pr["price"]) > 0:
+			cost += " + " + G.money_text(float(pr["price"]))
+		_row(pr["name"], pr["desc"], [["Built" if done else "Build", func(): G.build(id), G.can_build(id)]], "Done" if done else cost)
 
 ## The order board beside Rosa's stand: requests from around the valley.
 func _orders() -> void:
@@ -1178,9 +1199,11 @@ func _help_body() -> void:
 	_heading("Controls")
 	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive  ·  Mouse: look around\nE or right click: interact, get in or out of the tractor\nSpace or left click: use tool on the plot you look at  ·  Mouse wheel: previous or next tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
 	_heading("Farming")
-	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops. Use it to decorate, fish and care for your animals.", 16, INK)
+	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops outdoors (not in a greenhouse). Use winter to chop wood, build, fish and care for your animals.", 16, INK)
 	_heading("Life")
 	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. Biscuit the dog loves a pet. If you stay up past 2am, you'll pass out.", 16, INK)
+	_heading("Woodcutting and building")
+	_text("Fell grown trees in the woodlot southwest of the fields: look at one and press %s a few times. Bring the lumber to the workbench in the woodshed east of the house to build a picnic table, compost bin, beehives, a wood stove and a greenhouse that grows any crop all year." % G.k("E"), 16, INK)
 
 # ---------------- settings menu (Esc) ----------------
 func _menu() -> void:
