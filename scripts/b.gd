@@ -1122,6 +1122,18 @@ static func sheep(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 		Vector4(0.45, 0.36, 0.38, -0.02), Vector4(0.57, 0.14, 0.16, -0.03)], 32, 2.2)
 	var lumpy := merge([[body, Transform3D.IDENTITY, Color.WHITE]], 0.07, 7.0)
 	mesh_inst(fleece, lumpy, Vector3.ZERO, wool, Vector3(PI / 2.0, 0, 0))
+	# tight curls of wool bunched over the back and sides
+	var curls := []
+	for i in range(46):
+		var th := rng.randf() * TAU
+		var ph := rng.randf_range(-0.35, 1.0)
+		var dir := Vector3(cos(th) * cos(ph * 1.2), sin(ph * 1.2), sin(th) * cos(ph * 1.2))
+		var cp := Vector3(dir.x * 0.4, dir.y * 0.38, dir.z * 0.55)
+		if absf(cp.z) > 0.5:
+			continue
+		var cr := rng.randf_range(0.08, 0.12)
+		curls.append([sph_mesh(1.0, 2.0, 8), xf(cp, Vector3(rng.randf(), rng.randf() * 3.0, 0), Vector3(cr, cr * 0.75, cr)), Color.WHITE])
+	mesh_inst(fleece, merge(curls, 0.0), Vector3.ZERO, wool)
 	var head := Node3D.new()
 	head.position = Vector3(0, 0.98, 0.58)
 	g.add_child(head)
@@ -1131,7 +1143,11 @@ static func sheep(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 	for sx in [-0.17, 0.17]:
 		box(head, Vector3(0.15, 0.035, 0.07), Vector3(sx, 0.03, -0.02), face, Vector3(0, 0, -signf(sx) * 0.35))
 	for sx in [-0.075, 0.075]:
-		eye(head, Vector3(sx, 0.025, 0.12), 0.026, "b88a3a")
+		var sep := Node3D.new()
+		sep.position = Vector3(sx * 1.75, 0.04, 0.05)
+		sep.rotation.y = signf(sx) * 0.95
+		head.add_child(sep)
+		eye(sep, Vector3.ZERO, 0.034, "d8a848")
 	var legs := []
 	for pp in [Vector3(-0.2, 0.52, 0.32), Vector3(0.2, 0.52, 0.32), Vector3(-0.2, 0.52, -0.32), Vector3(0.2, 0.52, -0.32)]:
 		var pivot := Node3D.new()

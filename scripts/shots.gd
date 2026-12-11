@@ -303,6 +303,14 @@ func _run() -> void:
 				m.pitch = 0.12
 				await _shot("cow_face")
 				cw.set_process(true)
+			if (only.is_empty() or "sheep_face" in only) and not m.flock.is_empty():
+				var sh: Node3D = m.flock[0]
+				sh.set_process(false)
+				sh.global_position = pp + Vector3(-sin(yw), 0, -cos(yw)) * 2.2 + Vector3(0.3, 0, 0)
+				sh.rotation.y = yw + 0.6
+				m.pitch = 0.35
+				await _shot("sheep_face")
+				sh.set_process(true)
 			m.player.global_position = Vector3(-14, 0, -58)
 			m.yaw = -0.35
 			m.pitch = 0.22
