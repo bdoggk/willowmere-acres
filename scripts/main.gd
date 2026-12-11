@@ -575,9 +575,13 @@ void fragment() {
 	float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
 	float h2 = fract(sin(dot(cell, vec2(269.5, 183.3))) * 43758.5453);
 	vec2 fc = fract(wp.xz * 2.2) - vec2(0.3 + 0.4 * h2, 0.3 + 0.4 * h);
-	float speck = (1.0 - smoothstep(0.06, 0.1, length(fc))) * step(0.9 - 0.12 * clover, h) * flowers * (1.0 - bare) * (1.0 - snow);
-	vec3 petal = h2 < 0.45 ? vec3(0.95, 0.93, 0.86) : (h2 < 0.75 ? vec3(0.95, 0.82, 0.3) : vec3(0.78, 0.62, 0.88));
-	float fade = 1.0 - smoothstep(25.0, 45.0, length(wp - CAMERA_POSITION_WORLD));
+	// five rounded petals round a golden eye, rather than plain dots
+	float fr = length(fc);
+	float lobe = 0.05 + 0.032 * abs(cos(2.5 * atan(fc.y, fc.x) + h * 6.28));
+	float speck = (1.0 - smoothstep(lobe * 0.78, lobe, fr)) * step(0.9 - 0.12 * clover, h) * flowers * (1.0 - bare) * (1.0 - snow);
+	vec3 petal = h2 < 0.45 ? vec3(0.88, 0.86, 0.8) : (h2 < 0.75 ? vec3(0.92, 0.76, 0.26) : vec3(0.72, 0.56, 0.84));
+	petal = mix(petal, vec3(0.86, 0.58, 0.12), 1.0 - smoothstep(0.012, 0.022, fr));
+	float fade = 1.0 - smoothstep(20.0, 38.0, length(wp - CAMERA_POSITION_WORLD));
 	// a touch less saturated than pure green: reads as real turf
 	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8);
 	vec3 gt = texture(grass_tex, wp.xz * 0.35).rgb * texture(grass_tex, wp.xz * 0.083 + 0.37).rgb;
@@ -671,6 +675,14 @@ func _build_nature() -> void:
 		var ln := dv.length() * 0.85
 		var bas := Basis(Quaternion(Vector3.UP, dv.normalized()))
 		tparts.append([B.cyl_mesh(0.06, 0.15, ln, 8), Transform3D(bas, from + dv.normalized() * ln * 0.5), Color("6b4f36")])
+	# root flare: five roots spreading into the ground round the base
+	for k in range(5):
+		var ra := k * TAU / 5.0 + 0.4
+		var outer := Vector3(cos(ra) * 0.85, -0.05, sin(ra) * 0.85)
+		var inner := Vector3(cos(ra) * 0.12, 0.55, sin(ra) * 0.12)
+		var rv := inner - outer
+		var rb := Basis(Quaternion(Vector3.UP, rv.normalized()))
+		tparts.append([B.cyl_mesh(0.13, 0.04, rv.length(), 7), Transform3D(rb, outer + rv * 0.5), Color("6b4f36")])
 	var trunk_mesh := B.merge(tparts)
 	var canopy_mesh := B.leaf_canopy(lumps, 56, 1.3, 7)
 	var pine_parts := [[B.cyl_mesh(0.08, 0.28, 8.6, 12), B.xf(Vector3(0, 4.3, 0)), Color("5c4330")]]
@@ -731,7 +743,7 @@ func _build_nature() -> void:
 		pine_mm.set_instance_transform(i, t)
 		ptm.set_instance_transform(i, t)
 		pine_seeds.append(p[3])
-	var bark := B.tmat("bark", "8a6a4e", 1.5, 0.95, 0.0, 1.5)
+	var bark := B.tmat("bark", "a08262", 1.5, 0.95, 0.0, 1.5)
 	var leaves := B.foliage_mat("leaves_a", 0.004, 0.035, 6.0, 0.0, 0.4)
 	woodwork.attach(tmm, canopy_mm, wood_first, bark, leaves)
 	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, B.foliage_mat("needles_a", 0.002, 0.012, 8.0, 0.0, 0.25)]]:
@@ -945,7 +957,19 @@ func _build_buildings() -> void:
 	for wz in [-2.0, 2.0]:
 		for sx in [-6.06, 6.06]:
 			B.box(h, Vector3(0.12, 1.5, 1.6), Vector3(sx, 2.6, wz), window_mat)
+			# white casing, sill and glazing bars
+			var o := signf(sx) * 0.05
+			B.box(h, Vector3(0.1, 1.74, 1.84), Vector3(sx - o * 0.6, 2.6, wz), white)
+			B.box(h, Vector3(0.1, 1.5, 1.6), Vector3(sx + o * 0.2, 2.6, wz), window_mat)
+			B.box(h, Vector3(0.3, 0.12, 2.0), Vector3(sx + o * 1.5, 1.76, wz), white)
+			B.box(h, Vector3(0.06, 0.07, 1.6), Vector3(sx + o * 1.4, 2.6, wz), white)
+			B.box(h, Vector3(0.06, 1.5, 0.07), Vector3(sx + o * 1.4, 2.6, wz), white)
+	# gable window: casing, cross bars and a small sill
+	B.box(h, Vector3(1.64, 1.44, 0.1), Vector3(0, 6.2, 4.47), white)
 	B.box(h, Vector3(1.4, 1.2, 0.12), Vector3(0, 6.2, 4.5), window_mat)
+	B.box(h, Vector3(1.4, 0.07, 0.06), Vector3(0, 6.2, 4.58), white)
+	B.box(h, Vector3(0.07, 1.2, 0.06), Vector3(0, 6.2, 4.58), white)
+	B.box(h, Vector3(1.8, 0.1, 0.24), Vector3(0, 5.55, 4.6), white)
 	# porch
 	B.box(h, Vector3(12.6, 0.35, 3.2), Vector3(0, 0.18, 6.1), wood)
 	for px in [-6.0, -2.0, 2.0, 6.0]:
@@ -1009,6 +1033,7 @@ func _build_buildings() -> void:
 	B.box(b, Vector3(2.2, 1.8, 0.15), Vector3(0, 8.0, 6.03), B.wmat("boards", "a0402e", 0.8, 0.85, 1.0, 0.8, 0.6, 0.0, "8a857c"))
 	B.box(b, Vector3(2.4, 2.0, 0.1), Vector3(0, 8.0, 6.0), white)
 	B.solid(b, Vector3(14, 10, 12), Vector3(0, 5, 0))
+	_barn_details(b, red, white)
 	for k in range(4):
 		var bale := B.cyl(b, 0.75, 0.75, 1.2, Vector3(8.2, 0.75, 3.0 - k * 1.7), B.tmat("fabric", "e0c870", 3.0, 0.95, 0.0, 1.5), Vector3(0, 0, PI / 2.0), 20)
 		bale.rotation.y = 0.1 * k
@@ -1159,6 +1184,53 @@ func _build_buildings() -> void:
 		B.box(m, Vector3(0.9, 0.7, 0.9), Vector3(3.8, 0.35 + k * 0.0, -0.5 + k * 1.0), B.tmat("boards", "c09a6a", 1.2, 0.85), Vector3(0, k * 0.4, 0))
 
 ## Produce heaped in a market crate (local to the crate, its floor at y 0.05).
+## Barn dressing: white corner boards, framed side windows, a louvred cupola
+## with a weathervane on the ridge, and a gooseneck lamp over the big doors.
+func _barn_details(b: Node3D, red: Material, white: Material) -> void:
+	for sx in [-7.03, 7.03]:
+		for sz in [-6.03, 6.03]:
+			B.box(b, Vector3(0.3, 6.5, 0.3), Vector3(sx, 3.25, sz), white)
+		for z in [-3.6, 0.0, 3.6]:
+			var o := signf(sx) * 0.06
+			B.box(b, Vector3(0.1, 1.3, 1.5), Vector3(sx + o * 0.5, 3.9, z), white)
+			B.box(b, Vector3(0.1, 1.06, 1.26), Vector3(sx + o, 3.9, z), window_mat)
+			B.box(b, Vector3(0.08, 0.08, 1.26), Vector3(sx + o * 1.8, 3.9, z), white)
+			B.box(b, Vector3(0.08, 1.06, 0.08), Vector3(sx + o * 1.8, 3.9, z), white)
+			B.box(b, Vector3(0.22, 0.1, 1.7), Vector3(sx + o * 2.0, 3.2, z), white)
+	# cupola astride the ridge
+	var cup := Node3D.new()
+	cup.position = Vector3(0, 10.9, 0)
+	b.add_child(cup)
+	B.box(cup, Vector3(1.6, 1.5, 1.6), Vector3(0, 0.75, 0), red)
+	for s in [Vector3(0, 0, 0.81), Vector3(0, 0, -0.81), Vector3(0.81, 0, 0), Vector3(-0.81, 0, 0)]:
+		var along_x := absf(s.z) > 0.0
+		for k in range(5):
+			var sz := Vector3(1.1, 0.07, 0.06) if along_x else Vector3(0.06, 0.07, 1.1)
+			B.box(cup, sz, s + Vector3(0, 0.45 + k * 0.16, 0), white, Vector3(0.35 if along_x else 0.0, 0, 0.0 if along_x else 0.35))
+	B.roof(cup, 1.6, 1.6, 0.75, 1.5, red, B.tmat("metal", "6f747c", 0.12, 0.45, 0.3, 0.6), 0.25)
+	# weathervane: rod, compass arms and an arrow
+	var vane_m := B.mat("2e2b28", 0.5, 0.6)
+	B.cyl(cup, 0.03, 0.03, 1.4, Vector3(0, 2.75, 0), vane_m, Vector3.ZERO, 6)
+	B.box(cup, Vector3(0.9, 0.03, 0.03), Vector3(0, 2.75, 0), vane_m)
+	B.box(cup, Vector3(0.03, 0.03, 0.9), Vector3(0, 2.75, 0), vane_m)
+	var arrow := Node3D.new()
+	arrow.position = Vector3(0, 3.25, 0)
+	arrow.rotation.y = 0.6
+	cup.add_child(arrow)
+	B.box(arrow, Vector3(1.3, 0.04, 0.04), Vector3.ZERO, vane_m)
+	B.box(arrow, Vector3(0.22, 0.22, 0.02), Vector3(0.62, 0, 0), vane_m, Vector3(0, 0, PI / 4.0))
+	B.box(arrow, Vector3(0.3, 0.28, 0.02), Vector3(-0.55, 0.04, 0), vane_m)
+	# gooseneck lamp over the doors
+	var shade := B.mat("2f4a3a", 0.5, 0.4)
+	B.cyl(b, 0.035, 0.035, 0.7, Vector3(0, 5.65, 6.45), shade, Vector3(PI / 2.0, 0, 0), 6)
+	B.cyl(b, 0.05, 0.36, 0.22, Vector3(0, 5.5, 6.8), shade, Vector3.ZERO, 16)
+	var bulb := StandardMaterial3D.new()
+	bulb.albedo_color = Color("fff0c8")
+	bulb.emission_enabled = true
+	bulb.emission = Color("ffd890")
+	bulb.emission_energy_multiplier = 1.5
+	B.sphere(b, 0.09, Vector3(0, 5.4, 6.8), bulb)
+
 ## Silo dressing: concrete footing, a caged ladder, roof railing and vent,
 ## and a yellow fill pipe running up the side from a ground hopper.
 func _silo_details(metal: Material) -> void:
