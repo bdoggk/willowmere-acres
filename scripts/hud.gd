@@ -701,6 +701,50 @@ func apply_focus(keep: int = -1) -> void:
 		if pick == null:
 			pick = list[0]
 	pick.grab_focus.call_deferred()
+	_wire_neighbors(list)
+
+## Explicit d-pad routes, because Godot's own guess skips right-aligned buttons
+## (down from the autosave choices jumped past Save to Save & Quit). Controls on
+## the same line are a row: left/right move along it, up/down go to the nearest
+## control in the row above or below. Waits a frame so the layout is final.
+func _wire_neighbors(list: Array) -> void:
+	await get_tree().process_frame
+	var items := []
+	for c in list:
+		if is_instance_valid(c) and c.is_visible_in_tree():
+			items.append(c)
+	items.sort_custom(func(a, b): return a.get_global_rect().get_center().y < b.get_global_rect().get_center().y)
+	var rows := []
+	for c in items:
+		var cy: float = c.get_global_rect().get_center().y
+		if rows.is_empty() or absf(rows[-1][0].get_global_rect().get_center().y - cy) > 14.0:
+			rows.append([c])
+		else:
+			rows[-1].append(c)
+	for r in rows:
+		r.sort_custom(func(a, b): return a.get_global_rect().position.x < b.get_global_rect().position.x)
+	for ri in range(rows.size()):
+		var row: Array = rows[ri]
+		for ci in range(row.size()):
+			var c: Control = row[ci]
+			var cx := c.get_global_rect().get_center().x
+			c.focus_neighbor_top = c.get_path_to(_nearest_x(rows[ri - 1], cx)) if ri > 0 else NodePath(".")
+			c.focus_neighbor_bottom = c.get_path_to(_nearest_x(rows[ri + 1], cx)) if ri < rows.size() - 1 else NodePath(".")
+			if not (c is Slider):
+				c.focus_neighbor_left = c.get_path_to(row[ci - 1]) if ci > 0 else NodePath(".")
+				c.focus_neighbor_right = c.get_path_to(row[ci + 1]) if ci < row.size() - 1 else NodePath(".")
+
+func _nearest_x(row: Array, x: float) -> Control:
+	var best: Control = row[0]
+	var bd := INF
+	for c in row:
+		var r: Rect2 = c.get_global_rect()
+		# 0 when x lies over the control, else the gap to its nearer edge
+		var d := maxf(0.0, maxf(r.position.x - x, x - r.end.x))
+		if d < bd:
+			bd = d
+			best = c
+	return best
 
 func _focus_index() -> int:
 	var f := get_viewport().gui_get_focus_owner()

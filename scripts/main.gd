@@ -206,7 +206,7 @@ var bobber: Node3D
 var toast_cd := {}
 var unloading := false
 var fueling := false
-var dog_pet_time := -999.0
+var dog_pet_time := -99999.0
 var noise := FastNoiseLite.new()
 var path_noise: Texture2D
 var swing_seat: Node3D
@@ -263,7 +263,7 @@ func _ready() -> void:
 	apply_gfx()
 	var scripted := false
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--shots=") or a == "--autotest":
+		if a.begins_with("--shots=") or a == "--autotest" or a.begins_with("--bots="):
 			scripted = true
 	if not scripted:
 		apply_display()
@@ -274,6 +274,11 @@ func _ready() -> void:
 			var sh := Node.new()
 			sh.set_script(load("res://scripts/shots.gd"))
 			add_child(sh)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--bots="):
+			var bt := Node.new()
+			bt.set_script(load("res://scripts/bots.gd"))
+			add_child(bt)
 	if "--autotest" in OS.get_cmdline_user_args():
 		var t := Node.new()
 		t.set_script(load("res://scripts/autotest.gd"))
@@ -1443,11 +1448,14 @@ func _find_interact() -> Dictionary:
 	return best
 
 func _pet_dog() -> void:
-	if G.time - dog_pet_time < 60:
+	# minutes since the game began, so the hour-long wait carries over midnight
+	# correctly (the clock alone resets every morning)
+	var now_min := G.day * 1440.0 + G.time
+	if now_min - dog_pet_time < 60:
 		G.say("Biscuit is still wagging from the last pet.")
 		dog.cheer()
 		return
-	dog_pet_time = G.time
+	dog_pet_time = now_min
 	G.fun = minf(100, G.fun + 10)
 	dog.cheer()
 	G.say("Biscuit rolls over for belly rubs. Fun +10")

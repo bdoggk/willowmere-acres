@@ -1,0 +1,1183 @@
+extends Node
+## Bot playtester. A bot plays the real game through controller input (sticks and
+## buttons, exactly like a player on a handheld) while a checker watches for bugs.
+##
+##   godot --path . --fixed-fps 30 -- --bots=farmer --days=3 --out=DIR [--seed=7]
+##
+## Personas: farmer (tractor and crops), rancher (animals, hand tools), life (home,
+## fishing, skills, menus), chaos (random buttons and sticks, never sleeps).
+## Writes DIR/report.json and, when there is a display, screenshots. The game only
+## renders when a picture is taken, so runs are nearly as fast as headless.
+## tools/run_bots.sh runs several bots and builds a report.
+
+var m: Node
+var out := ""
+var persona := "farmer"
+var days := 3
+var seed_n := 1
+var rng := RandomNumberGenerator.new()
+var render := false
+var dt := 1.0 / 30.0
+
+var issues: Array = []
+var issue_idx := {}
+var shots: Array = []
+var timeline: Array = []
+var daily: Array = []
+var wall_start := 0
+var walk_grid: AStarGrid2D
+var drive_grid: AStarGrid2D
+const GRID := 97
+var in_shot := false
+var last_frame_us := 0
+var last_day := 0
+var check_n := 0
+var no_focus_t := 0.0
+var cur_task := "starting"
+var counters := {"walks": 0, "walks_failed": 0, "drives": 0, "drives_failed": 0, "menu_presses": 0, "dpad_presses": 0, "buttons": 0}
+
+# ================================================================= setup
+func _ready() -> void:
+	m = get_parent()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--bots="):
+			persona = a.substr(7)
+		elif a.begins_with("--days="):
+			days = int(a.substr(7))
+		elif a.begins_with("--out="):
+			out = a.substr(6)
+		elif a.begins_with("--seed="):
+			seed_n = int(a.substr(7))
+	rng.seed = seed_n * 7919 + persona.hash()
+	seed(seed_n)
+	render = DisplayServer.get_name() != "headless"
+	DirAccess.make_dir_recursive_absolute(out)
+	wall_start = Time.get_ticks_msec()
+	if render:
+		RenderingServer.render_loop_enabled = false
+	_run.call_deferred()
+
+func _log(msg: String) -> void:
+	var line := "[day %d %s] %s" % [G.day, _clock(), msg]
+	timeline.append(line)
+	print("BOT ", persona, " ", line)
+
+func _clock() -> String:
+	var t := int(G.time) % 1440
+	return "%02d:%02d" % [t / 60, t % 60]
+
+## severity: "bug" (the game did something wrong), "possible" (worth a look),
+## "bot" (the bot couldn't do something; probably the bot's fault).
+func _issue(kind: String, severity: String, msg: String) -> void:
+	var key := kind + "|" + msg
+	if issue_idx.has(key):
+		issues[issue_idx[key]]["count"] += 1
+		return
+	var pp: Vector3 = m.tractor.global_position if m.driving else m.player.global_position
+	var it := {"kind": kind, "severity": severity, "msg": msg, "count": 1, "day": G.day, "time": _clock(),
+		"pos": [snappedf(pp.x, 0.1), snappedf(pp.z, 0.1)], "task": cur_task, "shot": ""}
+	issue_idx[key] = issues.size()
+	issues.append(it)
+	print("BOT ", persona, " ISSUE [", severity, "] ", kind, ": ", msg)
+	if render and severity != "bot":
+		var idx: int = issues.size() - 1
+		var file := "issue_%02d.png" % idx
+		issues[idx]["shot"] = file
+		await _capture(file)
+
+func _capture(file: String) -> void:
+	if not render or in_shot:
+		return
+	in_shot = true
+	RenderingServer.render_loop_enabled = true
+	for i in range(8):
+		await get_tree().process_frame
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(out.path_join(file))
+	RenderingServer.render_loop_enabled = false
+	in_shot = false
+	last_frame_us = Time.get_ticks_usec()
+
+func _shot(name: String, caption: String) -> void:
+	if not render:
+		return
+	var file := "%02d_%s.png" % [shots.size(), name]
+	await _capture(file)
+	shots.append({"file": file, "caption": caption, "day": G.day, "time": _clock(), "season": G.season_name()})
+
+# ================================================================= input (real controller events)
+func _axis(a: int, v: float) -> void:
+	var ev := InputEventJoypadMotion.new()
+	ev.axis = a
+	ev.axis_value = v
+	Input.parse_input_event(ev)
+
+func _lstick(v: Vector2) -> void:
+	_axis(JOY_AXIS_LEFT_X, v.x)
+	_axis(JOY_AXIS_LEFT_Y, v.y)
+
+func _rstick(v: Vector2) -> void:
+	_axis(JOY_AXIS_RIGHT_X, v.x)
+	_axis(JOY_AXIS_RIGHT_Y, v.y)
+
+func _btn_event(b: int, down: bool) -> void:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = b
+	ev.pressed = down
+	Input.parse_input_event(ev)
+
+func _press(b: int) -> void:
+	counters["buttons"] += 1
+	_btn_event(b, true)
+	await _frames(2)
+	_btn_event(b, false)
+	await _frames(2)
+
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().process_frame
+
+func _wait(s: float) -> void:
+	await _frames(maxi(1, int(s / dt)))
+
+## A world direction (xz) as a left-stick position, using the camera like a player would.
+func _move(d: Vector3) -> void:
+	if d.length() < 0.01:
+		_lstick(Vector2.ZERO)
+		return
+	var yaw: float = m.yaw
+	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var v := Vector2(d.dot(right), -d.dot(fwd))
+	_lstick(v.limit_length(1.0))
+
+# ================================================================= navigation grids
+func _build_grids() -> void:
+	await get_tree().physics_frame
+	var space: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+	walk_grid = _make_grid(space, 0.45)
+	drive_grid = _make_grid(space, 2.1)
+
+func _make_grid(space: PhysicsDirectSpaceState3D, radius: float) -> AStarGrid2D:
+	var g := AStarGrid2D.new()
+	g.region = Rect2i(-GRID, -GRID, GRID * 2 + 1, GRID * 2 + 1)
+	g.cell_size = Vector2(1, 1)
+	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.update()
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = radius
+	q.shape = sh
+	q.collision_mask = B.LAYER_SOLID
+	for x in range(-GRID, GRID + 1):
+		for z in range(-GRID, GRID + 1):
+			q.transform = Transform3D(Basis(), Vector3(x, 0.9, z))
+			if not space.intersect_shape(q, 1).is_empty():
+				g.set_point_solid(Vector2i(x, z), true)
+	return g
+
+func _cell(g: AStarGrid2D, p: Vector3) -> Vector2i:
+	var c := Vector2i(clampi(roundi(p.x), -GRID, GRID), clampi(roundi(p.z), -GRID, GRID))
+	if not g.is_point_solid(c):
+		return c
+	for r in range(1, 8):
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1):
+				var n := c + Vector2i(dx, dz)
+				if g.is_in_boundsv(n) and not g.is_point_solid(n):
+					return n
+	return c
+
+func _path(g: AStarGrid2D, from: Vector3, to: Vector3) -> Array:
+	var ids := g.get_id_path(_cell(g, from), _cell(g, to))
+	var pts := []
+	for i in range(1, ids.size()):
+		pts.append(Vector3(ids[i].x, 0, ids[i].y))
+	pts.append(Vector3(to.x, 0, to.z))
+	return pts
+
+func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0, v.z)
+
+# ================================================================= walking and driving
+func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
+	if m.driving:
+		await _get_out()
+	counters["walks"] += 1
+	var day0 := G.day
+	var path := _path(walk_grid, m.player.global_position, target)
+	if path.size() <= 1 and _flat(m.player.global_position).distance_to(_flat(target)) > 3.0:
+		_issue("no_path", "bot", "No walking route to (%d, %d)" % [int(target.x), int(target.z)])
+	var i := 0
+	var t := 0.0
+	var check_t := 0.0
+	var last_p: Vector3 = m.player.global_position
+	var stuck := 0
+	var detour_t := 0.0
+	var detour := 0.0
+	var jog := false
+	while t < max_s:
+		if G.day != day0 or not m.started:
+			break
+		if m.hud.is_open():
+			await _close_all()
+		var p := _flat(m.player.global_position)
+		var remaining := p.distance_to(_flat(target))
+		if remaining < tol:
+			break
+		if remaining > 18.0 and not jog and G.energy > 30:
+			await _press(JOY_BUTTON_LEFT_STICK)
+			jog = true
+		while i < path.size() - 1 and p.distance_to(path[i]) < 1.1:
+			i += 1
+		var d: Vector3 = (path[i] - p).normalized()
+		if detour_t > 0.0:
+			d = d.rotated(Vector3.UP, detour)
+			detour_t -= dt
+		_move(d)
+		await get_tree().process_frame
+		t += dt
+		check_t += dt
+		if check_t >= 1.5:
+			check_t = 0.0
+			var moved := _flat(m.player.global_position).distance_to(_flat(last_p))
+			last_p = m.player.global_position
+			if moved < 0.4:
+				stuck += 1
+				detour = (1 if rng.randf() < 0.5 else -1) * rng.randf_range(1.2, 1.9)
+				detour_t = 0.9
+				if stuck == 4:
+					if p.distance_to(_flat(m.tractor.global_position)) < 4.5:
+						_issue("stuck_tractor", "bot", "Walked into the parked tractor near (%d, %d) (the bot's map ignores the tractor)" % [int(p.x), int(p.z)])
+					else:
+						_issue("stuck", "possible", "Player got stuck walking near (%d, %d) on the way to (%d, %d)" % [int(p.x), int(p.z), int(target.x), int(target.z)])
+				if stuck >= 7:
+					break
+			else:
+				if stuck > 0 and detour_t <= 0.0:
+					path = _path(walk_grid, m.player.global_position, target)
+					i = 0
+				stuck = maxi(0, stuck - 1)
+	_lstick(Vector2.ZERO)
+	await _frames(3)
+	var ok := _flat(m.player.global_position).distance_to(_flat(target)) < tol + 0.6
+	if not ok:
+		counters["walks_failed"] += 1
+		if G.day == day0:
+			_log("couldn't reach (%d, %d)" % [int(target.x), int(target.z)])
+	return ok
+
+func _drive_to(target: Vector3, tol: float = 3.0, max_s: float = 120.0, direct: bool = false) -> bool:
+	counters["drives"] += 1
+	var tr: Node3D = m.tractor
+	var path: Array = [_flat(target)] if direct else _path(drive_grid, tr.global_position, target)
+	var i := 0
+	var t := 0.0
+	var check_t := 0.0
+	var last_p: Vector3 = tr.global_position
+	var stuck := 0
+	var reverse_t := 0.0
+	var day0 := G.day
+	while t < max_s and m.driving and G.day == day0:
+		if m.hud.is_open():
+			await _close_all()
+		var tp := _flat(tr.global_position)
+		var dist := tp.distance_to(_flat(target))
+		if dist < tol:
+			break
+		while i < path.size() - 1 and tp.distance_to(path[i]) < 4.0:
+			i += 1
+		var look: Vector3 = path[i]
+		var want := atan2(look.x - tp.x, look.z - tp.z)
+		var err := wrapf(want - float(tr.heading), -PI, PI)
+		var steer := clampf(err * 2.2, -1.0, 1.0)
+		var thr := 1.0 if dist > 10.0 else 0.6
+		if absf(err) > 1.3:
+			thr = 0.45
+		if reverse_t > 0.0:
+			reverse_t -= dt
+			_lstick(Vector2(steer, 0.8))
+		else:
+			_lstick(Vector2(-steer, -thr))
+		await get_tree().process_frame
+		t += dt
+		check_t += dt
+		if check_t >= 2.0:
+			check_t = 0.0
+			var moved := _flat(tr.global_position).distance_to(_flat(last_p))
+			last_p = tr.global_position
+			if moved < 0.5 and G.fuel > 0.5:
+				stuck += 1
+				reverse_t = 1.4
+				if stuck == 4:
+					_issue("tractor_stuck", "possible", "Tractor got stuck near (%d, %d)" % [int(tp.x), int(tp.z)])
+				if stuck >= 6:
+					break
+			elif moved > 1.0:
+				stuck = maxi(0, stuck - 1)
+	_lstick(Vector2.ZERO)
+	var w := 0
+	while absf(float(tr.speed)) > 0.4 and w < 120:
+		await get_tree().process_frame
+		w += 1
+	var ok := _flat(tr.global_position).distance_to(_flat(target)) < tol + 1.0
+	if not ok:
+		counters["drives_failed"] += 1
+	return ok
+
+func _get_in() -> bool:
+	if m.driving:
+		return true
+	var tp: Vector3 = m.tractor.global_position
+	var hd := float(m.tractor.heading)
+	var side := Vector3(cos(hd), 0, -sin(hd))
+	var fwd := Vector3(sin(hd), 0, cos(hd))
+	for spot in [tp + side * 2.8, tp - side * 2.8, tp - fwd * 3.6, tp + fwd * 3.6]:
+		await _walk_to(spot, 1.2, 45.0)
+		await _frames(3)
+		if not m.cur_inter.is_empty() and m.cur_inter["label"] == "Drive the tractor":
+			break
+	await _press(JOY_BUTTON_X)
+	await _frames(3)
+	if not m.driving:
+		_issue("enter_tractor", "bot", "Pressed X next to the tractor but didn't get in (prompt: '%s')" % m.hud.prompt_lbl.text)
+	return m.driving
+
+func _get_out() -> void:
+	if not m.driving:
+		return
+	_lstick(Vector2.ZERO)
+	await _set_lowered(false)
+	var w := 0
+	while absf(float(m.tractor.speed)) > 1.0 and w < 150:
+		await get_tree().process_frame
+		w += 1
+	await _press(JOY_BUTTON_X)
+	await _frames(3)
+	if m.driving:
+		_issue("exit_tractor", "bug", "Pressed X with the tractor stopped (speed %.1f) but couldn't get out" % float(m.tractor.speed))
+
+func _set_lowered(want: bool) -> void:
+	if m.driving and m.tractor.lowered != want:
+		await _press(JOY_BUTTON_A)
+		if m.tractor.lowered != want:
+			_issue("implement", "bug", "Pressing A didn't raise/lower the implement")
+
+func _select_imp(name: String) -> bool:
+	if not G.imps.get(name, false):
+		return false
+	for i in range(6):
+		if m.tractor.imp == name:
+			return true
+		await _press(JOY_BUTTON_RIGHT_SHOULDER)
+	if m.tractor.imp != name:
+		_issue("rb_implement", "bug", "RB never reached the %s" % name)
+	return m.tractor.imp == name
+
+## Hold LT, point the right stick at an entry, let go. Returns true if it took.
+func _wheel_pick(id: String) -> bool:
+	_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	await _frames(3)
+	if not m.hud.wheel.visible:
+		_issue("wheel_open", "bug", "Holding LT didn't open the item wheel")
+		_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+		return false
+	var ents: Array = m.hud.wheel.entries
+	var idx := -1
+	for k in range(ents.size()):
+		if ents[k]["id"] == id:
+			idx = k
+	if idx < 0:
+		_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+		await _frames(2)
+		return false
+	var a := -PI / 2.0 + TAU * idx / ents.size()
+	_rstick(Vector2(cos(a), sin(a)))
+	await _frames(4)
+	var hov: int = m.hud.wheel.hover
+	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	_rstick(Vector2.ZERO)
+	await _frames(3)
+	if hov != idx:
+		_issue("wheel_aim", "bug", "Aiming the stick at '%s' selected slice %d instead of %d" % [id, hov, idx])
+	return hov == idx
+
+# ================================================================= menus (d-pad focus, A, B, LB/RB)
+func _close_all() -> void:
+	for i in range(5):
+		if m.hud.wheel.visible or m.hud.journal.visible or m.hud.modal.visible:
+			await _press(JOY_BUTTON_B)
+		else:
+			break
+	if m.hud.modal.visible or m.hud.journal.visible:
+		_issue("b_close", "bug", "Pressing B five times didn't close the %s" % ("journal" if m.hud.journal.visible else "'%s' menu" % m.hud.cur_kind))
+		m.hud.close_modal()
+
+func _interact_at(label: String) -> bool:
+	var pos := Vector3.ZERO
+	var r := 3.0
+	for it in m.interactables:
+		if it["label"] == label:
+			pos = it["pos"]
+			r = float(it["r"])
+	if pos == Vector3.ZERO:
+		return false
+	await _walk_to(pos, maxf(1.0, r - 1.2), 120.0)
+	await _frames(3)
+	if m.cur_inter.is_empty() or m.cur_inter["label"] != label:
+		# step in a little closer
+		await _walk_to(pos, 0.6, 15.0)
+		await _frames(3)
+	if m.cur_inter.is_empty() or m.cur_inter["label"] != label:
+		_issue("no_prompt", "possible", "Standing at '%s' but the prompt says '%s'" % [label, m.hud.prompt_lbl.text])
+		return false
+	var shown: String = m.hud.prompt_lbl.text
+	if not shown.begins_with("X"):
+		_issue("prompt_key", "bug", "Controller in use but the prompt reads '%s'" % shown)
+	await _press(JOY_BUTTON_X)
+	await _frames(3)
+	return m.hud.modal.visible
+
+func _row_button(row_prefix: String, text: String) -> Button:
+	var found: Button = null
+	for row in m.hud.content.get_children():
+		if row.is_queued_for_deletion() or not (row is PanelContainer):
+			continue
+		var labels: Array = row.find_children("*", "Label", true, false)
+		if labels.is_empty() or not String(labels[0].text).begins_with(row_prefix):
+			continue
+		for b in row.find_children("*", "Button", true, false):
+			if String(b.text).begins_with(text.to_upper()):
+				found = b
+	return found
+
+func _tab(name: String) -> bool:
+	for i in range(8):
+		if m.hud.cur_tab == name:
+			return true
+		await _press(JOY_BUTTON_RIGHT_SHOULDER)
+		await _frames(2)
+	if m.hud.cur_tab != name:
+		_issue("tab", "bug", "RB never reached the '%s' tab" % name)
+	return m.hud.cur_tab == name
+
+## Moves the menu selection to a button with the d-pad (like a player), then presses A.
+func _menu_press(row_prefix: String, text: String) -> bool:
+	await _frames(2)
+	var b := _row_button(row_prefix, text)
+	if b == null or b.disabled:
+		return false
+	var vp := get_viewport()
+	if vp.gui_get_focus_owner() == null:
+		_issue("no_focus", "bug", "'%s' menu is open with a controller but nothing is selected" % m.hud.cur_kind)
+		b.grab_focus()
+	var tries := 0
+	while vp.gui_get_focus_owner() != b and tries < 40:
+		var f: Control = vp.gui_get_focus_owner()
+		var d := b.get_global_rect().get_center() - f.get_global_rect().get_center()
+		var dir := JOY_BUTTON_DPAD_DOWN
+		if absf(d.y) > 10.0:
+			dir = JOY_BUTTON_DPAD_DOWN if d.y > 0 else JOY_BUTTON_DPAD_UP
+		else:
+			dir = JOY_BUTTON_DPAD_RIGHT if d.x > 0 else JOY_BUTTON_DPAD_LEFT
+		counters["dpad_presses"] += 1
+		await _press(dir)
+		if vp.gui_get_focus_owner() == f:
+			# that direction didn't move: try the other axis
+			var alt := JOY_BUTTON_DPAD_RIGHT if d.x > 0 else JOY_BUTTON_DPAD_LEFT
+			if dir == alt:
+				alt = JOY_BUTTON_DPAD_DOWN if d.y >= 0 else JOY_BUTTON_DPAD_UP
+			await _press(alt)
+			if vp.gui_get_focus_owner() == f:
+				break
+		tries += 1
+	if vp.gui_get_focus_owner() != b:
+		_issue("dpad_reach", "bug", "Couldn't reach '%s / %s' in the %s menu with the d-pad" % [row_prefix, text, m.hud.cur_kind])
+		b.grab_focus()
+		await _frames(2)
+	counters["menu_presses"] += 1
+	await _press(JOY_BUTTON_A)
+	await _frames(3)
+	return true
+
+# ================================================================= the checker
+func _process(_d: float) -> void:
+	var now := Time.get_ticks_usec()
+	if last_frame_us > 0 and not in_shot and m.started:
+		var ms := (now - last_frame_us) / 1000.0
+		if ms > 400.0:
+			_issue("hitch", "possible", "One frame took %d ms (task: %s)" % [int(ms), cur_task])
+	last_frame_us = now
+	if not m.started:
+		return
+	check_n += 1
+	if G.pad and m.hud.modal.visible and get_viewport().gui_get_focus_owner() == null:
+		no_focus_t += dt
+		if no_focus_t > 1.0:
+			_issue("no_focus", "bug", "'%s' menu open with a controller for over a second with nothing selected" % m.hud.cur_kind)
+			no_focus_t = -999.0
+	else:
+		no_focus_t = maxf(no_focus_t, 0.0) if no_focus_t >= 0.0 else no_focus_t
+	if check_n % 10 == 0:
+		_check_state()
+	if G.day != last_day:
+		if last_day != 0:
+			_on_new_day()
+		last_day = G.day
+
+func _bad(v: float) -> bool:
+	return is_nan(v) or is_inf(v)
+
+func _check_state() -> void:
+	for k in ["money", "energy", "hunger", "fun", "fuel", "time", "xp"]:
+		var v := float(G.get(k))
+		if _bad(v):
+			_issue("nan", "bug", "%s is %s" % [k, str(v)])
+	if G.money < -0.01:
+		_issue("money_negative", "bug", "Money went negative: %.2f" % G.money)
+	for k in ["energy", "hunger", "fun"]:
+		var v := float(G.get(k))
+		if v < -0.01 or v > 100.01:
+			_issue("need_range", "bug", "%s out of range: %.2f" % [k, v])
+	if G.fuel < -0.01 or G.fuel > 100.01:
+		_issue("fuel_range", "bug", "Fuel out of range: %.2f" % G.fuel)
+	for dn in ["inv", "seeds", "ferts", "hopper"]:
+		var dct: Dictionary = G.get(dn)
+		for k in dct:
+			var v := float(dct[k])
+			if v < 0 or v != floorf(v):
+				_issue("count", "bug", "%s[%s] = %s (should be a whole number, 0 or more)" % [dn, k, str(dct[k])])
+	if G.hopper_total() > G.hop_cap:
+		_issue("hopper_over", "bug", "Hopper holds %d, more than its capacity %d" % [G.hopper_total(), G.hop_cap])
+	for nd in [m.player, m.tractor]:
+		var p: Vector3 = nd.global_position
+		if _bad(p.x) or _bad(p.z):
+			_issue("pos_nan", "bug", "%s position is not a number" % nd.name)
+		elif absf(p.x) > m.BOUND + 0.6 or absf(p.z) > m.BOUND + 0.6:
+			_issue("out_of_bounds", "bug", "%s is outside the farm at (%d, %d)" % [nd.name, int(p.x), int(p.z)])
+		if absf(p.y) > 0.3:
+			_issue("height", "bug", "%s is floating or sunk: y = %.2f" % [nd.name, p.y])
+	if m.driving == m.player.visible:
+		_issue("driver_vis", "bug", "Player visible=%s while driving=%s" % [m.player.visible, m.driving])
+	if not m.hud.is_open():
+		if m.hens.size() != G.chickens or m.cows.size() != G.cows or m.pigs.size() != G.pigs or m.flock.size() != G.sheep:
+			_issue("animal_sync", "bug", "Animals on the farm (%d hens, %d cows, %d pigs, %d sheep) don't match owned (%d, %d, %d, %d)" % [m.hens.size(), m.cows.size(), m.pigs.size(), m.flock.size(), G.chickens, G.cows, G.pigs, G.sheep])
+	if check_n % 300 == 0:
+		for fid in G.cells:
+			for c in G.cells[fid]:
+				var s := int(c["s"])
+				if s < 0 or s > 3:
+					_issue("cell_state", "bug", "Field %s has a plot in unknown state %d" % [fid, s])
+				elif s == 2 and not G.CROPS.has(String(c["c"])):
+					_issue("cell_crop", "bug", "Field %s has a planted plot with unknown crop '%s'" % [fid, c["c"]])
+				elif _bad(float(c["g"])) or float(c["g"]) < 0.0:
+					_issue("cell_growth", "bug", "Field %s plot growth is %s" % [fid, str(c["g"])])
+	if not m.driving and not m.hud.is_open() and not m.cur_inter.is_empty() and m.fishing.is_empty():
+		if not m.hud.prompt_panel.visible:
+			_issue("prompt_hidden", "bug", "Next to '%s' but no prompt is shown" % m.cur_inter["label"])
+
+## Each morning: record the day, and check a save survives a load unchanged.
+func _on_new_day() -> void:
+	daily.append({"day": G.day, "money": snappedf(G.money, 0.01), "energy": int(G.energy), "season": G.season_name(), "weather": G.weather, "xp": int(G.xp), "level": G.level()})
+	_log("new day: money %s, %s, %s" % [G.money_text(G.money), G.season_name(), G.weather])
+	G.save_game()
+	var a := FileAccess.get_file_as_string(G.SAVE_PATH)
+	if not G.load_game():
+		_issue("load", "bug", "The morning save wouldn't load")
+		return
+	G.save_game()
+	var b := FileAccess.get_file_as_string(G.SAVE_PATH)
+	var da = JSON.parse_string(a)
+	var db = JSON.parse_string(b)
+	if typeof(da) != TYPE_DICTIONARY or typeof(db) != TYPE_DICTIONARY:
+		_issue("save_json", "bug", "The save file isn't valid JSON")
+		return
+	var diff := []
+	for k in da:
+		if not db.has(k):
+			diff.append(k + " (lost)")
+		elif JSON.stringify(da[k]) != JSON.stringify(db[k]):
+			diff.append(k)
+	for k in db:
+		if not da.has(k):
+			diff.append(k + " (new)")
+	if not diff.is_empty():
+		_issue("save_roundtrip", "bug", "Saving, loading and saving again changed: %s" % ", ".join(diff))
+
+# ================================================================= common routines
+func _field(fid: String) -> Node:
+	for f in m.fields:
+		if f.fid == fid:
+			return f
+	return null
+
+func _count(fid: String) -> Dictionary:
+	var r := {"meadow": 0, "plowed": 0, "planted": 0, "dry": 0, "ripe": 0, "stubble": 0, "dead": 0}
+	for c in G.cells[fid]:
+		match int(c["s"]):
+			0:
+				r["meadow"] += 1
+			1:
+				r["plowed"] += 1
+			2:
+				if c["d"]:
+					r["dead"] += 1
+				elif G.is_ripe(c):
+					r["ripe"] += 1
+				else:
+					r["planted"] += 1
+					if not c["w"]:
+						r["dry"] += 1
+			3:
+				r["stubble"] += 1
+	return r
+
+func _eat_if_hungry() -> void:
+	if G.hunger > 45 and G.energy > 25:
+		return
+	cur_task = "eating"
+	if await _interact_at("Go inside your home"):
+		await _tab("Kitchen")
+		if G.hunger <= 45:
+			if not await _menu_press("Pantry snack", "Eat"):
+				for r in G.RECIPES:
+					if G.can_cook(r) and await _menu_press(String(r["name"]), "Cook"):
+						break
+		if G.energy < 25 and G.time < 18 * 60:
+			await _tab("Rest")
+			await _menu_press("Take a nap", "Nap")
+		await _close_all()
+
+func _sleep() -> void:
+	cur_task = "going to bed"
+	await _shot("evening", "%s heads home for the night" % persona.capitalize())
+	if await _interact_at("Go inside your home"):
+		await _tab("Rest")
+		var d0 := G.day
+		if not await _menu_press("Sleep until morning", "Sleep"):
+			_issue("sleep", "bot", "Sleep button not available at %s (energy %d)" % [_clock(), int(G.energy)])
+			await _close_all()
+			return
+		await _frames(10)
+		if G.day == d0:
+			_issue("sleep", "bug", "Pressed Sleep but the day didn't change")
+		await _shot("morning_report", "Morning report on day %d" % G.day)
+		await _close_all()
+
+func _sell_all() -> void:
+	cur_task = "selling at Rosa's"
+	if await _interact_at("Rosa's market stand"):
+		await _tab("Sell")
+		var m0 := G.money
+		if await _menu_press("Sell everything", "Sell everything"):
+			_log("sold produce: %s -> %s" % [G.money_text(m0), G.money_text(G.money)])
+			if G.money < m0:
+				_issue("sell", "bug", "Selling everything lowered money")
+		await _close_all()
+
+func _wait_until(minute: float) -> void:
+	while G.time < minute and m.started:
+		_lstick(Vector2.ZERO)
+		await _wait(1.0)
+
+# ================================================================= personas
+func _run() -> void:
+	await _frames(20)
+	_log("bot '%s' starting (seed %d, %d days)" % [persona, seed_n, days])
+	await _build_grids()
+	# start from the title screen with the controller, like a player
+	_axis(JOY_AXIS_LEFT_X, 0.8)
+	await _frames(2)
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	await _frames(4)
+	await _shot("title", "Title screen in controller mode")
+	var f: Control = get_viewport().gui_get_focus_owner()
+	if f == null:
+		_issue("title_focus", "bug", "Title screen has nothing selected with a controller")
+	elif not (f is Button and String(f.text).begins_with("START")):
+		_issue("title_focus", "possible", "Title screen starts on '%s', not Start a new farm" % (f.text if f is Button else f.get_class()))
+	await _press(JOY_BUTTON_A)
+	await _frames(10)
+	if not m.started:
+		_issue("start", "bug", "Pressing A on the title screen didn't start the game")
+		m.start_game(false)
+	await _close_all()
+	last_day = G.day
+	var end_day := G.day + days
+	while G.day < end_day and m.started:
+		var d0 := G.day
+		cur_task = "morning"
+		await _close_all()
+		match persona:
+			"farmer":
+				await _day_farmer()
+			"rancher":
+				await _day_rancher()
+			"life":
+				await _day_life()
+			"chaos":
+				await _day_chaos()
+		if G.day == d0 and persona != "chaos" and G.time < 18 * 60:
+			cur_task = "waiting for evening"
+			await _wait_until(18 * 60 + 5)
+		if G.day == d0:
+			await _sleep()
+		if G.day == d0:
+			# couldn't sleep: wait it out (the game makes you pass out at 2am)
+			cur_task = "waiting for the night to end"
+			await _wait_until(G.PASS_OUT + 10)
+	_finish()
+
+func _finish() -> void:
+	_lstick(Vector2.ZERO)
+	var rep := {
+		"persona": persona, "seed": seed_n, "days_played": days, "final_day": G.day,
+		"money": snappedf(G.money, 0.01), "level": G.level(), "skills": G.skills,
+		"wall_seconds": (Time.get_ticks_msec() - wall_start) / 1000.0,
+		"counters": counters, "issues": issues, "shots": shots, "daily": daily, "timeline": timeline,
+		"animals": {"hens": G.chickens, "cows": G.cows, "pigs": G.pigs, "sheep": G.sheep},
+		"inventory": G.inv,
+	}
+	var f := FileAccess.open(out.path_join("report.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(rep, "  "))
+	f.close()
+	print("BOT ", persona, " done: ", issues.size(), " issues, ", shots.size(), " pictures")
+	get_tree().quit()
+
+# ---------------------------------------------------------------- farmer
+func _sweep(fid: String, imp: String) -> void:
+	var f := _field(fid)
+	if f == null or not await _select_imp(imp):
+		return
+	cur_task = "%s on field %s" % [imp, fid]
+	_log(cur_task)
+	var w: float = f.cw * G.CELL
+	var h: float = f.ch * G.CELL
+	var xs := []
+	var x: float = f.x0 + 2.5
+	while x < f.x0 + w:
+		xs.append(x)
+		x += 5.0
+	# visit lanes 0,3,6.. then 1,4,7.. then 2,5,8.. so turns are wide enough for the tractor
+	var order := []
+	for start in range(3):
+		var k := start
+		while k < xs.size():
+			order.append(xs[k])
+			k += 3
+	var shot_taken := false
+	var flip := false
+	for lx in order:
+		if G.fuel < 8.0:
+			_log("low on fuel, stopping")
+			break
+		if imp == "seeder" and int(G.seeds[G.sel_seed]) <= 0:
+			break
+		if imp == "harvester" and G.hopper_total() >= G.hop_cap - 10:
+			await _unload()
+			if not m.driving:
+				return
+		var a := Vector3(lx, 0, f.z0 - 2.5)
+		var b := Vector3(lx, 0, f.z0 + h + 2.5)
+		if flip:
+			var tmp := a
+			a = b
+			b = tmp
+		flip = not flip
+		await _set_lowered(false)
+		await _drive_to(a, 2.5, 60.0, false)
+		await _set_lowered(true)
+		await _drive_to(b, 2.0, 60.0, true)
+		if not shot_taken:
+			shot_taken = true
+			await _shot("tractor_" + imp, "Farmer working field %s with the %s" % [fid, imp])
+	await _set_lowered(false)
+	_log("after %s: %s" % [imp, str(_count(fid))])
+
+func _unload() -> void:
+	if G.hopper_total() <= 0:
+		return
+	cur_task = "unloading at the silo"
+	var h0 := G.hopper_total()
+	await _drive_to(m.SILO + Vector3(0, 0, 7), 3.0, 120.0)
+	var w := 0
+	while G.hopper_total() > 0 and w < 600:
+		await get_tree().process_frame
+		w += 1
+	_log("unloaded %d into the silo" % h0)
+	if G.hopper_total() > 0:
+		_issue("unload", "possible", "Parked at the silo for 20 s but the hopper still has %d" % G.hopper_total())
+
+func _refuel() -> void:
+	if G.fuel > 45.0 or G.money < 40:
+		return
+	cur_task = "refuelling"
+	var f0 := G.fuel
+	await _drive_to(m.PUMP + Vector3(0, 0, 4), 2.5, 120.0)
+	var w := 0
+	while G.fuel < 99.0 and w < 600 and G.money > 2:
+		await get_tree().process_frame
+		w += 1
+	_log("refuelled %d%% -> %d%%" % [int(f0), int(G.fuel)])
+	if G.fuel <= f0 + 1.0:
+		_issue("refuel", "possible", "Parked at the pump but fuel didn't go up (%d%%)" % int(G.fuel))
+
+func _pick_seed() -> bool:
+	var best := ""
+	for k in G.unlocked_crops():
+		if G.in_season(k) and int(G.seeds[k]) > 0 and (best == "" or int(G.seeds[k]) > int(G.seeds[best])):
+			best = k
+	if best == "":
+		return false
+	for i in range(8):
+		if G.sel_seed == best:
+			break
+		await _press(JOY_BUTTON_Y)
+	if G.sel_seed != best:
+		_issue("y_seed", "bug", "Pressing Y never selected %s seeds" % best)
+	return G.sel_seed == best
+
+func _buy_seeds() -> void:
+	var want := ""
+	for k in G.unlocked_crops():
+		if G.in_season(k) and int(G.seeds[k]) < 30:
+			want = k
+			break
+	if want == "" or G.money < 120:
+		return
+	cur_task = "buying seeds"
+	if await _interact_at("Rosa's market stand"):
+		await _tab("Buy")
+		var s0 := int(G.seeds[want])
+		await _menu_press("%s seeds" % G.CROPS[want]["name"], "+50")
+		_log("bought %s seeds: %d -> %d" % [want, s0, int(G.seeds[want])])
+		if G.season() == 3:
+			pass
+		await _close_all()
+
+func _day_farmer() -> void:
+	await _eat_if_hungry()
+	var fid := "A"
+	var c := _count(fid)
+	_log("field %s: %s" % [fid, str(c)])
+	if G.season() == 3:
+		# winter: nothing grows; sell, fish a little, sleep
+		await _sell_all()
+		await _fish(4)
+		return
+	if c["ripe"] >= 10 or c["meadow"] + c["stubble"] + c["dead"] > 20 or c["plowed"] >= 20:
+		if not await _get_in():
+			return
+		await _shot("in_tractor", "Farmer climbs into the tractor")
+		if c["ripe"] >= 10:
+			await _sweep(fid, "harvester")
+			await _unload()
+			c = _count(fid)
+		if c["meadow"] + c["stubble"] + c["dead"] > 20:
+			await _sweep(fid, "plow")
+			c = _count(fid)
+		if c["plowed"] >= 20:
+			if not await _pick_seed():
+				await _get_out()
+				await _buy_seeds()
+				await _get_in()
+				await _pick_seed()
+			await _sweep(fid, "seeder")
+		await _refuel()
+		await _drive_to(m.HOUSE + Vector3(10, 0, 12), 4.0, 120.0)
+		await _get_out()
+	await _sell_all()
+	await _buy_seeds()
+	await _hand_water(fid, 12)
+	await _eat_if_hungry()
+	if G.money > 2600 and not G.imps.get("sprayer", false):
+		cur_task = "buying the sprayer"
+		if await _interact_at("Rosa's market stand"):
+			await _tab("Machines & land")
+			await _menu_press(G.IMPLEMENTS["sprayer"]["name"], "Buy")
+			_log("sprayer owned: %s" % G.imps.get("sprayer", false))
+			await _close_all()
+	await _wait_until(18 * 60 + 30)
+
+## Hand tools: walk to plots and use the watering can on dry crops.
+func _hand_water(fid: String, n: int) -> void:
+	var f := _field(fid)
+	var done := 0
+	for i in range(G.cells[fid].size()):
+		if done >= n or G.energy < 20:
+			break
+		var c: Dictionary = G.cells[fid][i]
+		if int(c["s"]) != 2 or c["w"] or c["d"]:
+			continue
+		cur_task = "watering by hand"
+		if m.tool != 3:
+			for k in range(6):
+				if m.tool == 3:
+					break
+				await _press(JOY_BUTTON_RIGHT_SHOULDER)
+		if await _use_on_plot(f, i):
+			done += 1
+			if done == 1:
+				await _shot("watering", "Watering crops by hand")
+
+## Walks next to a plot, faces it and presses A. True if the plot changed.
+func _use_on_plot(f: Node, i: int) -> bool:
+	var cc: Vector3 = f.cell_center(i)
+	var stand := cc + Vector3(0, 0, 1.6)
+	if not await _walk_to(stand, 0.5, 40.0):
+		return false
+	# face the plot: a short nudge towards it
+	_move((cc - stand).normalized() * 0.35)
+	await _frames(6)
+	_lstick(Vector2.ZERO)
+	await _frames(3)
+	var hit: Dictionary = m._cell_at(m.player.front_point())
+	if hit.is_empty() or hit["f"] != f or int(hit["i"]) != i:
+		return false
+	var before := JSON.stringify(G.cells[f.fid][i])
+	await _press(JOY_BUTTON_A)
+	await _wait(0.4)
+	return JSON.stringify(G.cells[f.fid][i]) != before
+
+# ---------------------------------------------------------------- rancher
+func _day_rancher() -> void:
+	await _eat_if_hungry()
+	# buy animals while there's money
+	if G.money > 300:
+		cur_task = "buying animals"
+		if await _interact_at("Rosa's market stand"):
+			await _tab("Buy")
+			var am: Dictionary = G.ANIMALS
+			for pair in [["Hen", "Buy hen", "hen"], ["Dairy cow", "Buy cow", "cow"], ["Pig", "Buy pig", "pig"], ["Sheep", "Buy sheep", "sheep"]]:
+				if G.money > float(am[pair[2]]["price"]) + 250:
+					var n0 := [G.chickens, G.cows, G.pigs, G.sheep]
+					if await _menu_press(pair[0], pair[1]):
+						_log("bought a %s (animals now %s)" % [pair[2], str([G.chickens, G.cows, G.pigs, G.sheep])])
+						if [G.chickens, G.cows, G.pigs, G.sheep] == n0:
+							_issue("buy_animal", "bug", "Pressed '%s' with enough money but nothing was bought" % pair[1])
+			if G.feed < 15 and G.money > 100:
+				await _menu_press("Animal feed", "+10")
+			await _close_all()
+			await _frames(5)
+			await _shot("animals", "New animals on the farm")
+	# look after them
+	for stop in [["Chicken coop", "Collect eggs", "Collect", "Spend time", "Cuddle"], ["Dairy barn", "Collect milk", "Collect", "Brush", "Brush"],
+			["Pig sty", "Collect truffles", "Collect", "Scratch", "Scratch"], ["Sheep meadow", "Shear", "Shear", "Visit", "Pet"]]:
+		cur_task = "visiting the " + String(stop[0]).to_lower()
+		if await _interact_at(stop[0]):
+			var inv0 := JSON.stringify(G.inv)
+			await _menu_press(stop[1], stop[2])
+			await _menu_press(stop[3], stop[4])
+			if JSON.stringify(G.inv) != inv0:
+				_log("collected at the %s" % String(stop[0]).to_lower())
+			if stop[0] == "Chicken coop":
+				await _shot("coop", "Rancher at the chicken coop")
+			await _close_all()
+	await _eat_if_hungry()
+	# a few hand-planted potatoes by the field edge
+	await _hand_plant("A", 6)
+	await _sell_all()
+	await _pet_dog()
+	await _wait_until(18 * 60 + 10)
+
+func _hand_plant(fid: String, n: int) -> void:
+	var f := _field(fid)
+	var done := 0
+	cur_task = "hand planting"
+	for i in range(G.cells[fid].size()):
+		if done >= n or G.energy < 25:
+			break
+		var c: Dictionary = G.cells[fid][i]
+		var s := int(c["s"])
+		if s == 0 or s == 3:
+			if m.tool != 1:
+				await _wheel_pick("tool:1")
+			if await _use_on_plot(f, i):
+				s = 1
+		if s == 1 and G.in_season(G.sel_seed) and int(G.seeds[G.sel_seed]) > 0:
+			if m.tool != 2:
+				await _wheel_pick("seed:" + G.sel_seed)
+			if await _use_on_plot(f, i):
+				done += 1
+	if done > 0:
+		_log("planted %d plots by hand" % done)
+		await _shot("hand_planting", "Planting by hand at the edge of the field")
+
+func _pet_dog() -> void:
+	cur_task = "petting Biscuit"
+	var f0 := G.fun
+	await _walk_to(m.dog.global_position, 1.8, 40.0)
+	await _frames(3)
+	if not m.cur_inter.is_empty() and m.cur_inter["label"] == "Pet Biscuit":
+		await _press(JOY_BUTTON_X)
+		await _frames(5)
+		if G.fun <= f0 and f0 < 99:
+			_issue("pet_dog", "possible", "Petting Biscuit didn't raise Fun")
+
+# ---------------------------------------------------------------- life
+func _fish(tries: int) -> void:
+	cur_task = "fishing"
+	var dir := (_flat(m.HOUSE) - _flat(m.POND)).normalized()
+	var spot: Vector3 = m.POND + dir * (m.POND_R + 1.2)
+	await _walk_to(spot, 1.0, 150.0)
+	_move(-dir * 0.3)
+	await _frames(5)
+	_lstick(Vector2.ZERO)
+	for k in range(tries):
+		if m.cur_inter.is_empty() or m.cur_inter["label"] != "Fish in the pond":
+			_issue("fish_prompt", "possible", "At the pond edge but no fishing prompt")
+			return
+		var f0 := G.fish_count()
+		await _press(JOY_BUTTON_X)
+		var w := 0.0
+		while not m.fishing.is_empty() and w < 40.0:
+			if m.fishing["state"] != "wait":
+				await _press(JOY_BUTTON_A)
+				break
+			await _wait(0.2)
+			w += 0.2
+		await _wait(0.6)
+		if k == 0:
+			await _shot("fishing", "Fishing at the pond")
+		_log("fishing: %s" % ("caught one" if G.fish_count() > f0 else "nothing"))
+
+func _learn_skills() -> void:
+	if G.skill_points() <= 0:
+		return
+	cur_task = "learning a skill"
+	await _press(JOY_BUTTON_BACK)
+	await _frames(4)
+	var j: Control = m.hud.journal
+	if not j.visible:
+		_issue("journal", "bug", "Select didn't open the journal")
+		return
+	for i in range(4):
+		if j.tab == "skills":
+			break
+		await _press(JOY_BUTTON_RIGHT_SHOULDER)
+	for b in range(4):
+		var target := ""
+		for id in j.node_pos:
+			if not G.has_skill(id) and G.skill_block(id) == "":
+				target = id
+				break
+		if target != "":
+			var n := 0
+			while j.sel != target and n < 12:
+				var d: Vector2 = j.node_pos[target] - j.node_pos[j.sel]
+				var btn := JOY_BUTTON_DPAD_DOWN if d.y > 4 else (JOY_BUTTON_DPAD_UP if d.y < -4 else (JOY_BUTTON_DPAD_RIGHT if d.x > 0 else JOY_BUTTON_DPAD_LEFT))
+				await _press(btn)
+				n += 1
+			if j.sel != target:
+				_issue("journal_dpad", "bug", "Couldn't reach skill '%s' with the d-pad" % target)
+				j.select_skill(target)
+			await _press(JOY_BUTTON_A)
+			if G.has_skill(target):
+				_log("learned %s" % G.SKILLS[target]["name"])
+				await _shot("skill", "Learned %s" % G.SKILLS[target]["name"])
+			else:
+				_issue("learn", "bug", "Pressed A on learnable skill '%s' but it wasn't learned" % target)
+			break
+		_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+		await _frames(2)
+		_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+		await _frames(2)
+	await _press(JOY_BUTTON_B)
+
+func _settings_tour() -> void:
+	cur_task = "looking through settings"
+	await _press(JOY_BUTTON_START)
+	await _frames(4)
+	if not m.hud.modal.visible:
+		_issue("start_menu", "bug", "Start didn't open Settings")
+		return
+	for t in ["Controls", "Graphics", "Audio", "Game", "How to play"]:
+		await _tab(t)
+		if t == "Game":
+			var s0 := G.last_saved
+			if await _menu_press("Save now", "Save"):
+				if G.last_saved == "" or (G.last_saved == s0 and s0 == ""):
+					_issue("save_now", "bug", "Save now didn't record a save time")
+		if t == "Controls" and G.day <= 2:
+			await _shot("controls", "Controller layout in Settings")
+	await _close_all()
+
+func _day_life() -> void:
+	await _eat_if_hungry()
+	if G.day % 2 == 1:
+		await _settings_tour()
+	await _learn_skills()
+	await _pet_dog()
+	if G.season() != 3:
+		await _hand_plant("A", 4)
+	await _fish(3)
+	cur_task = "chatting with Rosa"
+	if await _interact_at("Rosa's market stand"):
+		await _tab("Rosa")
+		var f0 := G.fun
+		await _menu_press("Have a chat", "Chat")
+		await _shot("rosa", "Chatting with Rosa at the market stand")
+		if G.fun < f0:
+			_issue("chat", "bug", "Chatting with Rosa lowered Fun")
+		await _tab("Sell")
+		await _menu_press("Sell everything", "Sell everything")
+		await _close_all()
+	cur_task = "at home"
+	if await _interact_at("Go inside your home"):
+		await _tab("Rest")
+		await _menu_press("Read a book", "Read")
+		await _tab("Decorate")
+		for d in G.DECOR:
+			if G.money > float(d["price"]) + 500 and not G.decor.get(d["id"], false):
+				if await _menu_press(String(d["name"]), "Buy"):
+					_log("placed %s" % d["name"])
+					break
+		await _tab("Kitchen")
+		for r in G.RECIPES:
+			if G.can_cook(r):
+				await _menu_press(String(r["name"]), "Cook")
+				break
+		await _close_all()
+	await _wait_until(19 * 60)
+
+# ---------------------------------------------------------------- chaos
+const CHAOS_BUTTONS := [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER,
+	JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_LEFT_STICK]
+
+func _day_chaos() -> void:
+	# random walks to random places, mashing buttons on the way; never sleeps on purpose
+	var d0 := G.day
+	var n := 0
+	while G.day == d0 and m.started:
+		cur_task = "chaos"
+		var r := rng.randf()
+		if r < 0.35:
+			_lstick(Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)))
+			_rstick(Vector2(rng.randf_range(-1, 1), rng.randf_range(-0.5, 0.5)) if rng.randf() < 0.4 else Vector2.ZERO)
+			await _wait(rng.randf_range(0.3, 2.5))
+		elif r < 0.75:
+			await _press(CHAOS_BUTTONS[rng.randi() % CHAOS_BUTTONS.size()])
+			await _wait(rng.randf_range(0.05, 0.6))
+		elif r < 0.85:
+			_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+			_rstick(Vector2.from_angle(rng.randf() * TAU))
+			await _wait(rng.randf_range(0.1, 0.8))
+			_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+			_rstick(Vector2.ZERO)
+			await _frames(3)
+		elif r < 0.93:
+			_lstick(Vector2.ZERO)
+			var p := Vector3(rng.randf_range(-80, 80), 0, rng.randf_range(-80, 80))
+			await _walk_to(p, 2.0, 40.0)
+		else:
+			await _get_in()
+			if m.driving:
+				_lstick(Vector2(rng.randf_range(-1, 1), -1.0))
+				await _wait(rng.randf_range(1.0, 5.0))
+				await _get_out()
+		n += 1
+		if n % 150 == 0:
+			_lstick(Vector2.ZERO)
+			await _shot("chaos", "Chaos bot mid-mash (%s)" % _clock())
+	_lstick(Vector2.ZERO)
+	_rstick(Vector2.ZERO)
