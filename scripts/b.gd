@@ -1033,18 +1033,20 @@ static func cow(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 		Vector4(0.75, 0.49, 0.52, -0.03), Vector4(1.05, 0.36, 0.38, -0.06), Vector4(1.14, 0.15, 0.15, -0.06)], Vector3(0, 1.28, -0.05), hide, Vector3(PI / 2.0, 0, 0), 3.0, 32)
 	for i in range(4):
 		var side := -1.0 if rng.randf() < 0.5 else 1.0
-		sphere(g, rng.randf_range(0.28, 0.4), Vector3(side * 0.4, rng.randf_range(1.1, 1.5), rng.randf_range(-0.8, 0.7)), spot, Vector3(0.5, 1.0, 1.25), 12)
+		sphere(g, rng.randf_range(0.28, 0.4), Vector3(side * 0.33, rng.randf_range(1.15, 1.45), rng.randf_range(-0.75, 0.65)), spot, Vector3(0.55, 1.0, 1.25), 12)
 	var head := Node3D.new()
 	head.position = Vector3(0, 1.55, 1.12)
 	g.add_child(head)
 	head.scale = Vector3.ONE * 1.2
-	capsule(head, 0.25, 0.75, Vector3(0, -0.05, 0.2), hide, Vector3(1.2, 0, 0))
-	sphere(head, 0.22, Vector3(0, -0.28, 0.45), mat("d89a8a", 0.6), Vector3(1.05, 0.8, 0.8), 14)
-	for sx in [-0.09, 0.09]:
-		sphere(head, 0.03, Vector3(sx, -0.3, 0.62), mat("5a3030", 0.5), Vector3.ONE, 6)
+	# long face angled down to a broad, moist muzzle
+	capsule(head, 0.22, 0.78, Vector3(0, -0.06, 0.2), hide, Vector3(2.05, 0, 0), Vector3(0.95, 1.0, 1.0))
+	sphere(head, 0.19, Vector3(0, -0.29, 0.5), mat("c98e82", 0.35), Vector3(1.15, 0.8, 0.95), 14)
+	box(head, Vector3(0.18, 0.012, 0.02), Vector3(0, -0.39, 0.6), mat("6a3a34", 0.6))
+	for sx in [-0.07, 0.07]:
+		sphere(head, 0.032, Vector3(sx, -0.27, 0.66), mat("4a2626", 0.4), Vector3(1.0, 0.7, 0.6), 8)
 		var cep := Node3D.new()
-		cep.position = Vector3(sx * 2.0, 0.05, 0.32)
-		cep.rotation.y = signf(sx) * 0.5
+		cep.position = Vector3(sx * 2.6, 0.04, 0.2)
+		cep.rotation.y = signf(sx) * 1.0
 		head.add_child(cep)
 		eye(cep, Vector3.ZERO, 0.045, "3a2618")
 	for sx in [-0.2, 0.2]:
