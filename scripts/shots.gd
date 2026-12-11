@@ -258,7 +258,7 @@ func _run() -> void:
 		m.pitch = 0.35
 		m.dist = 4.5
 		await _shot("hens_close")
-	if only.is_empty() or "pigs_sheep" in only or "pig_face" in only:
+	if only.is_empty() or "pigs_sheep" in only or "pig_face" in only or "fp_sty" in only:
 		G.pigs = 4
 		G.sheep = 6
 		G.world_changed.emit()
@@ -303,6 +303,9 @@ func _run() -> void:
 				m.pitch = 0.12
 				await _shot("cow_face")
 				cw.set_process(true)
+			await _fp("fp_sty", Vector3(-21, 0, -61), 0.3, 0.28, 0)
+			m.player.global_position = pp
+			m.yaw = yw
 			if (only.is_empty() or "sheep_face" in only) and not m.flock.is_empty():
 				var sh: Node3D = m.flock[0]
 				sh.set_process(false)

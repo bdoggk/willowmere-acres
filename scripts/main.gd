@@ -1765,6 +1765,36 @@ func _build_sty() -> void:
 	B.box(hut, Vector3(1.6, 1.2, 0.2), Vector3(1.7, 0.6, 2.0), wood)
 	B.roof(hut, 5.4, 4.4, 1.0, 2.0, wood, roof_m, 0.3)
 	B.solid(self, Vector3(5.0, 3.0, 4.2), hut.position + Vector3(0, 1.5, 0))
+	# straw bedding inside the hut, spilling out of the doorway
+	var srng2 := RandomNumberGenerator.new()
+	srng2.seed = 57
+	var bed := []
+	for k in range(260):
+		var bp := Vector3(srng2.randf_range(-2.2, 2.2), 0.03 + srng2.randf() * 0.05, srng2.randf_range(-1.8, 1.8))
+		if k > 200:
+			bp = Vector3(srng2.randf_range(-0.8, 0.8), 0.02, srng2.randf_range(2.0, 3.0))
+		bed.append([B.cyl_mesh(0.011, 0.011, srng2.randf_range(0.1, 0.22), 3), B.xf(bp, Vector3(PI / 2.0 + srng2.randf_range(-0.3, 0.3), srng2.randf() * TAU, 0)), Color(0.66, 0.52, 0.26).darkened(srng2.randf() * 0.3)])
+	bed.append([B.box_mesh(Vector3(4.5, 0.05, 3.7)), B.xf(Vector3(0, 0.025, 0)), Color(0.55, 0.43, 0.22)])
+	var bed_m := StandardMaterial3D.new()
+	bed_m.vertex_color_use_as_albedo = true
+	bed_m.vertex_color_is_srgb = true
+	bed_m.roughness = 0.95
+	B.mesh_inst(hut, B.merge(bed), Vector3.ZERO, bed_m, Vector3.ZERO, false)
+	# galvanised water trough by the fence
+	var tp := Vector3(rc.position.x + 2.5, 0, rc.end.y - 3.0)
+	var galv := B.tmat("metal", "9aa2a6", 0.3, 0.45, 0.6, 0.6)
+	B.box(self, Vector3(1.6, 0.4, 0.06), tp + Vector3(0, 0.22, 0.32), galv)
+	B.box(self, Vector3(1.6, 0.4, 0.06), tp + Vector3(0, 0.22, -0.32), galv)
+	for ex in [-0.79, 0.79]:
+		B.box(self, Vector3(0.06, 0.4, 0.7), tp + Vector3(ex, 0.22, 0), galv)
+	B.box(self, Vector3(1.6, 0.04, 0.7), tp + Vector3(0, 0.04, 0), galv)
+	var wtr := StandardMaterial3D.new()
+	wtr.albedo_color = Color("3b5a5c")
+	wtr.roughness = 0.05
+	wtr.metallic_specular = 0.8
+	B.box(self, Vector3(1.52, 0.02, 0.6), tp + Vector3(0, 0.34, 0), wtr)
+	B.box(self, Vector3(1.66, 0.04, 0.04), tp + Vector3(0, 0.42, 0.33), galv)
+	B.box(self, Vector3(1.66, 0.04, 0.04), tp + Vector3(0, 0.42, -0.33), galv)
 	# mud wallow: a ragged-edged patch of wet earth with glossy puddles and hoof prints
 	var mud := PlaneMesh.new()
 	mud.size = Vector2(8.0, 8.0)
