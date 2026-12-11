@@ -258,7 +258,7 @@ func _run() -> void:
 		m.pitch = 0.35
 		m.dist = 4.5
 		await _shot("hens_close")
-	if only.is_empty() or "pigs_sheep" in only:
+	if only.is_empty() or "pigs_sheep" in only or "pig_face" in only:
 		G.pigs = 4
 		G.sheep = 6
 		G.world_changed.emit()
@@ -276,6 +276,21 @@ func _run() -> void:
 		m.pitch = 0.22
 		m.dist = 8.0
 		await _shot("pigs_close")
+		if (only.is_empty() or "pig_face" in only) and not m.pigs.is_empty():
+			var pg: Node3D = m.pigs[0]
+			pg.set_process(false)
+			var pp := Vector3(-14, 0, -58)
+			var yw := -0.35
+			m.player.global_position = pp
+			m.yaw = yw
+			m.pitch = 0.4
+			pg.global_position = pp + Vector3(-sin(yw), 0, -cos(yw)) * 1.9 + Vector3(0.3, 0, 0)
+			pg.rotation.y = yw + 0.5
+			await _shot("pig_face")
+			pg.set_process(true)
+			m.player.global_position = Vector3(-14, 0, -58)
+			m.yaw = -0.35
+			m.pitch = 0.22
 		m.player.global_position = Vector3(12, 0, -60)
 		m.yaw = 0.25
 		await _shot("sheep_close")

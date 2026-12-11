@@ -1061,7 +1061,7 @@ static func cow(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 static func pig(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 	var g := Node3D.new()
 	parent.add_child(g)
-	var tone: String = ["f0b3a8", "eaa596", "e3bfae"][rng.randi() % 3]
+	var tone: String = ["e9a497", "e2978a", "dcae9c"][rng.randi() % 3]
 	var skin := tmat("fabric", tone, 3.0, 0.75, 0.0, 0.3)
 	var dark := mat("5a3a34", 0.5)
 	loft_inst(g, [Vector4(-0.64, 0.08, 0.08, 0.0), Vector4(-0.56, 0.29, 0.31, 0.0), Vector4(-0.3, 0.36, 0.37, 0.0), Vector4(0.15, 0.37, 0.38, 0.0),
@@ -1076,9 +1076,13 @@ static func pig(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 	cyl(head, 0.105, 0.11, 0.07, Vector3(0, -0.03, 0.31), mat("e48f86", 0.6), Vector3(PI / 2.0, 0, 0), 20)
 	for sx in [-0.04, 0.04]:
 		sphere(head, 0.018, Vector3(sx, -0.03, 0.345), dark, Vector3(1, 1.3, 0.5), 6)
+	var ear_m: StandardMaterial3D = skin.duplicate()
+	ear_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for sx in [-0.1, 0.1]:
 		eye(head, Vector3(sx, 0.08, 0.19), 0.03, "4a3020")
-		box(head, Vector3(0.13, 0.02, 0.15), Vector3(sx * 1.35, 0.19, 0.06), skin, Vector3(-0.7, 0, sx * 4.0))
+		# soft floppy ears that tip forward over the eyes, and round cheeks
+		mesh_inst(head, leaf_mesh(0.2, 0.15, -0.3), Vector3(sx * 1.25, 0.2, -0.03), ear_m, Vector3(-0.55, sx * 5.0, 0.0), false)
+		sphere(head, 0.09, Vector3(sx * 1.05, -0.06, 0.12), skin, Vector3(0.8, 0.8, 1.0), 10)
 	var legs := []
 	for pp in [Vector3(-0.19, 0.36, 0.34), Vector3(0.19, 0.36, 0.34), Vector3(-0.19, 0.36, -0.36), Vector3(0.19, 0.36, -0.36)]:
 		var pivot := Node3D.new()
