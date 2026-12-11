@@ -141,8 +141,13 @@ func _run() -> void:
 	print("hand tools ok, cell: ", G.cells["A"][0])
 	m._start_fishing()
 	m.fishing = {"state": "bite", "t": 1.0}
+	G.say("Something's biting! Press A!")
 	m._reel()
-	print("fish: ", G.fish_count())
+	var stale := 0
+	for p in m.hud.toasts.get_children():
+		if not p.is_queued_for_deletion() and (p.get_child(0) as Label).text.begins_with("Something's biting"):
+			stale += 1
+	print("fish: ", G.fish_count(), " bite message left after the catch: ", stale)
 	# season roll to winter
 	G.day = 20
 	for d in range(2):

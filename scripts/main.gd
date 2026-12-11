@@ -1517,6 +1517,7 @@ func _start_fishing() -> void:
 	fishing = {"state": "wait", "t": randf_range(2.5, 7.0) * (0.5 if G.has_skill("angler") else 1.0)}
 
 func _reel() -> void:
+	hud.drop_toast("Something's biting")
 	if fishing.get("state", "") == "bite":
 		var r := randf()
 		var dusk := G.time > 1080 or G.time < 420
@@ -1546,6 +1547,7 @@ func _update_fishing(delta: float) -> void:
 	else:
 		bobber.position.y = -0.05 + sin(t * 25.0) * 0.06
 		if fishing["t"] <= 0:
+			hud.drop_toast("Something's biting")
 			G.say("It got away...")
 			fishing = {}
 			bobber.visible = false

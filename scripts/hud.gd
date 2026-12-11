@@ -540,6 +540,14 @@ func show_toast(msg: String) -> void:
 	tw.tween_property(p, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(p.queue_free)
 
+## Removes showing toasts whose text starts with prefix (a message that's no longer true).
+func drop_toast(prefix: String) -> void:
+	for p in toasts.get_children():
+		var l := p.get_child(0) as Label
+		if l and l.text.begins_with(prefix):
+			toasts.remove_child(p)
+			p.queue_free()
+
 # ---------------- per-frame refresh ----------------
 func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	lay.visible = not title_scr.visible and not journal.visible
