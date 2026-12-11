@@ -85,6 +85,14 @@ func _crop_table() -> void:
 		for f in G.FERT_ORDER:
 			var v := _profit_day(c, f)
 			line += _rpad(_money(v) + ("+" if v > base + 0.01 else (" " if absf(v - base) < 0.01 else "-")), 11)
+		# crops only plantable in autumn must ripen within 6 nights, before the frost
+		if G.CROPS[c]["seasons"] == [2]:
+			var ok_f := []
+			if _nights(c, "") > 6:
+				for f in G.FERT_ORDER:
+					if _nights(c, f) <= 6:
+						ok_f.append(f)
+				line += "   << dies to frost unless fertilized" if not ok_f.is_empty() else "   << can never ripen before frost!"
 		rows.append([base, line])
 	rows.sort_custom(func(a, b): return a[0] > b[0])
 	for r in rows:
@@ -266,7 +274,8 @@ func _choose(opt: Dictionary, skills: Array, d: int) -> Array:
 	var se := _season(d)
 	var nights_left := 999
 	if se == 2:
-		nights_left = 7 - ((d - 1) % 7)
+		# frost kills crops on the last night of autumn, so they must be ripe by that morning
+		nights_left = 6 - ((d - 1) % 7)
 	var best := ["", ""]
 	var best_v := -1e9
 	var crops: Array = G.CROP_ORDER if opt["best"] else ["wheat"]
