@@ -216,6 +216,22 @@ var sfx: Node
 
 func _ready() -> void:
 	randomize()
+	# Built-in controls (handhelds) or a plugged-in controller: start in controller mode.
+	G.pad = Input.get_connected_joypads().size() > 0
+	# Godot 4.3's menu actions don't include a controller's A and B: add them,
+	# so A presses the selected button (B is handled in _pad_button).
+	for pair in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = pair[1]
+		if not InputMap.action_has_event(pair[0], jb):
+			InputMap.action_add_event(pair[0], jb)
+	Input.joy_connection_changed.connect(func(_dev: int, connected: bool):
+		pad_axes.clear()
+		pad_held.clear()
+		if connected:
+			_set_pad(true)
+		elif Input.get_connected_joypads().is_empty():
+			_set_pad(false))
 	noise.seed = 7
 	noise.frequency = 0.012
 	_build_env()
@@ -1513,7 +1529,7 @@ func _update_fishing(delta: float) -> void:
 		bobber.position.y = 0.08 + sin(t * 2.0) * 0.03
 		if fishing["t"] <= 0:
 			fishing = {"state": "bite", "t": 1.2}
-			G.say("Something's biting! Press E or Space!")
+			G.say("Something's biting! Press %s or %s!" % [G.k("E"), G.k("Space")])
 	else:
 		bobber.position.y = -0.05 + sin(t * 25.0) * 0.06
 		if fishing["t"] <= 0:
@@ -1549,11 +1565,11 @@ func _explain(code: String) -> void:
 		"unowned":
 			_toast_once("unowned", "This field is for sale. Buy it at Rosa's stand.")
 		"season":
-			_toast_once("season", "%s can't be sown in %s. Press Q to pick another seed." % [G.CROPS[G.sel_seed]["name"], G.season_name()])
+			_toast_once("season", "%s can't be sown in %s. Press %s to pick another seed." % [G.CROPS[G.sel_seed]["name"], G.season_name(), G.k("Q")])
 		"noseed":
-			_toast_once("noseed", "Out of %s seeds. Buy more at Rosa's stand, or press Q." % G.CROPS[G.sel_seed]["name"].to_lower())
+			_toast_once("noseed", "Out of %s seeds. Buy more at Rosa's stand, or press %s." % [G.CROPS[G.sel_seed]["name"].to_lower(), G.k("Q")])
 		"nofert":
-			_toast_once("nofert", "Out of %s. Rosa sells it, or press Q to switch." % G.fert_name().to_lower())
+			_toast_once("nofert", "Out of %s. Rosa sells it, or press %s to switch." % [G.fert_name().to_lower(), G.k("Q")])
 		"locked":
 			_toast_once("locked", "%s seeds are locked. Press K and learn them in Seeds & Soil." % G.CROPS[G.sel_seed]["name"])
 
@@ -1748,7 +1764,7 @@ func start_game(load_save: bool) -> void:
 		G.new_game()
 	started = true
 	hud.hide_title()
-	hud.show_toast.call_deferred("Esc: settings, controls and audio")
+	hud.show_toast.call_deferred("%s: settings, controls and audio" % G.k("Esc"))
 	player.global_position = G.player_pos
 	tractor.global_position = G.tractor_pos
 	tractor.heading = G.tractor_heading
@@ -1771,15 +1787,205 @@ func start_game(load_save: bool) -> void:
 		hud.report_lines = [
 			"Welcome to Willowmere Acres! Your grandmother's farm is yours now.",
 			"You have %s, 60 wheat seeds, 20 potato seeds, two hens and a trusty tractor." % G.money_text(),
-			"Hop in the tractor (E), plow the Home field west of the house, then switch to the seeder (2) and sow.",
-			"Visit Rosa's market stand east of the house to sell your harvest. Press H any time for help.",
+			"Hop in the tractor (%s), plow the Home field west of the house, then switch to the seeder (%s) and sow." % [G.k("E"), "RB" if G.pad else "2"],
+			"Visit Rosa's market stand east of the house to sell your harvest. Press %s any time for help." % G.k("H"),
 		]
 		hud.open("report")
 
 # =====================================================================
 # Input & main loop
 # =====================================================================
+# ---------------------------------------------------------------- controller
+# Sticks and triggers are read from the events themselves (any controller), so a
+# simulated controller in the tests behaves exactly like a real one.
+var pad_axes := {}
+var pad_held := {}
+var pad_jog := false
+var trig_down := {}
+var nav_dir := Vector2.ZERO
+var nav_t := 0.0
+var last_b := -10.0
+
+const STICK_DEAD := 0.2
+
+## A stick's position with a dead zone, rescaled so it still reaches 1.0 (y down).
+func _stick(ax: int, ay: int) -> Vector2:
+	var v := Vector2(pad_axes.get(ax, 0.0), pad_axes.get(ay, 0.0))
+	var l := v.length()
+	if l < STICK_DEAD:
+		return Vector2.ZERO
+	return v / l * minf((l - STICK_DEAD) / (1.0 - STICK_DEAD), 1.0)
+
+func _set_pad(on: bool) -> void:
+	if G.pad == on:
+		return
+	G.pad = on
+	if not on:
+		pad_axes.clear()
+		pad_held.clear()
+	hud.pad_changed()
+
+## Sees every input first (without using it up) to tell controller from keyboard/mouse.
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton:
+		pad_held[e.button_index] = e.pressed
+		if e.pressed:
+			_set_pad(true)
+			if e.button_index == JOY_BUTTON_B:
+				last_b = Time.get_ticks_msec() / 1000.0
+	elif e is InputEventJoypadMotion:
+		pad_axes[e.axis] = e.axis_value
+		if absf(e.axis_value) > 0.5:
+			_set_pad(true)
+	elif e is InputEventKey and e.pressed:
+		_set_pad(false)
+	elif e is InputEventMouseButton and e.pressed:
+		_set_pad(false)
+	elif e is InputEventMouseMotion and not hud.wheel.visible and e.relative.length() > 6.0:
+		_set_pad(false)
+
+## Controller triggers: hold LT for the item wheel; in the journal LT/RT change branch.
+func _pad_trigger(e: InputEventJoypadMotion) -> void:
+	var ax: int = e.axis
+	if ax != JOY_AXIS_TRIGGER_LEFT and ax != JOY_AXIS_TRIGGER_RIGHT:
+		return
+	var was: bool = trig_down.get(ax, false)
+	var now_down: bool = e.axis_value > (0.3 if was else 0.6)
+	if now_down == was:
+		return
+	trig_down[ax] = now_down
+	if hud.journal.visible:
+		if now_down:
+			hud.journal.cycle_branch(-1 if ax == JOY_AXIS_TRIGGER_LEFT else 1)
+		return
+	if ax != JOY_AXIS_TRIGGER_LEFT:
+		return
+	if now_down and started and not hud.is_open():
+		open_wheel()
+	elif not now_down and hud.wheel.visible:
+		_apply_wheel(hud.wheel.close_wheel())
+
+## Controller buttons. In menus the d-pad and A are handled by Godot's focus system.
+func _pad_button(e: InputEventJoypadButton) -> void:
+	if not e.pressed:
+		return
+	var b: int = e.button_index
+	if hud.wheel.visible:
+		match b:
+			JOY_BUTTON_B:
+				hud.wheel.visible = false
+			JOY_BUTTON_A:
+				_apply_wheel(hud.wheel.close_wheel())
+			JOY_BUTTON_DPAD_LEFT:
+				hud.wheel.step(-1)
+			JOY_BUTTON_DPAD_RIGHT:
+				hud.wheel.step(1)
+		return
+	if hud.journal.visible:
+		match b:
+			JOY_BUTTON_B, JOY_BUTTON_BACK:
+				toggle_journal()
+			JOY_BUTTON_LEFT_SHOULDER:
+				hud.journal.cycle_tab(-1)
+			JOY_BUTTON_RIGHT_SHOULDER:
+				hud.journal.cycle_tab(1)
+			JOY_BUTTON_A:
+				hud.journal.learn_selected()
+			JOY_BUTTON_DPAD_UP:
+				hud.journal.move_sel(Vector2.UP)
+			JOY_BUTTON_DPAD_DOWN:
+				hud.journal.move_sel(Vector2.DOWN)
+			JOY_BUTTON_DPAD_LEFT:
+				hud.journal.move_sel(Vector2.LEFT)
+			JOY_BUTTON_DPAD_RIGHT:
+				hud.journal.move_sel(Vector2.RIGHT)
+		return
+	if hud.modal.visible:
+		match b:
+			JOY_BUTTON_B, JOY_BUTTON_START:
+				hud.close_modal()
+			JOY_BUTTON_LEFT_SHOULDER:
+				hud.cycle_tab(-1)
+			JOY_BUTTON_RIGHT_SHOULDER:
+				hud.cycle_tab(1)
+		return
+	if hud.title_scr.visible:
+		if b == JOY_BUTTON_START:
+			hud.open("menu", "Controls")
+		return
+	if not started:
+		return
+	match b:
+		JOY_BUTTON_START:
+			hud.open("menu", "Controls")
+		JOY_BUTTON_BACK:
+			toggle_journal()
+		JOY_BUTTON_A:
+			_primary()
+		JOY_BUTTON_X:
+			_interact()
+		JOY_BUTTON_Y:
+			_next_item()
+		JOY_BUTTON_LEFT_SHOULDER:
+			_cycle_slot(-1)
+		JOY_BUTTON_RIGHT_SHOULDER:
+			_cycle_slot(1)
+		JOY_BUTTON_LEFT_STICK:
+			pad_jog = not pad_jog
+
+## Android Back (some handhelds send it with B): acts like B instead of quitting.
+func _go_back() -> void:
+	await get_tree().create_timer(0.15).timeout
+	if Time.get_ticks_msec() / 1000.0 - last_b < 0.4:
+		return  # the controller's B already handled this press
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = JOY_BUTTON_B
+	ev.pressed = true
+	_pad_button(ev)
+
+## Per-frame controller work: camera, zoom, wheel aiming, journal stick navigation.
+func _pad_frame(delta: float, paused: bool) -> void:
+	if not G.pad:
+		return
+	var rs := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	var ls := _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+	if hud.wheel.visible:
+		hud.wheel.aim(rs if rs.length() >= ls.length() else ls)
+		return
+	if hud.journal.visible:
+		# left stick steps through the skill tree like the d-pad, repeating while held
+		var d := Vector2.ZERO
+		if ls.length() > 0.6:
+			d = Vector2(signf(ls.x), 0) if absf(ls.x) > absf(ls.y) else Vector2(0, signf(ls.y))
+		if d != nav_dir:
+			nav_dir = d
+			nav_t = 0.35
+			if d != Vector2.ZERO:
+				hud.journal.move_sel(d)
+		elif d != Vector2.ZERO:
+			nav_t -= delta
+			if nav_t <= 0.0:
+				nav_t = 0.2
+				hud.journal.move_sel(d)
+		return
+	if paused or showcase:
+		return
+	if rs != Vector2.ZERO:
+		yaw -= rs.x * 2.6 * delta
+		pitch = clampf(pitch + rs.y * 1.6 * delta, 0.05, 1.35)
+		last_drag = Time.get_ticks_msec() / 1000.0
+	if pad_held.get(JOY_BUTTON_DPAD_UP, false):
+		dist = clampf(dist - 9.0 * delta, 4.0, 30.0)
+	if pad_held.get(JOY_BUTTON_DPAD_DOWN, false):
+		dist = clampf(dist + 9.0 * delta, 4.0, 30.0)
+
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton:
+		_pad_button(e)
+		return
+	if e is InputEventJoypadMotion:
+		_pad_trigger(e)
+		return
 	if e is InputEventMouseButton:
 		var mb: InputEventMouseButton = e
 		if mb.button_index == MOUSE_BUTTON_RIGHT:
@@ -1844,37 +2050,62 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_H:
 				hud.open("help")
 			KEY_E:
-				if not fishing.is_empty():
-					_reel()
-				elif driving:
-					_exit_tractor()
-				elif not cur_inter.is_empty():
-					cur_inter["act"].call()
+				_interact()
 			KEY_SPACE:
 				_primary()
 			KEY_Q:
-				if tool == 4 and not driving:
-					var fl := G.unlocked_ferts()
-					G.sel_fert = fl[(fl.find(G.sel_fert) + 1) % fl.size()]
-					var more := "" if fl.size() > 1 else "  (unlock more in Seeds & Soil, K)"
-					G.say("Fertilizer: %s, %d bags%s" % [G.fert_name(), int(G.ferts[G.sel_fert]), more])
-				else:
-					var cl := G.unlocked_crops()
-					G.sel_seed = cl[(cl.find(G.sel_seed) + 1) % cl.size()]
-					var note := "" if G.in_season(G.sel_seed) else "  (out of season)"
-					G.say("Seed: %s, %d left%s" % [G.CROPS[G.sel_seed]["name"], int(G.seeds[G.sel_seed]), note])
+				_next_item()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				var n: int = k - KEY_1
-				if driving:
-					if n < 4:
-						var imp: String = G.IMP_ORDER[n]
-						if G.imps.get(imp, false):
-							tractor.set_imp(imp)
-						else:
-							G.say("You don't own the %s yet. Rosa sells it." % G.IMPLEMENTS[imp]["name"].to_lower())
-				else:
-					tool = n
-					player.set_tool_look(n)
+				_pick_slot(k - KEY_1)
+
+## E / controller X: reel in, get out of the tractor, or use whatever you're next to.
+func _interact() -> void:
+	if not fishing.is_empty():
+		_reel()
+	elif driving:
+		_exit_tractor()
+	elif not cur_inter.is_empty():
+		cur_inter["act"].call()
+
+## Q / controller Y: next seed, or next fertilizer when holding the fertilizer.
+func _next_item() -> void:
+	if tool == 4 and not driving:
+		var fl := G.unlocked_ferts()
+		G.sel_fert = fl[(fl.find(G.sel_fert) + 1) % fl.size()]
+		var more := "" if fl.size() > 1 else "  (unlock more in Seeds & Soil, %s)" % G.k("K")
+		G.say("Fertilizer: %s, %d bags%s" % [G.fert_name(), int(G.ferts[G.sel_fert]), more])
+	else:
+		var cl := G.unlocked_crops()
+		G.sel_seed = cl[(cl.find(G.sel_seed) + 1) % cl.size()]
+		var note := "" if G.in_season(G.sel_seed) else "  (out of season)"
+		G.say("Seed: %s, %d left%s" % [G.CROPS[G.sel_seed]["name"], int(G.seeds[G.sel_seed]), note])
+
+## Keys 1-5: a tool on foot, or an implement (1-4) in the tractor.
+func _pick_slot(n: int) -> void:
+	if driving:
+		if n < 4:
+			var imp: String = G.IMP_ORDER[n]
+			if G.imps.get(imp, false):
+				tractor.set_imp(imp)
+			else:
+				G.say("You don't own the %s yet. Rosa sells it." % G.IMPLEMENTS[imp]["name"].to_lower())
+	else:
+		tool = n
+		player.set_tool_look(n)
+
+## Controller LB/RB: previous or next tool on foot, or owned implement in the tractor.
+func _cycle_slot(d: int) -> void:
+	if driving:
+		var owned := []
+		for imp in G.IMP_ORDER.slice(0, 4):
+			if G.imps.get(imp, false):
+				owned.append(imp)
+		if owned.size() > 0:
+			tractor.set_imp(owned[(owned.find(tractor.imp) + d + owned.size()) % owned.size()])
+			sfx.play_pop()
+	else:
+		_pick_slot((tool + d + 5) % 5)
+		sfx.play_pop()
 
 ## Hold Tab: radial wheel of tools, unlocked seeds and fertilizers (or tractor implements).
 func open_wheel() -> void:
@@ -1975,6 +2206,12 @@ func _process(delta: float) -> void:
 			inp.x -= 1
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
 			inp.x += 1
+		var ls := _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+		if ls.length() > inp.length():
+			inp = Vector2(ls.x, -ls.y)
+		if ls == Vector2.ZERO:
+			pad_jog = false
+	_pad_frame(delta, paused)
 	if driving:
 		if paused:
 			tractor.idle(delta)
@@ -1990,14 +2227,15 @@ func _process(delta: float) -> void:
 	else:
 		var dir := Vector3.ZERO
 		if inp.length() > 0:
-			inp = inp.normalized()
+			# full speed for keys; a stick walks slower when pushed gently
+			inp = inp.limit_length(1.0) if G.pad else inp.normalized()
 			var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 			var right := Vector3(cos(yaw), 0, -sin(yaw))
 			dir = fwd * inp.y + right * inp.x
 			if not fishing.is_empty():
 				fishing = {}
 				bobber.visible = false
-		var run := Input.is_physical_key_pressed(KEY_SHIFT)
+		var run := Input.is_physical_key_pressed(KEY_SHIFT) or pad_jog
 		player.walk(dir, run, delta)
 		var pp := player.global_position
 		player.global_position = Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
@@ -2012,11 +2250,11 @@ func _process(delta: float) -> void:
 	rosa["arm_r"].rotation.x = sin(now * 1.3) * 0.15 - 0.2
 	cur_inter = _find_interact()
 	if not fishing.is_empty():
-		hud.set_prompt("Fishing...  E to reel in" if fishing["state"] == "wait" else "Bite!  Press E or Space now!")
+		hud.set_prompt(("Fishing...  %s to reel in" % G.k("E")) if fishing["state"] == "wait" else ("Bite!  Press %s or %s now!" % [G.k("E"), G.k("Space")]))
 	elif driving:
 		hud.set_prompt("")
 	elif not cur_inter.is_empty():
-		hud.set_prompt("E   %s" % cur_inter["label"])
+		hud.set_prompt("%s   %s" % [G.k("E"), cur_inter["label"]])
 	else:
 		hud.set_prompt("")
 	_cam_apply(delta)
@@ -2040,3 +2278,9 @@ func _cam_apply(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and started:
 		save_now("auto")
+	# Android sends no close request when you switch away or swipe the app closed,
+	# so save whenever it goes into the background.
+	elif what == NOTIFICATION_APPLICATION_PAUSED and started:
+		save_now("auto")
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_go_back()

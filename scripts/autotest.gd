@@ -220,9 +220,156 @@ func _run() -> void:
 	print("journal open ", m.hud.journal.visible, " tab ", m.hud.journal.tab, " paused ", m.hud.is_open())
 	m.toggle_journal()
 	print("journal closed ", not m.hud.journal.visible)
+	await _pad_tests()
 	m.store_positions()
 	G.save_game()
 	var ok := G.load_game()
 	print("save/load ", ok, " day ", G.day, " money ", G.money, " skills ", G.skills, " xp ", int(G.xp))
 	print("AUTOTEST done")
 	get_tree().quit()
+
+# ---------------------------------------------------------------- controller
+func _btn(b: int) -> void:
+	for down in [true, false]:
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = b
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+func _axis(a: int, v: float) -> void:
+	var ev := InputEventJoypadMotion.new()
+	ev.axis = a
+	ev.axis_value = v
+	Input.parse_input_event(ev)
+	await get_tree().process_frame
+
+func _focus_text() -> String:
+	var f := m.get_viewport().gui_get_focus_owner()
+	return "none" if f == null else (f.text if f is Button else f.get_class())
+
+func _pad_tests() -> void:
+	if m.driving:
+		m._exit_tractor()
+	m.hud.close_modal()
+	await _wait(0.2)
+	print("PAD mode at start (no controller): ", G.pad)
+	# walk forward with the left stick
+	var p0: Vector3 = m.player.global_position
+	await _axis(JOY_AXIS_LEFT_Y, -1.0)
+	await _wait(0.6)
+	await _axis(JOY_AXIS_LEFT_Y, 0.0)
+	print("PAD walk: pad mode ", G.pad, " moved ", snappedf(p0.distance_to(m.player.global_position), 0.1), " m, prompt key ", G.k("E"))
+	# gentle push walks slower
+	p0 = m.player.global_position
+	await _axis(JOY_AXIS_LEFT_Y, -0.45)
+	await _wait(0.6)
+	await _axis(JOY_AXIS_LEFT_Y, 0.0)
+	print("PAD gentle walk moved ", snappedf(p0.distance_to(m.player.global_position), 0.1), " m")
+	# look around with the right stick
+	var y0: float = m.yaw
+	await _axis(JOY_AXIS_RIGHT_X, 1.0)
+	await _wait(0.3)
+	await _axis(JOY_AXIS_RIGHT_X, 0.0)
+	print("PAD look: yaw changed ", snappedf(y0 - m.yaw, 0.01))
+	# zoom with the d-pad (held)
+	var d0: float = m.dist
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = JOY_BUTTON_DPAD_UP
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _wait(0.3)
+	ev = ev.duplicate()
+	ev.pressed = false
+	Input.parse_input_event(ev)
+	print("PAD zoom: dist ", snappedf(d0, 0.1), " -> ", snappedf(m.dist, 0.1))
+	# LB / RB tools
+	m._pick_slot(0)
+	await _btn(JOY_BUTTON_RIGHT_SHOULDER)
+	var t1: int = m.tool
+	await _btn(JOY_BUTTON_LEFT_SHOULDER)
+	await _btn(JOY_BUTTON_LEFT_SHOULDER)
+	print("PAD tools: RB -> ", t1, ", LB LB -> ", m.tool)
+	# Y next seed
+	var s0: String = G.sel_seed
+	m._pick_slot(2)
+	await _btn(JOY_BUTTON_Y)
+	print("PAD Y: seed ", s0, " -> ", G.sel_seed)
+	# hold LT, aim up with the right stick, let go
+	await _axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	var wopen: bool = m.hud.wheel.visible
+	await _axis(JOY_AXIS_RIGHT_Y, -1.0)
+	await _wait(0.1)
+	var hov: int = m.hud.wheel.hover
+	await _axis(JOY_AXIS_RIGHT_Y, 0.0)
+	await _axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	print("PAD wheel: opened ", wopen, " aimed slice ", hov, " closed ", not m.hud.wheel.visible, " tool now ", m.tool)
+	# Start: settings menu, a button is selected, d-pad moves, RB switches tab, B closes
+	await _btn(JOY_BUTTON_START)
+	await _wait(0.1)
+	var f1 := _focus_text()
+	await _btn(JOY_BUTTON_RIGHT_SHOULDER)
+	await _wait(0.1)
+	var tab1: String = m.hud.cur_tab
+	var f2 := _focus_text()
+	await _btn(JOY_BUTTON_DPAD_RIGHT)
+	await _wait(0.1)
+	var f3 := _focus_text()
+	print("PAD menu: open ", m.hud.modal.visible, " focus '", f1, "' | RB -> tab ", tab1, " focus '", f2, "' | d-pad right -> '", f3, "'")
+	# A presses the focused button: on Graphics the first row is quality, so pressing changes it
+	var g0: int = G.gfx
+	await _btn(JOY_BUTTON_A)
+	await _wait(0.1)
+	print("PAD A pressed: gfx ", g0, " -> ", G.gfx, " focus still '", _focus_text(), "'")
+	G.gfx = g0
+	G.save_settings()
+	m.apply_gfx()
+	await _btn(JOY_BUTTON_B)
+	print("PAD B closed menu: ", not m.hud.modal.visible)
+	# Android Back acts like B (and doesn't quit)
+	await _wait(0.5)
+	await _btn(JOY_BUTTON_START)
+	m._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.6)
+	print("PAD android back closed menu: ", not m.hud.modal.visible, " still running")
+	# Select: journal; LT/RT branch, d-pad moves the selection, B closes
+	await _btn(JOY_BUTTON_BACK)
+	m.hud.journal.set_tab("skills")
+	var br0: String = m.hud.journal.branch
+	await _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await _axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	var br1: String = m.hud.journal.branch
+	var sel0: String = m.hud.journal.sel
+	await _btn(JOY_BUTTON_DPAD_DOWN)
+	var sel1: String = m.hud.journal.sel
+	await _axis(JOY_AXIS_LEFT_X, 1.0)
+	await _wait(0.05)
+	await _axis(JOY_AXIS_LEFT_X, 0.0)
+	print("PAD journal: open ", m.hud.journal.visible, " branch ", br0, " -> ", br1, " | sel ", sel0, " -> d-pad down ", sel1, " -> stick right ", m.hud.journal.sel)
+	await _btn(JOY_BUTTON_B)
+	print("PAD journal closed: ", not m.hud.journal.visible)
+	# X gets into the tractor when standing next to it, A lowers the implement, X gets out
+	m.player.global_position = m.tractor.global_position + Vector3(2.2, 0, 0)
+	await _wait(0.2)
+	await _btn(JOY_BUTTON_X)
+	var in_t: bool = m.driving
+	var low0: bool = m.tractor.lowered
+	await _btn(JOY_BUTTON_A)
+	print("PAD tractor: got in ", in_t, " A toggled implement ", low0, " -> ", m.tractor.lowered)
+	var tp0: Vector3 = m.tractor.global_position
+	await _axis(JOY_AXIS_LEFT_Y, -1.0)
+	await _wait(0.8)
+	await _axis(JOY_AXIS_LEFT_Y, 0.0)
+	print("PAD drive moved ", snappedf(tp0.distance_to(m.tractor.global_position), 0.1), " m")
+	await _wait(1.5)
+	await _btn(JOY_BUTTON_X)
+	print("PAD got out: ", not m.driving)
+	# any key switches back to keyboard text
+	var kev := InputEventKey.new()
+	kev.physical_keycode = KEY_F12
+	kev.pressed = true
+	Input.parse_input_event(kev)
+	await get_tree().process_frame
+	print("PAD key press -> pad mode ", G.pad, " prompt key ", G.k("E"))
+

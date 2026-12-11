@@ -1,5 +1,5 @@
 extends Control
-## Radial item wheel: hold Tab, point the mouse at a slice, release to put it in your hand.
+## Radial item wheel: hold Tab (or LT), point the mouse (or a stick) at a slice, release to put it in your hand.
 ## Entries: {"id", "icon", "name", "sub", "ok" (selectable), "count" (or -1)}.
 
 const ACCENT := Color("c8423a")
@@ -67,8 +67,19 @@ func _slice_angle(i: int) -> float:
 	var n := entries.size()
 	return -PI / 2.0 + TAU * i / n
 
+## Points at the slice in direction v (a controller stick, y down).
+func aim(v: Vector2) -> void:
+	if entries.is_empty() or v.length() < 0.5:
+		return
+	var a := atan2(v.y, v.x) + PI / 2.0
+	var n := entries.size()
+	var i := int(round(fposmod(a, TAU) / (TAU / n))) % n
+	if i != hover:
+		hover = i
+		queue_redraw()
+
 func _process(_dt: float) -> void:
-	if not visible or entries.is_empty():
+	if not visible or entries.is_empty() or G.pad:
 		return
 	var c := size / 2.0
 	var m := get_local_mouse_position() - c

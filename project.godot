@@ -10,6 +10,7 @@ config/features=PackedStringArray("4.3", "Forward Plus")
 config/icon="res://icon.svg"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.055, 0.06, 0.055, 1)
+config/quit_on_go_back=false
 
 [autoload]
 

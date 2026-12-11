@@ -11,6 +11,9 @@ func _ready() -> void:
 			out = a.substr(8)
 		if a.begins_with("--only="):
 			only = Array(a.substr(7).split(","))
+		if a == "--pad":
+			# controller mode, as on a handheld: button names and a selected menu button
+			m._set_pad.call_deferred(true)
 	_run.call_deferred()
 
 func _frames(n: int) -> void:

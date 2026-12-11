@@ -211,6 +211,16 @@ var fullscreen := false
 var vsync := true
 ## Minutes between autosaves (0 = off).
 var autosave_min := 5
+
+## True while the player is using a controller (switches back on any key, click or
+## mouse movement). Text on screen names controller buttons instead of keys then.
+var pad := false
+
+## The controller button for a keyboard key, in Xbox-style names (A is the bottom
+## face button). Returns the key itself when playing with keyboard and mouse.
+const PAD_NAMES := {"E": "X", "Space": "A", "Q": "Y", "K": "Select", "Esc": "Start", "Tab": "LT", "Enter": "A", "H": "Start, How to play"}
+func k(key: String) -> String:
+	return PAD_NAMES.get(key, key) if pad else key
 var xp := 0.0
 var skills: Array = []
 

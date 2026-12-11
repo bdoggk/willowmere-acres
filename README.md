@@ -17,13 +17,13 @@ If the game runs slowly, use the **Graphics** button on the title screen to swit
 Ultra (the default: sharpest, longest-reaching shadows and stronger bounce light), High (soft shadows, reflections, volumetric light, depth of field), Medium and Low.
 Your save is stored in `%APPDATA%\Godot\app_userdata\Willowmere Acres\`. The game saves every morning, when you quit, every few minutes (change it in Esc, Game) and when you press F5. The previous save is kept as `willowmere_save.json.bak`, and the game loads it by itself if the main save is ever damaged.
 
-## Play on Android (early test build)
+## Play on Android (handhelds like the AYN Thor)
 
-1. Copy `WillowmereAcres.apk` to your phone or tablet and open it.
+1. Copy `WillowmereAcres.apk` to the device and open it.
 2. If Android asks, allow your file manager or browser to "install unknown apps".
-3. **There are no touch controls yet.** For now you need a keyboard and mouse connected to the device (Bluetooth or USB-C).
+3. Play with the built-in controls or any controller (see the controller table below). There are no touch controls.
 
-Phones start on Medium graphics. You can change it in Settings (Esc).
+Handhelds start on Medium graphics. You can change it in Settings (Start).
 
 ## Controls
 | Key | Action |
@@ -39,7 +39,26 @@ Phones start on Medium graphics. You can change it in Settings (Esc).
 | Shift | Jog |
 | K | Farmer menu: character, skills, stats (Q/E switch tabs, Enter learns a skill) |
 | H | Help |
-| Esc | Close menus |
+| F5 | Save now |
+| Esc | Settings, or close menus |
+
+### Controller
+
+Works with the built-in controls of Android handhelds and with Xbox-style controllers on Windows. Button names follow the Xbox layout: A is the bottom face button. The game switches to controller button names as soon as you press a button, and back to keyboard keys when you press a key.
+
+| Button | Action |
+|---|---|
+| Left stick | Walk or drive (push gently to walk slowly). Click it to jog |
+| Right stick | Look around |
+| D-pad up / down | Zoom |
+| A | Use tool / raise or lower the tractor implement |
+| X | Interact, get in or out of the tractor, reel in a fish |
+| Y | Next seed type (next fertilizer while holding fertilizer) |
+| LB / RB | Previous / next tool (in the tractor: implement) |
+| Hold LT | Item wheel: point with a stick and let go |
+| Select | Farmer menu: skills (LT / RT change branch, d-pad picks a skill, A learns it) |
+| Start | Settings, saving and How to play |
+| In menus | D-pad or left stick moves, A presses, B goes back, LB / RB switch tabs |
 
 ## How to play
 - **Fields:** plow or hoe meadow → sow seeds that are in season → water (or let it rain) → harvest when golden.

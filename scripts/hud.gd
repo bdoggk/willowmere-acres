@@ -53,6 +53,9 @@ var title_scr: Control
 var continue_btn: Button
 var cur_kind := ""
 var cur_tab := ""
+var cur_tabs: Array = []
+var title_keys: HBoxContainer
+var close_btn: Button
 var report_lines: Array = []
 var rosa_line := ""
 var journal: Control
@@ -150,13 +153,11 @@ func _pill(st: String, radius: int = 20) -> StyleBoxFlat:
 			bg = Color(0, 0, 0, 0.2)
 			bc = Color(1, 1, 1, 0.15)
 		"focus":
-			bg = Color(0, 0, 0, 0)
-			bc = Color(0, 0, 0, 0)
-	var s := _frame(bg, bc, 1, radius, 18)
+			bg = Color(ACCENT, 0.3)
+			bc = Color.WHITE
+	var s := _frame(bg, bc, 2 if st == "focus" else 1, radius, 18)
 	s.content_margin_top = 7
 	s.content_margin_bottom = 7
-	if st == "focus":
-		s.draw_center = false
 	return s
 
 func _build_theme() -> void:
@@ -546,7 +547,7 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	hud_lv.text = str(lv)
 	hud_xp.max_value = G.xp_for(lv + 1) - G.xp_for(lv)
 	hud_xp.value = G.xp - G.xp_for(lv)
-	status_tag.text = ("\u25c6 %d skill point%s  ·  K" % [G.skill_points(), "" if G.skill_points() == 1 else "s"]) if G.skill_points() > 0 else ""
+	status_tag.text = ("\u25c6 %d skill point%s  ·  %s" % [G.skill_points(), "" if G.skill_points() == 1 else "s", G.k("K")]) if G.skill_points() > 0 else ""
 	status_tag.visible = G.skill_points() > 0
 	day_lbl.text = "%s %d" % [G.season_name(), G.day_in_season()]
 	var wn := {"sun": "Sunny", "cloud": "Overcast", "rain": "Rain", "snow": "Snow"}
@@ -613,6 +614,7 @@ func _build_modal() -> void:
 	modal_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(modal_title)
 	var x := Button.new()
+	close_btn = x
 	x.text = "CLOSE   ESC"
 	x.focus_mode = Control.FOCUS_NONE
 	x.pressed.connect(close_modal)
@@ -624,6 +626,7 @@ func _build_modal() -> void:
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	v.add_child(scroll)
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -637,6 +640,7 @@ func is_open() -> bool:
 func open(kind: String, tab: String = "") -> void:
 	cur_kind = kind
 	cur_tab = tab
+	_last_page = ""
 	modal.visible = true
 	root.move_child(modal, -1)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -644,11 +648,70 @@ func open(kind: String, tab: String = "") -> void:
 
 func close_modal() -> void:
 	modal.visible = false
+	if title_scr.visible:
+		apply_focus()
 	if cur_kind == "report":
 		report_lines = []
 	cur_kind = ""
 
+## Controller LB/RB: previous or next tab of the open menu.
+func cycle_tab(d: int) -> void:
+	if cur_tabs.size() < 2:
+		return
+	cur_tab = cur_tabs[(cur_tabs.find(cur_tab) + d + cur_tabs.size()) % cur_tabs.size()]
+	refresh()
+
+func _focusables(n: Node, out: Array) -> void:
+	for c in n.get_children():
+		if c.is_queued_for_deletion() or (c is CanvasItem and not c.visible):
+			continue
+		if c is BaseButton or c is Slider:
+			out.append(c)
+		_focusables(c, out)
+
+## Menus with a controller: buttons can take focus (the d-pad moves it, A presses),
+## and something is always selected. With a mouse, buttons never hold focus.
+## keep: index of the control to select (to stay on the same button after a rebuild).
+func apply_focus(keep: int = -1) -> void:
+	var where: Control = modal if modal.visible else (title_scr if title_scr.visible else null)
+	if where == null:
+		return
+	var list := []
+	_focusables(where, list)
+	for c in list:
+		if c is BaseButton:
+			c.focus_mode = Control.FOCUS_ALL if G.pad else Control.FOCUS_NONE
+	if not G.pad:
+		var f := get_viewport().gui_get_focus_owner()
+		if f:
+			f.release_focus()
+		return
+	if list.is_empty():
+		return
+	var pick: Control = null
+	if keep >= 0:
+		pick = list[mini(keep, list.size() - 1)]
+	else:
+		# first usable button in the page itself, rather than Close or the tabs
+		for c in list:
+			if content.is_ancestor_of(c) or where == title_scr:
+				if not (c is BaseButton and c.disabled):
+					pick = c
+					break
+		if pick == null:
+			pick = list[0]
+	pick.grab_focus.call_deferred()
+
+func _focus_index() -> int:
+	var f := get_viewport().gui_get_focus_owner()
+	if f == null or not modal.visible:
+		return -1
+	var list := []
+	_focusables(modal, list)
+	return list.find(f)
+
 func _tabs(list: Array) -> void:
+	cur_tabs = list
 	for c in tabs_box.get_children():
 		c.queue_free()
 	if cur_tab == "" and list.size() > 0:
@@ -676,6 +739,7 @@ func _tabs(list: Array) -> void:
 	tabs_box.visible = list.size() > 0
 
 func refresh() -> void:
+	var keep := _focus_index()
 	for c in content.get_children():
 		c.queue_free()
 	match cur_kind:
@@ -699,6 +763,16 @@ func refresh() -> void:
 			_help()
 		"menu":
 			_menu()
+	if not modal.visible:
+		return
+	# Same page: stay on the same button. New page or tab: start at the top.
+	var page := cur_kind + "/" + cur_tab
+	if page != _last_page:
+		keep = -1
+	_last_page = page
+	apply_focus(keep)
+
+var _last_page := ""
 
 func _text(t: String, size: int = 16, col: Color = SOFT) -> Label:
 	var l := _label(t, size, col)
@@ -790,7 +864,7 @@ func _market() -> void:
 				var kk: String = k
 				var cd: Dictionary = G.CROPS[k]
 				if not G.crop_unlocked(k):
-					_row("%s seeds  ·  locked" % cd["name"], "Learn \"%s\" in the Seeds & Soil skill tree (press K) to unlock." % G.SKILLS[cd["skill"]]["name"], [["Locked", func(): pass, false]])
+					_row("%s seeds  ·  locked" % cd["name"], "Learn \"%s\" in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[cd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
 					continue
 				var ss := []
 				for s in cd["seasons"]:
@@ -805,9 +879,9 @@ func _market() -> void:
 				var fkk: String = fk
 				var fd: Dictionary = G.FERTS[fk]
 				if not G.fert_unlocked(fk):
-					_row("%s  ·  locked" % fd["name"], "Learn \"%s\" in the Seeds & Soil skill tree (press K) to unlock." % G.SKILLS[fd["skill"]]["name"], [["Locked", func(): pass, false]])
+					_row("%s  ·  locked" % fd["name"], "Learn \"%s\" in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[fd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
 					continue
-				_row("%s  ·  $%d a bag" % [fd["name"], int(fd["price"])], "%s You have %d. Use with tool 5; Q switches type." % [fd["desc"], int(G.ferts[fk])],
+				_row("%s  ·  $%d a bag" % [fd["name"], int(fd["price"])], "%s You have %d. Use with tool 5; %s switches type." % [fd["desc"], int(G.ferts[fk]), G.k("Q")],
 					[["+10", func(): G.buy_fert(10, fkk), true], ["+50", func(): G.buy_fert(50, fkk), true]])
 			_row("Animal feed  ·  $%d a scoop" % int(G.econ("feed_price")), "Hens eat 1 a day, cows eat 2. Without feed they eat stored wheat or corn. You have %d." % G.feed,
 				[["+10", func(): G.buy_feed(10), true], ["+50", func(): G.buy_feed(50), true]])
@@ -858,7 +932,7 @@ func _home() -> void:
 				[["Sleep", func(): main.sleep(), can_sleep]])
 			_row("Take a nap", "2 hours. Energy +28.", [["Nap", func(): G.nap(), true]])
 			_row("Read a book by the window", "1 hour. Fun +25.", [["Read", func(): G.read_book(), true]])
-			_row("Save the game", "The game also saves every morning, when you quit, and every few minutes (Esc, Game).", [["Save", func(): main.save_now(), true]])
+			_row("Save the game", "The game also saves every morning, when you quit, and every few minutes (%s, Game)." % G.k("Esc"), [["Save", func(): main.save_now(), true]])
 		"Kitchen":
 			_text("Home cooking from your own produce restores the most Hunger.")
 			_row("Pantry snack", "Bread and jam. Free once a day. Hunger +22.", [["Eat", func(): G.pantry_snack(), G.pantry_day != G.day]])
@@ -979,9 +1053,14 @@ func _report() -> void:
 func _help() -> void:
 	modal_title.text = "How to play"
 	_tabs([])
+	_help_body()
+
+const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around  ·  D-pad up/down: zoom\nX: interact, get in or out of the tractor\nA: use tool  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  Start: settings, save and this help"
+
+func _help_body() -> void:
 	_text("Grow crops, raise animals and look after yourself and your home. Keep Energy, Hunger and Fun up and you'll be Joyful, which gets you better prices.", 17, INK)
 	_heading("Controls")
-	_text("WASD or arrow keys: walk or drive\nHold right mouse button and move: look around  ·  Mouse wheel: zoom\nE: interact, get in or out of the tractor\nSpace or left click: use tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
+	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive\nHold right mouse button and move: look around  ·  Mouse wheel: zoom\nE: interact, get in or out of the tractor\nSpace or left click: use tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
 	_heading("Farming")
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops. Use it to decorate, fish and care for your animals.", 16, INK)
 	_heading("Life")
@@ -990,8 +1069,10 @@ func _help() -> void:
 # ---------------- settings menu (Esc) ----------------
 func _menu() -> void:
 	modal_title.text = "Settings"
-	_tabs(["Controls", "Graphics", "Audio", "Game"])
+	_tabs(["Controls", "Graphics", "Audio", "Game", "How to play"])
 	match cur_tab:
+		"How to play":
+			_help_body()
 		"Game":
 			_menu_game()
 		"Controls":
@@ -1028,7 +1109,20 @@ func _menu() -> void:
 		hb.add_child(sq)
 		content.add_child(hb)
 
+const PAD_CONTROLS := [
+	["On foot", [["Left stick", "Walk  (click it to jog)"], ["Right stick", "Look around"], ["D-pad up / down", "Zoom"],
+		["X", "Interact, talk, get in the tractor"], ["A", "Use what's in your hand"],
+		["Hold LT", "Item wheel: point with a stick, let go"], ["LB / RB", "Previous / next tool"], ["Y", "Next seed or fertilizer"]]],
+	["Tractor", [["Left stick", "Drive"], ["A", "Raise or lower the implement"], ["Hold LT", "Pick an implement"], ["LB / RB", "Previous / next implement"], ["Y", "Next seed"], ["X", "Get out"]]],
+	["Menus", [["Select", "Skills journal"], ["Start", "This menu"], ["D-pad / left stick", "Move between buttons"], ["A", "Press"], ["B", "Back / close"], ["LB / RB", "Switch tab"]]],
+]
+
 func _menu_controls() -> void:
+	if G.pad:
+		_controls_grid(PAD_CONTROLS)
+		_text("Using a keyboard and mouse? Press any key to see the keyboard controls.", 14, SOFT)
+		return
+	_text("Using a controller? Press any button to see the controller layout.", 14, SOFT)
 	var groups := [
 		["On foot", [["W A S D", "Walk"], ["Shift", "Jog"], ["Right mouse + move", "Look around"], ["Mouse wheel", "Zoom"],
 			["E", "Interact, talk, get in the tractor"], ["Space / left click", "Use what's in your hand"],
@@ -1036,6 +1130,9 @@ func _menu_controls() -> void:
 		["Tractor", [["W A S D", "Drive"], ["Space", "Raise or lower the implement"], ["Hold Tab", "Pick an implement"], ["Q", "Next seed"], ["E", "Get out"]]],
 		["Menus", [["K", "Skills journal"], ["H", "How to play"], ["F5", "Save now"], ["Esc", "This menu / close menus"]]],
 	]
+	_controls_grid(groups)
+
+func _controls_grid(groups: Array) -> void:
 	for g in groups:
 		_heading(g[0])
 		var grid := GridContainer.new()
@@ -1209,14 +1306,31 @@ func _build_title() -> void:
 		q.add_theme_stylebox_override(st, _pill(st, 24))
 	q.pressed.connect(func(): get_tree().quit())
 	v.add_child(q)
-	var keys := HBoxContainer.new()
-	keys.add_theme_constant_override("separation", 18)
-	for kv in [["ESC", "Settings & controls"]]:
-		keys.add_child(_keybox(kv[0], kv[1]))
-	v.add_child(keys)
+	title_keys = HBoxContainer.new()
+	title_keys.add_theme_constant_override("separation", 18)
+	v.add_child(title_keys)
+	_title_hints()
+
+func _title_hints() -> void:
+	for c in title_keys.get_children():
+		c.queue_free()
+	var list := [["A", "Choose"], ["START", "Settings & controls"]] if G.pad else [["ESC", "Settings & controls"]]
+	for kv in list:
+		title_keys.add_child(_keybox(kv[0], kv[1]))
+
+## Called when the player switches between controller and keyboard/mouse.
+func pad_changed() -> void:
+	_title_hints()
+	close_btn.text = "CLOSE   B" if G.pad else "CLOSE   ESC"
+	journal.update_hints()
+	if modal.visible:
+		refresh()
+	else:
+		apply_focus()
 
 func show_title() -> void:
 	title_scr.visible = true
+	apply_focus.call_deferred()
 	if not G.data_errors.is_empty() and title_scr.get_node_or_null("DataErrors") == null:
 		# a typo in data/*.json: say exactly where, instead of failing mysteriously
 		var el := _label("Problem in the data files:\n" + "\n".join(G.data_errors.slice(0, 8)), 15, ACCENT_HI)

@@ -26,6 +26,8 @@ var xp_lbl: Label
 var xp_bar: ProgressBar
 var tree: Control
 var node_pos := {}
+var hints: HBoxContainer
+var tab_keys: Array = []
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -214,7 +216,8 @@ func _build_frame() -> void:
 	tabs.offset_top = 8
 	tabs.add_theme_constant_override("separation", 34)
 	add_child(tabs)
-	tabs.add_child(_key("Q", ""))
+	tab_keys.append(_key("Q", ""))
+	tabs.add_child(tab_keys[0])
 	for t in TABS:
 		var b := Button.new()
 		b.text = String(t[1]).to_upper()
@@ -227,25 +230,72 @@ func _build_frame() -> void:
 		b.pressed.connect(func(): set_tab(id))
 		tabs.add_child(b)
 		tab_btns[id] = b
-	tabs.add_child(_key("E", ""))
+	tab_keys.append(_key("E", ""))
+	tabs.add_child(tab_keys[1])
 	# bottom hints
-	var hints := HBoxContainer.new()
+	hints = HBoxContainer.new()
 	hints.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hints.offset_left = 30
 	hints.offset_bottom = -18
 	hints.add_theme_constant_override("separation", 26)
 	add_child(hints)
-	hints.add_child(_key("ESC", "Back"))
-	hints.add_child(_key("Q / E", "Switch tab"))
-	hints.add_child(_key("CLICK", "Select skill"))
-	hints.add_child(_key("ENTER", "Learn"))
+	update_hints()
 	body = Control.new()
 	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	body.offset_top = 60
 	body.offset_bottom = -54
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(body)
+
+## Key hints along the bottom and beside the tabs: keyboard keys, or controller buttons.
+func update_hints() -> void:
+	for c in hints.get_children():
+		c.queue_free()
+	var list := [["B", "Back"], ["LB / RB", "Switch tab"], ["D-PAD", "Select skill"], ["LT / RT", "Skill branch"], ["A", "Learn"]] if G.pad \
+		else [["ESC", "Back"], ["Q / E", "Switch tab"], ["CLICK", "Select skill"], ["ENTER", "Learn"]]
+	for kv in list:
+		hints.add_child(_key(kv[0], kv[1]))
+	var names := ["LB", "RB"] if G.pad else ["Q", "E"]
+	for i in range(tab_keys.size()):
+		var lbl: Label = tab_keys[i].get_child(0).get_child(0)
+		lbl.text = names[i]
+
+## Controller: moves the selection to the nearest skill in direction dir (y down).
+func move_sel(dir: Vector2) -> void:
+	if tab != "skills" or not node_pos.has(sel):
+		return
+	var cur: Vector2 = node_pos[sel]
+	var best := ""
+	var best_score := INF
+	for id in node_pos:
+		if id == sel:
+			continue
+		var d: Vector2 = node_pos[id] - cur
+		var along := d.dot(dir)
+		if along <= 1.0:
+			continue
+		# prefer skills straight ahead over ones off to the side
+		var score := along + absf(d.cross(dir)) * 2.0
+		if score < best_score:
+			best_score = score
+			best = id
+	if best != "":
+		select_skill(best)
+
+## Controller: previous or next skill branch (selects that branch's first skill).
+func cycle_branch(d: int) -> void:
+	if tab != "skills":
+		return
+	var ids := []
+	for br in G.BRANCHES:
+		ids.append(br[0])
+	branch = ids[(ids.find(branch) + d + ids.size()) % ids.size()]
+	for k in G.SKILLS:
+		if G.SKILLS[k]["branch"] == branch and G.SKILLS[k]["req"] == "":
+			sel = k
+			break
+	refresh()
 
 # ---------------------------------------------------------------- state
 func open_journal(start_tab: String = "") -> void:
