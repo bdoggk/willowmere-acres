@@ -59,7 +59,7 @@
 	},
 	"pumpkin": {
 		"name": "Pumpkins",
-		"days": 7,
+		"days": 6,
 		"seed": 12,
 		"yield": 2,
 		"seasons": ["autumn"],
