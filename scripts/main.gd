@@ -91,6 +91,45 @@ void sky() {
 	COLOR = col;
 }
 """
+const MUD_CODE := """
+shader_type spatial;
+uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void fragment() {
+	vec2 c = UV - 0.5;
+	float r = length(c) * 2.0;
+	float ang = atan(c.y, c.x);
+	float edge = 0.72 + 0.22 * texture(noise, vec2(ang / 6.2832, 0.13)).r + 0.05 * sin(ang * 7.0);
+	if (r > edge) { discard; }
+	float t = clamp(r / edge, 0.0, 1.0);
+	float n1 = texture(noise, UV * 1.6).r;
+	float n2 = texture(noise, UV * 5.0 + 0.37).r;
+	// wet centre, drying lighter and crackled towards the rim
+	vec3 wet = vec3(0.13, 0.085, 0.05);
+	vec3 dry = vec3(0.25, 0.18, 0.115);
+	float dryness = smoothstep(0.72, 1.05, t + (n2 - 0.5) * 0.3);
+	vec3 col = mix(wet, dry, dryness) * (0.85 + 0.3 * n2);
+	float rough = mix(0.35, 0.9, dryness);
+	// puddles of standing water in the low spots
+	float pud = smoothstep(0.6, 0.64, n1) * (1.0 - smoothstep(0.55, 0.8, t));
+	col = mix(col, vec3(0.05, 0.04, 0.028), pud);
+	rough = mix(rough, 0.12, pud);
+	// trotter prints pressed into the soft mud
+	vec2 g = UV * 26.0;
+	vec2 cell = floor(g);
+	vec2 f = fract(g) - 0.5;
+	float rnd = h21(cell);
+	vec2 o = vec2(h21(cell + 3.1), h21(cell + 7.7)) - 0.5;
+	vec2 q = (f - o * 0.4) * vec2(1.0, 0.7);
+	float pr = (1.0 - smoothstep(0.1, 0.16, length(q - vec2(0.06, 0.0)))) + (1.0 - smoothstep(0.1, 0.16, length(q + vec2(0.06, 0.0))));
+	pr *= step(0.55, rnd) * (1.0 - pud) * (1.0 - smoothstep(0.7, 0.95, t));
+	col *= 1.0 - 0.4 * clamp(pr, 0.0, 1.0);
+	ALBEDO = col;
+	ROUGHNESS = rough;
+	SPECULAR = mix(0.35, 0.4, pud);
+}
+"""
+
 const WATER_CODE := """
 shader_type spatial;
 render_mode specular_schlick_ggx;
@@ -1708,12 +1747,37 @@ func _build_sty() -> void:
 	B.box(hut, Vector3(1.6, 1.2, 0.2), Vector3(1.7, 0.6, 2.0), wood)
 	B.roof(hut, 5.4, 4.4, 1.0, 2.0, wood, roof_m, 0.3)
 	B.solid(self, Vector3(5.0, 3.0, 4.2), hut.position + Vector3(0, 1.5, 0))
-	var mud := CylinderMesh.new()
-	mud.top_radius = 3.2
-	mud.bottom_radius = 3.4
-	mud.height = 0.05
-	mud.radial_segments = 32
-	B.mesh_inst(self, mud, Vector3(rc.end.x - 6, 0.02, rc.end.y - 7), B.tmat("soil", "8a6040", 0.5, 0.2), Vector3.ZERO, false)
+	# mud wallow: a ragged-edged patch of wet earth with glossy puddles and hoof prints
+	var mud := PlaneMesh.new()
+	mud.size = Vector2(8.0, 8.0)
+	var msh := Shader.new()
+	msh.code = MUD_CODE
+	var mm := ShaderMaterial.new()
+	mm.shader = msh
+	var mnz := NoiseTexture2D.new()
+	mnz.seamless = true
+	mnz.width = 256
+	mnz.height = 256
+	var mfn := FastNoiseLite.new()
+	mfn.frequency = 0.012
+	mfn.seed = 41
+	mnz.noise = mfn
+	mm.set_shader_parameter("noise", mnz)
+	B.mesh_inst(self, mud, Vector3(rc.end.x - 6, 0.025, rc.end.y - 7), mm, Vector3.ZERO, false)
+	# a few dried clods flung around the edge
+	var crng := RandomNumberGenerator.new()
+	crng.seed = 77
+	var clods := []
+	for i in range(26):
+		var a := crng.randf() * TAU
+		var r := crng.randf_range(3.0, 4.2)
+		var s := crng.randf_range(0.05, 0.12)
+		clods.append([B.sph_mesh(1.0, 1.0, 6), B.xf(Vector3(rc.end.x - 6 + cos(a) * r, s * 0.2, rc.end.y - 7 + sin(a) * r), Vector3(crng.randf(), crng.randf() * 3.0, 0), Vector3(s, s * 0.45, s * 1.2)), Color("5e4430").lerp(Color("7a6046"), crng.randf())])
+	var clod_m := StandardMaterial3D.new()
+	clod_m.vertex_color_use_as_albedo = true
+	clod_m.roughness = 0.95
+	clod_m.vertex_color_is_srgb = true
+	B.mesh_inst(self, B.merge(clods), Vector3.ZERO, clod_m, Vector3.ZERO, false)
 	B.box(self, Vector3(2.6, 0.45, 0.8), Vector3(rc.end.x - 3.5, 0.22, rc.position.y + 3), B.tmat("planks", "7a5636", 0.8, 0.85))
 	B.box(self, Vector3(2.4, 0.06, 0.6), Vector3(rc.end.x - 3.5, 0.44, rc.position.y + 3), B.mat("8a7350", 0.9))
 
