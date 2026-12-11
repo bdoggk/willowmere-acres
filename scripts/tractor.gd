@@ -76,8 +76,13 @@ func _build() -> void:
 		add_child(w)
 		B.cyl(w, 0.95, 0.95, 0.55, Vector3.ZERO, tire, Vector3(0, 0, PI / 2.0), 24)
 		B.cyl(w, 0.55, 0.55, 0.57, Vector3.ZERO, hub, Vector3(0, 0, PI / 2.0), 16)
-		for k in range(6):
-			B.box(w, Vector3(0.58, 0.16, 0.12), Vector3(0, 0.9 * cos(k * PI / 3.0), 0.9 * sin(k * PI / 3.0)), tire, Vector3(k * PI / 3.0, 0, 0))
+		# chevron tread: two angled lugs per step round the tyre
+		for k in range(16):
+			var ta := k * TAU / 16.0
+			for side in [-1.0, 1.0]:
+				var lug := B.box(w, Vector3(0.3, 0.13, 0.1), Vector3(side * 0.13, 0.93 * cos(ta), 0.93 * sin(ta)), tire)
+				lug.basis = Basis(Vector3.RIGHT, ta) * Basis(Vector3.UP, side * 0.5)
+		B.cyl(w, 0.2, 0.2, 0.6, Vector3.ZERO, B.mat("3a3d42", 0.5, 0.5), Vector3(0, 0, PI / 2.0), 10)
 		rear_wheels.append(w)
 		var piv := Node3D.new()
 		piv.position = Vector3(sx * 0.85, 0.55, 1.5)
@@ -86,6 +91,10 @@ func _build() -> void:
 		piv.add_child(fw)
 		B.cyl(fw, 0.55, 0.55, 0.36, Vector3.ZERO, tire, Vector3(0, 0, PI / 2.0), 20)
 		B.cyl(fw, 0.32, 0.32, 0.38, Vector3.ZERO, hub, Vector3(0, 0, PI / 2.0), 12)
+		for k in range(12):
+			var fa := k * TAU / 12.0
+			var rib := B.box(fw, Vector3(0.3, 0.07, 0.09), Vector3(0, 0.56 * cos(fa), 0.56 * sin(fa)), tire)
+			rib.basis = Basis(Vector3.RIGHT, fa)
 		front_pivots.append(piv)
 		front_wheels.append(fw)
 	# implements

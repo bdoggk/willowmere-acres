@@ -24,6 +24,9 @@ var crops_dirty := true
 var tex_dirty := false
 var sign_node: Node3D
 var meadow := Color("6f8f45")
+var grass_mmi: MultiMeshInstance3D
+const TUFTS := 6
+static var tuft_mesh: ArrayMesh
 
 func setup(d: Dictionary) -> void:
 	def = d
@@ -79,6 +82,52 @@ func setup(d: Dictionary) -> void:
 		mmi[k] = inst
 	_build_sign()
 	refresh_all()
+
+## Short meadow grass on the cells that aren't being worked; uses the farm's grass material
+## so it sways and changes colour with the seasons like the rest of the lawn.
+func attach_grass(mat: Material) -> void:
+	if def.get("greenhouse", false):
+		return
+	if tuft_mesh == null:
+		tuft_mesh = B.grass_tuft(0.5, 0.3)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = tuft_mesh
+	mm.instance_count = cw * ch * TUFTS
+	mm.visible_instance_count = 0
+	grass_mmi = MultiMeshInstance3D.new()
+	grass_mmi.multimesh = mm
+	grass_mmi.material_override = mat
+	grass_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	grass_mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(grass_mmi)
+	crops_dirty = true
+
+func set_grass_visible(on: bool) -> void:
+	if grass_mmi:
+		grass_mmi.visible = on
+
+func _rebuild_grass() -> void:
+	if grass_mmi == null:
+		return
+	var mm := grass_mmi.multimesh
+	var n := 0
+	var arr := cells()
+	for i in range(arr.size()):
+		if int(arr[i]["s"]) != 0:
+			continue
+		var cc := cell_center(i)
+		for t in range(TUFTS):
+			var px := (_hash(i, t * 5 + 1) - 0.5) * G.CELL * 0.92
+			var pz := (_hash(t * 7 + 2, i) - 0.5) * G.CELL * 0.92
+			var sc := 0.7 + _hash(i + t, 13) * 0.45
+			var bas := Basis(Vector3.UP, _hash(t, i + 5) * TAU) * Basis.from_scale(Vector3(sc, sc * (0.8 + _hash(i, t + 21) * 0.4), sc))
+			mm.set_instance_transform(n, Transform3D(bas, cc + Vector3(px, 0.02, pz)))
+			var hv := _hash(i * 3 + t, 29)
+			mm.set_instance_color(n, Color(0.38, 0.6, 0.2).lerp(Color(0.52, 0.68, 0.24), hv).darkened(_hash(t + 3, i) * 0.18))
+			n += 1
+	mm.visible_instance_count = n
 
 func _build_sign() -> void:
 	sign_node = Node3D.new()
@@ -270,6 +319,7 @@ func _rebuild_crops() -> void:
 				counts[k] = j + 1
 	for k in G.CROP_ORDER:
 		mmi[k].multimesh.visible_instance_count = counts[k]
+	_rebuild_grass()
 
 func _tint(k: String, gr: float, ripe: bool, dead: bool) -> Color:
 	if dead:

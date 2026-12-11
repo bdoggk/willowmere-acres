@@ -79,7 +79,7 @@ func _distant_farms() -> void:
 		B.sphere(n, 2.05, Vector3(20.5, 10.5, -2), B.tmat("metal", "c8ccd0", 0.3, 0.35, 0.7), Vector3(1, 0.45, 1), 16)
 
 ## A country power line: wooden poles marching in from the northern hills, between the
-## pig and sheep pens, ending in a service drop to the back of the farmhouse.
+## pig and sheep pens beside the sheep fence, ending in a service drop to the back of the farmhouse.
 ## The spots were checked by hand against the pens, sty, sheep shed and farmhouse.
 func _power_line() -> void:
 	var pole_m := B.wmat("boards", "6b5640", 1.2, 0.9, 1.0, 0.6)
@@ -89,7 +89,8 @@ func _power_line() -> void:
 	var zs := [-44.0, -59.0, -74.0, -89.0, -104.0, -119.0, -135.0, -152.0, -170.0]
 	for i in range(zs.size()):
 		var z: float = zs[i]
-		var x := -6.0 - (z + 44.0) * 0.04    # the line drifts gently as it leaves the farm
+		# hugs the outside of the sheep pen fence, then drifts gently as it leaves the farm
+		var x := -2.7 if z >= -89.0 else -2.7 - (z + 89.0) * 0.05
 		var gy: float = m._height(x, z)
 		var p := Node3D.new()
 		p.position = Vector3(x, gy - 0.1, z)
@@ -117,7 +118,7 @@ func _power_line() -> void:
 	# service drop from the transformer to a bracket on the back of the farmhouse
 	var bracket: Vector3 = m.HOUSE + Vector3(-5.4, 4.5, -4.62)
 	B.box(self, Vector3(0.06, 0.4, 0.14), bracket + Vector3(0, -0.1, 0.06), B.mat("4a4440", 0.6, 0.4))
-	_wire(parts, Vector3(-6.0, 6.55, -44.3), bracket, 0.35)
+	_wire(parts, Vector3(-2.7, 6.55, -44.3), bracket, 0.35)
 	var wire_m := B.mat("1e1c1a", 0.6, 0.2)
 	var mi := MeshInstance3D.new()
 	mi.mesh = B.merge(parts)

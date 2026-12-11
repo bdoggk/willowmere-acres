@@ -779,6 +779,8 @@ func _build_nature() -> void:
 	grass_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grass_inst.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(grass_inst)
+	for f in fields:
+		f.attach_grass(grass_mat)
 	# --- wildflowers ---
 	# a slim stem, two leaves, a ring of five flat petals and a darker eye
 	var fparts := [[B.cyl_mesh(0.006, 0.012, 0.35, 4), B.xf(Vector3(0, 0.17, 0)), Color(0.4, 0.6, 0.25)]]
@@ -891,6 +893,7 @@ func _apply_season() -> void:
 	var meadow: Color = [Color("6f9a45"), Color("7d9a42"), Color("9a8f4a"), Color("e6ebee")][se]
 	for f in fields:
 		f.set_season_meadow(meadow)
+		f.set_grass_visible(se != 3)
 	var autumn := [Color("d9822b"), Color("c9562c"), Color("e0a43a"), Color("a88a2e"), Color("b9672a")]
 	for i in range(canopy_mm.instance_count):
 		var s: float = tree_seeds[i]
@@ -1509,6 +1512,40 @@ func _build_fences() -> void:
 		var n := int(a.distance_to(e) / 0.5)
 		for k in range(n + 1):
 			B.box(self, Vector3(0.05, 0.9, 0.05), a.lerp(e, float(k) / n) + Vector3(0, 0.45, 0), B.mat("9a9488", 0.7, 0.2))
+	_chicken_wire([[q0, q1], [q1, q2], [q3, q0]])
+	# hen yard: hanging-style feeder, a fount waterer, a dust bath and scattered straw
+	var galv := B.tmat("metal", "b8bcc0", 0.3, 0.4, 0.7)
+	var fd := Vector3(hr.end.x - 2.5, 0, hr.position.y + 4.5)
+	B.cyl(self, 0.42, 0.45, 0.08, fd + Vector3(0, 0.12, 0), galv, Vector3.ZERO, 20)
+	B.cyl(self, 0.16, 0.2, 0.55, fd + Vector3(0, 0.45, 0), galv, Vector3.ZERO, 16)
+	B.cyl(self, 0.0, 0.24, 0.12, fd + Vector3(0, 0.78, 0), galv, Vector3.ZERO, 16)
+	B.cyl(self, 0.38, 0.38, 0.03, fd + Vector3(0, 0.15, 0), B.mat("c9a35a", 0.95), Vector3.ZERO, 20)
+	var wt := Vector3(hr.position.x + 2.5, 0, hr.position.y + 6.5)
+	B.cyl(self, 0.3, 0.32, 0.06, wt + Vector3(0, 0.05, 0), B.mat("c74a3a", 0.5), Vector3.ZERO, 18)
+	B.cyl(self, 0.18, 0.2, 0.4, wt + Vector3(0, 0.28, 0), B.mat("e8e4da", 0.35), Vector3.ZERO, 16)
+	B.sphere(self, 0.18, wt + Vector3(0, 0.48, 0), B.mat("c74a3a", 0.5), Vector3(1, 0.5, 1), 12)
+	B.cyl(self, 0.26, 0.26, 0.005, wt + Vector3(0, 0.085, 0), B.mat("6f9fb8", 0.05), Vector3.ZERO, 18)
+	var dust := CylinderMesh.new()
+	dust.top_radius = 1.0
+	dust.bottom_radius = 1.0
+	dust.height = 0.02
+	dust.radial_segments = 20
+	var dp := B.mesh_inst(self, dust, Vector3(hr.position.x + 4.0, 0.012, hr.position.y + 2.6), B.tmat("soil", "8c8068", 0.6, 1.0), Vector3.ZERO, false)
+	dp.scale = Vector3(1.0, 1, 0.65)
+	var srng := RandomNumberGenerator.new()
+	srng.seed = 41
+	var straw := []
+	for k in range(140):
+		var sp := Vector3(srng.randf_range(hr.position.x + 0.4, hr.end.x - 0.4), 0.015, srng.randf_range(hr.position.y + 0.4, hr.end.y - 0.4))
+		straw.append([B.cyl_mesh(0.009, 0.009, srng.randf_range(0.08, 0.18), 3), B.xf(sp, Vector3(PI / 2.0, srng.randf() * TAU, 0)), Color(0.62, 0.48, 0.22).darkened(srng.randf() * 0.25)])
+	var sm := MeshInstance3D.new()
+	sm.mesh = B.merge(straw)
+	var straw_m := StandardMaterial3D.new()
+	straw_m.vertex_color_use_as_albedo = true
+	straw_m.roughness = 0.9
+	sm.material_override = straw_m
+	sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sm)
 	_pen_fence(PIG_PEN)
 	_pen_fence(SHEEP_PEN)
 	_build_sty()
@@ -1517,6 +1554,54 @@ func _build_fences() -> void:
 	B.box(self, Vector3(3, 0.6, 0.9), Vector3(-40, 0.3, -60), B.mat("8a8f96", 0.4, 0.6))
 	B.box(self, Vector3(2.8, 0.05, 0.7), Vector3(-40, 0.58, -60), B.mat("6f9fb8", 0.1))
 	B.box(self, Vector3(2.5, 1.2, 1.6), Vector3(-66, 0.6, -56), B.mat("d8c06a", 0.95))
+
+## Diamond-mesh chicken wire stretched between the hen yard's stakes, with a top wire.
+func _chicken_wire(segs: Array) -> void:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for i in range(32):
+		for w in range(2):
+			img.set_pixel((i + w) % 32, i, Color(0.78, 0.78, 0.74, 1))
+			img.set_pixel((31 - i + w) % 32, i, Color(0.78, 0.78, 0.74, 1))
+	img.generate_mipmaps()
+	var wm := StandardMaterial3D.new()
+	wm.albedo_texture = ImageTexture.create_from_image(img)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	wm.alpha_scissor_threshold = 0.35
+	wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wm.metallic = 0.6
+	wm.roughness = 0.45
+	wm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cell := 0.11
+	var top_parts := []
+	for sg in segs:
+		var a: Vector3 = sg[0]
+		var e: Vector3 = sg[1]
+		var ln := a.distance_to(e)
+		var nrm := (e - a).cross(Vector3.UP).normalized()
+		var y0 := 0.04
+		var y1 := 0.86
+		var u1 := ln / cell
+		var v1 := (y1 - y0) / cell
+		var c := [a + Vector3(0, y0, 0), e + Vector3(0, y0, 0), e + Vector3(0, y1, 0), a + Vector3(0, y1, 0)]
+		var uv := [Vector2(0, v1), Vector2(u1, v1), Vector2(u1, 0), Vector2(0, 0)]
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(nrm)
+			st.set_uv(uv[i])
+			st.add_vertex(c[i])
+		var d := e - a
+		top_parts.append([B.cyl_mesh(0.012, 0.012, 1.0, 4), Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(1, ln, 1)), a + d * 0.5 + Vector3(0, 0.87, 0)), Color(0.6, 0.6, 0.58)])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = wm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var tw := MeshInstance3D.new()
+	tw.mesh = B.merge(top_parts)
+	tw.material_override = B.mat("9a9488", 0.5, 0.5)
+	add_child(tw)
 
 func _pen_fence(rc: Rect2) -> void:
 	var p0 := Vector3(rc.position.x, 0, rc.position.y)
