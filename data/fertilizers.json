@@ -1,0 +1,34 @@
+{
+	"basic": {
+		"name": "Fertilizer",
+		"price": 4,
+		"grow": 0.25,
+		"bonus": 1,
+		"skill": "",
+		"desc": "Faster growth and +1 crop per plot."
+	},
+	"compost": {
+		"name": "Rich Compost",
+		"price": 3,
+		"grow": 0.35,
+		"bonus": 1,
+		"skill": "compost",
+		"desc": "Cheaper and stronger than basic fertilizer."
+	},
+	"quickgrow": {
+		"name": "Quick-Grow Mix",
+		"price": 9,
+		"grow": 0.6,
+		"bonus": 1,
+		"skill": "quickgrow",
+		"desc": "Crops race up: +0.6 days of growth every night."
+	},
+	"golden": {
+		"name": "Golden Tonic",
+		"price": 20,
+		"grow": 0.8,
+		"bonus": 2,
+		"skill": "golden_tonic",
+		"desc": "Top-shelf tonic: big growth and +2 crops per plot."
+	}
+}

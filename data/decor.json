@@ -1,0 +1,48 @@
+{
+	"decorations": [
+		{
+			"id": "flowers",
+			"name": "Window flower boxes",
+			"price": 120,
+			"desc": "Bright blooms under the front windows."
+		},
+		{
+			"id": "lanterns",
+			"name": "Porch lanterns",
+			"price": 180,
+			"desc": "Warm light on the porch after dark."
+		},
+		{
+			"id": "bench",
+			"name": "Garden bench",
+			"price": 150,
+			"desc": "Sit and watch the fields to restore Fun."
+		},
+		{
+			"id": "birdbath",
+			"name": "Stone birdbath",
+			"price": 90,
+			"desc": "Songbirds visit the front yard."
+		},
+		{
+			"id": "fence",
+			"name": "White picket fence",
+			"price": 260,
+			"desc": "A proper front yard."
+		},
+		{
+			"id": "swing",
+			"name": "Porch swing",
+			"price": 220,
+			"desc": "Swing on the porch to restore Fun."
+		}
+	],
+	"paints": [
+		["Oat", "e9dcc0"],
+		["Sage", "b9c8a4"],
+		["Barn red", "b5523b"],
+		["Sky", "a9c6d9"],
+		["Butter", "efd98a"],
+		["Chalk", "f4f1ea"]
+	]
+}

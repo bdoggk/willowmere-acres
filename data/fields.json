@@ -1,0 +1,29 @@
+[
+	{
+		"id": "A",
+		"name": "Home field",
+		"x0": -62,
+		"z0": -12,
+		"cw": 12,
+		"ch": 10,
+		"price": 0
+	},
+	{
+		"id": "B",
+		"name": "East field",
+		"x0": 26,
+		"z0": -12,
+		"cw": 12,
+		"ch": 10,
+		"price": 3500
+	},
+	{
+		"id": "C",
+		"name": "South field",
+		"x0": -18,
+		"z0": 30,
+		"cw": 12,
+		"ch": 8,
+		"price": 2500
+	}
+]

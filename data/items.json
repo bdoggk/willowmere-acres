@@ -1,0 +1,69 @@
+{
+	"wheat": {
+		"name": "Wheat",
+		"price": 3.5
+	},
+	"potato": {
+		"name": "Potatoes",
+		"price": 6.5
+	},
+	"carrot": {
+		"name": "Carrots",
+		"price": 5.5
+	},
+	"corn": {
+		"name": "Corn",
+		"price": 8
+	},
+	"tomato": {
+		"name": "Tomatoes",
+		"price": 9
+	},
+	"strawberry": {
+		"name": "Strawberries",
+		"price": 14
+	},
+	"pumpkin": {
+		"name": "Pumpkins",
+		"price": 38
+	},
+	"sunflower": {
+		"name": "Sunflowers",
+		"price": 16
+	},
+	"lavender": {
+		"name": "Lavender",
+		"price": 22
+	},
+	"egg": {
+		"name": "Eggs",
+		"price": 12
+	},
+	"milk": {
+		"name": "Milk",
+		"price": 24
+	},
+	"wool": {
+		"name": "Wool",
+		"price": 34
+	},
+	"truffle": {
+		"name": "Truffles",
+		"price": 55
+	},
+	"perch": {
+		"name": "Perch",
+		"price": 18,
+		"fish": true
+	},
+	"trout": {
+		"name": "Trout",
+		"price": 30,
+		"fish": true
+	},
+	"catfish": {
+		"name": "Catfish",
+		"price": 48,
+		"fish": true
+	}
+}

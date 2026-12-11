@@ -1,0 +1,51 @@
+{
+	"hen": {
+		"name": "Hen",
+		"price": 200,
+		"max": 8,
+		"feed": 1,
+		"feed_alt": ["wheat"],
+		"product": "egg",
+		"per_day": 1.0,
+		"skill_bonus": {
+			"good_layers": 0.4
+		}
+	},
+	"cow": {
+		"name": "Dairy cow",
+		"price": 850,
+		"max": 4,
+		"feed": 2,
+		"feed_alt": ["corn"],
+		"product": "milk",
+		"per_day": 1.0,
+		"skill_bonus": {
+			"dairy_hand": 0.5
+		}
+	},
+	"pig": {
+		"name": "Pig",
+		"price": 600,
+		"max": 6,
+		"feed": 2,
+		"feed_alt": ["potato", "carrot", "pumpkin"],
+		"product": "truffle",
+		"per_day": 0.3,
+		"skill_bonus": {
+			"good_layers": 0.15
+		}
+	},
+	"sheep": {
+		"name": "Sheep",
+		"price": 450,
+		"max": 8,
+		"feed": 1,
+		"feed_alt": ["wheat"],
+		"grazes": true,
+		"product": "wool",
+		"per_day": 0.34,
+		"skill_bonus": {
+			"dairy_hand": 0.11
+		}
+	}
+}

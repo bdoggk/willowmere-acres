@@ -12,91 +12,151 @@ const PASS_OUT := 1560.0          # 2:00 next morning
 
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
 
-const CROPS := {
-	"wheat": {"name": "Wheat", "days": 3.0, "seed": 3, "yield": 4, "seasons": [0, 1, 2], "nx": 2, "nz": 3},
-	"potato": {"name": "Potatoes", "days": 4.0, "seed": 5, "yield": 3, "seasons": [0, 2], "nx": 2, "nz": 2},
-	"carrot": {"name": "Carrots", "days": 3.0, "seed": 4, "yield": 4, "seasons": [0, 2], "nx": 3, "nz": 3, "skill": "seed_carrot"},
-	"corn": {"name": "Corn", "days": 5.0, "seed": 6, "yield": 3, "seasons": [1, 2], "nx": 2, "nz": 2, "skill": "seed_corn"},
-	"tomato": {"name": "Tomatoes", "days": 5.0, "seed": 7, "yield": 4, "seasons": [1], "nx": 2, "nz": 2, "skill": "seed_tomato"},
-	"strawberry": {"name": "Strawberries", "days": 4.0, "seed": 10, "yield": 3, "seasons": [0, 1], "nx": 3, "nz": 2, "skill": "seed_strawberry"},
-	"pumpkin": {"name": "Pumpkins", "days": 7.0, "seed": 12, "yield": 2, "seasons": [2], "nx": 1, "nz": 1, "skill": "seed_pumpkin"},
-	"sunflower": {"name": "Sunflowers", "days": 6.0, "seed": 9, "yield": 2, "seasons": [0, 1], "nx": 2, "nz": 2, "skill": "seed_sunflower"},
-	"lavender": {"name": "Lavender", "days": 6.0, "seed": 14, "yield": 3, "seasons": [0, 1, 2], "nx": 2, "nz": 2, "skill": "seed_lavender"},
-}
-const CROP_ORDER := ["wheat", "potato", "carrot", "corn", "tomato", "strawberry", "pumpkin", "sunflower", "lavender"]
+# ---------------- content (loaded from data/*.json) ----------------
+## All crops, prices, animals, skills, recipes and decorations live in the data/ folder.
+## Edit those files to change the game's content; no code changes needed.
+const DATA_DIR := "res://data/"
+const SEASON_KEYS := ["spring", "summer", "autumn", "winter"]
+var CROPS := {}
+var CROP_ORDER: Array = []
+var FERTS := {}
+var FERT_ORDER: Array = []
+var ITEMS := {}
+var ITEM_ORDER: Array = []
+var FISH: Array = []
+var FIELDS: Array = []
+var IMPLEMENTS := {}
+var IMP_ORDER: Array = []
+var RECIPES: Array = []
+var DECOR: Array = []
+var PAINTS: Array = []
+var ROSA_LINES: Array = []
+var BRANCHES: Array = []
+var SKILLS := {}
+var ANIMALS := {}
+var ECON := {}
+## Problems found while loading data files (shown on screen and printed).
+var data_errors: Array = []
+## True when a data file couldn't be read at all (the game can't start).
+var data_fatal := false
 
-## Fertilizers: grow = extra growth per night, bonus = extra crops at harvest.
-const FERTS := {
-	"basic": {"name": "Fertilizer", "price": 4.0, "grow": 0.25, "bonus": 1, "skill": "", "desc": "Faster growth and +1 crop per plot."},
-	"compost": {"name": "Rich Compost", "price": 3.0, "grow": 0.35, "bonus": 1, "skill": "compost", "desc": "Cheaper and stronger than basic fertilizer."},
-	"quickgrow": {"name": "Quick-Grow Mix", "price": 9.0, "grow": 0.6, "bonus": 1, "skill": "quickgrow", "desc": "Crops race up: +0.6 days of growth every night."},
-	"golden": {"name": "Golden Tonic", "price": 20.0, "grow": 0.8, "bonus": 2, "skill": "golden_tonic", "desc": "Top-shelf tonic: big growth and +2 crops per plot."},
-}
-const FERT_ORDER := ["basic", "compost", "quickgrow", "golden"]
+func _init() -> void:
+	load_data()
 
-const ITEMS := {
-	"wheat": {"name": "Wheat", "price": 3.5},
-	"potato": {"name": "Potatoes", "price": 6.5},
-	"corn": {"name": "Corn", "price": 8.0},
-	"carrot": {"name": "Carrots", "price": 5.5},
-	"tomato": {"name": "Tomatoes", "price": 9.0},
-	"strawberry": {"name": "Strawberries", "price": 14.0},
-	"pumpkin": {"name": "Pumpkins", "price": 38.0},
-	"sunflower": {"name": "Sunflowers", "price": 16.0},
-	"lavender": {"name": "Lavender", "price": 22.0},
-	"egg": {"name": "Eggs", "price": 12.0},
-	"milk": {"name": "Milk", "price": 24.0},
-	"wool": {"name": "Wool", "price": 34.0},
-	"truffle": {"name": "Truffles", "price": 55.0},
-	"perch": {"name": "Perch", "price": 18.0},
-	"trout": {"name": "Trout", "price": 30.0},
-	"catfish": {"name": "Catfish", "price": 48.0},
-}
-const ITEM_ORDER := ["wheat", "potato", "carrot", "corn", "tomato", "strawberry", "pumpkin", "sunflower", "lavender", "egg", "milk", "wool", "truffle", "perch", "trout", "catfish"]
-const FISH := ["perch", "trout", "catfish"]
+## Reads one JSON file. Whole numbers become ints, except keys listed in `floats`.
+func _read(file: String, floats: Array = ["days", "grow", "price", "per_day"]) -> Variant:
+	var path := DATA_DIR + file
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		data_errors.append("%s: file is missing" % file)
+		data_fatal = true
+		return {}
+	var j := JSON.new()
+	if j.parse(f.get_as_text()) != OK:
+		data_errors.append("%s line %d: %s" % [file, j.get_error_line(), j.get_error_message()])
+		data_fatal = true
+		return {}
+	return _fix(j.data, "", floats)
 
-const FIELDS := [
-	{"id": "A", "name": "Home field", "x0": -62.0, "z0": -12.0, "cw": 12, "ch": 10, "price": 0},
-	{"id": "B", "name": "East field", "x0": 26.0, "z0": -12.0, "cw": 12, "ch": 10, "price": 3500},
-	{"id": "C", "name": "South field", "x0": -18.0, "z0": 30.0, "cw": 12, "ch": 8, "price": 2500},
-]
+func _fix(v: Variant, key: String, floats: Array) -> Variant:
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[k] = _fix(v[k], k, floats)
+		return out
+	if v is Array:
+		var a := []
+		for x in v:
+			a.append(_fix(x, key, floats))
+		return a
+	if v is float and not (key in floats) and v == floorf(v):
+		return int(v)
+	return v
 
-const IMPLEMENTS := {
-	"plow": {"name": "Plow", "price": 0, "desc": "Turns meadow and stubble into tilled soil."},
-	"seeder": {"name": "Seeder", "price": 0, "desc": "Sows your selected seed into tilled soil."},
-	"harvester": {"name": "Harvester header", "price": 0, "desc": "Gathers ripe crops into the hopper."},
-	"sprayer": {"name": "Water sprayer", "price": 1200, "desc": "Waters a wide strip of crops as you drive."},
-}
-const IMP_ORDER := ["plow", "seeder", "harvester", "sprayer"]
+## Checks every entry has the fields the game needs, so a typo shows up as a clear message.
+func _need(file: String, table: Dictionary, keys: Array) -> void:
+	for id in table:
+		for k in keys:
+			if not (table[id] is Dictionary) or not table[id].has(k):
+				data_errors.append("%s: \"%s\" is missing \"%s\"" % [file, id, k])
 
-const RECIPES := [
-	{"name": "Eggs on toast", "need": {"egg": 2, "wheat": 2}, "hunger": 55, "fun": 5},
-	{"name": "Potato soup", "need": {"potato": 3}, "hunger": 45, "fun": 4},
-	{"name": "Corn chowder", "need": {"corn": 2, "milk": 1}, "hunger": 70, "fun": 10},
-	{"name": "Grilled fish", "need": {"fish": 1}, "hunger": 50, "fun": 8},
-	{"name": "Order a pizza", "cost": 30, "hunger": 50, "fun": 8},
-]
+func load_data() -> void:
+	data_errors = []
+	data_fatal = false
+	CROPS = _read("crops.json")
+	_need("crops.json", CROPS, ["name", "days", "seed", "yield", "seasons", "nx", "nz"])
+	for k in CROPS:
+		var se := []
+		for s in CROPS[k].get("seasons", []):
+			var i := SEASON_KEYS.find(String(s).to_lower())
+			if i < 0:
+				data_errors.append("crops.json: \"%s\" has an unknown season \"%s\"" % [k, s])
+			else:
+				se.append(i)
+		CROPS[k]["seasons"] = se
+		CROPS[k]["days"] = float(CROPS[k].get("days", 1.0))
+	CROP_ORDER = CROPS.keys()
+	ITEMS = _read("items.json")
+	_need("items.json", ITEMS, ["name", "price"])
+	ITEM_ORDER = ITEMS.keys()
+	FISH = []
+	for k in ITEMS:
+		if ITEMS[k].get("fish", false):
+			FISH.append(k)
+	FERTS = _read("fertilizers.json")
+	_need("fertilizers.json", FERTS, ["name", "price", "grow", "bonus", "skill", "desc"])
+	FERT_ORDER = FERTS.keys()
+	FIELDS = _read("fields.json", [])
+	IMPLEMENTS = _read("implements.json", [])
+	_need("implements.json", IMPLEMENTS, ["name", "price", "desc"])
+	IMP_ORDER = IMPLEMENTS.keys()
+	RECIPES = _read("recipes.json", [])
+	var dec: Dictionary = _read("decor.json", [])
+	DECOR = dec.get("decorations", [])
+	PAINTS = dec.get("paints", [])
+	ROSA_LINES = (_read("dialogue.json", []) as Dictionary).get("rosa_lines", [])
+	var sk: Dictionary = _read("skills.json", [])
+	BRANCHES = sk.get("branches", [])
+	SKILLS = sk.get("skills", {})
+	_need("skills.json", SKILLS, ["branch", "name", "lvl", "req", "icon", "pos", "desc"])
+	for k in SKILLS:
+		var p: Array = SKILLS[k].get("pos", [0, 0])
+		SKILLS[k]["pos"] = Vector2(p[0], p[1])
+	ANIMALS = _read("animals.json", ["per_day", "good_layers", "dairy_hand"])
+	_need("animals.json", ANIMALS, ["name", "price", "max", "feed", "feed_alt", "product", "per_day"])
+	ECON = _read("economy.json", ["spring", "summer", "autumn"])
+	# cross-checks between files
+	for k in CROPS:
+		if not ITEMS.has(k):
+			data_errors.append("crops.json: \"%s\" has no sell price in items.json" % k)
+		var s: String = CROPS[k].get("skill", "")
+		if s != "" and not SKILLS.has(s):
+			data_errors.append("crops.json: \"%s\" needs skill \"%s\", which isn't in skills.json" % [k, s])
+	for k in FERTS:
+		var s: String = FERTS[k].get("skill", "")
+		if s != "" and not SKILLS.has(s):
+			data_errors.append("fertilizers.json: \"%s\" needs skill \"%s\", which isn't in skills.json" % [k, s])
+	for k in ANIMALS:
+		if not ITEMS.has(ANIMALS[k]["product"]):
+			data_errors.append("animals.json: \"%s\" makes \"%s\", which isn't in items.json" % [k, ANIMALS[k]["product"]])
+	for e in data_errors:
+		push_error("DATA: " + e)
 
-const DECOR := [
-	{"id": "flowers", "name": "Window flower boxes", "price": 120, "desc": "Bright blooms under the front windows."},
-	{"id": "lanterns", "name": "Porch lanterns", "price": 180, "desc": "Warm light on the porch after dark."},
-	{"id": "bench", "name": "Garden bench", "price": 150, "desc": "Sit and watch the fields to restore Fun."},
-	{"id": "birdbath", "name": "Stone birdbath", "price": 90, "desc": "Songbirds visit the front yard."},
-	{"id": "fence", "name": "White picket fence", "price": 260, "desc": "A proper front yard."},
-	{"id": "swing", "name": "Porch swing", "price": 220, "desc": "Swing on the porch to restore Fun."},
-]
-const PAINTS := [["Oat", "e9dcc0"], ["Sage", "b9c8a4"], ["Barn red", "b5523b"], ["Sky", "a9c6d9"], ["Butter", "efd98a"], ["Chalk", "f4f1ea"]]
+## Shortcut for animal numbers, e.g. animal("pig", "price").
+func animal(kind: String, key: String) -> Variant:
+	return ANIMALS[kind][key]
 
-const ROSA_LINES := [
-	"Morning! The bakery in town can't get enough of good wheat.",
-	"I always say: water in the morning, rest in the evening.",
-	"Sunflowers sell best in summer. Folks love them for the porch.",
-	"Have you tried fishing at the pond? Catfish bite near dusk.",
-	"Your dog looks happy. That's how you know a farm is doing well.",
-	"Winter's quiet. A good time to fix up the house, I reckon.",
-	"Rain tomorrow, maybe. My knee says so, anyway.",
-	"Corn chowder with fresh milk. Nothing better on a cold day.",
-]
+func econ(key: String) -> Variant:
+	return ECON[key]
+
+## Extra output from learned skills, e.g. Good Layers gives hens a chance of a second egg.
+func skill_bonus(kind: String) -> float:
+	var b := 0.0
+	var sb: Dictionary = ANIMALS[kind].get("skill_bonus", {})
+	for sk in sb:
+		if has_skill(sk):
+			b += float(sb[sk])
+	return b
 
 # ---------------- state ----------------
 var money := 0.0
@@ -154,66 +214,6 @@ var skills: Array = []
 
 signal leveled(lv: int)
 
-const BRANCHES := [["seeds", "Seeds & Soil"], ["cultivation", "Cultivation"], ["husbandry", "Husbandry"], ["homestead", "Homestead"]]
-## pos = column/row inside the branch tree. One skill point each.
-const SKILLS := {
-	"seed_carrot": {"branch": "seeds", "name": "Carrot Seeds", "lvl": 1, "req": "", "icon": "carrot", "pos": Vector2(1, 0),
-		"desc": "Rosa stocks carrot seeds for you. Spring and autumn, ready in 3 days.", "flavor": "Sweet, crunchy, pulled straight from the dirt."},
-	"seed_corn": {"branch": "seeds", "name": "Sweet Corn", "lvl": 2, "req": "seed_carrot", "icon": "corn", "pos": Vector2(0, 1),
-		"desc": "Unlocks corn seeds. Summer and autumn, and your cows love it.", "flavor": "Knee-high by the fourth of the month."},
-	"compost": {"branch": "seeds", "name": "Rich Compost", "lvl": 2, "req": "seed_carrot", "icon": "compost", "pos": Vector2(1, 1),
-		"desc": "Unlocks Rich Compost: cheaper than fertilizer and makes crops grow faster.", "flavor": "Yesterday's peelings, tomorrow's harvest."},
-	"seed_tomato": {"branch": "seeds", "name": "Vine Tomatoes", "lvl": 2, "req": "seed_carrot", "icon": "tomato", "pos": Vector2(2, 1),
-		"desc": "Unlocks tomato seeds. Summer only, 4 tomatoes per plot.", "flavor": "Warm from the sun, best eaten in the row."},
-	"seed_pumpkin": {"branch": "seeds", "name": "Giant Pumpkins", "lvl": 3, "req": "seed_corn", "icon": "pumpkin", "pos": Vector2(0, 2),
-		"desc": "Unlocks pumpkin seeds. Autumn only, slow, but each one sells for a fortune.", "flavor": "Bigger every morning."},
-	"quickgrow": {"branch": "seeds", "name": "Quick-Grow Mix", "lvl": 4, "req": "compost", "icon": "flask", "pos": Vector2(1, 2),
-		"desc": "Unlocks Quick-Grow Mix: crops gain almost a whole extra day of growth each night.", "flavor": "Rosa won't say what's in it."},
-	"seed_strawberry": {"branch": "seeds", "name": "Berry Patch", "lvl": 3, "req": "seed_tomato", "icon": "berry", "pos": Vector2(2, 2),
-		"desc": "Unlocks strawberry seeds. Spring and summer, ready in 4 days.", "flavor": "Half of them never make it to the basket."},
-	"seed_sunflower": {"branch": "seeds", "name": "Sunflowers", "lvl": 4, "req": "seed_pumpkin", "icon": "flower", "pos": Vector2(0, 3),
-		"desc": "Unlocks sunflower seeds. Tall golden blooms that sell well.", "flavor": "They follow the sun all day."},
-	"golden_tonic": {"branch": "seeds", "name": "Golden Tonic", "lvl": 6, "req": "quickgrow", "icon": "flask", "pos": Vector2(1, 3),
-		"desc": "Unlocks Golden Tonic: the best fertilizer, with +2 crops per plot.", "flavor": "Liquid sunshine in a bottle."},
-	"seed_lavender": {"branch": "seeds", "name": "Lavender", "lvl": 5, "req": "seed_strawberry", "icon": "lavender", "pos": Vector2(2, 3),
-		"desc": "Unlocks lavender seeds. Grows spring to autumn and sells for a premium.", "flavor": "The whole valley smells of it in June."},
-	"green_thumb": {"branch": "cultivation", "name": "Green Thumb", "lvl": 1, "req": "", "icon": "leaf", "pos": Vector2(1, 0),
-		"desc": "Your crops grow 15% faster every night.", "flavor": "Seasoned hands know what the soil wants."},
-	"deep_roots": {"branch": "cultivation", "name": "Deep Roots", "lvl": 2, "req": "green_thumb", "icon": "drop", "pos": Vector2(0, 1),
-		"desc": "Crops you forgot to water still grow at 75% speed instead of 50%.", "flavor": "Roots that reach for the water table."},
-	"rich_soil": {"branch": "cultivation", "name": "Rich Soil", "lvl": 3, "req": "green_thumb", "icon": "sack", "pos": Vector2(2, 1),
-		"desc": "Fertilizer gives double the growth boost.", "flavor": "Dark, crumbly, alive."},
-	"bountiful": {"branch": "cultivation", "name": "Bountiful Harvest", "lvl": 4, "req": "deep_roots", "icon": "wheat", "pos": Vector2(0, 2),
-		"desc": "Every harvest yields 25% more crops.", "flavor": "Heavy heads, full rows."},
-	"frugal_engine": {"branch": "cultivation", "name": "Frugal Engine", "lvl": 4, "req": "rich_soil", "icon": "gear", "pos": Vector2(2, 2),
-		"desc": "Your tractor burns 35% less fuel.", "flavor": "A well-tuned engine hums, it doesn't roar."},
-	"master_grower": {"branch": "cultivation", "name": "Master Grower", "lvl": 6, "req": "bountiful", "icon": "sun", "pos": Vector2(1, 3),
-		"desc": "All crops sell for 15% more at Rosa's stand.", "flavor": "Word travels about the best produce in the valley."},
-	"gentle_hands": {"branch": "husbandry", "name": "Gentle Hands", "lvl": 1, "req": "", "icon": "heart", "pos": Vector2(1, 0),
-		"desc": "Petting hens and brushing cows gives twice the fun.", "flavor": "They come running when they see you."},
-	"good_layers": {"branch": "husbandry", "name": "Good Layers", "lvl": 2, "req": "gentle_hands", "icon": "egg", "pos": Vector2(0, 1),
-		"desc": "Each fed hen has a 40% chance to lay a second egg.", "flavor": "Happy hens, full baskets."},
-	"dairy_hand": {"branch": "husbandry", "name": "Dairy Hand", "lvl": 3, "req": "gentle_hands", "icon": "bottle", "pos": Vector2(2, 1),
-		"desc": "Each fed cow has a 50% chance to give an extra bottle of milk.", "flavor": "Slow, steady, patient work."},
-	"thrifty_feed": {"branch": "husbandry", "name": "Thrifty Feeder", "lvl": 4, "req": "good_layers", "icon": "sack", "pos": Vector2(0, 2),
-		"desc": "Animals eat 30% less feed.", "flavor": "Nothing spilled, nothing wasted."},
-	"best_in_show": {"branch": "husbandry", "name": "Best in Show", "lvl": 5, "req": "dairy_hand", "icon": "star", "pos": Vector2(2, 2),
-		"desc": "Eggs, milk, wool and truffles sell for 25% more.", "flavor": "A blue ribbon on the barn door."},
-	"loyal_companion": {"branch": "husbandry", "name": "Loyal Companion", "lvl": 6, "req": "thrifty_feed", "icon": "paw", "pos": Vector2(1, 3),
-		"desc": "Biscuit keeps you cheerful: fun drains 30% slower.", "flavor": "A wagging tail fixes most days."},
-	"hearty_cook": {"branch": "homestead", "name": "Hearty Cook", "lvl": 1, "req": "", "icon": "pot", "pos": Vector2(1, 0),
-		"desc": "Home-cooked meals restore 30% more hunger.", "flavor": "Butter, salt, and time."},
-	"early_riser": {"branch": "homestead", "name": "Early Riser", "lvl": 2, "req": "hearty_cook", "icon": "moon", "pos": Vector2(0, 1),
-		"desc": "Wake with full energy, and energy drains 15% slower.", "flavor": "Up before the rooster."},
-	"silver_tongue": {"branch": "homestead", "name": "Silver Tongue", "lvl": 3, "req": "hearty_cook", "icon": "coin", "pos": Vector2(2, 1),
-		"desc": "Every market price is 8% better.", "flavor": "A smile and a fair word."},
-	"angler": {"branch": "homestead", "name": "Patient Angler", "lvl": 3, "req": "early_riser", "icon": "fish", "pos": Vector2(0, 2),
-		"desc": "Fish bite twice as fast and catfish are more common.", "flavor": "The pond rewards stillness."},
-	"rosas_favourite": {"branch": "homestead", "name": "Rosa's Favourite", "lvl": 4, "req": "silver_tongue", "icon": "flower", "pos": Vector2(2, 2),
-		"desc": "Friendship with Rosa grows 50% faster and her orders pay 25% more.", "flavor": "She saves you the last peach."},
-	"cozy_home": {"branch": "homestead", "name": "Cozy Home", "lvl": 6, "req": "angler", "icon": "house", "pos": Vector2(1, 3),
-		"desc": "Every decoration counts double toward home comfort.", "flavor": "Lanterns lit, kettle on."},
-}
 
 func has_skill(id: String) -> bool:
 	return id in skills
@@ -252,7 +252,7 @@ static func fert_of(c: Dictionary) -> String:
 		return "basic" if f else ""
 	return str(f)
 
-static func fert_bonus(c: Dictionary) -> int:
+func fert_bonus(c: Dictionary) -> int:
 	var f := fert_of(c)
 	return int(FERTS[f]["bonus"]) if FERTS.has(f) else 0
 
@@ -328,11 +328,15 @@ func save_settings() -> void:
 	cf.save(SETTINGS_PATH)
 
 func _ready() -> void:
+	if data_fatal:
+		OS.alert("A game data file couldn't be read:\n\n" + "\n".join(data_errors) + "\n\nFix the file in the data folder (or undo the last edit) and start the game again.", "Willowmere Acres")
+		get_tree().quit()
+		return
 	load_settings()
 	new_game()
 
 func new_game() -> void:
-	money = 1500.0
+	money = float(econ("start_money"))
 	day = 1
 	time = DAY_START
 	energy = 100.0
@@ -591,42 +595,42 @@ func buy_fert(n: int, k: String = "basic") -> void:
 		say("Bought %d bags of %s" % [n, FERTS[k]["name"].to_lower()])
 
 func buy_feed(n: int) -> void:
-	if spend(3.0 * n):
+	if spend(float(econ("feed_price")) * n):
 		feed += n
 		say("Bought %d scoops of animal feed" % n)
 
 func buy_chicken() -> void:
-	if chickens >= 8:
+	if chickens >= int(animal("hen", "max")):
 		say("The coop is full.")
 		return
-	if spend(200):
+	if spend(float(animal("hen", "price"))):
 		chickens += 1
 		say("A new hen joins the flock!")
 		world_changed.emit()
 
 func buy_cow() -> void:
-	if cows >= 4:
+	if cows >= int(animal("cow", "max")):
 		say("The barn is full.")
 		return
-	if spend(850):
+	if spend(float(animal("cow", "price"))):
 		cows += 1
 		say("A new cow moves into the barn!")
 		world_changed.emit()
 
 func buy_pig() -> void:
-	if pigs >= 6:
+	if pigs >= int(animal("pig", "max")):
 		say("The pig sty is full.")
 		return
-	if spend(600):
+	if spend(float(animal("pig", "price"))):
 		pigs += 1
 		say("A new pig trots into the sty, snuffling happily!")
 		world_changed.emit()
 
 func buy_sheep() -> void:
-	if sheep >= 8:
+	if sheep >= int(animal("sheep", "max")):
 		say("The sheep meadow is full.")
 		return
-	if spend(450):
+	if spend(float(animal("sheep", "price"))):
 		sheep += 1
 		say("A new sheep joins the flock!")
 		world_changed.emit()
@@ -687,10 +691,11 @@ func buy_imp(k: String) -> void:
 		world_changed.emit()
 
 func buy_hopper() -> void:
-	if hop_cap >= 1000:
+	var hu: Dictionary = econ("hopper_upgrade")
+	if hop_cap >= int(hu["max"]):
 		return
-	if spend(1500):
-		hop_cap += 300
+	if spend(float(hu["price"])):
+		hop_cap += int(hu["adds"])
 		say("Hopper enlarged to %d" % hop_cap)
 
 func buy_field(id: String) -> void:
@@ -714,7 +719,7 @@ func buy_decor(id: String, cost: int) -> void:
 func set_paint(hex: String) -> void:
 	if paint == hex:
 		return
-	if spend(60):
+	if spend(float(econ("paint_price"))):
 		paint = hex
 		fun = minf(100, fun + 6)
 		say("Fresh paint! Looks lovely.")
@@ -949,7 +954,7 @@ func new_day(passed_out: bool) -> Array:
 	if se == 3:
 		weather = "snow" if r < 0.45 else ("cloud" if r < 0.7 else "sun")
 	else:
-		var rain_p: float = [0.3, 0.18, 0.32][se]
+		var rain_p: float = float(econ("rain_chance")[SEASON_KEYS[se]])
 		weather = "rain" if r < rain_p else ("cloud" if r < rain_p + 0.25 else "sun")
 	if weather == "rain":
 		for f in FIELDS:
@@ -966,17 +971,21 @@ func new_day(passed_out: bool) -> Array:
 		var extra := 0
 		for i in range(chickens):
 			var ok := false
-			if feed > 0:
+			var hf := int(animal("hen", "feed"))
+			if feed >= hf:
 				if not (thrift and randf() < 0.3):
-					feed -= 1
+					feed -= hf
 				ok = true
-			elif int(inv["wheat"]) > 0:
-				if not (thrift and randf() < 0.3):
-					inv["wheat"] -= 1
-				ok = true
+			else:
+				for alt in animal("hen", "feed_alt"):
+					if int(inv[alt]) >= hf:
+						if not (thrift and randf() < 0.3):
+							inv[alt] -= hf
+						ok = true
+						break
 			if ok:
 				fed += 1
-				if has_skill("good_layers") and randf() < 0.4:
+				if randf() < skill_bonus("hen"):
 					extra += 1
 		eggs_wait += fed + extra
 		if fed < chickens:
@@ -989,15 +998,19 @@ func new_day(passed_out: bool) -> Array:
 		var extra_m := 0
 		for i in range(cows):
 			var okc := false
-			if feed >= 2:
-				feed -= 1 if (thriftc and randf() < 0.6) else 2
+			var cf := int(animal("cow", "feed"))
+			if feed >= cf:
+				feed -= cf - 1 if (thriftc and randf() < 0.6) else cf
 				okc = true
-			elif int(inv["corn"]) >= 2:
-				inv["corn"] -= 1 if (thriftc and randf() < 0.6) else 2
-				okc = true
+			else:
+				for alt in animal("cow", "feed_alt"):
+					if int(inv[alt]) >= cf:
+						inv[alt] -= cf - 1 if (thriftc and randf() < 0.6) else cf
+						okc = true
+						break
 			if okc:
 				fedc += 1
-				if has_skill("dairy_hand") and randf() < 0.5:
+				if randf() < skill_bonus("cow"):
 					extra_m += 1
 		milk_wait += fedc + extra_m
 		if fedc < cows:
@@ -1010,18 +1023,19 @@ func new_day(passed_out: bool) -> Array:
 		var found := 0
 		for i in range(pigs):
 			var okp := false
-			if feed >= 2:
-				feed -= 1 if (thriftp and randf() < 0.6) else 2
+			var pf := int(animal("pig", "feed"))
+			if feed >= pf:
+				feed -= pf - 1 if (thriftp and randf() < 0.6) else pf
 				okp = true
 			else:
-				for scrap in ["potato", "carrot", "pumpkin"]:
-					if int(inv[scrap]) >= 2:
-						inv[scrap] -= 1 if (thriftp and randf() < 0.6) else 2
+				for scrap in animal("pig", "feed_alt"):
+					if int(inv[scrap]) >= pf:
+						inv[scrap] -= pf - 1 if (thriftp and randf() < 0.6) else pf
 						okp = true
 						break
 			if okp:
 				fedp += 1
-				if randf() < (0.45 if has_skill("good_layers") else 0.3):
+				if randf() < float(animal("pig", "per_day")) + skill_bonus("pig"):
 					found += 1
 		truffle_wait += found
 		if fedp < pigs:
@@ -1030,7 +1044,7 @@ func new_day(passed_out: bool) -> Array:
 			rep.append("Your pigs sniffed out %d truffles overnight!" % found)
 	if sheep > 0:
 		var feds := 0
-		if old_season != 3 and se != 3:
+		if ANIMALS["sheep"].get("grazes", false) and old_season != 3 and se != 3:
 			feds = sheep
 		else:
 			for i in range(sheep):
@@ -1038,11 +1052,14 @@ func new_day(passed_out: bool) -> Array:
 					if not (has_skill("thrifty_feed") and randf() < 0.3):
 						feed -= 1
 					feds += 1
-				elif int(inv["wheat"]) > 0:
-					inv["wheat"] -= 1
-					feds += 1
+				else:
+					for alt in animal("sheep", "feed_alt"):
+						if int(inv[alt]) > 0:
+							inv[alt] -= 1
+							feds += 1
+							break
 		var before := wool_ready()
-		wool_grow += feds * (0.45 if has_skill("dairy_hand") else 0.34)
+		wool_grow += feds * (float(animal("sheep", "per_day")) + skill_bonus("sheep"))
 		if feds < sheep:
 			rep.append("%d sheep went hungry. In winter they need 1 feed or 1 wheat each." % (sheep - feds))
 		if wool_ready() > before:

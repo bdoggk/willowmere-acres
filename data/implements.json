@@ -1,0 +1,22 @@
+{
+	"plow": {
+		"name": "Plow",
+		"price": 0,
+		"desc": "Turns meadow and stubble into tilled soil."
+	},
+	"seeder": {
+		"name": "Seeder",
+		"price": 0,
+		"desc": "Sows your selected seed into tilled soil."
+	},
+	"harvester": {
+		"name": "Harvester header",
+		"price": 0,
+		"desc": "Gathers ripe crops into the hopper."
+	},
+	"sprayer": {
+		"name": "Water sprayer",
+		"price": 1200,
+		"desc": "Waters a wide strip of crops as you drive."
+	}
+}

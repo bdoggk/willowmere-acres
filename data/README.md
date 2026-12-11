@@ -1,0 +1,25 @@
+# Game data
+
+Everything the game sells, grows, unlocks or costs lives in these JSON files.
+Edit a number, save, and restart the game (or run the economy simulator). No code changes needed.
+
+If you make a typo, the game tells you which file and line on start-up instead of crashing.
+Check your change with the simulator before playing:
+
+    godot --headless --path . --script res://tools/economy_sim.gd
+
+| File | What it controls |
+|---|---|
+| `crops.json` | Each crop: `days` to grow, `seed` cost, `yield` per plot, `seasons` it can be planted in, `skill` that unlocks it (none = available from the start). `nx`/`nz` = how many plants are drawn per plot. |
+| `items.json` | Base sell price of everything (crops, eggs, milk, wool, truffles, fish). Daily market prices move between 80% and 125% of this. `"fish": true` marks pond catches. |
+| `fertilizers.json` | `price` per bag, `grow` = extra days of growth each night, `bonus` = extra crops at harvest, `skill` that unlocks it. |
+| `animals.json` | `price`, `max` you can own, `feed` scoops eaten per day, `feed_alt` = crops they eat when there's no feed, `product` and how many per day (`per_day`; below 1 = a chance), `skill_bonus` = extra output from a skill. Sheep with `"grazes": true` eat free outside winter. |
+| `economy.json` | Starting money, feed and paint prices, hopper upgrade, chance of rain per season. |
+| `fields.json` | The farmland you can buy: size in plots (`cw` x `ch`) and price. |
+| `implements.json` | Tractor implements and their prices. |
+| `skills.json` | The skill trees: branch, level needed (`lvl`), skill needed first (`req`), position in the tree (`pos` = column, row), text. |
+| `recipes.json` | Cooking: ingredients needed, Hunger and Fun restored. |
+| `decor.json` | Home decorations and house paint colours. |
+| `dialogue.json` | Rosa's chit-chat lines. |
+
+Skill *effects* (what "Green Thumb" actually does) are game rules and live in `scripts/g.gd`.

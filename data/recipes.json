@@ -1,0 +1,42 @@
+[
+	{
+		"name": "Eggs on toast",
+		"need": {
+			"egg": 2,
+			"wheat": 2
+		},
+		"hunger": 55,
+		"fun": 5
+	},
+	{
+		"name": "Potato soup",
+		"need": {
+			"potato": 3
+		},
+		"hunger": 45,
+		"fun": 4
+	},
+	{
+		"name": "Corn chowder",
+		"need": {
+			"corn": 2,
+			"milk": 1
+		},
+		"hunger": 70,
+		"fun": 10
+	},
+	{
+		"name": "Grilled fish",
+		"need": {
+			"fish": 1
+		},
+		"hunger": 50,
+		"fun": 8
+	},
+	{
+		"name": "Order a pizza",
+		"cost": 30,
+		"hunger": 50,
+		"fun": 8
+	}
+]

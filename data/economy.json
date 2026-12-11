@@ -1,0 +1,15 @@
+{
+	"start_money": 1500,
+	"feed_price": 3,
+	"paint_price": 60,
+	"hopper_upgrade": {
+		"price": 1500,
+		"adds": 300,
+		"max": 1000
+	},
+	"rain_chance": {
+		"spring": 0.3,
+		"summer": 0.18,
+		"autumn": 0.32
+	}
+}

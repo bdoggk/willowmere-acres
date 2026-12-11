@@ -1,0 +1,290 @@
+{
+	"branches": [
+		["seeds", "Seeds & Soil"],
+		["cultivation", "Cultivation"],
+		["husbandry", "Husbandry"],
+		["homestead", "Homestead"]
+	],
+	"skills": {
+		"seed_carrot": {
+			"branch": "seeds",
+			"name": "Carrot Seeds",
+			"lvl": 1,
+			"req": "",
+			"icon": "carrot",
+			"pos": [1, 0],
+			"desc": "Rosa stocks carrot seeds for you. Spring and autumn, ready in 3 days.",
+			"flavor": "Sweet, crunchy, pulled straight from the dirt."
+		},
+		"seed_corn": {
+			"branch": "seeds",
+			"name": "Sweet Corn",
+			"lvl": 2,
+			"req": "seed_carrot",
+			"icon": "corn",
+			"pos": [0, 1],
+			"desc": "Unlocks corn seeds. Summer and autumn, and your cows love it.",
+			"flavor": "Knee-high by the fourth of the month."
+		},
+		"compost": {
+			"branch": "seeds",
+			"name": "Rich Compost",
+			"lvl": 2,
+			"req": "seed_carrot",
+			"icon": "compost",
+			"pos": [1, 1],
+			"desc": "Unlocks Rich Compost: cheaper than fertilizer and makes crops grow faster.",
+			"flavor": "Yesterday's peelings, tomorrow's harvest."
+		},
+		"seed_tomato": {
+			"branch": "seeds",
+			"name": "Vine Tomatoes",
+			"lvl": 2,
+			"req": "seed_carrot",
+			"icon": "tomato",
+			"pos": [2, 1],
+			"desc": "Unlocks tomato seeds. Summer only, 4 tomatoes per plot.",
+			"flavor": "Warm from the sun, best eaten in the row."
+		},
+		"seed_pumpkin": {
+			"branch": "seeds",
+			"name": "Giant Pumpkins",
+			"lvl": 3,
+			"req": "seed_corn",
+			"icon": "pumpkin",
+			"pos": [0, 2],
+			"desc": "Unlocks pumpkin seeds. Autumn only, slow, but each one sells for a fortune.",
+			"flavor": "Bigger every morning."
+		},
+		"quickgrow": {
+			"branch": "seeds",
+			"name": "Quick-Grow Mix",
+			"lvl": 4,
+			"req": "compost",
+			"icon": "flask",
+			"pos": [1, 2],
+			"desc": "Unlocks Quick-Grow Mix: crops gain almost a whole extra day of growth each night.",
+			"flavor": "Rosa won't say what's in it."
+		},
+		"seed_strawberry": {
+			"branch": "seeds",
+			"name": "Berry Patch",
+			"lvl": 3,
+			"req": "seed_tomato",
+			"icon": "berry",
+			"pos": [2, 2],
+			"desc": "Unlocks strawberry seeds. Spring and summer, ready in 4 days.",
+			"flavor": "Half of them never make it to the basket."
+		},
+		"seed_sunflower": {
+			"branch": "seeds",
+			"name": "Sunflowers",
+			"lvl": 4,
+			"req": "seed_pumpkin",
+			"icon": "flower",
+			"pos": [0, 3],
+			"desc": "Unlocks sunflower seeds. Tall golden blooms that sell well.",
+			"flavor": "They follow the sun all day."
+		},
+		"golden_tonic": {
+			"branch": "seeds",
+			"name": "Golden Tonic",
+			"lvl": 6,
+			"req": "quickgrow",
+			"icon": "flask",
+			"pos": [1, 3],
+			"desc": "Unlocks Golden Tonic: the best fertilizer, with +2 crops per plot.",
+			"flavor": "Liquid sunshine in a bottle."
+		},
+		"seed_lavender": {
+			"branch": "seeds",
+			"name": "Lavender",
+			"lvl": 5,
+			"req": "seed_strawberry",
+			"icon": "lavender",
+			"pos": [2, 3],
+			"desc": "Unlocks lavender seeds. Grows spring to autumn and sells for a premium.",
+			"flavor": "The whole valley smells of it in June."
+		},
+		"green_thumb": {
+			"branch": "cultivation",
+			"name": "Green Thumb",
+			"lvl": 1,
+			"req": "",
+			"icon": "leaf",
+			"pos": [1, 0],
+			"desc": "Your crops grow 15% faster every night.",
+			"flavor": "Seasoned hands know what the soil wants."
+		},
+		"deep_roots": {
+			"branch": "cultivation",
+			"name": "Deep Roots",
+			"lvl": 2,
+			"req": "green_thumb",
+			"icon": "drop",
+			"pos": [0, 1],
+			"desc": "Crops you forgot to water still grow at 75% speed instead of 50%.",
+			"flavor": "Roots that reach for the water table."
+		},
+		"rich_soil": {
+			"branch": "cultivation",
+			"name": "Rich Soil",
+			"lvl": 3,
+			"req": "green_thumb",
+			"icon": "sack",
+			"pos": [2, 1],
+			"desc": "Fertilizer gives double the growth boost.",
+			"flavor": "Dark, crumbly, alive."
+		},
+		"bountiful": {
+			"branch": "cultivation",
+			"name": "Bountiful Harvest",
+			"lvl": 4,
+			"req": "deep_roots",
+			"icon": "wheat",
+			"pos": [0, 2],
+			"desc": "Every harvest yields 25% more crops.",
+			"flavor": "Heavy heads, full rows."
+		},
+		"frugal_engine": {
+			"branch": "cultivation",
+			"name": "Frugal Engine",
+			"lvl": 4,
+			"req": "rich_soil",
+			"icon": "gear",
+			"pos": [2, 2],
+			"desc": "Your tractor burns 35% less fuel.",
+			"flavor": "A well-tuned engine hums, it doesn't roar."
+		},
+		"master_grower": {
+			"branch": "cultivation",
+			"name": "Master Grower",
+			"lvl": 6,
+			"req": "bountiful",
+			"icon": "sun",
+			"pos": [1, 3],
+			"desc": "All crops sell for 15% more at Rosa's stand.",
+			"flavor": "Word travels about the best produce in the valley."
+		},
+		"gentle_hands": {
+			"branch": "husbandry",
+			"name": "Gentle Hands",
+			"lvl": 1,
+			"req": "",
+			"icon": "heart",
+			"pos": [1, 0],
+			"desc": "Petting hens and brushing cows gives twice the fun.",
+			"flavor": "They come running when they see you."
+		},
+		"good_layers": {
+			"branch": "husbandry",
+			"name": "Good Layers",
+			"lvl": 2,
+			"req": "gentle_hands",
+			"icon": "egg",
+			"pos": [0, 1],
+			"desc": "Each fed hen has a 40% chance to lay a second egg.",
+			"flavor": "Happy hens, full baskets."
+		},
+		"dairy_hand": {
+			"branch": "husbandry",
+			"name": "Dairy Hand",
+			"lvl": 3,
+			"req": "gentle_hands",
+			"icon": "bottle",
+			"pos": [2, 1],
+			"desc": "Each fed cow has a 50% chance to give an extra bottle of milk.",
+			"flavor": "Slow, steady, patient work."
+		},
+		"thrifty_feed": {
+			"branch": "husbandry",
+			"name": "Thrifty Feeder",
+			"lvl": 4,
+			"req": "good_layers",
+			"icon": "sack",
+			"pos": [0, 2],
+			"desc": "Animals eat 30% less feed.",
+			"flavor": "Nothing spilled, nothing wasted."
+		},
+		"best_in_show": {
+			"branch": "husbandry",
+			"name": "Best in Show",
+			"lvl": 5,
+			"req": "dairy_hand",
+			"icon": "star",
+			"pos": [2, 2],
+			"desc": "Eggs, milk, wool and truffles sell for 25% more.",
+			"flavor": "A blue ribbon on the barn door."
+		},
+		"loyal_companion": {
+			"branch": "husbandry",
+			"name": "Loyal Companion",
+			"lvl": 6,
+			"req": "thrifty_feed",
+			"icon": "paw",
+			"pos": [1, 3],
+			"desc": "Biscuit keeps you cheerful: fun drains 30% slower.",
+			"flavor": "A wagging tail fixes most days."
+		},
+		"hearty_cook": {
+			"branch": "homestead",
+			"name": "Hearty Cook",
+			"lvl": 1,
+			"req": "",
+			"icon": "pot",
+			"pos": [1, 0],
+			"desc": "Home-cooked meals restore 30% more hunger.",
+			"flavor": "Butter, salt, and time."
+		},
+		"early_riser": {
+			"branch": "homestead",
+			"name": "Early Riser",
+			"lvl": 2,
+			"req": "hearty_cook",
+			"icon": "moon",
+			"pos": [0, 1],
+			"desc": "Wake with full energy, and energy drains 15% slower.",
+			"flavor": "Up before the rooster."
+		},
+		"silver_tongue": {
+			"branch": "homestead",
+			"name": "Silver Tongue",
+			"lvl": 3,
+			"req": "hearty_cook",
+			"icon": "coin",
+			"pos": [2, 1],
+			"desc": "Every market price is 8% better.",
+			"flavor": "A smile and a fair word."
+		},
+		"angler": {
+			"branch": "homestead",
+			"name": "Patient Angler",
+			"lvl": 3,
+			"req": "early_riser",
+			"icon": "fish",
+			"pos": [0, 2],
+			"desc": "Fish bite twice as fast and catfish are more common.",
+			"flavor": "The pond rewards stillness."
+		},
+		"rosas_favourite": {
+			"branch": "homestead",
+			"name": "Rosa's Favourite",
+			"lvl": 4,
+			"req": "silver_tongue",
+			"icon": "flower",
+			"pos": [2, 2],
+			"desc": "Friendship with Rosa grows 50% faster and her orders pay 25% more.",
+			"flavor": "She saves you the last peach."
+		},
+		"cozy_home": {
+			"branch": "homestead",
+			"name": "Cozy Home",
+			"lvl": 6,
+			"req": "angler",
+			"icon": "house",
+			"pos": [1, 3],
+			"desc": "Every decoration counts double toward home comfort.",
+			"flavor": "Lanterns lit, kettle on."
+		}
+	}
+}

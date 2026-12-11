@@ -782,13 +782,14 @@ func _market() -> void:
 					continue
 				_row("%s  ·  $%d a bag" % [fd["name"], int(fd["price"])], "%s You have %d. Use with tool 5; Q switches type." % [fd["desc"], int(G.ferts[fk])],
 					[["+10", func(): G.buy_fert(10, fkk), true], ["+50", func(): G.buy_fert(50, fkk), true]])
-			_row("Animal feed  ·  $3 a scoop", "Hens eat 1 a day, cows eat 2. Without feed they eat stored wheat or corn. You have %d." % G.feed,
+			_row("Animal feed  ·  $%d a scoop" % int(G.econ("feed_price")), "Hens eat 1 a day, cows eat 2. Without feed they eat stored wheat or corn. You have %d." % G.feed,
 				[["+10", func(): G.buy_feed(10), true], ["+50", func(): G.buy_feed(50), true]])
 			_heading("Animals")
-			_row("Hen  ·  $200", "Lays an egg every morning when fed. You have %d of 8." % G.chickens, [["Buy hen", func(): G.buy_chicken(), G.chickens < 8]])
-			_row("Dairy cow  ·  $850", "Gives a bottle of milk every morning when fed. You have %d of 4." % G.cows, [["Buy cow", func(): G.buy_cow(), G.cows < 4]])
-			_row("Pig  ·  $600", "Roots around for truffles overnight when fed (feed, potatoes, carrots or pumpkins). You have %d of 6." % G.pigs, [["Buy pig", func(): G.buy_pig(), G.pigs < 6]])
-			_row("Sheep  ·  $450", "Grazes for free outside winter and grows a fleece about every three days. You have %d of 8." % G.sheep, [["Buy sheep", func(): G.buy_sheep(), G.sheep < 8]])
+			var am := G.ANIMALS
+			_row("Hen  ·  $%d" % am["hen"]["price"], "Lays an egg every morning when fed. You have %d of %d." % [G.chickens, am["hen"]["max"]], [["Buy hen", func(): G.buy_chicken(), G.chickens < int(am["hen"]["max"])]])
+			_row("Dairy cow  ·  $%d" % am["cow"]["price"], "Gives a bottle of milk every morning when fed. You have %d of %d." % [G.cows, am["cow"]["max"]], [["Buy cow", func(): G.buy_cow(), G.cows < int(am["cow"]["max"])]])
+			_row("Pig  ·  $%d" % am["pig"]["price"], "Roots around for truffles overnight when fed (feed, potatoes, carrots or pumpkins). You have %d of %d." % [G.pigs, am["pig"]["max"]], [["Buy pig", func(): G.buy_pig(), G.pigs < int(am["pig"]["max"])]])
+			_row("Sheep  ·  $%d" % am["sheep"]["price"], "Grazes for free outside winter and grows a fleece about every three days. You have %d of %d." % [G.sheep, am["sheep"]["max"]], [["Buy sheep", func(): G.buy_sheep(), G.sheep < int(am["sheep"]["max"])]])
 		"Machines & land":
 			_heading("Implements")
 			for k in G.IMP_ORDER:
@@ -796,7 +797,8 @@ func _market() -> void:
 				var d: Dictionary = G.IMPLEMENTS[k]
 				var own: bool = G.imps.get(k, false)
 				_row(d["name"], d["desc"], [["Owned" if own else "Buy  " + G.money_text(float(d["price"])), func(): G.buy_imp(kk), not own]])
-			_row("Bigger hopper  ·  $1,500", "Adds 300 capacity to the tractor hopper. Now %d." % G.hop_cap, [["Upgrade", func(): G.buy_hopper(), G.hop_cap < 1000]])
+			var hu: Dictionary = G.econ("hopper_upgrade")
+			_row("Bigger hopper  ·  %s" % G.money_text(float(hu["price"])), "Adds %d capacity to the tractor hopper. Now %d." % [hu["adds"], G.hop_cap], [["Upgrade", func(): G.buy_hopper(), G.hop_cap < int(hu["max"])]])
 			_heading("Land")
 			for f in G.FIELDS:
 				if int(f["price"]) == 0:
@@ -854,7 +856,7 @@ func _home() -> void:
 				var pr := int(d["price"])
 				var own: bool = G.decor.get(id, false)
 				_row(d["name"], d["desc"], [["Placed" if own else "Buy  $%d" % pr, func(): G.buy_decor(id, pr), not own]])
-			_heading("Paint the house  ·  $60")
+			_heading("Paint the house  ·  $%d" % int(G.econ("paint_price")))
 			var hb := HBoxContainer.new()
 			hb.add_theme_constant_override("separation", 8)
 			for p in G.PAINTS:
@@ -1169,6 +1171,14 @@ func _build_title() -> void:
 
 func show_title() -> void:
 	title_scr.visible = true
+	if not G.data_errors.is_empty() and title_scr.get_node_or_null("DataErrors") == null:
+		# a typo in data/*.json: say exactly where, instead of failing mysteriously
+		var el := _label("Problem in the data files:\n" + "\n".join(G.data_errors.slice(0, 8)), 15, ACCENT_HI)
+		el.name = "DataErrors"
+		el.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		el.offset_left = 80
+		el.offset_top = -40 - 22 * mini(G.data_errors.size() + 1, 9)
+		title_scr.add_child(el)
 	continue_btn.visible = G.has_save()
 	if G.has_save():
 		var f := FileAccess.open(G.SAVE_PATH, FileAccess.READ)

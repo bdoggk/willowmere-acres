@@ -1,0 +1,90 @@
+{
+	"wheat": {
+		"name": "Wheat",
+		"days": 3,
+		"seed": 3,
+		"yield": 4,
+		"seasons": ["spring", "summer", "autumn"],
+		"nx": 2,
+		"nz": 3
+	},
+	"potato": {
+		"name": "Potatoes",
+		"days": 4,
+		"seed": 5,
+		"yield": 3,
+		"seasons": ["spring", "autumn"],
+		"nx": 2,
+		"nz": 2
+	},
+	"carrot": {
+		"name": "Carrots",
+		"days": 3,
+		"seed": 4,
+		"yield": 4,
+		"seasons": ["spring", "autumn"],
+		"nx": 3,
+		"nz": 3,
+		"skill": "seed_carrot"
+	},
+	"corn": {
+		"name": "Corn",
+		"days": 5,
+		"seed": 6,
+		"yield": 3,
+		"seasons": ["summer", "autumn"],
+		"nx": 2,
+		"nz": 2,
+		"skill": "seed_corn"
+	},
+	"tomato": {
+		"name": "Tomatoes",
+		"days": 5,
+		"seed": 7,
+		"yield": 4,
+		"seasons": ["summer"],
+		"nx": 2,
+		"nz": 2,
+		"skill": "seed_tomato"
+	},
+	"strawberry": {
+		"name": "Strawberries",
+		"days": 4,
+		"seed": 10,
+		"yield": 3,
+		"seasons": ["spring", "summer"],
+		"nx": 3,
+		"nz": 2,
+		"skill": "seed_strawberry"
+	},
+	"pumpkin": {
+		"name": "Pumpkins",
+		"days": 7,
+		"seed": 12,
+		"yield": 2,
+		"seasons": ["autumn"],
+		"nx": 1,
+		"nz": 1,
+		"skill": "seed_pumpkin"
+	},
+	"sunflower": {
+		"name": "Sunflowers",
+		"days": 6,
+		"seed": 9,
+		"yield": 2,
+		"seasons": ["spring", "summer"],
+		"nx": 2,
+		"nz": 2,
+		"skill": "seed_sunflower"
+	},
+	"lavender": {
+		"name": "Lavender",
+		"days": 6,
+		"seed": 14,
+		"yield": 3,
+		"seasons": ["spring", "summer", "autumn"],
+		"nx": 2,
+		"nz": 2,
+		"skill": "seed_lavender"
+	}
+}
