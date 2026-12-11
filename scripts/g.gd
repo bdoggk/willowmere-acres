@@ -39,6 +39,7 @@ var ORDERS_CFG := {}
 var CUSTOMERS := {}
 var BUILDS := {}            # woodcutting numbers ("chop") and the workbench projects
 var LETTERS := {}           # the mailbox: welcome, season, thank-you and chatter letters
+var FAIRS := {}             # the seasonal fair and its basket contest
 var PROJECTS: Array = []
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
@@ -147,6 +148,12 @@ func load_data() -> void:
 		if not BUILDS.get("chop", {}).has(key):
 			data_errors.append("builds.json: \"chop\" is missing \"%s\"" % key)
 	LETTERS = _read("letters.json", ["thanks_chance"])
+	FAIRS = _read("festivals.json", ["open", "close"])
+	if FAIRS.get("fairs", []).size() != 4:
+		data_errors.append("festivals.json: \"fairs\" needs one fair for each of the 4 seasons")
+	for key in ["day_of_season", "open", "close", "tiers", "letter"]:
+		if not FAIRS.has(key):
+			data_errors.append("festivals.json: missing \"%s\"" % key)
 	for l in _all_letters():
 		for key in ["from", "title", "body"]:
 			if not l.has(key):
@@ -234,6 +241,12 @@ var mail: Array = []          # letters: {key, from, title, body, gift, day, rea
 var mail_sent: Array = []     # keys of one-off letters already delivered
 var thanks_due: Array = []    # customers whose orders you filled today
 var next_chatter := 4         # the day the next chatty letter is due
+var vfriend := {}             # villager id -> friendship points (0..100)
+var fair_entered := 0         # the day you last entered a fair basket
+var gifted := {}              # villager id -> day you last gave them a gift
+const FRIEND_CHAT := 3
+const FRIEND_GIFT := 8
+const FRIEND_NAMES := ["Stranger", "Acquaintance", "Friendly", "Good friend", "Close friend"]
 var weather := "sun"
 var mult := {}
 var owned := {}
@@ -471,6 +484,9 @@ func new_game() -> void:
 	mail_sent = []
 	thanks_due = []
 	next_chatter = 4
+	vfriend = {}
+	gifted = {}
+	fair_entered = 0
 	forage = []
 	spawn_forage()
 
@@ -492,8 +508,8 @@ func year() -> int:
 func day_in_season() -> int:
 	return (day - 1) % 7 + 1
 
-func clock_text() -> String:
-	var t := int(time) % 1440
+func clock_text(at: float = -1.0) -> String:
+	var t := int(time if at < 0.0 else at) % 1440
 	var h := t / 60
 	var m := t % 60
 	var ap := "am" if h < 12 else "pm"
@@ -1455,6 +1471,7 @@ func chat_villager(id: String) -> void:
 		chatted[id] = day
 		pass_time(10)
 		fun = minf(100, fun + 5)
+		befriend(id, FRIEND_CHAT)
 		say("%s: \"%s\"  Fun +5" % [c["name"], line])
 	else:
 		say("%s: \"%s\"" % [c["name"], line])
@@ -1475,6 +1492,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered,
 		"weather": weather, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1592,6 +1610,13 @@ func load_game() -> bool:
 	mail_sent = d.get("mail_sent", ["welcome"] if day > 2 else [])
 	thanks_due = d.get("thanks_due", [])
 	next_chatter = int(d.get("next_chatter", day + 3))
+	vfriend = {}
+	var vf: Dictionary = d.get("vfriend", {})
+	for id in vf:
+		if CUSTOMERS.has(id):
+			vfriend[id] = clampi(int(vf[id]), 0, 100)
+	gifted = d.get("gifted", {})
+	fair_entered = int(d.get("fair_entered", 0))
 	if d.has("forage"):
 		forage = []
 		for f in d["forage"]:
@@ -1635,6 +1660,96 @@ func load_game() -> bool:
 	sheep_shorn_day = int(d.get("sheep_shorn_day", -1))
 	return true
 
+# ---------------- villager friendships ----------------
+func befriend(id: String, pts: int) -> void:
+	vfriend[id] = mini(100, int(vfriend.get(id, 0)) + pts)
+
+func friend_level(id: String) -> int:
+	var p := int(vfriend.get(id, 0))
+	return 0 if p < 5 else (1 if p < 30 else (2 if p < 50 else (3 if p < 70 else 4)))
+
+func friend_name(id: String) -> String:
+	return FRIEND_NAMES[friend_level(id)]
+
+## Things in your storage this villager would love: the goods they order.
+func gift_options(id: String) -> Array:
+	var out := []
+	for it in CUSTOMERS.get(id, {}).get("likes", []):
+		if int(inv.get(it, 0)) > 0:
+			out.append(it)
+	return out
+
+func can_gift(id: String) -> bool:
+	return int(gifted.get(id, 0)) != day
+
+func give_gift(id: String, item: String) -> void:
+	if not can_gift(id):
+		say("You've already given %s a gift today." % CUSTOMERS[id]["name"])
+		return
+	if not (item in gift_options(id)):
+		return
+	inv[item] = int(inv[item]) - 1
+	gifted[id] = day
+	befriend(id, FRIEND_GIFT)
+	fun = minf(100, fun + 3)
+	var lines := ["Oh, %s! You remembered.", "For me? I do love %s.", "You shouldn't have. I adore %s!"]
+	var nm := String(ITEMS[item]["name"]).to_lower()
+	say("%s: \"%s\"  Friendship +%d" % [CUSTOMERS[id]["name"], lines[(day + id.length()) % lines.size()] % nm, FRIEND_GIFT])
+	stats["gifts"] = int(stats.get("gifts", 0)) + 1
+
+# ---------------- seasonal fair ----------------
+func is_fair_day(d: int = -1) -> bool:
+	if d < 0:
+		d = day
+	return not FAIRS.is_empty() and (d - 1) % 7 + 1 == int(FAIRS["day_of_season"])
+
+func fair_open() -> bool:
+	return is_fair_day() and time >= float(FAIRS["open"]) * 60.0 and time < float(FAIRS["close"]) * 60.0
+
+func fair(d: int = -1) -> Dictionary:
+	return FAIRS["fairs"][season(d)]
+
+## Every kind of good in storage goes into the basket, one of each.
+func fair_basket() -> Array:
+	var out := []
+	for k in ITEMS:
+		if int(inv.get(k, 0)) > 0:
+			out.append(k)
+	return out
+
+## The best ribbon a basket with n kinds of goods wins ({} for none).
+func fair_tier(n: int) -> Dictionary:
+	var best := {}
+	for t in FAIRS.get("tiers", []):
+		if n >= int(t["kinds"]):
+			best = t
+	return best
+
+func enter_fair() -> void:
+	if not fair_open():
+		say("The fair isn't on right now.")
+		return
+	if fair_entered == day:
+		say("You've already entered a basket today.")
+		return
+	var basket := fair_basket()
+	var tier := fair_tier(basket.size())
+	if tier.is_empty():
+		say("The judges need at least %d kinds of goods in a basket." % int(FAIRS["tiers"][0]["kinds"]))
+		return
+	for k in basket:
+		inv[k] = int(inv[k]) - 1
+	fair_entered = day
+	var prize := float(tier["prize"])
+	money += prize
+	stats["earned"] = float(stats["earned"]) + prize
+	fun = minf(100, fun + float(FAIRS.get("fun", 10)))
+	var rib: Array = stats.get("ribbons", [])
+	rib.append("%s ribbon, %s, year %d" % [tier["name"], fair()["name"], year()])
+	stats["ribbons"] = rib
+	gain_xp(20 + basket.size() * 3)
+	say("The judges award your basket of %d goods a %s ribbon! +%s" % [basket.size(), String(tier["name"]).to_lower(), money_text(prize)])
+
 # ---------------- mailbox ----------------
 func _all_letters() -> Array:
 	var out := []
@@ -1643,6 +1758,8 @@ func _all_letters() -> Array:
 	out.append_array(LETTERS.get("season", []))
 	out.append_array(LETTERS.get("thanks", {}).values())
 	out.append_array(LETTERS.get("chatter", []))
+	for id in LETTERS.get("friends", {}):
+		out.append_array(LETTERS["friends"][id])
 	return out
 
 ## Puts a letter in the mailbox. One-off letters (welcome, first thank-yous) are
@@ -1713,6 +1830,21 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 		if first or randf() < float(LETTERS.get("thanks_chance", 0.4)):
 			post_letter("thanks_" + who, th[who])
 	thanks_due = []
+	if is_fair_day(day + 2) and FAIRS.has("letter"):
+		var fl: Dictionary = FAIRS["letter"].duplicate()
+		var fname := String(fair(day + 2)["name"])
+		fl["title"] = String(fl["title"]).replace("{fair}", fname)
+		fl["body"] = String(fl["body"]).replace("{fair}", fname)
+		post_letter("fair%d" % (day + 2), fl)
+	if is_fair_day():
+		rep.append("Today is the %s! Bring a harvest basket to the market between %s and %s." % [fair()["name"], clock_text(float(FAIRS["open"]) * 60.0), clock_text(float(FAIRS["close"]) * 60.0)])
+	var fr: Dictionary = LETTERS.get("friends", {})
+	for id in fr:
+		for l in fr[id]:
+			var key := "friend_%s_%d" % [id, int(l.get("at", 0))]
+			if int(vfriend.get(id, 0)) >= int(l.get("at", 0)) and not (key in mail_sent):
+				mail_sent.append(key)
+				post_letter(key, l)
 	var ch: Array = LETTERS.get("chatter", [])
 	if day >= next_chatter and not ch.is_empty():
 		if mail.size() == before:

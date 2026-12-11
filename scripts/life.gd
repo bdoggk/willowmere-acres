@@ -63,7 +63,8 @@ func register(list: Array) -> void:
 	refresh_forage()
 
 func _talk(v: Dictionary) -> void:
-	G.chat_villager(String(v["id"]))
+	m.hud.villager_id = String(v["id"])
+	m.hud.open("villager")
 	v["wave"] = 1.6
 
 # ------------------------------------------------------------------ foraging
@@ -290,8 +291,11 @@ func _update_villagers(delta: float) -> void:
 		var path: Array = v["path"]
 		var L := _path_len(path)
 		var walk_min := L / WALK
-		var t := G.time - float(v["t0"])
-		var total := walk_min * 2.0 + STAY
+		# on fair days the whole valley comes early and stays through the afternoon
+		var fair_day := G.is_fair_day()
+		var stay := 420.0 if fair_day else STAY
+		var t := G.time - (570.0 + villagers.find(v) * 9.0 if fair_day else float(v["t0"]))
+		var total := walk_min * 2.0 + stay
 		if t < 0.0 or t > total or not m.started:
 			node.visible = false
 			continue
@@ -303,7 +307,7 @@ func _update_villagers(delta: float) -> void:
 			var r := _along(path, t * WALK)
 			pos = r[0]
 			dir = r[1]
-		elif t < walk_min + STAY:
+		elif t < walk_min + stay:
 			pos = path[-1]
 			moving = false
 			# face whoever is nearby, or the stand
@@ -311,7 +315,7 @@ func _update_villagers(delta: float) -> void:
 		else:
 			var back := path.duplicate()
 			back.reverse()
-			var r2 := _along(back, (t - walk_min - STAY) * WALK)
+			var r2 := _along(back, (t - walk_min - stay) * WALK)
 			pos = r2[0]
 			dir = r2[1]
 		node.position = pos

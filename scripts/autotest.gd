@@ -267,6 +267,7 @@ func _run() -> void:
 	await _woodwork_tests()
 	await _life_tests()
 	await _mail_tests()
+	await _fair_tests()
 	print("AUTOTEST done")
 	get_tree().quit()
 
@@ -527,7 +528,27 @@ func _life_tests() -> void:
 	var fun0 := G.fun
 	if not m.cur_inter.is_empty():
 		m.cur_inter["act"].call()
-	print("LIFE villager ", v["id"], " at the stand ", at_stand, " | prompt '", vl, "' | chat fun ", snappedf(fun0, 0.1), " -> ", snappedf(G.fun, 0.1))
+	var menu: String = m.hud.cur_kind
+	G.chat_villager(v["id"])
+	print("LIFE villager ", v["id"], " at the stand ", at_stand, " | prompt '", vl, "' opens '", menu, "' | chat fun ", snappedf(fun0, 0.1), " -> ", snappedf(G.fun, 0.1), " friendship ", G.vfriend.get(v["id"], 0))
+	# a gift they love
+	var like: String = G.CUSTOMERS[v["id"]]["likes"][0]
+	G.inv[like] = int(G.inv[like]) + 2
+	m.hud.refresh()
+	var rows: int = m.hud.content.get_child_count()
+	G.give_gift(v["id"], like)
+	var after_one := int(G.inv[like])
+	G.give_gift(v["id"], like)
+	print("LIFE gift ", like, " friendship ", G.vfriend.get(v["id"], 0), " (", G.friend_name(v["id"]), ") | second gift same day refused ", int(G.inv[like]) == after_one, " | menu rows ", rows)
+	m.hud.close_modal()
+	G.vfriend[v["id"]] = 30
+	G.mail_sent = G.mail_sent.filter(func(k): return not String(k).begins_with("friend_"))
+	var mn := G.mail.size()
+	var keep_t := G.time
+	G.new_day(false)
+	G.time = keep_t
+	G.weather = "sun"
+	print("LIFE friend letter at 30: ", G.mail.slice(mn).map(func(l): return l["key"]).filter(func(k): return String(k).begins_with("friend_")))
 	G.time = float(v["t0"]) - 30.0
 	await _wait(0.1)
 	print("LIFE villager hidden before the visit: ", not node.visible)
@@ -545,6 +566,7 @@ func _life_tests() -> void:
 	print("LIFE forage survives save/load: ", JSON.stringify(G.forage) == keep)
 
 func _mail_tests() -> void:
+	G.vfriend = {}
 	G.mail = []
 	G.mail_sent = []
 	G.thanks_due = []
@@ -589,3 +611,56 @@ func _mail_tests() -> void:
 	G.mail = []
 	G.load_game()
 	print("MAIL survives save/load: ", JSON.stringify(G.mail) == keep, " (", G.mail.size(), " letters)")
+
+func _fair_tests() -> void:
+	var fr: Node3D = m.fair
+	G.mail = []
+	G.day = 4
+	G.time = 22 * 60
+	G.new_day(false)
+	print("FAIR letter two days ahead: ", G.mail.map(func(l): return l["title"]))
+	G.day = 7
+	G.time = 10 * 60
+	G.fair_entered = 0
+	await _wait(0.2)
+	print("FAIR day 7 is fair day ", G.is_fair_day(), " open ", G.fair_open(), " | day 6 ", G.is_fair_day(6), " day 14 ", G.is_fair_day(14), " | model shown ", fr.root.visible, " banner '", fr.banner.text, "'")
+	var out := 0
+	for v in m.life.villagers:
+		if (v["node"] as Node3D).visible:
+			out += 1
+	print("FAIR villagers at the market at 10am: ", out, " of ", m.life.villagers.size())
+	for k in G.ITEMS:
+		G.inv[k] = 0
+	G.inv["wheat"] = 5
+	G.inv["egg"] = 2
+	m.player.global_position = fr.SPOT + Vector3(0, 0, 2.2)
+	m.yaw = 0.0
+	m.pitch = 0.45
+	await _wait(0.15)
+	var lbl: String = m.cur_inter.get("label", "")
+	G.enter_fair()
+	print("FAIR prompt '", lbl, "' | 2 kinds refused: entered ", G.fair_entered == G.day)
+	for k in ["potato", "honey", "mushroom", "trout"]:
+		G.inv[k] = 1
+	if not m.cur_inter.is_empty():
+		m.cur_inter["act"].call()
+	await _wait(0.1)
+	var rows: int = m.hud.content.get_child_count()
+	var cash := G.money
+	G.enter_fair()
+	print("FAIR menu '", m.hud.cur_kind, "' rows ", rows, " | 6 kinds won ", G.money - cash, " ribbons ", G.stats.get("ribbons", []), " | wheat left ", G.inv["wheat"], " honey left ", G.inv["honey"])
+	m.hud.close_modal()
+	cash = G.money
+	G.enter_fair()
+	print("FAIR second entry refused: ", G.money == cash)
+	G.time = 21 * 60
+	await _wait(0.2)
+	print("FAIR closed at 9pm: model hidden ", not fr.root.visible, " prompt gone ", m.cur_inter.get("label", "") != "Fair judging table")
+	G.day = 8
+	G.time = 10 * 60
+	await _wait(0.2)
+	print("FAIR not on day 8: ", not fr.root.visible)
+	G.save_game()
+	G.fair_entered = 0
+	G.load_game()
+	print("FAIR survives save/load: ", G.fair_entered == 7, " ribbons ", G.stats.get("ribbons", []).size())

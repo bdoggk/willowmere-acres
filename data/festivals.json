@@ -1,0 +1,53 @@
+{
+ "_about": "The seasonal fair on the last day of each season, by Rosa's market. Bring a harvest basket: one of each kind of good you have (crops, eggs, milk, wool, truffles, honey, fish, forage). The more kinds, the better the ribbon. 'fairs' has one entry per season (spring, summer, autumn, winter). The letter goes out two mornings before; {fair} is replaced with the fair's name.",
+ "day_of_season": 7,
+ "open": 8.0,
+ "close": 20.0,
+ "fun": 12,
+ "tiers": [
+  {
+   "kinds": 3,
+   "name": "Bronze",
+   "prize": 60
+  },
+  {
+   "kinds": 5,
+   "name": "Silver",
+   "prize": 150
+  },
+  {
+   "kinds": 8,
+   "name": "Gold",
+   "prize": 350
+  },
+  {
+   "kinds": 11,
+   "name": "Grand champion",
+   "prize": 700
+  }
+ ],
+ "fairs": [
+  {
+   "name": "Blossom Fair",
+   "desc": "The valley shakes off the cold with paper flowers, fiddle music and the first basket contest of the year."
+  },
+  {
+   "name": "Midsummer Fair",
+   "desc": "The longest day of the year, spent eating berries in the shade and arguing over whose tomatoes are biggest."
+  },
+  {
+   "name": "Harvest Fair",
+   "desc": "Before the frost comes, everyone brings the best of the year to the market and the judges taste everything twice."
+  },
+  {
+   "name": "Lantern Fair",
+   "desc": "Lanterns in every window, hot cider at the stand, and a basket contest for anyone who kept something growing through the cold."
+  }
+ ],
+ "letter": {
+  "from": "rosa",
+  "title": "The {fair} is coming",
+  "body": "Neighbour,\n\nThe {fair} is the day after tomorrow, right by my stand. Bring a basket with as many different things from your farm as you can manage: crops, eggs, honey, fish, anything you picked in the woods. The judges hand out ribbons and prize money, and the more kinds you bring, the better you'll do.\n\nThere'll be music and the whole valley will be there.\n\nSee you at the fair!\nRosa",
+  "gift": {}
+ }
+}

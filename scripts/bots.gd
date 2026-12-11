@@ -1043,6 +1043,7 @@ func _use_on_plot(f: Node, i: int) -> bool:
 func _day_rancher() -> void:
 	await _eat_if_hungry()
 	await _check_mail()
+	await _visit_fair()
 	# buy animals while there's money
 	if G.money > 300:
 		cur_task = "buying animals"
@@ -1214,6 +1215,7 @@ func _day_life() -> void:
 	await _woodcut(3)
 	await _build_project()
 	await _forage(3)
+	await _visit_fair()
 	await _check_mail()
 	await _chat_villagers()
 	cur_task = "chatting with Rosa"
@@ -1320,14 +1322,59 @@ func _chat_villagers() -> void:
 		await _face(node.position)
 		await _frames(3)
 		if m.cur_inter.get("label", "") == label:
-			var day0 := int(G.chatted.get(v["id"], 0))
+			var id: String = v["id"]
+			var day0 := int(G.chatted.get(id, 0))
+			var f0 := int(G.vfriend.get(id, 0))
 			await _press(JOY_BUTTON_X)
 			await _frames(3)
-			if int(G.chatted.get(v["id"], 0)) != G.day and day0 != G.day:
-				_issue("chat", "bug", "Talked to %s but it didn't count" % G.CUSTOMERS[v["id"]]["name"])
+			if m.hud.cur_kind != "villager":
+				_issue("chat", "bug", "Talking to %s didn't open their menu" % G.CUSTOMERS[id]["name"])
+				continue
+			if day0 != G.day:
+				await _menu_press("Have a chat", "Chat")
+			if int(G.chatted.get(id, 0)) != G.day:
+				_issue("chat", "bug", "Chatted with %s but it didn't count" % G.CUSTOMERS[id]["name"])
 			else:
 				counters["chats"] = int(counters.get("chats", 0)) + 1
-				_log("chatted with %s" % G.CUSTOMERS[v["id"]]["name"])
+				_log("chatted with %s" % G.CUSTOMERS[id]["name"])
+			var opts := G.gift_options(id)
+			if G.can_gift(id) and not opts.is_empty():
+				var it: String = opts[0]
+				var n0 := int(G.inv[it])
+				await _menu_press("Give 1 %s" % String(G.ITEMS[it]["name"]).to_lower(), "Give")
+				if int(G.inv[it]) != n0 - 1 or G.can_gift(id):
+					_issue("gift", "bug", "Giving %s to %s didn't work" % [it, G.CUSTOMERS[id]["name"]])
+				else:
+					counters["gifts"] = int(counters.get("gifts", 0)) + 1
+					_log("gave %s to %s (friendship %d -> %d, %s)" % [it, G.CUSTOMERS[id]["name"], f0, int(G.vfriend.get(id, 0)), G.friend_name(id)])
+					await _shot("villager", "Giving a gift to %s" % G.CUSTOMERS[id]["name"])
+			await _close_all()
+
+## On fair days, takes a harvest basket to the judging table.
+func _visit_fair() -> void:
+	if not G.fair_open() or G.fair_entered == G.day:
+		return
+	cur_task = "entering the fair"
+	var kinds := G.fair_basket().size()
+	var cash0 := G.money
+	if await _interact_at("Fair judging table"):
+		await _frames(3)
+		if m.hud.cur_kind != "fair":
+			_issue("fair", "bug", "The judging table didn't open the fair menu")
+			return
+		await _shot("fair", "The %s" % G.fair()["name"])
+		if G.fair_tier(kinds).is_empty():
+			_log("too few kinds for a ribbon (%d)" % kinds)
+		else:
+			await _menu_press("Enter your basket", "Enter")
+			if G.fair_entered != G.day or G.money <= cash0:
+				_issue("fair", "bug", "Entering a basket of %d goods didn't win anything" % kinds)
+			else:
+				counters["ribbons"] = int(counters.get("ribbons", 0)) + 1
+				_log("won a ribbon at the %s: %s" % [G.fair()["name"], G.stats["ribbons"][-1]])
+		await _close_all()
+	else:
+		_issue("fair", "bug", "Couldn't reach the fair judging table on fair day")
 
 ## Reads the newest letter when the mailbox flag is up, and checks its gift arrived.
 func _check_mail() -> void:

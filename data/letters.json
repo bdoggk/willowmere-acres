@@ -1,5 +1,5 @@
 {
- "_about": "Letters that arrive in the farmhouse mailbox. 'welcome' comes on day 2, 'season' on the first morning of each season (spring, summer, autumn, winter), 'thanks' the morning after you fill a customer's order (always the first time, then now and then), and 'chatter' every few quiet days. A gift is {\"seeds\": crop, \"n\": count}, {\"item\": item, \"n\": count} or {\"money\": amount}; locked crops fall back to wheat seeds.",
+ "_about": "Letters that arrive in the farmhouse mailbox. 'welcome' comes on day 2, 'season' on the first morning of each season (spring, summer, autumn, winter), 'thanks' the morning after you fill a customer's order (always the first time, then now and then), and 'chatter' every few quiet days. A gift is {\"seeds\": crop, \"n\": count}, {\"item\": item, \"n\": count} or {\"money\": amount}; locked crops fall back to wheat seeds. 'friends' holds each villager's letters for when your friendship reaches 'at' points (chats and gifts raise it).",
  "chatter_every": [
   3,
   5
@@ -159,5 +159,112 @@
    "body": "To the farmer,\n\nOn our walk we saw rabbits by the far fields, ducks on the pond and something Pip swears was a bear (it was a stump).\n\nThank you for keeping the valley so lively.\n\nT. Penhallow",
    "gift": {}
   }
- ]
+ ],
+ "friends": {
+  "bakery": [
+   {
+    "at": 30,
+    "from": "bakery",
+    "title": "A seat by the oven",
+    "body": "Dear,\n\nYou've become one of my favourite faces at the market. Whenever you're passing on a cold morning, there's a seat by the oven with your name on it.\n\nA little something from the till. Don't argue.\n\nMabel",
+    "gift": {
+     "money": 50
+    }
+   },
+   {
+    "at": 70,
+    "from": "bakery",
+    "title": "Our bakery's best friend",
+    "body": "Dear friend,\n\nI've been baking forty years and I don't think I've had a supplier I liked half as much. Half the town thinks we're related now.\n\nPlease take a share of this season's takings. You earned it, one sack at a time.\n\nWith love and flour,\nMabel",
+    "gift": {
+     "money": 120
+    }
+   }
+  ],
+  "school": [
+   {
+    "at": 30,
+    "from": "school",
+    "title": "An invitation, of sorts",
+    "body": "To the farmer,\n\nThe class has voted you 'Most Interesting Grown-Up in the Valley', narrowly beating the postman. They have also asked whether you need help with weeding, which I'd advise you to decline.\n\nThe school garden had a few seeds to spare.\n\nT. Penhallow",
+    "gift": {
+     "seeds": "potato",
+     "n": 15
+    }
+   },
+   {
+    "at": 70,
+    "from": "school",
+    "title": "From the school fete",
+    "body": "Dear friend,\n\nThe fete raised more than any year I can remember, mostly from a raffle the children insisted on naming after your farm.\n\nThey'd like you to have part of it, for 'more cows'. I've told them that's your decision.\n\nWith real gratitude,\nT. Penhallow",
+    "gift": {
+     "money": 80
+    }
+   }
+  ],
+  "inn": [
+   {
+    "at": 30,
+    "from": "inn",
+    "title": "The kettle's always on",
+    "body": "Dear,\n\nYou're welcome at the Fenwick any time, paying or not. The regulars have started saving you the chair nearest the fire.\n\nOne of my guests went fishing and caught more than he could carry. I kept a couple for you.\n\nDottie",
+    "gift": {
+     "item": "trout",
+     "n": 2
+    }
+   },
+   {
+    "at": 70,
+    "from": "inn",
+    "title": "Like family",
+    "body": "Dear friend,\n\nI don't say this to many people: you feel like family. The inn's had a good year, and a good part of it came through your gate.\n\nBuy something lovely for the farmhouse.\n\nAll my love,\nDottie",
+    "gift": {
+     "money": 100
+    }
+   }
+  ],
+  "weaver": [
+   {
+    "at": 30,
+    "from": "weaver",
+    "title": "A pattern named after you",
+    "body": "Hello,\n\nI've started a new pattern and named it after your farm: green and gold, with a thin brown line for the furrows. It's selling better than anything I've made in years.\n\nA few seeds from my garden, for luck.\n\nOdessa",
+    "gift": {
+     "seeds": "lavender",
+     "n": 10
+    }
+   },
+   {
+    "at": 70,
+    "from": "weaver",
+    "title": "Threads that hold",
+    "body": "Dear friend,\n\nThey say good thread is the kind you forget about because it never breaks. That's what you've been to me this year.\n\nPlease take this, and don't spend it on anything sensible.\n\nOdessa",
+    "gift": {
+     "money": 90
+    }
+   }
+  ],
+  "chef": [
+   {
+    "at": 30,
+    "from": "chef",
+    "title": "A taste of the kitchen",
+    "body": "Friend,\n\nYou have a cook's eye for good produce. I can always tell which crates came from your farm before I read the label.\n\nI found more mushrooms than I could use. Make the soup, you won't regret it.\n\nArlo",
+    "gift": {
+     "item": "mushroom",
+     "n": 4
+    }
+   },
+   {
+    "at": 70,
+    "from": "chef",
+    "title": "The rarest thing I own",
+    "body": "Friend,\n\nIn twenty years of cooking I've been given exactly two things I treasured: my first copper pot, and this. A truffle, dug from under the old oaks. I want you to have it.\n\nCome eat at the Copper Pot any night. You'll never see a bill.\n\nArlo",
+    "gift": {
+     "item": "truffle",
+     "n": 1
+    }
+   }
+  ]
+ }
 }

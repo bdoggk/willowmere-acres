@@ -107,6 +107,22 @@ func _run() -> void:
 			m.hud.open("mail")
 			await _shot("mail_menu")
 			m.hud.close_modal()
+	if _want(["fp_fair", "fair_menu", "fp_fair_night"]):
+		G.day = 21
+		G.weather = "sun"
+		G.time = 11 * 60
+		for k in ["wheat", "potato", "corn", "pumpkin", "egg", "milk", "honey"]:
+			G.inv[k] = maxi(int(G.inv.get(k, 0)), 2)
+		m._apply_all()
+		await _fp_at("fp_fair", m.fair.SPOT + Vector3(-2.5, 0, 6.5), m.fair.SPOT + Vector3(0.6, 1.2, 0))
+		if only.is_empty() or "fair_menu" in only:
+			m.hud.open("fair")
+			await _shot("fair_menu")
+			m.hud.close_modal()
+		G.time = 19 * 60 + 40
+		await _fp_at("fp_fair_night", m.fair.SPOT + Vector3(2.5, 0, 6.0), m.fair.SPOT + Vector3(0, 1.6, 0))
+		G.day = 3
+		m._apply_all()
 	await _woodwork_shots()
 	await _life_shots()
 	if only.is_empty() or "fp_tractor" in only:
@@ -389,7 +405,7 @@ func _woodwork_shots() -> void:
 		m._apply_all()
 
 func _life_shots() -> void:
-	var names := ["fp_villagers", "fp_forage", "fp_ducks", "fp_butterflies", "fp_birds", "fp_rabbit", "fp_fireflies"]
+	var names := ["fp_villagers", "villager_menu", "fp_forage", "fp_ducks", "fp_butterflies", "fp_birds", "fp_rabbit", "fp_fireflies"]
 	if not _want(names):
 		return
 	var lf: Node3D = m.life
@@ -398,6 +414,14 @@ func _life_shots() -> void:
 	m._apply_all()
 	G.time = 12 * 60 + 10
 	await _fp_at("fp_villagers", Vector3(27, 0, -15.5), Vector3(28, 1.2, -24))
+	if only.is_empty() or "villager_menu" in only:
+		G.inv["honey"] = 3
+		G.inv["egg"] = 6
+		G.vfriend["bakery"] = 34
+		m.hud.villager_id = "bakery"
+		m.hud.open("villager")
+		await _shot("villager_menu")
+		m.hud.close_modal()
 	G.time = 10 * 60
 	G.forage = [{"k": "mushroom", "x": 8.6, "z": 5.8}, {"k": "blackberry", "x": 10.0, "z": 5.4}, {"k": "holly", "x": 11.6, "z": 5.9}, {"k": "branch", "x": 10.2, "z": 7.0}]
 	m._apply_all()

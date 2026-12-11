@@ -664,6 +664,7 @@ func _build_stats() -> void:
 		["Hens  ·  Cows", "%d  ·  %d" % [G.chickens, G.cows]],
 		["Home comfort", str(G.comfort())],
 		["Rosa", G.friend_label()],
+		["Good friends in the valley", "%d of %d" % [G.CUSTOMERS.keys().filter(func(id): return id != "rosa" and G.friend_level(id) >= 3).size(), G.CUSTOMERS.size() - 1]],
 		["Skills learned", "%d of %d" % [G.skills.size(), G.SKILLS.size()]],
 		["Experience", "%d XP" % int(G.xp)],
 	]

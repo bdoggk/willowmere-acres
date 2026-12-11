@@ -9,6 +9,7 @@ const HudScript := preload("res://scripts/hud.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
 const WoodworkScript := preload("res://scripts/woodwork.gd")
 const LifeScript := preload("res://scripts/life.gd")
+const FairScript := preload("res://scripts/fair.gd")
 
 const BOUND := 98.0
 const HOUSE := Vector3(0, 0, -32)
@@ -223,6 +224,7 @@ var day_f := 1.0
 var sfx: Node
 var woodwork: Node3D
 var life: Node3D
+var fair: Node3D
 
 func _ready() -> void:
 	randomize()
@@ -268,6 +270,10 @@ func _ready() -> void:
 	life.m = self
 	add_child(life)
 	life.build()
+	fair = FairScript.new()
+	fair.m = self
+	add_child(fair)
+	fair.build()
 	_build_camera()
 	_build_weather()
 	_build_highlight()
@@ -281,6 +287,7 @@ func _ready() -> void:
 	_register_interactables()
 	woodwork.register(interactables)
 	life.register(interactables)
+	fair.register(interactables)
 	apply_gfx()
 	var scripted := false
 	for a in OS.get_cmdline_user_args():

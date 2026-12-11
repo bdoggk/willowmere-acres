@@ -846,6 +846,10 @@ func refresh() -> void:
 			_workbench()
 		"mail":
 			_mail()
+		"villager":
+			_villager()
+		"fair":
+			_fair()
 		"report":
 			_report()
 		"help":
@@ -1064,6 +1068,65 @@ func _orders() -> void:
 			[["Deliver", func(): G.deliver_order(idx), G.can_deliver(o)]], G.money_text(float(o["reward"])))
 
 var mail_open := -1
+var villager_id := ""
+
+## The seasonal fair's judging table: what your basket would win, and the ribbons so far.
+func _fair() -> void:
+	var f := G.fair()
+	modal_title.text = String(f["name"])
+	_tabs([])
+	_text(String(f["desc"]), 16, INK)
+	var basket := G.fair_basket()
+	var tier := G.fair_tier(basket.size())
+	var names := basket.map(func(k): return String(G.ITEMS[k]["name"]).to_lower())
+	_heading("Your basket  ·  %d kinds" % basket.size())
+	_text(("One of each: " + ", ".join(names) + ".") if not basket.is_empty() else "Your storage is empty. Grow, fish, forage and raise animals, then bring one of everything.")
+	for t in G.FAIRS["tiers"]:
+		var won: bool = not tier.is_empty() and t["name"] == tier["name"]
+		_row("%s ribbon" % t["name"], "%d or more kinds of goods%s" % [int(t["kinds"]), "  ·  your basket wins this" if won else ""], [], G.money_text(float(t["prize"])))
+	var why := ""
+	if not G.fair_open():
+		why = "The judges are at their table from %s to %s." % [G.clock_text(float(G.FAIRS["open"]) * 60.0), G.clock_text(float(G.FAIRS["close"]) * 60.0)]
+	elif G.fair_entered == G.day:
+		why = "Your basket has been judged. Enjoy the fair!"
+	elif tier.is_empty():
+		why = "Bring at least %d different goods." % int(G.FAIRS["tiers"][0]["kinds"])
+	else:
+		why = "Hands over one of each good. Fun +%d." % int(G.FAIRS.get("fun", 10))
+	_row("Enter your basket", why, [["Enter", func(): G.enter_fair(), G.fair_open() and G.fair_entered != G.day and not tier.is_empty()]])
+	var rib: Array = G.stats.get("ribbons", [])
+	if not rib.is_empty():
+		_heading("Your ribbons")
+		for r in rib:
+			_text(String(r))
+
+## Talking to a villager: a chat once a day, and a gift of something they love.
+func _villager() -> void:
+	var c: Dictionary = G.CUSTOMERS.get(villager_id, {})
+	if c.is_empty():
+		return
+	modal_title.text = String(c["name"])
+	_tabs([])
+	var pts := int(G.vfriend.get(villager_id, 0))
+	_heading("%s  ·  %s" % [c.get("from", ""), G.friend_name(villager_id)])
+	_text("Friendship %d / 100. A chat each day and a gift they love bring you closer, and good friends write to you." % pts)
+	var chatted_today := int(G.chatted.get(villager_id, 0)) == G.day
+	_row("Have a chat", "Takes 10 minutes. Fun +5, friendship +%d." % G.FRIEND_CHAT if not chatted_today else "You've already caught up today.",
+		[["Chat", func(): G.chat_villager(villager_id), not chatted_today]])
+	_heading("Give a gift")
+	var likes: Array = c.get("likes", [])
+	var names := likes.map(func(it): return String(G.ITEMS[it]["name"]).to_lower())
+	var opts := G.gift_options(villager_id)
+	if not G.can_gift(villager_id):
+		_text("You've given %s a gift today. Come back tomorrow." % c["name"])
+		return
+	if opts.is_empty():
+		_text("%s loves %s. Bring one along next time." % [c["name"], ", ".join(names)])
+		return
+	for it in opts:
+		var item: String = it
+		_row("Give 1 %s" % String(G.ITEMS[item]["name"]).to_lower(), "You have %d. Friendship +%d, Fun +3." % [int(G.inv[item]), G.FRIEND_GIFT],
+			[["Give", func(): G.give_gift(villager_id, item), true]])
 
 ## The farmhouse mailbox: the open letter on top, then every letter, newest first.
 func _mail() -> void:
