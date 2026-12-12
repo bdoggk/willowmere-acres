@@ -2049,9 +2049,41 @@ func _build_pond() -> void:
 	dock.position = POND + Vector3(-POND_R + 1.0, 0, -4.0)
 	dock.rotation.y = -0.4
 	add_child(dock)
-	B.box(dock, Vector3(1.6, 0.15, 4.0), Vector3(0, 0.35, 1.0), B.tmat("planks", "a8845a", 0.8, 0.85), Vector3(0, PI / 2.0, 0))
-	for p in [Vector3(-1.5, 0.2, 0.5), Vector3(1.5, 0.2, 0.5), Vector3(-1.5, 0.2, 1.5), Vector3(1.5, 0.2, 1.5)]:
-		B.box(dock, Vector3(0.15, 0.6, 0.15), p, B.mat("5a4030"))
+	# weathered deck boards laid across two stringers, on round piles
+	var drng := RandomNumberGenerator.new()
+	drng.seed = 88
+	var boards := []
+	for k in range(20):
+		var bx := -1.9 + k * 0.2
+		var tone := Color("a8845a").lerp(Color("8a7458"), drng.randf()).darkened(drng.randf() * 0.12)
+		boards.append([B.box_mesh(Vector3(0.18, 0.05, 1.6 + drng.randf_range(-0.04, 0.04))), B.xf(Vector3(bx, 0.4, 1.0 + drng.randf_range(-0.03, 0.03)), Vector3(0, drng.randf_range(-0.015, 0.015), drng.randf_range(-0.01, 0.01))), tone])
+	for sz in [0.35, 1.65]:
+		boards.append([B.box_mesh(Vector3(4.0, 0.12, 0.1)), B.xf(Vector3(0, 0.31, sz)), Color("6a5038")])
+	var dm := StandardMaterial3D.new()
+	dm.vertex_color_use_as_albedo = true
+	dm.vertex_color_is_srgb = true
+	dm.roughness = 0.85
+	B.mesh_inst(dock, B.merge(boards), Vector3.ZERO, dm)
+	var pile := B.tmat("bark", "6a5442", 1.2, 0.95)
+	for p in [Vector3(-1.9, 0.15, 0.25), Vector3(1.9, 0.05, 0.25), Vector3(-1.9, 0.15, 1.75), Vector3(1.9, 0.05, 1.75), Vector3(0.0, 0.1, 0.25), Vector3(0.0, 0.1, 1.75)]:
+		B.cyl(dock, 0.08, 0.09, 0.8, p, pile, Vector3.ZERO, 10)
+	# a taller mooring post at the end, with a coil of rope on the boards
+	B.cyl(dock, 0.09, 0.1, 1.4, Vector3(1.95, 0.55, 1.75), pile, Vector3.ZERO, 10)
+	B.cyl(dock, 0.1, 0.1, 0.03, Vector3(1.95, 1.25, 1.75), B.mat("5a4636", 0.9), Vector3.ZERO, 10)
+	var rope := B.mat("c9b48a", 0.95)
+	for k in range(3):
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.13 - k * 0.025
+		tor.outer_radius = 0.16 - k * 0.025
+		tor.rings = 16
+		tor.ring_segments = 6
+		B.mesh_inst(dock, tor, Vector3(1.45, 0.44 + k * 0.025, 0.55), rope)
+	var wrap := TorusMesh.new()
+	wrap.inner_radius = 0.095
+	wrap.outer_radius = 0.125
+	wrap.rings = 14
+	wrap.ring_segments = 6
+	B.mesh_inst(dock, wrap, Vector3(1.95, 0.95, 1.75), rope)
 
 ## Cattail clumps round the bank, notched lily pads with flowers, and stones at the waterline.
 func _pond_plants(rng: RandomNumberGenerator) -> void:
