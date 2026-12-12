@@ -1192,6 +1192,26 @@ func _build_buildings() -> void:
 	B.cyl(p, 1.0, 1.0, 3.4, Vector3(-2.5, 1.6, 0), B.mat("e8e4da", 0.5, 0.2), Vector3(0, 0, PI / 2.0), 20)
 	for sx in [-3.6, -1.4]:
 		B.box(p, Vector3(0.15, 1.0, 1.4), Vector3(sx, 0.5, 0), B.mat("4a4a4e"))
+	# tank dressing: domed ends, steel bands, a fill cap and vent on top, and a
+	# hose running from the tank to the pump
+	var steel := B.mat("6a6f74", 0.5, 0.5)
+	for ex in [-4.2, -0.8]:
+		B.sphere(p, 1.0, Vector3(ex, 1.6, 0), B.mat("e8e4da", 0.5, 0.2), Vector3(0.28, 1, 1), 20)
+	for bx in [-3.6, -1.4]:
+		B.cyl(p, 1.03, 1.03, 0.08, Vector3(bx, 1.6, 0), steel, Vector3(0, 0, PI / 2.0), 20)
+	B.cyl(p, 0.14, 0.14, 0.14, Vector3(-2.0, 2.62, 0), steel, Vector3.ZERO, 10)
+	B.cyl(p, 0.16, 0.16, 0.04, Vector3(-2.0, 2.7, 0), B.mat("c8342b", 0.5, 0.2), Vector3.ZERO, 10)
+	B.cyl(p, 0.04, 0.04, 0.5, Vector3(-3.1, 2.8, 0), steel, Vector3.ZERO, 6)
+	B.cyl(p, 0.09, 0.0, 0.1, Vector3(-3.1, 3.08, 0), steel, Vector3.ZERO, 8)
+	var hose := B.mat("1f1f1f", 0.6)
+	B.cyl(p, 0.04, 0.04, 0.9, Vector3(-0.85, 0.95, 0), hose, Vector3(0, 0, 0.9), 6)
+	B.cyl(p, 0.04, 0.04, 0.55, Vector3(-0.45, 0.5, 0), hose, Vector3(0, 0, PI / 2.0), 6)
+	# a small warning diamond on the tank's flank
+	B.box(p, Vector3(0.36, 0.36, 0.02), Vector3(-1.1, 1.6, 1.01), B.mat("d93a2a", 0.5), Vector3(0, 0, PI / 4.0))
+	B.box(p, Vector3(0.26, 0.26, 0.02), Vector3(-1.1, 1.6, 1.018), B.mat("f4f1ea", 0.6), Vector3(0, 0, PI / 4.0))
+	# a drip tray and a nozzle hook on the pump
+	B.box(p, Vector3(1.4, 0.04, 1.1), Vector3(0, 0.02, 0.1), steel)
+	B.box(p, Vector3(0.12, 0.2, 0.1), Vector3(0.48, 1.45, 0.2), B.mat("2a2a2a", 0.5))
 	var dl := Label3D.new()
 	dl.text = "DIESEL"
 	dl.font_size = 64

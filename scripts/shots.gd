@@ -326,6 +326,9 @@ func _run() -> void:
 		m.player.global_position = Vector3(12, 0, -60)
 		m.yaw = 0.25
 		await _shot("sheep_close")
+	if only.is_empty() or "fp_pump" in only:
+		G.time = 10 * 60
+		await _fp("fp_pump", Vector3(38.5, 0, -27.5), 0.15, 0.12, 0)
 	if only.is_empty() or "fp_hayrack" in only:
 		G.time = 10 * 60
 		await _fp("fp_hayrack", Vector3(5.5, 0, -73.5), 0.3, 0.3, 0)
