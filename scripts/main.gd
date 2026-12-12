@@ -247,6 +247,9 @@ var bush_mm: MultiMesh
 var bush_seeds: Array = []
 var grass_mat: ShaderMaterial
 var pen_grass: MultiMeshInstance3D
+var fern_inst: MultiMeshInstance3D
+var fern_mat: ShaderMaterial
+var litter_inst: MultiMeshInstance3D
 var grass_inst: MultiMeshInstance3D
 var flower_inst: MultiMeshInstance3D
 var bed_flowers: MultiMeshInstance3D
@@ -727,7 +730,7 @@ func _build_nature() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	# --- trees: detailed leaf-card canopies and branching trunks ---
-	var tparts := [[B.cyl_mesh(0.2, 0.36, 3.4, 14), B.xf(Vector3(0, 1.7, 0)), Color("6b4f36")]]
+	var tparts := [[B.cyl_mesh(0.2, 0.36, 3.4, 14), B.xf(Vector3(0, 1.7, 0)), Color("f2eadf")]]
 	var lumps := [[Vector3(0, 4.4, 0), 2.0], [Vector3(1.3, 3.8, 0.5), 1.5], [Vector3(-1.2, 4.0, -0.6), 1.55], [Vector3(0.2, 5.7, 0.3), 1.45], [Vector3(-0.6, 4.7, 1.2), 1.3], [Vector3(0.9, 5.0, -1.1), 1.25]]
 	for l in lumps:
 		var tgt: Vector3 = l[0]
@@ -735,21 +738,23 @@ func _build_nature() -> void:
 		var dv := tgt - from
 		var ln := dv.length() * 0.85
 		var bas := Basis(Quaternion(Vector3.UP, dv.normalized()))
-		tparts.append([B.cyl_mesh(0.06, 0.15, ln, 8), Transform3D(bas, from + dv.normalized() * ln * 0.5), Color("6b4f36")])
+		tparts.append([B.cyl_mesh(0.06, 0.15, ln, 8), Transform3D(bas, from + dv.normalized() * ln * 0.5), Color("f6eee4")])
 	# the felled copy of a woodlot tree topples without its roots (they stay with the stump)
-	var fell_mesh := B.merge(tparts)
+	var fell_mesh := B.merge(tparts, 0.0, 1.0, Vector2(-0.2, 2.6))
 	# root flare: five roots spreading into the ground round the base
-	for k in range(5):
-		var ra := k * TAU / 5.0 + 0.4
-		var outer := Vector3(cos(ra) * 0.85, -0.05, sin(ra) * 0.85)
-		var inner := Vector3(cos(ra) * 0.12, 0.55, sin(ra) * 0.12)
+	tparts.append([B.cyl_mesh(0.355, 0.5, 0.7, 14), B.xf(Vector3(0, 0.3, 0)), Color("d8d8b8")])
+	for k in range(6):
+		var ra := k * TAU / 6.0 + 0.4 + sin(k * 2.3) * 0.25
+		var reach := 0.8 + 0.25 * sin(k * 1.7)
+		var outer := Vector3(cos(ra) * reach, -0.12, sin(ra) * reach)
+		var inner := Vector3(cos(ra) * 0.2, 0.62, sin(ra) * 0.2)
 		var rv := inner - outer
 		var rb := Basis(Quaternion(Vector3.UP, rv.normalized()))
-		tparts.append([B.cyl_mesh(0.13, 0.04, rv.length(), 7), Transform3D(rb, outer + rv * 0.5), Color("6b4f36")])
-	var trunk_mesh := B.merge(tparts)
+		tparts.append([B.cyl_mesh(0.17, 0.05, rv.length(), 7), Transform3D(rb, outer + rv * 0.5), Color("c4cf98")])
+	var trunk_mesh := B.merge(tparts, 0.0, 1.0, Vector2(-0.2, 2.6))
 	var canopy_mesh := B.leaf_canopy(lumps, 56, 1.3, 7)
-	var pine_parts := [[B.cyl_mesh(0.08, 0.28, 8.6, 12), B.xf(Vector3(0, 4.3, 0)), Color("5c4330")]]
-	var pine_trunk := B.merge(pine_parts)
+	var pine_parts := [[B.cyl_mesh(0.08, 0.28, 8.6, 12), B.xf(Vector3(0, 4.3, 0)), Color("c9b2a0")]]
+	var pine_trunk := B.merge(pine_parts, 0.0, 1.0, Vector2(-0.2, 3.0))
 	var pine_mesh := B.pine_canopy(11, 1.7, 8.3, 2.6, 9)
 	var round_pts := []
 	var pine_pts := []
@@ -806,7 +811,11 @@ func _build_nature() -> void:
 		pine_mm.set_instance_transform(i, t)
 		ptm.set_instance_transform(i, t)
 		pine_seeds.append(p[3])
-	var bark := B.tmat("bark", "a08262", 1.5, 0.95, 0.0, 1.5)
+	# bark tinted per vertex: darker, mossy toward the roots and lighter up the trunk
+	var bark: StandardMaterial3D = B.tmat("barkv", "a08262", 0.9, 0.95, 0.0, 1.6).duplicate()
+	bark.vertex_color_use_as_albedo = true
+	bark.vertex_color_is_srgb = true
+	bark.albedo_color = Color("c99f74")
 	var leaves := B.foliage_mat("leaves_a", 0.004, 0.035, 6.0, 0.0, 0.4)
 	woodwork.attach(tmm, canopy_mm, wood_first, bark, leaves, fell_mesh)
 	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, B.foliage_mat("needles_a", 0.002, 0.012, 8.0, 0.0, 0.25)]]:
@@ -814,6 +823,7 @@ func _build_nature() -> void:
 		inst.multimesh = mm[0]
 		inst.material_override = mm[1]
 		add_child(inst)
+	_woodland_floor(woodwork.pts)
 	# --- grass tufts: crossed cards of fine textured blades ---
 	var gmesh := B.grass_tuft(0.62, 0.42)
 	var gpts := []
@@ -963,6 +973,70 @@ func _diamond(l: float, w: float) -> ArrayMesh:
 			st.add_vertex(p[i])
 	return st.commit()
 
+## Ferns and drifts of fallen leaves under the woodlot trees.
+func _woodland_floor(trees: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 707
+	var wl: Rect2 = woodwork.WOODLOT.grow(2.0)
+	var near_tree := func(x: float, z: float, d: float) -> bool:
+		for t in trees:
+			var tp: Vector3 = t[0]
+			if Vector2(tp.x - x, tp.z - z).length() < d:
+				return true
+		return false
+	# ferns cluster in the shade near trunks
+	var fern_pts := []
+	var tries := 0
+	while fern_pts.size() < 260 and tries < 4000:
+		tries += 1
+		var x := rng.randf_range(wl.position.x, wl.end.x)
+		var z := rng.randf_range(wl.position.y, wl.end.y)
+		if near_tree.call(x, z, 1.3) or not near_tree.call(x, z, 5.0):
+			continue
+		fern_pts.append(Vector3(x, _height(x, z) - 0.03, z))
+	var fmm := MultiMesh.new()
+	fmm.transform_format = MultiMesh.TRANSFORM_3D
+	fmm.mesh = B.fern_mesh(9, 0.95, 31)
+	fmm.instance_count = fern_pts.size()
+	for i in range(fern_pts.size()):
+		var sc := rng.randf_range(0.65, 1.3)
+		fmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.85, 1.15), sc)), fern_pts[i]))
+	fern_mat = B.new_plant_mat(0.025, 0.45, 0.7)
+	fern_inst = MultiMeshInstance3D.new()
+	fern_inst.multimesh = fmm
+	fern_inst.material_override = fern_mat
+	fern_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fern_inst)
+	# leaf litter: little drifts of curled brown leaves lying flat
+	var parts := []
+	var browns := [Color("7a5a32").srgb_to_linear(), Color("8f6a3a").srgb_to_linear(), Color("6a4c2c").srgb_to_linear(), Color("9a7a44").srgb_to_linear(), Color("5e4a2e").srgb_to_linear()]
+	for k in range(16):
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * 0.55
+		var pos := Vector3(cos(a) * r, 0.02 + rng.randf() * 0.03, sin(a) * r)
+		parts.append([B.leaf_mesh(rng.randf_range(0.1, 0.16), rng.randf_range(0.06, 0.09), 0.5), B.xf(pos, Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))), browns[k % 5]])
+	var lmm := MultiMesh.new()
+	lmm.transform_format = MultiMesh.TRANSFORM_3D
+	lmm.mesh = B.merge(parts)
+	var lit_pts := []
+	tries = 0
+	while lit_pts.size() < 700 and tries < 6000:
+		tries += 1
+		var x := rng.randf_range(wl.position.x, wl.end.x)
+		var z := rng.randf_range(wl.position.y, wl.end.y)
+		if not near_tree.call(x, z, 4.5):
+			continue
+		lit_pts.append(Vector3(x, _height(x, z), z))
+	lmm.instance_count = lit_pts.size()
+	for i in range(lit_pts.size()):
+		var sc := rng.randf_range(0.8, 1.6)
+		lmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), lit_pts[i]))
+	litter_inst = MultiMeshInstance3D.new()
+	litter_inst.multimesh = lmm
+	litter_inst.material_override = B.plant_mat(0.0, 0.0, 1.0)
+	litter_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(litter_inst)
+
 func _apply_season() -> void:
 	var se := G.season()
 	var ga: Color = [Color("61903a"), Color("5f8634"), Color("9a9046"), Color("a39a4a")][se]
@@ -984,6 +1058,10 @@ func _apply_season() -> void:
 	grass_inst.visible = se != 3
 	if pen_grass:
 		pen_grass.visible = se != 3
+	if fern_inst:
+		fern_inst.visible = se != 3
+		litter_inst.visible = se != 3
+		fern_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(0.9, 0.96, 0.85), Color(1.7, 1.0, 0.42), Color(1, 1, 1)][se])
 	grass_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(1.08, 1.02, 0.82), Color(1.45, 1.08, 0.55), Color(1, 1, 1)][se])
 	flower_inst.visible = se <= 1
 	if bed_flowers:

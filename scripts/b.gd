@@ -71,7 +71,7 @@ static func tmat(kind: String, hex: String, scale: float = 0.5, rough: float = 0
 		m.metallic = 0.0
 		m.roughness = lerpf(0.3, 0.62, rough)
 		m.metallic_specular = 0.45
-		if kind != "fabric" and kind != "bark" and kind != "stone":
+		if kind != "fabric" and kind != "bark" and kind != "barkv" and kind != "stone":
 			m.clearcoat_enabled = true
 			m.clearcoat = 0.35
 			m.clearcoat_roughness = 0.35
@@ -543,6 +543,54 @@ static func leaf_mesh(l: float, w: float, fold: float = 0.25) -> ArrayMesh:
 	var m := st.commit()
 	_leaf_cache[key] = m
 	return m
+
+## A clump of fern fronds: each frond an arching stalk lined with paired, tapering leaflets.
+static func fern_mesh(fronds: int, length: float, seed_v: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f in range(fronds):
+		var ang := f * TAU / fronds + rng.randf_range(-0.25, 0.25)
+		var fl := length * rng.randf_range(0.75, 1.1)
+		var lift := rng.randf_range(0.9, 1.25)
+		var dir := Vector3(sin(ang), 0, cos(ang))
+		var side := Vector3(cos(ang), 0, -sin(ang))
+		var steps := 12
+		var prev := Vector3.ZERO
+		for i in range(1, steps + 1):
+			var t := float(i) / steps
+			# rises steeply, then arches over and droops toward the tip
+			var p := dir * fl * t * 0.85 + Vector3.UP * fl * lift * (0.95 * t - 0.75 * t * t)
+			var tan := (p - prev).normalized()
+			var nrm := tan.cross(side).normalized()
+			if nrm.y < 0.0:
+				nrm = -nrm
+			var green := Color("4f7a2c").lerp(Color("86a84a"), t * 0.8 + rng.randf() * 0.15)
+			# the stalk
+			var sw := side * 0.012
+			for v in [prev - sw, prev + sw, p + sw, prev - sw, p + sw, p - sw]:
+				st.set_color(Color("5a6a30"))
+				st.set_normal(nrm)
+				st.add_vertex(v)
+			# a pair of leaflets, longest a third of the way up, angled forward
+			if i >= 2:
+				var pl := fl * 0.2 * sin(PI * clampf(t * 0.95, 0.05, 1.0)) * (1.15 - t * 0.4)
+				var pw := pl * 0.28
+				for sg in [-1.0, 1.0]:
+					var out: Vector3 = (side * sg + tan * 0.45).normalized()
+					var tip: Vector3 = p + out * pl - Vector3.UP * pl * 0.22
+					var a := p - tan * pw * 0.5
+					var b := p + tan * pw * 0.5
+					var m1: Vector3 = p + out * pl * 0.5 - tan * pw * 0.45 - Vector3.UP * pl * 0.06
+					var m2: Vector3 = p + out * pl * 0.5 + tan * pw * 0.45 - Vector3.UP * pl * 0.06
+					var gc := green * (0.92 + 0.12 * rng.randf())
+					for v in [a, m1, b, b, m1, m2, m1, tip, m2]:
+						st.set_color(gc)
+						st.set_normal(nrm)
+						st.add_vertex(v)
+			prev = p
+	return st.commit()
 
 static func crop_mesh(kind: String) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
