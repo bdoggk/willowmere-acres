@@ -4,6 +4,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "WmBuild.h"
 #include "WmGameMode.h"
+#include "WmLook.h"
+#include "Engine/StaticMesh.h"
 
 namespace
 {
@@ -71,10 +73,11 @@ void AWmField::Setup(AWmGameMode* InGame, float InX0, float InZ0, int32 InCW, in
 	const FVector Ext = (B - A).GetAbs();
 	const FLinearColor Wood = WmBuild::Hex(TEXT("7a5a3a"));
 	// (no collision: the tractor drives over it)
-	WmBuild::Part(this, TEXT("Cube"), FVector(Ext.X + 0.4f, 0.2f, 0.12f), FVector(Mid.X, A.Y - 0.2f, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false);
-	WmBuild::Part(this, TEXT("Cube"), FVector(Ext.X + 0.4f, 0.2f, 0.12f), FVector(Mid.X, B.Y + 0.2f, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false);
-	WmBuild::Part(this, TEXT("Cube"), FVector(0.2f, Ext.Y, 0.12f), FVector(A.X + 0.2f, Mid.Y, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false);
-	WmBuild::Part(this, TEXT("Cube"), FVector(0.2f, Ext.Y, 0.12f), FVector(B.X - 0.2f, Mid.Y, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false);
+	const FLinearColor BorderTint(0.7f, 0.6f, 0.5f);
+	WmLook::Skin(WmBuild::Part(this, TEXT("Cube"), FVector(Ext.X + 0.4f, 0.2f, 0.12f), FVector(Mid.X, A.Y - 0.2f, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false), TEXT("Painted_Planks"), 1.f, BorderTint);
+	WmLook::Skin(WmBuild::Part(this, TEXT("Cube"), FVector(Ext.X + 0.4f, 0.2f, 0.12f), FVector(Mid.X, B.Y + 0.2f, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false), TEXT("Painted_Planks"), 1.f, BorderTint);
+	WmLook::Skin(WmBuild::Part(this, TEXT("Cube"), FVector(0.2f, Ext.Y, 0.12f), FVector(A.X + 0.2f, Mid.Y, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false), TEXT("Painted_Planks"), 1.f, BorderTint);
+	WmLook::Skin(WmBuild::Part(this, TEXT("Cube"), FVector(0.2f, Ext.Y, 0.12f), FVector(B.X - 0.2f, Mid.Y, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false), TEXT("Painted_Planks"), 1.f, BorderTint);
 
 	// Highlight frame: four thin bars
 	const FLinearColor Glow = WmBuild::Hex(TEXT("ffe27a"));
@@ -130,7 +133,16 @@ void AWmField::RefreshTile(int32 Index)
 	if (C.S == 1) Hex = TEXT("6b4a2e");                         // hoed
 	else if (C.S == 2) Hex = C.W ? TEXT("3b2818") : TEXT("7a5636"); // planted: wet or dry
 	else if (C.S == 3) Hex = TEXT("a8915a");                    // stubble
-	Tiles[Index]->SetMaterial(0, WmBuild::Mat(WmBuild::Hex(Hex)));
+	// scanned surfaces when installed: grass, dark tilled soil, wet soil, straw stubble
+	bool bSkinned = false;
+	if (C.S == 0) bSkinned = WmLook::Skin(Tiles[Index], TEXT("Grass_Cut"), 3.5f, FLinearColor(0.85f, 0.95f, 0.8f));
+	else if (C.S == 1) bSkinned = WmLook::Skin(Tiles[Index], TEXT("Stony_Soil"), 1.5f, FLinearColor(0.8f, 0.72f, 0.65f));
+	else if (C.S == 2) bSkinned = WmLook::Skin(Tiles[Index], TEXT("Stony_Soil"), 1.5f, C.W ? FLinearColor(0.38f, 0.33f, 0.3f) : FLinearColor(0.72f, 0.64f, 0.56f), C.W ? 0.45f : 1.f);
+	else if (C.S == 3) bSkinned = WmLook::Skin(Tiles[Index], TEXT("Trampled_Forest_Path"), 2.f, FLinearColor(1.15f, 1.05f, 0.8f));
+	if (!bSkinned)
+	{
+		Tiles[Index]->SetMaterial(0, WmBuild::Mat(WmBuild::Hex(Hex)));
+	}
 }
 
 UHierarchicalInstancedStaticMeshComponent* AWmField::PlantSet(const FString& Key, const TCHAR* Mesh, const FLinearColor& Color)
@@ -172,7 +184,38 @@ void AWmField::RebuildPlants()
 		int32 Stage = C.D ? 3 : (bRipe ? 2 : (F < 0.5f ? 0 : 1));
 		static const TCHAR* StageHex[] = {TEXT("6aa63a"), TEXT("4c8a2a"), nullptr, TEXT("6b5e4a")};
 		const FLinearColor Color = WmBuild::Hex(Stage == 2 ? Look.Ripe : StageHex[Stage]);
-		UHierarchicalInstancedStaticMeshComponent* Set = PlantSet(FString::Printf(TEXT("%s_%d"), *C.C, Stage), Look.Mesh, Color);
+		// Scanned plants for the crops we have them for: young wheat is wheat grass, ripe wheat is wheat,
+		// pumpkins are real pumpkins once ripe.
+		TArray<UStaticMesh*> Real;
+		if (C.C == TEXT("wheat") && !C.D)
+		{
+			Real = WmLook::Meshes({TEXT("/Plants/"), Stage == 2 ? TEXT("/SM_slBiJ") : TEXT("/SM_tdcrdbur")});
+		}
+		else if (C.C == TEXT("pumpkin") && Stage == 2)
+		{
+			Real = WmLook::Meshes({TEXT("/3D/"), TEXT("tgmkaehpa_tier")});
+		}
+		UHierarchicalInstancedStaticMeshComponent* Set = nullptr;
+		float RealH = 1.f;
+		if (Real.Num())
+		{
+			UStaticMesh* RM = Real[i % Real.Num()];
+			const FString Key = FString::Printf(TEXT("%s_%d_real_%s"), *C.C, Stage, *RM->GetName());
+			if (TObjectPtr<UHierarchicalInstancedStaticMeshComponent>* Found = Plants.Find(Key))
+			{
+				Set = *Found;
+			}
+			else
+			{
+				Set = WmLook::Scatter(this, RM, false, true);
+				Plants.Add(Key, Set);
+			}
+			RealH = FMath::Max(WmLook::SizeM(RM).Z, 0.05f);
+		}
+		else
+		{
+			Set = PlantSet(FString::Printf(TEXT("%s_%d"), *C.C, Stage), Look.Mesh, Color);
+		}
 
 		const FVector Center = CellCenter(i);
 		const float StepX = Wm::CellM / Crop->NX;
@@ -187,6 +230,14 @@ void AWmField::RebuildPlants()
 				const float Size = 1.f + Jitter(Seed, 3) * 0.25f;
 				const float H = Look.H * F * Size * (C.D ? 0.6f : 1.f);
 				const float W = Look.W * (0.45f + 0.55f * F) * Size;
+				if (Real.Num())
+				{
+					// scale the scan to the crop's height at this stage, standing on the soil
+					const float Sc = FMath::Max(H, 0.08f) / RealH;
+					const FVector Pos = Center + Wm::G2U(GX, GZ) + FVector(0, 0, 4.f);
+					Set->AddInstance(FTransform(FRotator(0, Jitter(Seed, 4) * 360.f, 0), Pos, FVector(Sc)), true);
+					continue;
+				}
 				const FVector Pos = Center + Wm::G2U(GX, GZ) + FVector(0, 0, 5.f + H * 50.f);
 				Set->AddInstance(FTransform(FRotator(0, Jitter(Seed, 4) * 360.f, 0), Pos, FVector(W, W, H)), true);
 			}

@@ -1,10 +1,14 @@
 #include "WmSky.h"
 
+#include "UObject/ConstructorHelpers.h"
+
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Materials/MaterialInterface.h"
 
 AWmSky::AWmSky()
 {
@@ -20,7 +24,8 @@ AWmSky::AWmSky()
 	Sun->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
 	Sun->bUseTemperature = false;
 	Sun->SetDynamicShadowDistanceMovableLight(12000.f);
-	Sun->ForwardShadingPriority = 1;   // the sun wins over the moon for fog and translucency
+	Sun->ForwardShadingPriority = 1;
+	Sun->bCastCloudShadows = true;   // the sun wins over the moon for fog and translucency
 
 	Moon = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Moon"));
 	Moon->SetupAttachment(RootComponent);
@@ -40,10 +45,23 @@ AWmSky::AWmSky()
 	SkyLight->bRealTimeCapture = true;
 	SkyLight->SetIntensity(1.f);
 
+	// Real volumetric clouds, lit by the sun and moon.
+	Clouds = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Clouds"));
+	Clouds->SetupAttachment(RootComponent);
+	Clouds->SetLayerBottomAltitude(2.5f);   // km
+	Clouds->SetLayerHeight(5.f);
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CloudMat(TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"));
+	if (CloudMat.Succeeded())
+	{
+		Clouds->SetMaterial(CloudMat.Object);
+	}
+
 	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog"));
 	Fog->SetupAttachment(RootComponent);
 	Fog->SetFogDensity(0.008f);
 	Fog->SetFogHeightFalloff(0.2f);
+	Fog->SetVolumetricFog(true);
+	Fog->SetVolumetricFogScatteringDistribution(0.6f);
 
 	// Keep the camera's exposure in a daylight range so nights actually get dark
 	// instead of the eye adaptation brightening them back up.

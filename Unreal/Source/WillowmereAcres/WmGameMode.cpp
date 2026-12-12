@@ -20,6 +20,12 @@
 #include "WmHUD.h"
 #include "WmSky.h"
 #include "WmTractor.h"
+#include "WmLook.h"
+#include "WmAssets.h"
+#include "AssetCompilingManager.h"
+#include "ShaderCompiler.h"
+#include "ContentStreaming.h"
+#include "Engine/Engine.h"
 
 namespace
 {
@@ -229,15 +235,15 @@ void AWmGameMode::BuildWorld()
 	Land->SetRootComponent(NewObject<USceneComponent>(Land, TEXT("Root")));
 	Land->GetRootComponent()->RegisterComponent();
 	const FLinearColor Grass = WmBuild::Hex(TEXT("5f8a3a"));
-	WmBuild::Part(Land, TEXT("Cube"), FVector(900.f, 900.f, 1.f), FVector(0, 0, -0.5f), Grass);
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(900.f, 900.f, 1.f), FVector(0, 0, -0.5f), Grass), TEXT("Grass_Cut"), 3.5f, FLinearColor(0.85f, 0.95f, 0.8f));
 
 	// dirt path from the house door to the Home field
 	const FLinearColor Dirt = WmBuild::Hex(TEXT("9c8460"));
 	const FVector Door = Wm::DoorPos() / 100.f;
-	WmBuild::Part(Land, TEXT("Cube"), FVector(Door.X + 1.f, 2.2f, 0.04f), FVector(Door.X * 0.5f, 0.f, 0.01f), Dirt);
-	WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, 24.f, 0.04f), FVector(0.f, -12.f, 0.01f), Dirt);
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(Door.X + 1.f, 2.2f, 0.04f), FVector(Door.X * 0.5f, 0.f, 0.01f), Dirt), TEXT("Trampled_Forest_Path"), 2.5f);
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, 24.f, 0.04f), FVector(0.f, -12.f, 0.01f), Dirt), TEXT("Trampled_Forest_Path"), 2.5f);
 	const FVector StandFrontM = Wm::StandFront() / 100.f;
-	WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, StandFrontM.Y + 1.f, 0.04f), FVector(StandFrontM.X - 1.f, StandFrontM.Y * 0.5f, 0.012f), Dirt);
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, StandFrontM.Y + 1.f, 0.04f), FVector(StandFrontM.X - 1.f, StandFrontM.Y * 0.5f, 0.012f), Dirt), TEXT("Trampled_Forest_Path"), 2.5f);
 
 	// ---- farmhouse (simple shapes, original design)
 	const FVector H = Wm::HousePos() / 100.f;
@@ -245,31 +251,67 @@ void AWmGameMode::BuildWorld()
 	const FLinearColor Roof = WmBuild::Hex(TEXT("7a3b2e"));
 	const FLinearColor Trim = WmBuild::Hex(TEXT("f6f1e6"));
 	const FLinearColor Glass = WmBuild::Hex(TEXT("2e3d47"));
-	WmBuild::Part(Land, TEXT("Cube"), FVector(8.f, 11.f, 4.f), H + FVector(0, 0, 2.f), Siding);
-	WmBuild::Part(Land, TEXT("Cube"), FVector(8.4f, 11.4f, 0.4f), H + FVector(0, 0, 0.2f), WmBuild::Hex(TEXT("8b8478")));
-	WmBuild::Part(Land, TEXT("Cube"), FVector(5.0f, 12.f, 0.25f), H + FVector(-2.1f, 0, 5.25f), Roof, FRotator(30.f, 0, 0));
-	WmBuild::Part(Land, TEXT("Cube"), FVector(5.0f, 12.f, 0.25f), H + FVector(2.1f, 0, 5.25f), Roof, FRotator(-30.f, 0, 0));
+	const FLinearColor WallTint(1.f, 0.97f, 0.9f);
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(8.f, 11.f, 4.f), H + FVector(0, 0, 2.f), Siding), TEXT("Painted_Wooden_Planks"), 2.f, WallTint);
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(8.4f, 11.4f, 0.4f), H + FVector(0, 0, 0.2f), WmBuild::Hex(TEXT("8b8478"))), TEXT("Gravel_on_Soil"), 1.5f, FLinearColor(0.7f, 0.7f, 0.7f));
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(5.0f, 12.f, 0.25f), H + FVector(-2.1f, 0, 5.25f), Roof, FRotator(30.f, 0, 0)), TEXT("Wood_Roof_Shingles"), 2.f, FLinearColor(0.75f, 0.55f, 0.5f));
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(5.0f, 12.f, 0.25f), H + FVector(2.1f, 0, 5.25f), Roof, FRotator(-30.f, 0, 0)), TEXT("Wood_Roof_Shingles"), 2.f, FLinearColor(0.75f, 0.55f, 0.5f));
 	// gable ends: a stack of shrinking boards
 	for (int32 i = 0; i < 6; ++i)
 	{
 		const float Wd = 8.f * (1.f - (i + 0.5f) / 6.f);
 		for (float Side : {-5.45f, 5.45f})
 		{
-			WmBuild::Part(Land, TEXT("Cube"), FVector(Wd, 0.1f, 0.4f), H + FVector(0, Side, 4.2f + i * 0.4f), Siding);
+			WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(Wd, 0.1f, 0.4f), H + FVector(0, Side, 4.2f + i * 0.4f), Siding), TEXT("Painted_Wooden_Planks"), 2.f, WallTint);
 		}
 	}
 	const float Front = H.X - 4.f;
-	WmBuild::Part(Land, TEXT("Cube"), FVector(0.12f, 1.3f, 2.2f), FVector(Front - 0.03f, H.Y, 1.1f), WmBuild::Hex(TEXT("5b3a26")));
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(0.12f, 1.3f, 2.2f), FVector(Front - 0.03f, H.Y, 1.1f), WmBuild::Hex(TEXT("5b3a26"))), TEXT("Painted_Planks"), 1.2f, FLinearColor(0.55f, 0.38f, 0.28f));
 	for (float Y : {-3.2f, 3.2f})
 	{
 		WmBuild::Part(Land, TEXT("Cube"), FVector(0.1f, 1.6f, 1.3f), FVector(Front - 0.03f, H.Y + Y, 2.2f), Trim);
 		WmBuild::Part(Land, TEXT("Cube"), FVector(0.12f, 1.3f, 1.05f), FVector(Front - 0.06f, H.Y + Y, 2.2f), Glass);
 	}
-	WmBuild::Part(Land, TEXT("Cube"), FVector(1.6f, 2.6f, 0.2f), FVector(Front - 0.8f, H.Y, 0.1f), WmBuild::Hex(TEXT("8a6a45")));
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(1.6f, 2.6f, 0.2f), FVector(Front - 0.8f, H.Y, 0.1f), WmBuild::Hex(TEXT("8a6a45"))), TEXT("Painted_Planks"), 1.5f);
 	WmBuild::Part(Land, TEXT("Cube"), FVector(0.6f, 0.6f, 1.6f), H + FVector(1.5f, 3.5f, 6.4f), WmBuild::Hex(TEXT("8a5a44")));
 
-	// ---- trees around the farm
+	// ---- trees around the farm: scanned hornbeams and alders when installed, else simple shapes
 	FRandomStream R(20261211);
+	TArray<UStaticMesh*> TreeMeshes = WmLook::Meshes({TEXT("/Geometry/SimpleWind/SM_"), TEXT("_Field_")});
+	TArray<UStaticMesh*> ForestMeshes = WmLook::Meshes({TEXT("/Geometry/SimpleWind/SM_"), TEXT("_Forest_")});
+	if (TreeMeshes.Num() > 0)
+	{
+		TArray<UHierarchicalInstancedStaticMeshComponent*> Sets;
+		for (UStaticMesh* M : TreeMeshes)
+		{
+			Sets.Add(WmLook::Scatter(Land, M, true, true));
+		}
+		TArray<UHierarchicalInstancedStaticMeshComponent*> FSets;
+		for (UStaticMesh* M : ForestMeshes)
+		{
+			FSets.Add(WmLook::Scatter(Land, M, true, true));
+		}
+		// lone field trees dotted around the farm, then a forest edge further out
+		for (int32 i = 0; i < 60; ++i)
+		{
+			const float Ang = R.FRandRange(0.f, 2.f * PI);
+			const float Dist = R.FRandRange(70.f, 120.f);
+			const FVector Base(FMath::Cos(Ang) * Dist * 100.f, FMath::Sin(Ang) * Dist * 100.f, 0.f);
+			const float Sc = R.FRandRange(0.8f, 1.15f);
+			Sets[R.RandHelper(Sets.Num())]->AddInstance(FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), Base, FVector(Sc)), true);
+		}
+		TArray<UHierarchicalInstancedStaticMeshComponent*>& Edge = FSets.Num() ? FSets : Sets;
+		for (int32 i = 0; i < 420; ++i)
+		{
+			const float Ang = R.FRandRange(0.f, 2.f * PI);
+			const float Dist = R.FRandRange(125.f, 260.f);
+			const FVector Base(FMath::Cos(Ang) * Dist * 100.f, FMath::Sin(Ang) * Dist * 100.f, 0.f);
+			const float Sc = R.FRandRange(0.85f, 1.2f);
+			Edge[R.RandHelper(Edge.Num())]->AddInstance(FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), Base, FVector(Sc)), true);
+		}
+	}
+	else
+	{
 	UHierarchicalInstancedStaticMeshComponent* Trunks = WmBuild::Instanced(Land, TEXT("Cylinder"), WmBuild::Hex(TEXT("5e4632")), true, true);
 	UHierarchicalInstancedStaticMeshComponent* Leaves[] = {
 		WmBuild::Instanced(Land, TEXT("Sphere"), WmBuild::Hex(TEXT("3f6e2a")), false, true),
@@ -290,8 +332,48 @@ void AWmGameMode::BuildWorld()
 			Leaves[R.RandHelper(3)]->AddInstance(FTransform(FRotator::ZeroRotator, Base + Off * 100.f, FVector(S, S, S * 0.85f)), true);
 		}
 	}
+	}
 
-	// ---- grass tufts, kept off the field, the path and the house
+	// ---- grass, kept off the field, the path and the house
+	struct FPlantMix
+	{
+		const TCHAR* Key;
+		float Weight;
+		float MinS;
+		float MaxS;
+	};
+	const FPlantMix Mix[] = {
+		{TEXT("vlkhcbxia"), 40.f, 0.8f, 1.2f},   // wild grass
+		{TEXT("rbdoo"), 25.f, 0.8f, 1.3f},       // grass clumps
+		{TEXT("rbpof"), 12.f, 0.9f, 1.3f},       // clover
+		{TEXT("rbEkI"), 6.f, 0.8f, 1.1f},        // tall grass
+		{TEXT("vmcobd0ja"), 3.f, 0.8f, 1.1f},    // poppies
+		{TEXT("xchjef3ia"), 3.f, 0.8f, 1.1f},    // yellow flowers
+		{TEXT("ucvobbbia"), 3.f, 0.8f, 1.1f},    // white everlasting
+	};
+	struct FPlantSets
+	{
+		TArray<UHierarchicalInstancedStaticMeshComponent*> Sets;
+		float Weight;
+		float MinS;
+		float MaxS;
+	};
+	TArray<FPlantSets> RealPlants;
+	float WeightSum = 0.f;
+	for (const FPlantMix& M : Mix)
+	{
+		FPlantSets P{{}, M.Weight, M.MinS, M.MaxS};
+		for (UStaticMesh* SM : WmLook::Meshes({FString(TEXT("/Plants/")), FString(TEXT("/SM_")) + M.Key}))
+		{
+			P.Sets.Add(WmLook::Scatter(Land, SM, false, false, 70.f));
+		}
+		if (P.Sets.Num())
+		{
+			WeightSum += M.Weight;
+			RealPlants.Add(P);
+		}
+	}
+	const bool bRealGrass = RealPlants.Num() > 0;
 	UHierarchicalInstancedStaticMeshComponent* Tufts[] = {
 		WmBuild::Instanced(Land, TEXT("Cone"), WmBuild::Hex(TEXT("6c9a3e")), false, false),
 		WmBuild::Instanced(Land, TEXT("Cone"), WmBuild::Hex(TEXT("7fae48")), false, false),
@@ -301,7 +383,8 @@ void AWmGameMode::BuildWorld()
 	const FVector FB = Wm::G2U(FieldX0 + FieldCW * Wm::CellM, FieldZ0 + FieldCH * Wm::CellM) / 100.f;
 	const FBox2D FieldBox(FVector2D(FMath::Min(FA.X, FB.X) - 1, FMath::Min(FA.Y, FB.Y) - 1), FVector2D(FMath::Max(FA.X, FB.X) + 1, FMath::Max(FA.Y, FB.Y) + 1));
 	const FBox2D HouseBox(FVector2D(H.X - 6, H.Y - 7), FVector2D(H.X + 5, H.Y + 7));
-	for (int32 i = 0; i < 14000; ++i)
+	const int32 TuftCount = bRealGrass ? 60000 : 14000;
+	for (int32 i = 0; i < TuftCount; ++i)
 	{
 		const FVector2D P(R.FRandRange(-80.f, 80.f), R.FRandRange(-80.f, 80.f));
 		const bool bPath = (FMath::Abs(P.Y) < 1.6f && P.X > -1.5f && P.X < Door.X + 1) || (FMath::Abs(P.X) < 1.6f && P.Y < 1.f && P.Y > -25.f);
@@ -314,10 +397,42 @@ void AWmGameMode::BuildWorld()
 		{
 			continue;
 		}
+		if (bRealGrass)
+		{
+			float Pick = R.FRandRange(0.f, WeightSum);
+			const FPlantSets* Chosen = &RealPlants[0];
+			for (const FPlantSets& PS : RealPlants)
+			{
+				Pick -= PS.Weight;
+				if (Pick <= 0.f)
+				{
+					Chosen = &PS;
+					break;
+				}
+			}
+			const float Sc = R.FRandRange(Chosen->MinS, Chosen->MaxS);
+			Chosen->Sets[R.RandHelper(Chosen->Sets.Num())]->AddInstance(
+				FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), FVector(P.X * 100.f, P.Y * 100.f, 0.f), FVector(Sc)), true);
+			continue;
+		}
 		const float Ht = R.FRandRange(0.12f, 0.34f);
 		const float Wd = R.FRandRange(0.04f, 0.08f);
 		const FRotator Lean(R.FRandRange(-12.f, 12.f), R.FRandRange(0.f, 360.f), R.FRandRange(-12.f, 12.f));
 		Tufts[R.RandHelper(3)]->AddInstance(FTransform(Lean, FVector(P.X * 100.f, P.Y * 100.f, Ht * 45.f), FVector(Wd, Wd, Ht)), true);
+	}
+
+	// ---- rocks on the outskirts
+	{
+		TArray<UStaticMesh*> Rocks = WmLook::Meshes({TEXT("/3D/"), TEXT("tjtsfbpfa_tier")});
+		Rocks.Append(WmLook::Meshes({TEXT("/3D/"), TEXT("tbiv1_tier")}));
+		for (int32 i = 0; i < 26 && Rocks.Num(); ++i)
+		{
+			const float Ang = R.FRandRange(0.f, 2.f * PI);
+			const float Dist = R.FRandRange(60.f, 130.f);
+			const float Sz = R.FRandRange(0.6f, 2.6f);
+			WmLook::Prop(Land, Rocks[R.RandHelper(Rocks.Num())], FVector(Sz, 0, 0),
+				FVector(FMath::Cos(Ang) * Dist, FMath::Sin(Ang) * Dist, -0.15f), FRotator(0, R.FRandRange(0.f, 360.f), 0));
+		}
 	}
 
 	// ---- Rosa's market stand (east of the house, facing the path)
@@ -325,12 +440,19 @@ void AWmGameMode::BuildWorld()
 		const FVector S = Wm::StandPos() / 100.f;
 		const FLinearColor Boards = WmBuild::Hex(TEXT("b88a5a"));
 		const FLinearColor Post = WmBuild::Hex(TEXT("7a5a3a"));
-		WmBuild::Part(Land, TEXT("Cube"), FVector(1.4f, 6.f, 1.1f), S + FVector(0, 0, 0.55f), Boards);
-		WmBuild::Part(Land, TEXT("Cube"), FVector(1.7f, 6.3f, 0.1f), S + FVector(0, 0, 1.15f), WmBuild::Hex(TEXT("9a6e44")));
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(1.4f, 6.f, 1.1f), S + FVector(0, 0, 0.55f), Boards), TEXT("Painted_Planks"), 1.4f);
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(1.7f, 6.3f, 0.1f), S + FVector(0, 0, 1.15f), WmBuild::Hex(TEXT("9a6e44"))), TEXT("Painted_Planks"), 1.4f, FLinearColor(0.8f, 0.7f, 0.6f));
 		for (float Y : {-2.95f, 2.95f})
 		{
-			WmBuild::Part(Land, TEXT("Cube"), FVector(0.15f, 0.15f, 3.1f), S + FVector(-0.75f, Y, 1.55f), Post);
-			WmBuild::Part(Land, TEXT("Cube"), FVector(0.15f, 0.15f, 3.7f), S + FVector(1.8f, Y, 1.85f), Post);
+			WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(0.15f, 0.15f, 3.1f), S + FVector(-0.75f, Y, 1.55f), Post), TEXT("Painted_Planks"), 1.f, FLinearColor(0.6f, 0.5f, 0.4f));
+			WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(0.15f, 0.15f, 3.7f), S + FVector(1.8f, Y, 1.85f), Post), TEXT("Painted_Planks"), 1.f, FLinearColor(0.6f, 0.5f, 0.4f));
+		}
+		// barrels and a hay bale beside the stand
+		TArray<UStaticMesh*> Barrel = WmLook::Meshes({TEXT("/3D/"), TEXT("tmgpcg2fa_tier")});
+		if (Barrel.Num())
+		{
+			WmLook::Prop(Land, Barrel[0], FVector(0, 0, 0.95f), S + FVector(0.3f, 4.0f, 0.f), FRotator(0, 20.f, 0));
+			WmLook::Prop(Land, Barrel[0], FVector(0, 0, 0.95f), S + FVector(1.1f, 4.4f, 0.f), FRotator(0, 75.f, 0));
 		}
 		// striped awning, sloping down towards the customer
 		for (int32 k = 0; k < 8; ++k)
@@ -347,9 +469,20 @@ void AWmGameMode::BuildWorld()
 				continue;   // the middle of the counter stays clear so you can see Rosa
 			}
 			const float Y = -2.4f + k * 1.2f;
-			WmBuild::Part(Land, TEXT("Cube"), FVector(0.8f, 1.0f, 0.32f), S + FVector(0.05f, Y, 1.36f), WmBuild::Hex(TEXT("c09a6a")));
+			TArray<UStaticMesh*> Crate = WmLook::Meshes({TEXT("/3D/"), TEXT("udribbjqx_tier")});
+			TArray<UStaticMesh*> Pumpkin = WmLook::Meshes({TEXT("/3D/"), TEXT("tgmkaehpa_tier")});
+			if (!Crate.Num() || !WmLook::Prop(Land, Crate[0], FVector(0.8f, 1.0f, 0.32f), S + FVector(0.05f, Y, 1.2f), FRotator::ZeroRotator, false))
+			{
+				WmBuild::Part(Land, TEXT("Cube"), FVector(0.8f, 1.0f, 0.32f), S + FVector(0.05f, Y, 1.36f), WmBuild::Hex(TEXT("c09a6a")));
+			}
 			for (int32 q = 0; q < 6; ++q)
 			{
+				if (k == 3 && Pumpkin.Num())   // one crate holds real pumpkins
+				{
+					const FVector Off(-0.22f + (q / 3) * 0.4f, -0.3f + (q % 3) * 0.3f, 1.45f);
+					WmLook::Prop(Land, Pumpkin[0], FVector(0.26f, 0, 0), S + FVector(0.05f, Y, 0) + Off, FRotator(0, q * 61.f, 0), false);
+					continue;
+				}
 				const FVector Off(-0.22f + (q / 3) * 0.4f, -0.3f + (q % 3) * 0.3f, 1.58f);
 				WmBuild::Part(Land, TEXT("Sphere"), FVector(0.2f), S + FVector(0.05f, Y, 0) + Off, WmBuild::Hex(Produce[k]), FRotator::ZeroRotator, nullptr, false);
 			}
@@ -404,7 +537,18 @@ void AWmGameMode::BuildWorld()
 			WmBuild::Part(Land, TEXT("Cylinder"), FVector(7.72f, 7.72f, 0.12f), S + FVector(0, 0, Z), Ring, FRotator::ZeroRotator, nullptr, false);
 		}
 		// unloading pit with a yellow auger leaning to the top
-		WmBuild::Part(Land, TEXT("Cube"), FVector(3.f, 3.f, 0.1f), S + FVector(-5.5f, 0, 0.03f), WmBuild::Hex(TEXT("4a4a46")), FRotator::ZeroRotator, nullptr, false);
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(3.f, 3.f, 0.1f), S + FVector(-5.5f, 0, 0.03f), WmBuild::Hex(TEXT("4a4a46")), FRotator::ZeroRotator, nullptr, false), TEXT("Gravel_on_Soil"), 1.5f);
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cylinder"), FVector(18.f, 18.f, 0.04f), S + FVector(0, 0, 0.0f), WmBuild::Hex(TEXT("8b8478")), FRotator::ZeroRotator, nullptr, false), TEXT("Gravel_on_Soil"), 1.5f);
+		{
+			TArray<UStaticMesh*> Hay = WmLook::Meshes({TEXT("/3D/"), TEXT("rlCay_tier")});
+			if (Hay.Num())
+			{
+				for (int32 h = 0; h < 4; ++h)
+				{
+					WmLook::Prop(Land, Hay[0], FVector(0, 0, 1.45f), S + FVector(2.f + h * 1.7f, 7.f + (h % 2) * 0.4f, 0.f), FRotator(0, h * 37.f, 0));
+				}
+			}
+		}
 		WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.5f, 0.5f, 10.f), S + FVector(-4.f, 0, 5.5f), WmBuild::Hex(TEXT("d9b23a")), FRotator(-22.f, 0, 0), nullptr, false);
 		UTextRenderComponent* Label = NewObject<UTextRenderComponent>(Land);
 		Label->SetupAttachment(Land->GetRootComponent());
@@ -419,7 +563,7 @@ void AWmGameMode::BuildWorld()
 
 		const FVector P = Wm::PumpPos() / 100.f;
 		const FLinearColor Red = WmBuild::Hex(TEXT("c23b2e"));
-		WmBuild::Part(Land, TEXT("Cube"), FVector(1.6f, 1.6f, 0.15f), P + FVector(0, 0, 0.07f), WmBuild::Hex(TEXT("8b8478")));
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(1.6f, 1.6f, 0.15f), P + FVector(0, 0, 0.07f), WmBuild::Hex(TEXT("8b8478"))), TEXT("Gravel_on_Soil"), 1.f, FLinearColor(0.7f, 0.7f, 0.7f));
 		WmBuild::Part(Land, TEXT("Cube"), FVector(0.5f, 0.7f, 1.7f), P + FVector(0, 0, 1.0f), Red);
 		WmBuild::Part(Land, TEXT("Cube"), FVector(0.06f, 0.5f, 0.35f), P + FVector(-0.27f, 0, 1.45f), WmBuild::Hex(TEXT("f1ead6")));
 		WmBuild::Part(Land, TEXT("Cube"), FVector(0.25f, 0.12f, 0.35f), P + FVector(-0.3f, 0.42f, 1.1f), WmBuild::Hex(TEXT("2a2a2a")));
@@ -1635,6 +1779,24 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 	}
 	if (ScriptStep == 0)
 	{
+		// Wait for shaders, meshes and distance fields to finish building so the shots show real materials.
+		if (GEngine)
+		{
+			GEngine->bEnableOnScreenDebugMessages = false;
+		}
+		ScriptTimer += DeltaSeconds;
+		const int32 Shaders = GShaderCompilingManager ? GShaderCompilingManager->GetNumRemainingJobs() : 0;
+		const int32 Assets = FAssetCompilingManager::Get().GetNumRemainingAssets();
+		static float LastLog = 0.f;
+		if (ScriptTimer - LastLog > 10.f)
+		{
+			LastLog = ScriptTimer;
+			UE_LOG(LogWillowmere, Display, TEXT("WMSHOT waiting: %d shaders, %d assets"), Shaders, Assets);
+		}
+		if ((Shaders > 0 || Assets > 0) && ScriptTimer < 1800.f)
+		{
+			return;
+		}
 		// A field in several stages of growth
 		for (int32 i = 0; i < Cells.Num(); ++i)
 		{
@@ -1730,7 +1892,12 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		++ScriptStep;
 		ScriptTimer = 0.f;
 	}
-	else if (ScriptTimer > 4.f)   // let the camera exposure settle
+	else if (ScriptTimer > 1.f && ScriptTimer < 1.5f)
+	{
+		IStreamingManager::Get().StreamAllResources(10.f);   // full-resolution textures for this view
+		ScriptTimer = 1.5f;
+	}
+	else if (ScriptTimer > 6.f)   // let the camera exposure and Lumen settle
 	{
 		const FString File = FPaths::ProjectSavedDir() / TEXT("Shots") / FString(S.Name) + TEXT(".png");
 		FScreenshotRequest::RequestScreenshot(File, true, false);

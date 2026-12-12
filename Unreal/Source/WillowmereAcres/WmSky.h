@@ -9,6 +9,7 @@ class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UPostProcessComponent;
+class UVolumetricCloudComponent;
 
 /** Sun, moon, sky and fog, driven by the time of day. */
 UCLASS()
@@ -29,4 +30,5 @@ private:
 	UPROPERTY() TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Fog;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Exposure;
+	UPROPERTY() TObjectPtr<UVolumetricCloudComponent> Clouds;
 };
