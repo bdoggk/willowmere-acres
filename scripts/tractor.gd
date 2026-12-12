@@ -14,6 +14,7 @@ var imp_y := 0.6
 var reel: Node3D
 var exhaust_t := 0.0
 var lights: Array = []
+var beam: SpotLight3D
 var seat: Node3D
 
 func _ready() -> void:
@@ -49,6 +50,17 @@ func _build() -> void:
 		lm.emission_energy_multiplier = 0.2
 		l.material_override = lm
 		lights.append(lm)
+	# one spotlight between the lamps throws a beam over the ground ahead after dark
+	beam = SpotLight3D.new()
+	beam.light_color = Color("ffeec8")
+	beam.spot_range = 22.0
+	beam.spot_angle = 34.0
+	beam.spot_attenuation = 0.7
+	beam.shadow_enabled = false
+	beam.position = Vector3(0, 1.82, 2.0)
+	beam.rotation = Vector3(-0.22, PI, 0)
+	beam.visible = false
+	add_child(beam)
 	for sx in [-1.0, 1.0]:
 		B.box(self, Vector3(0.04, 0.14, 1.5), Vector3(sx * 0.58, 1.72, 1.0), accent)
 	B.box(self, Vector3(1.0, 0.1, 0.4), Vector3(0, 2.02, 1.55), accent)
@@ -199,3 +211,6 @@ func work_points() -> Array:
 func set_headlights(on: float) -> void:
 	for m in lights:
 		m.emission_energy_multiplier = 0.2 + on * 3.0
+	if beam:
+		beam.visible = on > 0.15
+		beam.light_energy = on * 4.0

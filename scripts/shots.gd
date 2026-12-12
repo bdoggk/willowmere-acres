@@ -148,6 +148,12 @@ func _run() -> void:
 		m.last_drag = Time.get_ticks_msec() / 1000.0 + 1000.0
 		await _shot("fp_tractor_back")
 		m.look_off = 0.0
+		if only.is_empty() or "tractor_night" in only:
+			var tsave: float = G.time
+			G.time = 22 * 60
+			await _frames(40)
+			await _shot("tractor_night")
+			G.time = tsave
 		m.tractor.speed = 0
 		m._exit_tractor()
 	if only.is_empty() or "settings" in only or "settings_gfx" in only or "settings_audio" in only or "settings_game" in only:
