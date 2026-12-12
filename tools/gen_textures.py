@@ -405,3 +405,25 @@ alb = (0.32 + 0.6 * (1.0 - fiss)) * (0.8 + 0.2 * g2) * (0.9 + 0.1 * g3) * (1.0 -
 lichen = np.clip((g3 - 0.62) * 4.0, 0, 1) * (1.0 - fiss) * 0.5
 rgb = np.stack([alb * (1 - lichen * 0.15), alb * (1 + lichen * 0.12), alb * (1 - lichen * 0.25)], axis=-1)
 save("barkv", rgb, height, 10.0)
+
+# ---- straw: drawn stalks, mostly lying one way, packed in flakes ----
+from PIL import ImageDraw, ImageFilter
+S4 = 256
+srng = np.random.default_rng(55)
+img = Image.new("L", (S4, S4), 115)
+dr = ImageDraw.Draw(img)
+for i in range(2600):
+    x, y = srng.uniform(0, S4, 2)
+    ang = srng.normal(0.0, 0.35) + (np.pi / 2 if srng.uniform() < 0.12 else 0.0)
+    ln = srng.uniform(14, 46)
+    dx, dy = np.cos(ang) * ln, np.sin(ang) * ln
+    shade = int(srng.uniform(140, 250))
+    w = 2 if srng.uniform() < 0.55 else 1
+    for ox in (-S4, 0, S4):
+        for oy in (-S4, 0, S4):
+            dr.line([(x + ox, y + oy), (x + dx + ox, y + dy + oy)], fill=shade, width=w)
+st = np.asarray(img).astype(np.float64) / 255.0
+a3 = fbm(S4, 2.0, seed=53)
+alb = st * (0.85 + 0.15 * a3)
+height = np.asarray(img.filter(ImageFilter.GaussianBlur(0.8))).astype(np.float64) / 255.0
+save("straw", alb, height, 5.0)

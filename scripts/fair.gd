@@ -132,7 +132,7 @@ func build() -> void:
 	for sx in [-0.6, 0.6]:
 		_chair(tbl, Vector3(sx, 0, -0.55), post)
 	# hay bales to sit on
-	var hay := B.tmat("straw", "d8b866", 0.5, 0.95) if ResourceLoader.exists("res://textures/straw_a.png") else B.mat("d8b866", 0.95)
+	var hay := B.tmat("straw", "d8b866", 1.2, 0.95) if ResourceLoader.exists("res://textures/straw_a.png") else B.mat("d8b866", 0.95)
 	for p in [Vector3(15.9, 0.3, -27.2), Vector3(16.1, 0.3, -28.6), Vector3(20.9, 0.3, -29.8)]:
 		B.box(root, Vector3(1.0, 0.6, 0.55), p, hay, Vector3(0, 1.5 + p.x * 0.1, 0))
 	# seasonal touches
