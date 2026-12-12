@@ -8,6 +8,7 @@
 class AWmField;
 class AWmSky;
 class AWmCharacter;
+class AWmTractor;
 
 struct FWmToast
 {
@@ -38,6 +39,10 @@ public:
 	TMap<FString, FString> ItemNames;
 	TMap<FString, double> BasePrice;
 	TArray<FString> RosaLines;
+	TMap<FString, double> ImplementPrice;   // from implements.json
+	double HopperUpgradePrice = 1500.0;
+	int32 HopperUpgradeAdds = 300;
+	int32 HopperMax = 1000;
 
 	// ---- state ----
 	int32 Day = 1;
@@ -53,12 +58,19 @@ public:
 	/** Today's price multiplier per item, and yesterday's (for the trend marker). */
 	TMap<FString, double> PriceMult;
 	TMap<FString, double> PrevMult;
+
+	// ---- tractor ----
+	float Fuel = 100.f;              // percent
+	TMap<FString, int32> Hopper;     // grain on the tractor, by crop
+	int32 HopperCap = 400;
+	bool bSprayerOwned = false;
 	TArray<FWmToast> Toasts;
 	/** Real seconds left of the fade to black when sleeping. */
 	float SleepFade = 0.f;
 
 	UPROPERTY() TObjectPtr<AWmField> Field;
 	UPROPERTY() TObjectPtr<AWmSky> Sky;
+	UPROPERTY() TObjectPtr<AWmTractor> Tractor;
 
 	// ---- rules ----
 	int32 Season(int32 ForDay = -1) const;
@@ -87,6 +99,18 @@ public:
 	/** Run a market row. Returns the message to show. */
 	FString MarketAct(const FWmMenuRow& Row, int32 BuyQty);
 
+	// ---- machines ----
+	/** An implement working one cell. Returns true if the cell changed. */
+	bool MachineAct(int32 Index, EWmImplement Implement);
+	bool ImplementOwned(EWmImplement Implement) const;
+	int32 HopperTotal() const;
+	/** Move the hopper's grain into the farm store. Returns the message. */
+	FString UnloadHopper();
+	/** Buy up to Percent of fuel at $1.50 a percent. Returns false if there was no money for it. */
+	bool Refuel(float Percent);
+	/** Say a message, but not again under the same key for Cooldown seconds. */
+	void SayOnce(const FString& Key, const FString& Msg, float Cooldown);
+
 	void Sleep();
 	void NewDay(bool bPassedOut);
 	void Say(const FString& Msg, float Seconds = 4.f);
@@ -113,6 +137,11 @@ private:
 	int32 FieldCW = 12;
 	int32 FieldCH = 10;
 	bool bHasPlayerPos = false;
+	bool bHasTractorPos = false;
+	FVector TractorPos = FVector::ZeroVector;
+	float TractorYaw = 0.f;
+	int32 TractorImplement = 0;
+	TMap<FString, double> SaidAt;
 	FVector PlayerPos = FVector::ZeroVector;
 	float PlayerYaw = 0.f;
 	TMap<FString, float> RainChance;

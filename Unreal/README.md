@@ -22,6 +22,16 @@ Game content (crops, prices, Rosa's lines and other numbers) is read straight fr
 - Rosa greets you with one of her lines from `data/dialogue.json`
 - Prices and total earnings are saved
 
+## Milestone 3: tractor, silo and fuel
+- A teal tractor parked by the house: walk up and press E (X) to climb in, again to get out
+- Four implements, each working a 6 m strip (two field cells) while lowered and moving:
+  plow, seeder (uses your selected seed), harvester header (fills the grain hopper) and a water sprayer
+  ($1,200 at Rosa's stand, price from `data/implements.json`)
+- Grain hopper: 400 to start, +300 per upgrade at Rosa's, up to 1,000 (from `data/economy.json`).
+  Stop beside the silo east of the market to unload it into your store, then sell at the stand
+- Fuel: driving uses it, twice as fast with the implement down. Park at the red pump by the silo to refuel at $1.50 per percent
+- Tractor position, implement, fuel, hopper and equipment are saved
+
 ## Controls
 | Keyboard and mouse | Controller | Action |
 |---|---|---|
@@ -33,6 +43,9 @@ Game content (crops, prices, Rosa's lines and other numbers) is read straight fr
 | W/S, A/D, Enter, E/Esc/Backspace | D-pad or stick, A, B | In the market: choose, change amount, buy or sell, close |
 | 1 - 4 / mouse wheel | LB / RB | Hoe, seeds, watering can, hands |
 | Q | Y | Next seed type |
+| In the tractor: W / S, A / D | Left stick | Drive and steer |
+| In the tractor: click / Space | A | Lower or raise the implement |
+| In the tractor: 1 - 4 / wheel | LB / RB | Plow, seeder, harvester, sprayer |
 | F5 / F9 | Start | Save / load |
 | Esc twice | | Save and quit |
 
@@ -60,6 +73,7 @@ All in `Source/WillowmereAcres/`:
 - `WmGameMode`: rules, clock, seasons, field state, saving, test modes
 - `WmCharacter`: first-person farmer, input, tools
 - `WmField`: field tiles, plants, highlight
+- `WmTractor`: tractor, implements, fuel use, silo and pump stops
 - `WmSky`: sun, moon, sky, fog
 - `WmHUD`: on-screen display
 - `WmBuild`: simple coloured shapes from the engine's basic meshes

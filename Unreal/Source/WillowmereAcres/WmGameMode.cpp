@@ -19,6 +19,7 @@
 #include "WmField.h"
 #include "WmHUD.h"
 #include "WmSky.h"
+#include "WmTractor.h"
 
 namespace
 {
@@ -107,6 +108,13 @@ void AWmGameMode::LoadData()
 	{
 		const TSharedPtr<FJsonObject> O = V->AsObject();
 		O->TryGetNumberField(TEXT("start_money"), StartMoney);
+		const TSharedPtr<FJsonObject>* Hop;
+		if (O->TryGetObjectField(TEXT("hopper_upgrade"), Hop))
+		{
+			(*Hop)->TryGetNumberField(TEXT("price"), HopperUpgradePrice);
+			(*Hop)->TryGetNumberField(TEXT("adds"), HopperUpgradeAdds);
+			(*Hop)->TryGetNumberField(TEXT("max"), HopperMax);
+		}
 		const TSharedPtr<FJsonObject>* Rain;
 		if (O->TryGetObjectField(TEXT("rain_chance"), Rain))
 		{
@@ -124,6 +132,14 @@ void AWmGameMode::LoadData()
 			const TSharedPtr<FJsonObject> O = Pair.Value->AsObject();
 			ItemNames.Add(FString(Pair.Key), O->GetStringField(TEXT("name")));
 			BasePrice.Add(FString(Pair.Key), O->GetNumberField(TEXT("price")));
+		}
+	}
+
+	if (TSharedPtr<FJsonValue> V = ReadJson(Dir / TEXT("implements.json")))
+	{
+		for (const auto& Pair : V->AsObject()->Values)
+		{
+			ImplementPrice.Add(FString(Pair.Key), Pair.Value->AsObject()->GetNumberField(TEXT("price")));
 		}
 	}
 
@@ -291,8 +307,10 @@ void AWmGameMode::BuildWorld()
 		const bool bPath = (FMath::Abs(P.Y) < 1.6f && P.X > -1.5f && P.X < Door.X + 1) || (FMath::Abs(P.X) < 1.6f && P.Y < 1.f && P.Y > -25.f);
 		const FVector2D St(Wm::StandPos().X / 100.f, Wm::StandPos().Y / 100.f);
 		const bool bStand = FMath::Abs(P.X - St.X) < 4.f && FMath::Abs(P.Y - St.Y) < 5.f;
+		const bool bSilo = FVector2D::Distance(P, FVector2D(Wm::SiloPos().X, Wm::SiloPos().Y) / 100.f) < 9.f
+			|| FVector2D::Distance(P, FVector2D(Wm::PumpPos().X, Wm::PumpPos().Y) / 100.f) < 4.f;
 		const bool bStandPath = FMath::Abs(P.X - (StandFrontM.X - 1.f)) < 1.6f && P.Y > 0.f && P.Y < StandFrontM.Y;
-		if (FieldBox.IsInside(P) || HouseBox.IsInside(P) || bPath || bStand || bStandPath)
+		if (FieldBox.IsInside(P) || HouseBox.IsInside(P) || bPath || bStand || bStandPath || bSilo)
 		{
 			continue;
 		}
@@ -373,6 +391,51 @@ void AWmGameMode::BuildWorld()
 			WmBuild::Part(Land, TEXT("Sphere"), FVector(0.03f), RosaM + FVector(-0.13f, Y, 1.75f), WmBuild::Hex(TEXT("2a1c16")), FRotator::ZeroRotator, nullptr, false);
 		}
 	}
+
+	// ---- grain silo and fuel pump, east of the market
+	{
+		const FVector S = Wm::SiloPos() / 100.f;
+		const FLinearColor Steel = WmBuild::Hex(TEXT("c9ced3"));
+		const FLinearColor Ring = WmBuild::Hex(TEXT("9aa0a6"));
+		WmBuild::Part(Land, TEXT("Cylinder"), FVector(7.6f, 7.6f, 12.f), S + FVector(0, 0, 6.f), Steel);
+		WmBuild::Part(Land, TEXT("Cone"), FVector(8.0f, 8.0f, 2.6f), S + FVector(0, 0, 13.3f), Steel);
+		for (float Z : {2.f, 4.5f, 7.f, 9.5f})
+		{
+			WmBuild::Part(Land, TEXT("Cylinder"), FVector(7.72f, 7.72f, 0.12f), S + FVector(0, 0, Z), Ring, FRotator::ZeroRotator, nullptr, false);
+		}
+		// unloading pit with a yellow auger leaning to the top
+		WmBuild::Part(Land, TEXT("Cube"), FVector(3.f, 3.f, 0.1f), S + FVector(-5.5f, 0, 0.03f), WmBuild::Hex(TEXT("4a4a46")), FRotator::ZeroRotator, nullptr, false);
+		WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.5f, 0.5f, 10.f), S + FVector(-4.f, 0, 5.5f), WmBuild::Hex(TEXT("d9b23a")), FRotator(-22.f, 0, 0), nullptr, false);
+		UTextRenderComponent* Label = NewObject<UTextRenderComponent>(Land);
+		Label->SetupAttachment(Land->GetRootComponent());
+		Label->SetText(FText::FromString(TEXT("GRAIN")));
+		Label->SetHorizontalAlignment(EHTA_Center);
+		Label->SetWorldSize(110.f);
+		Label->SetTextRenderColor(FColor(60, 90, 110));
+		Label->SetRelativeLocation((S + FVector(-3.85f, 0, 8.3f)) * 100.f);
+		Label->SetRelativeRotation(FRotator(0, 180.f, 0));
+		Label->RegisterComponent();
+		Land->AddInstanceComponent(Label);
+
+		const FVector P = Wm::PumpPos() / 100.f;
+		const FLinearColor Red = WmBuild::Hex(TEXT("c23b2e"));
+		WmBuild::Part(Land, TEXT("Cube"), FVector(1.6f, 1.6f, 0.15f), P + FVector(0, 0, 0.07f), WmBuild::Hex(TEXT("8b8478")));
+		WmBuild::Part(Land, TEXT("Cube"), FVector(0.5f, 0.7f, 1.7f), P + FVector(0, 0, 1.0f), Red);
+		WmBuild::Part(Land, TEXT("Cube"), FVector(0.06f, 0.5f, 0.35f), P + FVector(-0.27f, 0, 1.45f), WmBuild::Hex(TEXT("f1ead6")));
+		WmBuild::Part(Land, TEXT("Cube"), FVector(0.25f, 0.12f, 0.35f), P + FVector(-0.3f, 0.42f, 1.1f), WmBuild::Hex(TEXT("2a2a2a")));
+		WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.05f, 0.05f, 1.0f), P + FVector(-0.35f, 0.4f, 0.6f), WmBuild::Hex(TEXT("2a2a2a")), FRotator(0, 0, 15.f), nullptr, false);
+		// diesel tank on legs
+		WmBuild::Part(Land, TEXT("Cylinder"), FVector(1.4f, 1.4f, 3.2f), P + FVector(1.8f, 2.2f, 1.6f), Red, FRotator(0, 0, 90.f));
+		for (float Y : {1.f, 3.4f})
+		{
+			WmBuild::Part(Land, TEXT("Cube"), FVector(0.15f, 0.15f, 0.9f), P + FVector(1.8f, Y, 0.45f), WmBuild::Hex(TEXT("2a2a2a")));
+		}
+	}
+
+	// ---- the tractor, parked by the house
+	Tractor = W->SpawnActor<AWmTractor>(AWmTractor::StaticClass(), FTransform::Identity, SP);
+	Tractor->Place(bHasTractorPos ? TractorPos : Wm::TractorStart(), bHasTractorPos ? TractorYaw : -90.f);
+	Tractor->SetImplement(EWmImplement(TractorImplement));
 
 	// ---- the Home field
 	Field = W->SpawnActor<AWmField>(AWmField::StaticClass(), FTransform::Identity, SP);
@@ -727,6 +790,32 @@ TArray<FWmMenuRow> AWmGameMode::MarketRows(int32 BuyQty) const
 		Rows.Add(R);
 	}
 
+	const double SprayerPrice = ImplementPrice.FindRef(TEXT("sprayer"));
+	if (!bSprayerOwned || HopperCap < HopperMax)
+	{
+		Heading(TEXT("Farm equipment"));
+	}
+	if (!bSprayerOwned)
+	{
+		FWmMenuRow R;
+		R.Kind = FWmMenuRow::Upgrade;
+		R.Key = TEXT("sprayer");
+		R.Label = TEXT("Water sprayer for the tractor");
+		R.Right = Wm::MoneyText(SprayerPrice);
+		R.bEnabled = Money + 0.001 >= SprayerPrice;
+		Rows.Add(R);
+	}
+	if (HopperCap < HopperMax)
+	{
+		FWmMenuRow R;
+		R.Kind = FWmMenuRow::Upgrade;
+		R.Key = TEXT("hopper");
+		R.Label = FString::Printf(TEXT("Bigger grain hopper  (%d -> %d)"), HopperCap, FMath::Min(HopperCap + HopperUpgradeAdds, HopperMax));
+		R.Right = Wm::MoneyText(HopperUpgradePrice);
+		R.bEnabled = Money + 0.001 >= HopperUpgradePrice;
+		Rows.Add(R);
+	}
+
 	FWmMenuRow Close;
 	Close.Kind = FWmMenuRow::Close;
 	Close.Label = TEXT("Goodbye, Rosa");
@@ -741,8 +830,180 @@ FString AWmGameMode::MarketAct(const FWmMenuRow& Row, int32 BuyQty)
 	case FWmMenuRow::SellAll: return SellAll();
 	case FWmMenuRow::Sell: return Sell(Row.Key, Inv.FindRef(Row.Key));
 	case FWmMenuRow::Buy: return BuySeeds(Row.Key, BuyQty);
+	case FWmMenuRow::Upgrade:
+	{
+		const bool bSprayer = Row.Key == TEXT("sprayer");
+		if ((bSprayer && bSprayerOwned) || (!bSprayer && HopperCap >= HopperMax))
+		{
+			return TEXT("");
+		}
+		const double Cost = bSprayer ? ImplementPrice.FindRef(TEXT("sprayer")) : HopperUpgradePrice;
+		if (Money + 0.001 < Cost)
+		{
+			return FString::Printf(TEXT("Not enough money. You need %s."), *Wm::MoneyText(Cost));
+		}
+		Money -= Cost;
+		if (bSprayer)
+		{
+			bSprayerOwned = true;
+			return TEXT("The water sprayer is yours! Pick it in the tractor with 4 (RB).");
+		}
+		HopperCap = FMath::Min(HopperCap + HopperUpgradeAdds, HopperMax);
+		return FString::Printf(TEXT("Your hopper now holds %d."), HopperCap);
+	}
 	default: return TEXT("");
 	}
+}
+
+// ---------------------------------------------------------------- machines
+
+bool AWmGameMode::ImplementOwned(EWmImplement I) const
+{
+	return I != EWmImplement::Sprayer || bSprayerOwned;
+}
+
+int32 AWmGameMode::HopperTotal() const
+{
+	int32 N = 0;
+	for (const auto& P : Hopper)
+	{
+		N += P.Value;
+	}
+	return N;
+}
+
+bool AWmGameMode::MachineAct(int32 Index, EWmImplement I)
+{
+	if (!Cells.IsValidIndex(Index))
+	{
+		return false;
+	}
+	FWmCell& C = Cells[Index];
+	switch (I)
+	{
+	case EWmImplement::Plow:
+		if (!(C.S == 0 || C.S == 3 || (C.S == 2 && C.D)))
+		{
+			return false;
+		}
+		C = FWmCell();
+		C.S = 1;
+		break;
+
+	case EWmImplement::Seeder:
+	{
+		if (C.S != 1)
+		{
+			return false;
+		}
+		const FWmCrop* Seed = Crops.Find(SelSeed);
+		if (!Seed || !CropUnlocked(SelSeed))
+		{
+			return false;
+		}
+		if (!InSeason(SelSeed))
+		{
+			SayOnce(TEXT("seeder_season"), FString::Printf(TEXT("%s won't grow in %s. Press Q (Y) to pick another seed."), *Seed->Name, *SeasonName()), 10.f);
+			return false;
+		}
+		if (Seeds.FindRef(SelSeed) <= 0)
+		{
+			SayOnce(TEXT("seeder_empty"), FString::Printf(TEXT("The seeder is out of %s seeds. Buy more at Rosa's stand."), *Seed->Name.ToLower()), 10.f);
+			return false;
+		}
+		Seeds.FindOrAdd(SelSeed) -= 1;
+		C.S = 2;
+		C.C = SelSeed;
+		C.G = 0.f;
+		C.D = false;
+		C.W = bRain;
+		break;
+	}
+
+	case EWmImplement::Harvester:
+	{
+		if (C.S == 2 && C.D)
+		{
+			C = FWmCell();
+			C.S = 3;
+			break;
+		}
+		const FWmCrop* Crop = Crops.Find(C.C);
+		if (!Crop || !IsRipe(C))
+		{
+			return false;
+		}
+		if (HopperTotal() + Crop->Yield > HopperCap)
+		{
+			SayOnce(TEXT("hopper_full"), TEXT("The hopper is full. Unload it at the silo."), 10.f);
+			return false;
+		}
+		Hopper.FindOrAdd(C.C) += Crop->Yield;
+		Harvested += Crop->Yield;
+		C = FWmCell();
+		C.S = 3;
+		break;
+	}
+
+	case EWmImplement::Sprayer:
+		if (!bSprayerOwned || C.S != 2 || C.W || C.D)
+		{
+			return false;
+		}
+		C.W = true;
+		break;
+
+	default:
+		return false;
+	}
+	if (Field)
+	{
+		Field->RefreshAll();
+	}
+	return true;
+}
+
+FString AWmGameMode::UnloadHopper()
+{
+	const int32 Total = HopperTotal();
+	if (Total <= 0)
+	{
+		return TEXT("");
+	}
+	for (const auto& P : Hopper)
+	{
+		Inv.FindOrAdd(P.Key) += P.Value;
+	}
+	Hopper.Reset();
+	return FString::Printf(TEXT("Unloaded %d into the silo. Sell it at Rosa's stand."), Total);
+}
+
+bool AWmGameMode::Refuel(float Percent)
+{
+	constexpr double PricePerPercent = 1.5;
+	float Need = FMath::Min(Percent, 100.f - Fuel);
+	Need = FMath::Min(Need, float(Money / PricePerPercent));
+	if (Need <= 0.0001f)
+	{
+		return Fuel >= 99.99f;
+	}
+	Fuel += Need;
+	Money -= Need * PricePerPercent;
+	return true;
+}
+
+void AWmGameMode::SayOnce(const FString& Key, const FString& Msg, float Cooldown)
+{
+	const double Now = FPlatformTime::Seconds();
+	if (const double* At = SaidAt.Find(Key))
+	{
+		if (Now - *At < Cooldown)
+		{
+			return;
+		}
+	}
+	SaidAt.Add(Key, Now);
+	Say(Msg, 4.f);
 }
 
 void AWmGameMode::Say(const FString& Msg, float Seconds)
@@ -911,6 +1172,12 @@ void AWmGameMode::NewGame()
 	SelSeed = TEXT("wheat");
 	Harvested = 0;
 	Earned = 0.0;
+	Fuel = 100.f;
+	Hopper.Reset();
+	HopperCap = 400;
+	bSprayerOwned = false;
+	bHasTractorPos = false;
+	TractorImplement = 0;
 	PriceMult.Reset();
 	PrevMult.Reset();
 	RollPrices();
@@ -933,6 +1200,17 @@ bool AWmGameMode::SaveGame()
 	Root->SetStringField(TEXT("sel_seed"), SelSeed);
 	Root->SetNumberField(TEXT("harvested"), Harvested);
 	Root->SetNumberField(TEXT("earned"), Earned);
+	Root->SetNumberField(TEXT("fuel"), Fuel);
+	Root->SetNumberField(TEXT("hopper_cap"), HopperCap);
+	Root->SetBoolField(TEXT("sprayer"), bSprayerOwned);
+	if (Tractor)
+	{
+		const FVector L = Tractor->GetActorLocation();
+		TArray<TSharedPtr<FJsonValue>> T = {
+			MakeShared<FJsonValueNumber>(L.X), MakeShared<FJsonValueNumber>(L.Y),
+			MakeShared<FJsonValueNumber>(Tractor->GetActorRotation().Yaw), MakeShared<FJsonValueNumber>(int32(Tractor->Implement))};
+		Root->SetArrayField(TEXT("tractor"), T);
+	}
 	{
 		TSharedRef<FJsonObject> M = MakeShared<FJsonObject>();
 		for (const auto& P : PriceMult)
@@ -953,6 +1231,7 @@ bool AWmGameMode::SaveGame()
 	};
 	Root->SetObjectField(TEXT("seeds"), CountMap(Seeds));
 	Root->SetObjectField(TEXT("inv"), CountMap(Inv));
+	Root->SetObjectField(TEXT("hopper"), CountMap(Hopper));
 
 	TArray<TSharedPtr<FJsonValue>> Arr;
 	for (const FWmCell& C : Cells)
@@ -971,7 +1250,7 @@ bool AWmGameMode::SaveGame()
 
 	if (AWmCharacter* P = Player())
 	{
-		const FVector L = P->GetActorLocation();
+		const FVector L = P->Driving ? P->BesideTractor() : P->GetActorLocation();
 		TArray<TSharedPtr<FJsonValue>> Pos = {
 			MakeShared<FJsonValueNumber>(L.X), MakeShared<FJsonValueNumber>(L.Y), MakeShared<FJsonValueNumber>(L.Z),
 			MakeShared<FJsonValueNumber>(P->GetControlRotation().Yaw)};
@@ -1054,6 +1333,25 @@ bool AWmGameMode::LoadGame()
 	};
 	ReadCounts(TEXT("seeds"), Seeds);
 	ReadCounts(TEXT("inv"), Inv);
+	ReadCounts(TEXT("hopper"), Hopper);
+	Root->TryGetNumberField(TEXT("fuel"), Fuel);
+	Root->TryGetNumberField(TEXT("hopper_cap"), HopperCap);
+	Root->TryGetBoolField(TEXT("sprayer"), bSprayerOwned);
+	{
+		const TArray<TSharedPtr<FJsonValue>>* T;
+		if (Root->TryGetArrayField(TEXT("tractor"), T) && T->Num() == 4)
+		{
+			bHasTractorPos = true;
+			TractorPos = FVector((*T)[0]->AsNumber(), (*T)[1]->AsNumber(), 0.f);
+			TractorYaw = (*T)[2]->AsNumber();
+			TractorImplement = FMath::Clamp(int32((*T)[3]->AsNumber()), 0, int32(EWmImplement::Count) - 1);
+			if (Tractor)
+			{
+				Tractor->Place(TractorPos, TractorYaw);
+				Tractor->SetImplement(EWmImplement(TractorImplement));
+			}
+		}
+	}
 
 	const TSharedPtr<FJsonObject>* CellsObj;
 	if (Root->TryGetObjectField(TEXT("cells"), CellsObj))
@@ -1209,6 +1507,102 @@ void AWmGameMode::RunAutoTest(float DeltaSeconds)
 		Check(FMath::IsNearlyEqual(PriceMult.FindRef(TEXT("wheat")), 1.2), TEXT("prices are saved"));
 	}
 
+	// ---- tractor
+	Check(Tractor != nullptr, TEXT("tractor parked by the house"));
+	if (Tractor)
+	{
+		Cells.Init(FWmCell(), FieldCW * FieldCH);
+		Field->RefreshAll();
+		Day = 1;
+		bRain = false;
+		Fuel = 100.f;
+		Hopper.Reset();
+		SelSeed = TEXT("wheat");
+		Seeds.Add(TEXT("wheat"), 60);
+		// one pass along the first two rows of the Home field, heading east-west across it
+		auto Pass = [this](EWmImplement I) {
+			Tractor->Place(FVector(900.f, -7000.f, 0.f), 90.f);
+			Tractor->SetImplement(I);
+			Tractor->ToggleLowered();
+			for (int32 n = 0; n < 300; ++n)
+			{
+				Tractor->Drive(FVector2D(0.f, 1.f), 0.05f);
+			}
+			Tractor->bLowered = false;
+		};
+		auto CountRows = [this](TFunctionRef<bool(const FWmCell&)> Pred) {
+			int32 N = 0;
+			for (int32 i = 0; i < 2 * FieldCW; ++i)
+			{
+				N += Pred(Cells[i]) ? 1 : 0;
+			}
+			return N;
+		};
+
+		Pass(EWmImplement::Plow);
+		Check(CountRows([](const FWmCell& C) { return C.S == 1; }) == 24 && Cells[2 * FieldCW].S == 0, TEXT("plow works a two-cell strip (24 cells)"));
+		Check(Fuel < 100.f && Fuel > 90.f, TEXT("driving uses fuel"));
+		Pass(EWmImplement::Seeder);
+		Check(CountRows([](const FWmCell& C) { return C.S == 2 && C.C == TEXT("wheat"); }) == 24 && Seeds[TEXT("wheat")] == 36, TEXT("seeder sows 24 cells and uses 24 seeds"));
+		Check(!MachineAct(0, EWmImplement::Sprayer), TEXT("no sprayer until you buy one"));
+		for (int32 i = 0; i < 2 * FieldCW; ++i)
+		{
+			Cells[i].G = 3.f;
+		}
+		Pass(EWmImplement::Harvester);
+		Check(Hopper.FindRef(TEXT("wheat")) == 96 && CountRows([](const FWmCell& C) { return C.S == 3; }) == 24, TEXT("harvester puts 96 wheat in the hopper"));
+
+		const int32 InvBefore = Inv.FindRef(TEXT("wheat"));
+		Tractor->Place(Wm::SiloPos() + FVector(-700.f, 0.f, -Wm::SiloPos().Z), 0.f);
+		Tractor->Drive(FVector2D::ZeroVector, 0.1f);
+		Check(HopperTotal() == 0 && Inv.FindRef(TEXT("wheat")) == InvBefore + 96, TEXT("unloading at the silo fills the store"));
+
+		Fuel = 50.f;
+		Money = 1000.0;
+		Tractor->Place(Wm::PumpPos() + FVector(-400.f, 0.f, -Wm::PumpPos().Z), 0.f);
+		for (int32 n = 0; n < 30; ++n)
+		{
+			Tractor->Drive(FVector2D::ZeroVector, 0.1f);
+		}
+		Check(FMath::IsNearlyEqual(Fuel, 100.f, 0.01f) && FMath::IsNearlyEqual(Money, 925.0, 0.05), TEXT("refuelling 50% costs $75"));
+
+		Fuel = 0.f;
+		Tractor->Place(FVector(900.f, -7000.f, 0.f), 90.f);
+		const FVector Still = Tractor->GetActorLocation();
+		for (int32 n = 0; n < 20; ++n)
+		{
+			Tractor->Drive(FVector2D(0.f, 1.f), 0.05f);
+		}
+		Check(FVector::Dist(Still, Tractor->GetActorLocation()) < 1.f, TEXT("no fuel, no driving"));
+		Fuel = 100.f;
+
+		Money = 3000.0;
+		FWmMenuRow Spray;
+		Spray.Kind = FWmMenuRow::Upgrade;
+		Spray.Key = TEXT("sprayer");
+		MarketAct(Spray, 1);
+		FWmMenuRow Hop = Spray;
+		Hop.Key = TEXT("hopper");
+		MarketAct(Hop, 1);
+		Check(bSprayerOwned && HopperCap == 700 && FMath::IsNearlyEqual(Money, 300.0), TEXT("buy the sprayer ($1,200) and a bigger hopper ($1,500)"));
+		Cells[0] = FWmCell();
+		Cells[0].S = 2;
+		Cells[0].C = TEXT("wheat");
+		Check(MachineAct(0, EWmImplement::Sprayer) && Cells[0].W, TEXT("sprayer waters crops"));
+
+		Tractor->Place(FVector(1500.f, 2000.f, 0.f), 33.f);
+		Tractor->SetImplement(EWmImplement::Seeder);
+		Hopper.Add(TEXT("potato"), 12);
+		SaveGame();
+		Tractor->Place(FVector::ZeroVector, 0.f);
+		Fuel = 3.f;
+		Hopper.Reset();
+		LoadGame();
+		Check(FVector::Dist2D(Tractor->GetActorLocation(), FVector(1500.f, 2000.f, 0.f)) < 1.f && FMath::IsNearlyEqual(Tractor->GetActorRotation().Yaw, 33.f, 0.1f)
+			&& Tractor->Implement == EWmImplement::Seeder && Fuel == 100.f && Hopper.FindRef(TEXT("potato")) == 12 && bSprayerOwned && HopperCap == 700,
+			TEXT("tractor, fuel, hopper and equipment are saved"));
+	}
+
 	Check(Season(8) == 1 && Season(22) == 3, TEXT("seasons are 7 days"));
 	Day = 8;
 	Check(!InSeason(TEXT("potato")) && InSeason(TEXT("wheat")), TEXT("potatoes can't be sown in summer"));
@@ -1272,6 +1666,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		float Pitch;
 		EWmTool Tool;
 		bool bMenu = false;
+		bool bDrive = false;
 	};
 	const FVector Edge = Wm::G2U(FieldX0 + FieldCW * Wm::CellM * 0.5f, FieldZ0 - 2.f) + FVector(0, 0, 100.f);
 	const FShot Shots[] = {
@@ -1279,6 +1674,9 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		{TEXT("field_noon"), 13.f * 60.f, Edge + FVector(-500, 0, 0), 180.f, -40.f, EWmTool::Can},
 		{TEXT("start_view"), 9.5f * 60.f, Wm::G2U(2.f, -20.f) + FVector(0, 0, 100.f), -115.f, -12.f, EWmTool::Hoe},
 		{TEXT("house"), 17.f * 60.f, Wm::DoorPos() + FVector(-900, -500, 100.f), 30.f, 0.f, EWmTool::Hand},
+		{TEXT("tractor"), 10.f * 60.f, Wm::TractorStart() + FVector(-750, 450, 100.f), -35.f, -6.f, EWmTool::Hoe},
+		{TEXT("driving"), 9.f * 60.f, FVector::ZeroVector, 0.f, 0.f, EWmTool::Hoe, false, true},
+		{TEXT("silo"), 15.f * 60.f, FVector(1700.f, 2900.f, 100.f), 40.f, 4.f, EWmTool::Hand},
 		{TEXT("market_stand"), 11.f * 60.f, Wm::StandFront() + FVector(-700, -500, 100.f), 35.f, -2.f, EWmTool::Hand},
 		{TEXT("market_menu"), 11.5f * 60.f, Wm::StandFront() + FVector(0, 0, 100.f), 0.f, -8.f, EWmTool::Hand, true},
 		{TEXT("sunset"), 19.6f * 60.f, Edge + FVector(-300, 0, 0), 160.f, -10.f, EWmTool::Hoe},
@@ -1298,7 +1696,26 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 	if ((ScriptStep - 1) % 2 == 0)
 	{
 		Time = S.Time;
-		P->SetView(S.Pos, S.Yaw, S.Pitch);
+		if (P->Driving)
+		{
+			P->ExitTractor();
+		}
+		if (S.bDrive)
+		{
+			Tractor->Place(FVector(900.f, -6800.f, 0.f), 90.f);
+			Tractor->SetImplement(EWmImplement::Plow);
+			Tractor->ToggleLowered();
+			P->EnterTractor(Tractor);
+			P->AutoDrive = FVector2D(0.f, 1.f);   // drive into the field so the plowed strip shows
+			if (P->Controller)
+			{
+				P->Controller->SetControlRotation(FRotator(-22.f, 90.f + 160.f, 0.f));   // look back over the plow
+			}
+		}
+		else
+		{
+			P->SetView(S.Pos, S.Yaw, S.Pitch);
+		}
 		P->SelectTool(S.Tool);
 		if (S.bMenu)
 		{
@@ -1317,6 +1734,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 	{
 		const FString File = FPaths::ProjectSavedDir() / TEXT("Shots") / FString(S.Name) + TEXT(".png");
 		FScreenshotRequest::RequestScreenshot(File, true, false);
+		P->AutoDrive = FVector2D::ZeroVector;
 		UE_LOG(LogWillowmere, Display, TEXT("WMSHOT %s"), *File);
 		++ScriptStep;
 		ScriptTimer = 0.f;

@@ -15,6 +15,7 @@
 #include "WmBuild.h"
 #include "WmField.h"
 #include "WmGameMode.h"
+#include "WmTractor.h"
 
 namespace
 {
@@ -218,6 +219,11 @@ void AWmCharacter::OnMove(const FInputActionValue& V)
 		NavInput = In;
 		return;
 	}
+	if (Driving)
+	{
+		DriveInput = In;
+		return;
+	}
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), In.Y);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), In.X);
@@ -230,6 +236,11 @@ void AWmCharacter::OnMovePad(const FInputActionValue& V)
 	if (bMenu)
 	{
 		NavInput = In;
+		return;
+	}
+	if (Driving)
+	{
+		DriveInput = In;
 		return;
 	}
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
@@ -268,6 +279,11 @@ void AWmCharacter::OnUse()
 	if (bMenu)
 	{
 		MenuConfirm();
+		return;
+	}
+	if (Driving)
+	{
+		Driving->ToggleLowered();
 		return;
 	}
 	UseTool();
@@ -329,7 +345,7 @@ void AWmCharacter::MenuStep(int32 Dir)
 	for (int32 Tries = 0; Tries < N; ++Tries)
 	{
 		i = (i + Dir + N) % N;
-		if (Rows[i].bEnabled || (!Rows[i].bHeading && Rows[i].Kind == FWmMenuRow::Buy))
+		if (Rows[i].bEnabled || (!Rows[i].bHeading && (Rows[i].Kind == FWmMenuRow::Buy || Rows[i].Kind == FWmMenuRow::Upgrade)))
 		{
 			MenuIndex = i;   // greyed-out seed rows stay selectable so you can see the price
 			return;
@@ -363,7 +379,7 @@ void AWmCharacter::MenuConfirm()
 	// Rows can disappear after selling; keep the cursor on something selectable.
 	const TArray<FWmMenuRow> After = G->MarketRows(BuyQty());
 	MenuIndex = FMath::Min(MenuIndex, After.Num() - 1);
-	if (!After[MenuIndex].bEnabled && After[MenuIndex].Kind != FWmMenuRow::Buy)
+	if (!After[MenuIndex].bEnabled && After[MenuIndex].Kind != FWmMenuRow::Buy && After[MenuIndex].Kind != FWmMenuRow::Upgrade)
 	{
 		MenuStep(1);
 	}
@@ -380,6 +396,13 @@ void AWmCharacter::OnInteract()
 	{
 		CloseMenu();
 	}
+	else if (Driving)
+	{
+		if (!ExitTractor())
+		{
+			G->SayOnce(TEXT("stop_first"), TEXT("Slow down before you climb out."), 3.f);
+		}
+	}
 	else if (bNearStand)
 	{
 		OpenMarket();
@@ -387,6 +410,10 @@ void AWmCharacter::OnInteract()
 	else if (bNearDoor)
 	{
 		G->Sleep();
+	}
+	else if (bNearTractor && G->Tractor)
+	{
+		EnterTractor(G->Tractor);
 	}
 }
 
@@ -416,12 +443,126 @@ void AWmCharacter::OnNextSeed()
 	}
 }
 
-void AWmCharacter::OnNextTool() { SelectTool(EWmTool((uint8(Tool) + 1) % uint8(EWmTool::Count))); }
-void AWmCharacter::OnPrevTool() { SelectTool(EWmTool((uint8(Tool) + uint8(EWmTool::Count) - 1) % uint8(EWmTool::Count))); }
-void AWmCharacter::OnTool1() { SelectTool(EWmTool::Hoe); }
-void AWmCharacter::OnTool2() { SelectTool(EWmTool::Seeds); }
-void AWmCharacter::OnTool3() { SelectTool(EWmTool::Can); }
-void AWmCharacter::OnTool4() { SelectTool(EWmTool::Hand); }
+void AWmCharacter::OnNextTool()
+{
+	if (Driving)
+	{
+		AWmGameMode* G = Game();
+		int32 I = int32(Driving->Implement);
+		for (int32 n = 0; n < int32(EWmImplement::Count); ++n)
+		{
+			I = (I + 1) % int32(EWmImplement::Count);
+			if (G && G->ImplementOwned(EWmImplement(I)))
+			{
+				break;
+			}
+		}
+		SelectImplement(I);
+		return;
+	}
+	SelectTool(EWmTool((uint8(Tool) + 1) % uint8(EWmTool::Count)));
+}
+
+void AWmCharacter::OnPrevTool()
+{
+	if (Driving)
+	{
+		AWmGameMode* G = Game();
+		const int32 N = int32(EWmImplement::Count);
+		int32 I = int32(Driving->Implement);
+		for (int32 n = 0; n < N; ++n)
+		{
+			I = (I + N - 1) % N;
+			if (G && G->ImplementOwned(EWmImplement(I)))
+			{
+				break;
+			}
+		}
+		SelectImplement(I);
+		return;
+	}
+	SelectTool(EWmTool((uint8(Tool) + uint8(EWmTool::Count) - 1) % uint8(EWmTool::Count)));
+}
+
+void AWmCharacter::OnTool1() { Driving ? SelectImplement(0) : SelectTool(EWmTool::Hoe); }
+void AWmCharacter::OnTool2() { Driving ? SelectImplement(1) : SelectTool(EWmTool::Seeds); }
+void AWmCharacter::OnTool3() { Driving ? SelectImplement(2) : SelectTool(EWmTool::Can); }
+void AWmCharacter::OnTool4() { Driving ? SelectImplement(3) : SelectTool(EWmTool::Hand); }
+
+// ---------------------------------------------------------------- tractor
+
+void AWmCharacter::SelectImplement(int32 Index)
+{
+	AWmGameMode* G = Game();
+	if (!Driving || !G)
+	{
+		return;
+	}
+	const EWmImplement I = EWmImplement(FMath::Clamp(Index, 0, int32(EWmImplement::Count) - 1));
+	if (!G->ImplementOwned(I))
+	{
+		G->SayOnce(TEXT("no_sprayer"), TEXT("You don't own a water sprayer yet. Rosa sells one."), 4.f);
+		return;
+	}
+	if (I != Driving->Implement)
+	{
+		Driving->SetImplement(I);
+	}
+}
+
+void AWmCharacter::EnterTractor(AWmTractor* T)
+{
+	if (!T)
+	{
+		return;
+	}
+	Driving = T;
+	SetActorEnableCollision(false);
+	GetCharacterMovement()->DisableMovement();
+	AttachToComponent(T->Seat(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	LastTractorYaw = T->GetActorRotation().Yaw;
+	if (Controller)
+	{
+		Controller->SetControlRotation(FRotator(-12.f, LastTractorYaw, 0.f));
+	}
+	UpdateToolModel();
+	if (AWmGameMode* G = Game())
+	{
+		G->SayOnce(TEXT("tractor_help"), bPad
+			? TEXT("Left stick drives. A lowers or raises the implement, LB / RB pick one, X gets out.")
+			: TEXT("W / S drive, A / D steer. Click lowers or raises the implement, 1-4 pick one, E gets out."), 60.f);
+	}
+}
+
+FVector AWmCharacter::BesideTractor() const
+{
+	if (!Driving)
+	{
+		return GetActorLocation();
+	}
+	const FVector Side = -Driving->GetActorRightVector() * 230.f;   // the driver's left
+	FVector P = Driving->GetActorLocation() + Side;
+	P.Z = 100.f;
+	return P;
+}
+
+bool AWmCharacter::ExitTractor()
+{
+	if (!Driving || FMath::Abs(Driving->Speed) > 1.5f)
+	{
+		return false;
+	}
+	const FVector Out = BesideTractor();
+	Driving->Speed = 0.f;
+	Driving = nullptr;
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	SetActorRotation(FRotator(0.f, GetControlRotation().Yaw, 0.f));
+	SetActorLocation(Out, false, nullptr, ETeleportType::TeleportPhysics);
+	SetActorEnableCollision(true);
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	UpdateToolModel();
+	return true;
+}
 
 void AWmCharacter::OnSave()
 {
@@ -495,6 +636,10 @@ void AWmCharacter::UpdateToolModel()
 {
 	ToolHandle->SetVisibility(false);
 	ToolHead->SetVisibility(false);
+	if (Driving)
+	{
+		return;
+	}
 	const FLinearColor Wood = WmBuild::Hex(TEXT("8a6a45"));
 	auto Set = [](UStaticMeshComponent* C, const TCHAR* MeshName, const FVector& Size, const FVector& Pos, const FRotator& Rot, const FLinearColor& Col) {
 		C->SetStaticMesh(WmBuild::Mesh(MeshName));
@@ -590,7 +735,29 @@ void AWmCharacter::Tick(float DeltaSeconds)
 		}
 	}
 
-	UpdateTarget();
+	if (Driving)
+	{
+		Driving->Drive(AutoDrive.IsZero() ? DriveInput : AutoDrive, DeltaSeconds);
+		DriveInput = FVector2D::ZeroVector;   // refreshed every frame while held
+		// turn the view with the tractor
+		const float Yaw = Driving->GetActorRotation().Yaw;
+		if (Controller)
+		{
+			FRotator R = Controller->GetControlRotation();
+			R.Yaw += FRotator::NormalizeAxis(Yaw - LastTractorYaw);
+			Controller->SetControlRotation(R);
+		}
+		LastTractorYaw = Yaw;
+		TargetCell = -1;
+		if (AWmGameMode* GM = Game(); GM && GM->Field)
+		{
+			GM->Field->SetHighlight(-1);
+		}
+	}
+	else
+	{
+		UpdateTarget();
+	}
 
 	// A little swing of the held tool when it is used
 	Swing = FMath::Max(0.f, Swing - DeltaSeconds * 4.f);
@@ -598,7 +765,9 @@ void AWmCharacter::Tick(float DeltaSeconds)
 
 	AWmGameMode* G = Game();
 	bNearDoor = FVector::Dist2D(GetActorLocation(), Wm::DoorPos()) < 300.f;
-	bNearStand = FVector::Dist2D(GetActorLocation(), Wm::StandFront()) < 260.f;
+	bNearStand = !Driving && FVector::Dist2D(GetActorLocation(), Wm::StandFront()) < 260.f;
+	bNearDoor = bNearDoor && !Driving;
+	bNearTractor = !Driving && G && G->Tractor && FVector::Dist2D(GetActorLocation(), G->Tractor->GetActorLocation()) < 380.f;
 	Prompt.Reset();
 	if (!G)
 	{
@@ -608,7 +777,13 @@ void AWmCharacter::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	if (bNearStand)
+	if (Driving)
+	{
+		const FString Imp = Wm::ImplementName(Driving->Implement).ToLower();
+		Prompt = FString::Printf(TEXT("%s  %s the %s     %s  Get out"), bPad ? TEXT("[A]") : TEXT("[Click]"),
+			Driving->bLowered ? TEXT("Raise") : TEXT("Lower"), *Imp, bPad ? TEXT("[X]") : TEXT("[E]"));
+	}
+	else if (bNearStand)
 	{
 		Prompt = FString::Printf(TEXT("%s  Trade with Rosa"), bPad ? TEXT("[X]") : TEXT("[E]"));
 	}

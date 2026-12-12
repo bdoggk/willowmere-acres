@@ -11,6 +11,7 @@ class UInputMappingContext;
 class UStaticMeshComponent;
 struct FInputActionValue;
 class AWmGameMode;
+class AWmTractor;
 
 /** The farmer, seen in first person. Input actions are built in code for keyboard, mouse and Xbox-style pads. */
 UCLASS()
@@ -33,6 +34,19 @@ public:
 	FString Prompt;
 	bool bNearDoor = false;
 	bool bNearStand = false;
+	bool bNearTractor = false;
+
+	// ---- tractor ----
+	/** The tractor the farmer is sitting in, or null when on foot. */
+	UPROPERTY() TObjectPtr<AWmTractor> Driving;
+	void EnterTractor(AWmTractor* T);
+	/** Climb out beside the tractor. Returns false if it is still moving too fast. */
+	bool ExitTractor();
+	void SelectImplement(int32 Index);
+	/** A spot on the ground beside the tractor's door, for climbing out (and for saving). */
+	FVector BesideTractor() const;
+	/** Steady drive input used by the screenshot mode (zero = use the player's input). */
+	FVector2D AutoDrive = FVector2D::ZeroVector;
 
 	// ---- market menu ----
 	bool bMenu = false;
@@ -89,6 +103,8 @@ private:
 
 	FVector2D PadLook = FVector2D::ZeroVector;
 	FVector2D NavInput = FVector2D::ZeroVector;
+	FVector2D DriveInput = FVector2D::ZeroVector;
+	float LastTractorYaw = 0.f;
 	float NavCooldown = 0.f;
 	bool bJog = false;
 	double QuitArmedUntil = 0.0;

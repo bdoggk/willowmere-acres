@@ -29,7 +29,7 @@ struct FWmCell
 /** One line of a menu, such as the market stand's. */
 struct FWmMenuRow
 {
-	enum EKind : uint8 { SellAll, Sell, Buy, Close };
+	enum EKind : uint8 { SellAll, Sell, Buy, Upgrade, Close };
 	EKind Kind = Close;
 	FString Key;       // item or crop key
 	FString Label;     // left text
@@ -44,6 +44,15 @@ enum class EWmTool : uint8
 	Seeds,
 	Can,
 	Hand,
+	Count
+};
+
+enum class EWmImplement : uint8
+{
+	Plow,
+	Seeder,
+	Harvester,
+	Sprayer,
 	Count
 };
 
@@ -66,6 +75,23 @@ namespace Wm
 	/** Rosa's market stand east of the house, and the spot in front of its counter. */
 	inline FVector StandPos() { return G2U(28.f, -27.f); }
 	inline FVector StandFront() { return G2U(28.f, -24.6f); }
+
+	/** Farm buildings: the grain silo and the fuel pump beside it, east of the market. */
+	inline FVector SiloPos() { return G2U(50.f, -40.f); }
+	inline FVector PumpPos() { return G2U(40.f, -33.f); }
+	inline FVector TractorStart() { return G2U(10.f, -19.f); }
+
+	inline FString ImplementName(EWmImplement I)
+	{
+		switch (I)
+		{
+		case EWmImplement::Plow: return TEXT("Plow");
+		case EWmImplement::Seeder: return TEXT("Seeder");
+		case EWmImplement::Harvester: return TEXT("Harvester");
+		case EWmImplement::Sprayer: return TEXT("Sprayer");
+		default: return TEXT("");
+		}
+	}
 
 	/** Buy batch sizes in the market menu. */
 	inline const TArray<int32>& BuySizes()

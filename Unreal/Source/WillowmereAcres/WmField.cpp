@@ -70,10 +70,11 @@ void AWmField::Setup(AWmGameMode* InGame, float InX0, float InZ0, int32 InCW, in
 	const FVector Mid = (A + B) * 0.5f;
 	const FVector Ext = (B - A).GetAbs();
 	const FLinearColor Wood = WmBuild::Hex(TEXT("7a5a3a"));
-	WmBuild::Part(this, TEXT("Cube"), FVector(Ext.X + 0.4f, 0.2f, 0.12f), FVector(Mid.X, A.Y - 0.2f, 0.06f), Wood);
-	WmBuild::Part(this, TEXT("Cube"), FVector(Ext.X + 0.4f, 0.2f, 0.12f), FVector(Mid.X, B.Y + 0.2f, 0.06f), Wood);
-	WmBuild::Part(this, TEXT("Cube"), FVector(0.2f, Ext.Y, 0.12f), FVector(A.X + 0.2f, Mid.Y, 0.06f), Wood);
-	WmBuild::Part(this, TEXT("Cube"), FVector(0.2f, Ext.Y, 0.12f), FVector(B.X - 0.2f, Mid.Y, 0.06f), Wood);
+	// (no collision: the tractor drives over it)
+	WmBuild::Part(this, TEXT("Cube"), FVector(Ext.X + 0.4f, 0.2f, 0.12f), FVector(Mid.X, A.Y - 0.2f, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false);
+	WmBuild::Part(this, TEXT("Cube"), FVector(Ext.X + 0.4f, 0.2f, 0.12f), FVector(Mid.X, B.Y + 0.2f, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false);
+	WmBuild::Part(this, TEXT("Cube"), FVector(0.2f, Ext.Y, 0.12f), FVector(A.X + 0.2f, Mid.Y, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false);
+	WmBuild::Part(this, TEXT("Cube"), FVector(0.2f, Ext.Y, 0.12f), FVector(B.X - 0.2f, Mid.Y, 0.06f), Wood, FRotator::ZeroRotator, nullptr, false);
 
 	// Highlight frame: four thin bars
 	const FLinearColor Glow = WmBuild::Hex(TEXT("ffe27a"));

@@ -5,6 +5,7 @@
 #include "Engine/Font.h"
 #include "WmCharacter.h"
 #include "WmGameMode.h"
+#include "WmTractor.h"
 
 namespace
 {
@@ -63,7 +64,7 @@ void AWmHUD::DrawHUD()
 	}
 	if (!Store.IsEmpty())
 	{
-		Text(TEXT("Harvest: ") + Store, 36 * UI, 160 * UI, 0.75f, Dim);
+		Text(TEXT("Store: ") + Store, 36 * UI, 160 * UI, 0.75f, Dim);
 	}
 
 	if (P)
@@ -81,7 +82,7 @@ void AWmHUD::DrawHUD()
 		const float Y0 = Canvas->ClipY - 110 * UI;
 		for (int32 i = 0; i < 4; ++i)
 		{
-			const bool bSel = int32(P->Tool) == i;
+			const bool bSel = P->Driving ? int32(P->Driving->Implement) == i : int32(P->Tool) == i;
 			const float X = X0 + i * (BW + Gap);
 			if (bSel)
 			{
@@ -89,7 +90,9 @@ void AWmHUD::DrawHUD()
 			}
 			Panel(X, Y0, BW, BH, bSel ? 0.8f : 0.5f);
 			const FString Key = P->bPad ? TEXT("") : FString::Printf(TEXT("%d  "), i + 1);
-			Text(Key + Wm::ToolName(EWmTool(i)), X + BW * 0.5f, Y0 + 14 * UI, 0.8f, bSel ? Gold : Cream, true);
+			const bool bOwned = !P->Driving || G->ImplementOwned(EWmImplement(i));
+			const FString Name = P->Driving ? Wm::ImplementName(EWmImplement(i)) : Wm::ToolName(EWmTool(i));
+			Text(Key + Name, X + BW * 0.5f, Y0 + 14 * UI, 0.8f, bSel ? Gold : (bOwned ? Cream : FLinearColor(0.5f, 0.5f, 0.48f)), true);
 		}
 		const FWmCrop* Seed = G->Crops.Find(G->SelSeed);
 		if (Seed)
@@ -99,7 +102,26 @@ void AWmHUD::DrawHUD()
 		}
 		if (P->bPad)
 		{
-			Text(TEXT("LB / RB change tool"), CX, Y0 - 34 * UI, 0.7f, Dim, true);
+			Text(P->Driving ? TEXT("LB / RB change implement") : TEXT("LB / RB change tool"), CX, Y0 - 34 * UI, 0.7f, Dim, true);
+		}
+
+		// ---- tractor gauges (above the tool bar)
+		if (P->Driving)
+		{
+			const AWmTractor* T = P->Driving;
+			const float GW = 640 * UI;
+			const float GX = CX - GW * 0.5f, GY = Y0 - 120 * UI;
+			Panel(GX, GY, GW, 70 * UI, 0.55f);
+			const FString Line = FString::Printf(TEXT("%d km/h     %s %s     Hopper %d / %d"),
+				FMath::RoundToInt(FMath::Abs(T->Speed) * 3.6f), *Wm::ImplementName(T->Implement), T->bLowered ? TEXT("down") : TEXT("up"),
+				G->HopperTotal(), G->HopperCap);
+			Text(Line, CX, GY + 8 * UI, 0.8f, Cream, true);
+			// fuel bar
+			const float BX = GX + 20 * UI, BY = GY + 46 * UI, BWid = GW - 40 * UI;
+			DrawRect(FLinearColor(0, 0, 0, 0.5f), BX, BY, BWid, 12 * UI);
+			const FLinearColor FuelCol = G->Fuel < 15.f ? FLinearColor(0.85f, 0.25f, 0.2f) : FLinearColor(0.9f, 0.75f, 0.3f);
+			DrawRect(FuelCol, BX, BY, BWid * FMath::Clamp(G->Fuel / 100.f, 0.f, 1.f), 12 * UI);
+			Text(FString::Printf(TEXT("Fuel %d%%"), FMath::RoundToInt(G->Fuel)), BX, BY - 26 * UI, 0.6f, Dim);
 		}
 	}
 
