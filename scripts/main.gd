@@ -159,6 +159,52 @@ void fragment() {
 	SPECULAR = mix(0.35, 0.6, fres);
 }
 """
+## Round hay bale: straw fibres wrapping the curved side, a rolled spiral on the ends,
+## twine bands, sun-bleached on top and darker where it sits on the ground.
+const BALE_CODE := """
+shader_type spatial;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform float radius = 0.75;
+uniform float half_len = 0.6;
+varying vec3 lp;
+varying vec3 ln;
+varying vec3 wn;
+void vertex() {
+	lp = VERTEX;
+	ln = NORMAL;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	float ang = atan(lp.x, lp.z);
+	float r = length(lp.xz);
+	float circ = ang * radius;
+	float side = 1.0 - smoothstep(0.55, 0.85, abs(ln.y));
+	// side: long fibres running round the bale
+	float f1 = texture(noise_tex, vec2(circ * 0.35, lp.y * 7.0)).r;
+	float f2 = texture(noise_tex, vec2(circ * 0.9 + 0.3, lp.y * 19.0)).r;
+	float fib_s = f1 * 0.6 + f2 * 0.4;
+	// ends: the rolled spiral, with fibre noise along it
+	float spiral = sin(6.28318 * (r * 10.0 - ang / 6.28318));
+	float f3 = texture(noise_tex, vec2(ang * 1.2, r * 9.0)).r;
+	float fib_e = 0.55 + 0.25 * spiral + 0.35 * (f3 - 0.5);
+	float fib = mix(fib_e, fib_s, side);
+	vec3 straw = mix(vec3(0.15, 0.095, 0.03), vec3(0.58, 0.42, 0.15), clamp(fib, 0.0, 1.0));
+	// a few greener and darker wisps
+	float wisp = smoothstep(0.7, 0.78, f2) * side;
+	straw = mix(straw, vec3(0.24, 0.23, 0.07), wisp * 0.5);
+	// twine bands round the side
+	float band = 1.0 - smoothstep(0.0, 0.012, abs(fract(lp.y * 3.2 + 0.5) - 0.5) - 0.004);
+	straw = mix(straw, vec3(0.6, 0.55, 0.42), band * side * 0.6);
+	// bleached where the weather hits, damp and dark at the bottom
+	straw = mix(straw, straw * vec3(1.1, 1.1, 1.2) + 0.03, clamp(wn.y, 0.0, 1.0) * 0.6);
+	straw *= mix(0.55, 1.0, smoothstep(-0.9, -0.2, wn.y));
+	ALBEDO = straw;
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.25;
+	NORMAL_MAP = normalize(vec3(0.5 + (f2 - 0.5) * 0.5, 0.5 + (fib - 0.5) * 0.4, 1.0));
+	BACKLIGHT = vec3(0.08, 0.06, 0.02);
+}
+"""
 const PATH_CODE := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
@@ -1217,9 +1263,15 @@ func _build_buildings() -> void:
 	B.box(b, Vector3(2.4, 2.0, 0.1), Vector3(0, 8.0, 6.0), white)
 	B.solid(b, Vector3(14, 10, 12), Vector3(0, 5, 0))
 	_barn_details(b, red, white)
+	var bale_m := ShaderMaterial.new()
+	bale_m.shader = Shader.new()
+	bale_m.shader.code = BALE_CODE
+	bale_m.set_shader_parameter("noise_tex", path_noise)
 	for k in range(4):
-		var bale := B.cyl(b, 0.75, 0.75, 1.2, Vector3(8.2, 0.75, 3.0 - k * 1.7), B.tmat("fabric", "e0c870", 3.0, 0.95, 0.0, 1.5), Vector3(0, 0, PI / 2.0), 20)
+		var bale := B.cyl(b, 0.75, 0.75, 1.2, Vector3(8.2, 0.7, 3.0 - k * 1.7), bale_m, Vector3(0, 0, PI / 2.0), 20)
 		bale.rotation.y = 0.1 * k
+		# a round bale settles under its own weight
+		bale.scale = Vector3(0.93, 1.0, 1.0)
 	B.solid(b, Vector3(1.6, 2, 7), Vector3(8.2, 1, 0.5))
 	# ---- coop ----
 	var c := Node3D.new()
