@@ -320,6 +320,10 @@ func _run() -> void:
 		m.player.global_position = Vector3(12, 0, -60)
 		m.yaw = 0.25
 		await _shot("sheep_close")
+	if only.is_empty() or "fp_coop" in only:
+		G.time = 10 * 60
+		await _fp("fp_coop", Vector3(-19.5, 0, -32.5), 0.5, 0.12, 0)
+		await _fp("fp_coop_back", Vector3(-17.5, 0, -48.5), 2.45, 0.15, 0)
 	if only.is_empty() or "crops" in only:
 		var bands := ["carrot", "tomato", "strawberry", "pumpkin", "lavender", "corn"]
 		for i in range(G.cells["A"].size()):

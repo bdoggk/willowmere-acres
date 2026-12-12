@@ -1123,6 +1123,7 @@ func _build_buildings() -> void:
 	B.box(c, Vector3(1.0, 0.8, 0.12), Vector3(1.4, 2.0, 2.52), window_mat)
 	B.box(c, Vector3(0.8, 0.08, 2.2), Vector3(1.8, 0.3, -3.3), wood, Vector3(-0.25, 0, 0))
 	B.solid(c, Vector3(6, 5, 5), Vector3(0, 2.5, 0))
+	_coop_details(c, white, dark_wood, wood)
 	# ---- silo & grain bins ----
 	var metal := B.tmat("metal", "d4d8dc", 0.3, 0.35, 0.7)
 	B.cyl(self, 3.8, 3.8, 14, SILO + Vector3(0, 7, 0), metal, Vector3.ZERO, 32)
@@ -1315,6 +1316,48 @@ func _barn_details(b: Node3D, red: Material, white: Material) -> void:
 	barn_light.rotation = Vector3(-PI / 2.0 + 0.25, 0, 0)
 	barn_light.visible = false
 	b.add_child(barn_light)
+
+## Coop dressing: white corner boards, a framed and braced door, a framed window with
+## a sill, a pop-hole over the hen ramp, and a lidded nest box on the side.
+func _coop_details(c: Node3D, white: Material, dark_wood: Material, wood: Material) -> void:
+	for sx in [-3.02, 3.02]:
+		for sz in [-2.52, 2.52]:
+			B.box(c, Vector3(0.16, 2.6, 0.16), Vector3(sx, 1.8, sz), white)
+	# door: frame, Z brace and a latch
+	B.box(c, Vector3(1.44, 0.12, 0.08), Vector3(-1.4, 2.16, 2.58), white)
+	for dx in [-0.66, 0.66]:
+		B.box(c, Vector3(0.12, 1.66, 0.08), Vector3(-1.4 + dx, 1.33, 2.58), white)
+	for dy in [0.8, 1.85]:
+		B.box(c, Vector3(1.1, 0.1, 0.04), Vector3(-1.4, dy, 2.6), wood)
+	B.box(c, Vector3(1.25, 0.1, 0.04), Vector3(-1.4, 1.32, 2.61), wood, Vector3(0, 0, 0.75))
+	B.box(c, Vector3(0.05, 0.16, 0.05), Vector3(-0.95, 1.35, 2.64), B.mat("3a3a3a", 0.4, 0.6))
+	# window frame, glazing bars and sill
+	B.box(c, Vector3(1.2, 0.1, 0.08), Vector3(1.4, 2.45, 2.58), white)
+	B.box(c, Vector3(1.2, 0.1, 0.08), Vector3(1.4, 1.55, 2.58), white)
+	for dx in [-0.55, 0.0, 0.55]:
+		B.box(c, Vector3(0.08 if dx != 0.0 else 0.05, 0.85, 0.08), Vector3(1.4 + dx, 2.0, 2.58), white)
+	B.box(c, Vector3(0.05, 0.05, 0.06), Vector3(1.4, 2.0, 2.59), white)
+	B.box(c, Vector3(1.0, 0.05, 0.06), Vector3(1.4, 2.0, 2.59), white)
+	B.box(c, Vector3(1.4, 0.08, 0.22), Vector3(1.4, 1.48, 2.64), white)
+	# pop-hole at the top of the hen ramp, with a little sliding door above it
+	B.box(c, Vector3(0.5, 0.55, 0.04), Vector3(1.8, 0.85, -2.52), B.mat("1e1812", 0.95))
+	B.box(c, Vector3(0.66, 0.08, 0.08), Vector3(1.8, 1.16, -2.55), white)
+	B.box(c, Vector3(0.56, 0.5, 0.04), Vector3(1.8, 1.45, -2.56), dark_wood)
+	# rungs on the ramp
+	for k in range(5):
+		var rz := -2.75 - k * 0.38
+		B.box(c, Vector3(0.7, 0.04, 0.04), Vector3(1.8, 0.62 - k * 0.095, rz), wood)
+	# nest box bumped out of the east wall
+	B.box(c, Vector3(0.7, 0.8, 2.4), Vector3(3.35, 1.3, 0), wood)
+	B.box(c, Vector3(0.9, 0.08, 2.6), Vector3(3.42, 1.78, 0), B.wmat("shingles", "a8503c", 0.7, 0.85, 1.3, 0.3, 0.0, 0.8), Vector3(0, 0, -0.35))
+	for k in range(3):
+		B.box(c, Vector3(0.04, 0.05, 0.35), Vector3(3.72, 1.55, -0.8 + k * 0.8), B.mat("3a3a3a", 0.4, 0.6))
+	for k in range(2):
+		B.box(c, Vector3(0.6, 0.06, 0.06), Vector3(3.35, 0.95, -0.4 + k * 0.8), white)
+	# gable vent
+	B.box(c, Vector3(0.6, 0.4, 0.06), Vector3(0, 3.7, 2.53), white)
+	for k in range(3):
+		B.box(c, Vector3(0.5, 0.05, 0.05), Vector3(0, 3.58 + k * 0.12, 2.57), B.mat("6a5a4a", 0.8), Vector3(0.5, 0, 0))
 
 ## Silo dressing: concrete footing, a caged ladder, roof railing and vent,
 ## and a yellow fill pipe running up the side from a ground hopper.
