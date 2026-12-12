@@ -71,7 +71,7 @@ static func tmat(kind: String, hex: String, scale: float = 0.5, rough: float = 0
 		m.metallic = 0.0
 		m.roughness = lerpf(0.3, 0.62, rough)
 		m.metallic_specular = 0.45
-		if kind != "fabric":
+		if kind != "fabric" and kind != "bark":
 			m.clearcoat_enabled = true
 			m.clearcoat = 0.35
 			m.clearcoat_roughness = 0.35
