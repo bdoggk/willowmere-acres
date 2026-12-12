@@ -1221,6 +1221,20 @@ func _build_buildings() -> void:
 	B.box(h, Vector3(1.7, 2.7, 0.15), Vector3(0, 1.95, 4.53), dark_wood)
 	B.box(h, Vector3(2.0, 0.15, 0.2), Vector3(0, 3.35, 4.55), white)
 	B.sphere(h, 0.06, Vector3(0.6, 1.9, 4.65), B.mat("d8b45a", 0.3, 0.8))
+	# a pair of panelled door leaves: glazed lights up top, raised panels below
+	var panel_m := B.mat("4a2c20", 0.55)
+	for lx in [-0.43, 0.43]:
+		B.box(h, Vector3(0.56, 0.5, 0.03), Vector3(lx, 2.9, 4.6), window_mat)
+		B.box(h, Vector3(0.03, 0.5, 0.04), Vector3(lx, 2.9, 4.61), white)
+		B.box(h, Vector3(0.56, 0.03, 0.04), Vector3(lx, 2.9, 4.61), white)
+		B.box(h, Vector3(0.56, 0.75, 0.04), Vector3(lx, 2.12, 4.61), panel_m)
+		B.box(h, Vector3(0.56, 0.68, 0.04), Vector3(lx, 1.2, 4.61), panel_m)
+	B.box(h, Vector3(0.05, 2.7, 0.05), Vector3(0, 1.95, 4.615), dark_wood)
+	B.box(h, Vector3(1.5, 0.12, 0.03), Vector3(0, 0.68, 4.615), B.mat("b8954a", 0.3, 0.8))
+	# white casing round the opening, and a coir mat on the porch boards
+	for sx in [-0.93, 0.93]:
+		B.box(h, Vector3(0.16, 2.85, 0.1), Vector3(sx, 1.92, 4.56), white)
+	B.box(h, Vector3(1.3, 0.025, 0.62), Vector3(0, 0.37, 5.05), B.tmat("fabric", "9a7446", 2.5, 0.95, 0.0, 1.5))
 	for wx in [-3.6, 3.6]:
 		B.box(h, Vector3(1.8, 1.6, 0.12), Vector3(wx, 2.6, 4.52), window_mat)
 		B.box(h, Vector3(2.0, 0.14, 0.3), Vector3(wx, 1.75, 4.6), white)
