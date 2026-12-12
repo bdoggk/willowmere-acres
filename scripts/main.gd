@@ -1938,9 +1938,48 @@ func _build_sheep_shed() -> void:
 		B.box(shed, Vector3(0.22, 2.6, 0.22), Vector3(sx, 1.3, 2.5), wood)
 	B.roof(shed, 8.4, 5.6, 1.2, 2.6, wood, roof_m, 0.4)
 	B.solid(self, Vector3(8.0, 3.6, 0.6), shed.position + Vector3(0, 1.8, -2.6))
-	B.box(self, Vector3(2.4, 1.1, 1.4), Vector3(rc.position.x + 5, 0.55, rc.position.y + 6), B.mat("d8c06a", 0.95))
-	B.box(self, Vector3(2.6, 0.5, 0.8), Vector3(rc.position.x + 9, 0.25, rc.end.y - 5), B.mat("8a8f96", 0.4, 0.6))
-	B.box(self, Vector3(2.4, 0.05, 0.6), Vector3(rc.position.x + 9, 0.48, rc.end.y - 5), B.mat("6f9fb8", 0.1))
+	_hay_rack(Vector3(rc.position.x + 5, 0, rc.position.y + 6))
+	# galvanised water trough
+	var tp := Vector3(rc.position.x + 9, 0, rc.end.y - 5)
+	var galv := B.tmat("metal", "9aa2a6", 0.3, 0.45, 0.6, 0.6)
+	for dz in [-0.37, 0.37]:
+		B.box(self, Vector3(2.6, 0.5, 0.06), tp + Vector3(0, 0.27, dz), galv)
+		B.box(self, Vector3(2.66, 0.04, 0.05), tp + Vector3(0, 0.52, dz), galv)
+	for ex in [-1.28, 1.28]:
+		B.box(self, Vector3(0.06, 0.5, 0.8), tp + Vector3(ex, 0.27, 0), galv)
+	B.box(self, Vector3(2.6, 0.04, 0.8), tp + Vector3(0, 0.04, 0), galv)
+	var wtr := StandardMaterial3D.new()
+	wtr.albedo_color = Color("3b5a5c")
+	wtr.roughness = 0.05
+	B.box(self, Vector3(2.5, 0.02, 0.7), tp + Vector3(0, 0.44, 0), wtr)
+
+## A slatted wooden hay rack on legs, heaped with loose hay.
+func _hay_rack(p: Vector3) -> void:
+	var post := B.tmat("planks", "8a6a48", 0.8, 0.85)
+	for sx in [-1.2, 1.2]:
+		for sz in [-0.55, 0.55]:
+			B.box(self, Vector3(0.12, 1.3, 0.12), p + Vector3(sx, 0.65, sz), post)
+	B.box(self, Vector3(2.5, 0.08, 1.2), p + Vector3(0, 0.45, 0), post)
+	for sz in [-1.0, 1.0]:
+		B.box(self, Vector3(2.5, 0.08, 0.08), p + Vector3(0, 1.3, sz * 0.62), post)
+		for k in range(9):
+			var x := -1.1 + k * 0.275
+			B.box(self, Vector3(0.05, 0.9, 0.05), p + Vector3(x, 0.92, sz * 0.48), post, Vector3(sz * 0.3, 0, 0))
+	var hrng := RandomNumberGenerator.new()
+	hrng.seed = 303
+	var hay := []
+	for k in range(5):
+		hay.append([B.sph_mesh(1.0, 2.0, 10), B.xf(Vector3(-0.9 + k * 0.45, 0.85, 0), Vector3(0, hrng.randf() * 3.0, 0), Vector3(0.42, 0.42, 0.42)), Color(0.84, 0.72, 0.38)])
+	for k in range(160):
+		var hp := Vector3(hrng.randf_range(-1.2, 1.2), hrng.randf_range(0.6, 1.25), hrng.randf_range(-0.45, 0.45))
+		if k > 130:
+			hp = Vector3(hrng.randf_range(-1.4, 1.4), 0.02, hrng.randf_range(-1.0, 1.0))
+		hay.append([B.cyl_mesh(0.01, 0.01, hrng.randf_range(0.15, 0.3), 3), B.xf(hp, Vector3(hrng.randf_range(0, TAU), hrng.randf() * TAU, 0)), Color(0.82, 0.7, 0.36).darkened(hrng.randf() * 0.25)])
+	var hm := StandardMaterial3D.new()
+	hm.vertex_color_use_as_albedo = true
+	hm.vertex_color_is_srgb = true
+	hm.roughness = 0.95
+	B.mesh_inst(self, B.merge(hay, 0.05, 6.0), p, hm, Vector3.ZERO, true)
 
 func _build_pond() -> void:
 	var sand := CylinderMesh.new()
