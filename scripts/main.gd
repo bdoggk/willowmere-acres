@@ -1450,8 +1450,14 @@ func _silo_details(metal: Material) -> void:
 func _produce(c: Node3D, kind: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = kind.hash()
-	for q in range(14 if kind != "corn" else 8):
-		var p := Vector3(rng.randf_range(-0.38, 0.38), 0.13 + rng.randf() * 0.12, rng.randf_range(-0.28, 0.28))
+	# a burlap liner, then the produce heaped in two layers, mounded in the middle
+	B.box(c, Vector3(0.9, 0.02, 0.7), Vector3(0, 0.065, 0), B.tmat("fabric", "a08660", 6.0, 0.95))
+	var count := {"potato": 26, "carrot": 22, "corn": 12, "tomato": 24, "apple": 24}.get(kind, 14) as int
+	for q in range(count):
+		var px := rng.randf_range(-0.38, 0.38)
+		var pz := rng.randf_range(-0.28, 0.28)
+		var mound := (1.0 - absf(px) / 0.45) * (1.0 - absf(pz) / 0.35)
+		var p := Vector3(px, 0.13 + (0.08 if q >= count / 2 else 0.0) + mound * 0.08 + rng.randf() * 0.03, pz)
 		var r := Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
 		match kind:
 			"potato":
@@ -1462,7 +1468,8 @@ func _produce(c: Node3D, kind: String) -> void:
 				cr.rotation = Vector3(PI / 2.0 + rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)
 				c.add_child(cr)
 				B.cyl(cr, 0.045, 0.008, 0.3, Vector3.ZERO, B.mat("e07a2a", 0.7), Vector3.ZERO, 7)
-				B.cyl(cr, 0.004, 0.012, 0.12, Vector3(0, 0.2, 0), B.mat("4f8a34", 0.8), Vector3(0.3, 0, 0), 4)
+				for fk in range(3):
+					B.cyl(cr, 0.003, 0.008, 0.16, Vector3(0, 0.22, 0), B.mat("4f8a34", 0.8), Vector3(0.35, fk * 2.1, 0.25), 4)
 			"corn":
 				var co := Node3D.new()
 				co.position = p
