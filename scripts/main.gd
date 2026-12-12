@@ -205,6 +205,55 @@ void fragment() {
 	BACKLIGHT = vec3(0.08, 0.06, 0.02);
 }
 """
+## Galvanised corrugated steel for the silo and grain bin: sheet seams and bolt rows,
+## corrugation in the normal, grime run-off under each seam, and rust low down.
+const GALV_CODE := """
+shader_type spatial;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D corr_n : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float radius = 3.8;
+uniform float base_y = 0.0;
+varying vec3 lp;
+varying vec3 ln;
+void vertex() { lp = VERTEX; ln = NORMAL; }
+void fragment() {
+	float ang = atan(lp.x, lp.z);
+	float s = ang * radius;
+	float y = lp.y - base_y;
+	vec2 suv = vec2(s, y);
+	float n1 = texture(noise_tex, suv * vec2(0.05, 0.03)).r;
+	float n2 = texture(noise_tex, suv * vec2(0.4, 0.4)).r;
+	float n3 = texture(noise_tex, suv * vec2(2.3, 2.3)).r;
+	// sheets 1 m tall and 2.7 m wide
+	float fy = fract(y / 1.0);
+	float seam = 1.0 - smoothstep(0.0, 0.02, min(fy, 1.0 - fy));
+	float fx = fract(s / 2.7 + floor(y / 1.0) * 0.5);
+	float vseam = 1.0 - smoothstep(0.0, 0.004, min(fx, 1.0 - fx));
+	float bolts = seam * step(0.6, fract(s * 4.0)) * step(fract(s * 4.0), 0.85);
+	// galvanised spangle: patchy grey sheets, some brighter and some dull
+	float sheet = texture(noise_tex, vec2(floor(s / 2.7 + floor(y / 1.0) * 0.5) * 0.37, floor(y / 1.0) * 0.29)).r;
+	vec3 c = vec3(0.56, 0.59, 0.61) * (0.86 + 0.18 * sheet) * (0.92 + 0.12 * n3);
+	// grime streaks run down from each horizontal seam
+	float streak = smoothstep(0.5, 0.8, texture(noise_tex, vec2(s * 1.3, floor(y / 1.0) * 0.21)).r);
+	c *= 1.0 - (1.0 - smoothstep(0.0, 0.6, 1.0 - fy)) * streak * 0.25;
+	// dirt splash and rust near the ground
+	float low = 1.0 - smoothstep(0.2, 2.2, y + (n1 - 0.5) * 1.2);
+	vec3 rust = vec3(0.33, 0.16, 0.07) * (0.8 + 0.4 * n2);
+	float rmask = clamp(low * smoothstep(0.45, 0.65, n2 + n1 * 0.3), 0.0, 1.0);
+	c = mix(c * mix(1.0, 0.7, low), rust, rmask * 0.8);
+	c *= 1.0 - seam * 0.35 - vseam * 0.25;
+	c = mix(c, vec3(0.75, 0.77, 0.78), bolts * 0.6);
+	ALBEDO = c;
+	METALLIC = mix(0.65, 0.1, rmask);
+	ROUGHNESS = clamp(0.32 + 0.25 * (1.0 - sheet) + rmask * 0.5 + low * 0.2, 0.0, 1.0);
+	// corrugation ridges round the circumference, faded out where they would shimmer
+	// (read from a mipmapped normal texture so distant ridges average out instead of shimmering)
+	float d = (texture(corr_n, vec2(s / 0.9, y / 0.9)).r * 2.0 - 1.0) * 0.8 * (1.0 - seam);
+	vec3 tng = vec3(cos(ang), 0.0, -sin(ang));
+	vec3 n = normalize(ln + tng * d);
+	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
+}
+"""
 const PATH_CODE := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
@@ -1288,14 +1337,25 @@ func _build_buildings() -> void:
 	_coop_details(c, white, dark_wood, wood)
 	# ---- silo & grain bins ----
 	var metal := B.tmat("metal", "d4d8dc", 0.3, 0.35, 0.7)
-	B.cyl(self, 3.8, 3.8, 14, SILO + Vector3(0, 7, 0), metal, Vector3.ZERO, 32)
+	var galv_sh := Shader.new()
+	galv_sh.code = GALV_CODE
+	var galv := ShaderMaterial.new()
+	galv.shader = galv_sh
+	galv.set_shader_parameter("noise_tex", path_noise)
+	galv.set_shader_parameter("corr_n", load("res://textures/metal_n.png"))
+	galv.set_shader_parameter("radius", 3.8)
+	galv.set_shader_parameter("base_y", -7.0)
+	B.cyl(self, 3.8, 3.8, 14, SILO + Vector3(0, 7, 0), galv, Vector3.ZERO, 32)
 	B.sphere(self, 3.85, SILO + Vector3(0, 14, 0), metal, Vector3(1, 0.45, 1), 32)
 	for y in range(1, 14, 2):
 		B.cyl(self, 3.86, 3.86, 0.12, SILO + Vector3(0, y, 0), B.mat("9aa0a6", 0.4, 0.6), Vector3.ZERO, 32)
 	_silo_details(metal)
 	B.solid_cyl(self, 3.9, 16, SILO + Vector3(0, 8, 0))
 	var bin := SILO + Vector3(9, 0, -1)
-	B.cyl(self, 3.0, 3.0, 7, bin + Vector3(0, 3.5, 0), metal, Vector3.ZERO, 28)
+	var galv_b: ShaderMaterial = galv.duplicate()
+	galv_b.set_shader_parameter("radius", 3.0)
+	galv_b.set_shader_parameter("base_y", -3.5)
+	B.cyl(self, 3.0, 3.0, 7, bin + Vector3(0, 3.5, 0), galv_b, Vector3.ZERO, 28)
 	B.cyl(self, 0.3, 3.1, 1.8, bin + Vector3(0, 7.9, 0), metal, Vector3.ZERO, 28)
 	# bin: concrete pad, stiffening bands, a cap vent and a hatch near the ground
 	B.cyl(self, 3.35, 3.4, 0.3, bin + Vector3(0, 0.15, 0), B.tmat("stone", "b9b5aa", 0.8, 0.95), Vector3.ZERO, 28)
