@@ -36,6 +36,8 @@ public:
 	TMap<FString, FWmCrop> Crops;
 	TArray<FString> CropOrder;
 	TMap<FString, FString> ItemNames;
+	TMap<FString, double> BasePrice;
+	TArray<FString> RosaLines;
 
 	// ---- state ----
 	int32 Day = 1;
@@ -47,6 +49,10 @@ public:
 	FString SelSeed = TEXT("wheat");
 	TArray<FWmCell> Cells;
 	int32 Harvested = 0;
+	double Earned = 0.0;
+	/** Today's price multiplier per item, and yesterday's (for the trend marker). */
+	TMap<FString, double> PriceMult;
+	TMap<FString, double> PrevMult;
 	TArray<FWmToast> Toasts;
 	/** Real seconds left of the fade to black when sleeping. */
 	float SleepFade = 0.f;
@@ -67,6 +73,19 @@ public:
 
 	/** What the tool would do on that cell, for the on-screen hint. */
 	FString Hint(int32 Index, EWmTool Tool) const;
+
+	// ---- market ----
+	double Price(const FString& Item) const;
+	/** +1 rising, -1 falling, 0 steady since yesterday. */
+	int32 Trend(const FString& Item) const;
+	void RollPrices();
+	FString Sell(const FString& Item, int32 N);
+	FString SellAll();
+	FString BuySeeds(const FString& Crop, int32 N);
+	FString RosaGreeting() const;
+	TArray<FWmMenuRow> MarketRows(int32 BuyQty) const;
+	/** Run a market row. Returns the message to show. */
+	FString MarketAct(const FWmMenuRow& Row, int32 BuyQty);
 
 	void Sleep();
 	void NewDay(bool bPassedOut);

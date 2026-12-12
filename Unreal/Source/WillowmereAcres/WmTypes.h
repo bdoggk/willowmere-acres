@@ -26,6 +26,18 @@ struct FWmCell
 	bool D = false;  // dead (frost)
 };
 
+/** One line of a menu, such as the market stand's. */
+struct FWmMenuRow
+{
+	enum EKind : uint8 { SellAll, Sell, Buy, Close };
+	EKind Kind = Close;
+	FString Key;       // item or crop key
+	FString Label;     // left text
+	FString Right;     // right-aligned text (price, count)
+	bool bEnabled = true;
+	bool bHeading = false;   // a section title, not selectable
+};
+
 enum class EWmTool : uint8
 {
 	Hoe,
@@ -51,6 +63,25 @@ namespace Wm
 	/** The farmhouse centre and its front door (where you go to sleep), as in the Godot version. */
 	inline FVector HousePos() { return G2U(0.f, -32.f); }
 	inline FVector DoorPos() { return G2U(0.f, -25.8f); }
+	/** Rosa's market stand east of the house, and the spot in front of its counter. */
+	inline FVector StandPos() { return G2U(28.f, -27.f); }
+	inline FVector StandFront() { return G2U(28.f, -24.6f); }
+
+	/** Buy batch sizes in the market menu. */
+	inline const TArray<int32>& BuySizes()
+	{
+		static const TArray<int32> Sizes = {1, 5, 10, 25};
+		return Sizes;
+	}
+
+	/** "$1,234" or with decimals "$3.85". */
+	inline FString MoneyText(double V, int32 Decimals = 0)
+	{
+		FNumberFormattingOptions O;
+		O.MinimumFractionalDigits = Decimals;
+		O.MaximumFractionalDigits = Decimals;
+		return TEXT("$") + FText::AsNumber(V, &O).ToString();
+	}
 
 	inline FString ClockText(float Minutes)
 	{

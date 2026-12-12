@@ -1,7 +1,7 @@
 # Willowmere Acres: Unreal Engine 5 version
 
-A rebuild of the Godot game in Unreal Engine 5.9 (C++). Game content is shared with the Godot version:
-crops, prices and other numbers are read straight from the repo's `data/*.json`.
+Willowmere Acres is made with Unreal Engine 5.9 (C++). It started as a Godot game; the Godot version is retired.
+Game content (crops, prices, Rosa's lines and other numbers) is read straight from the repo's `data/*.json`.
 
 ## Milestone 1 (this branch)
 - First-person farmer: keyboard and mouse, or an Xbox-style controller
@@ -14,6 +14,14 @@ crops, prices and other numbers are read straight from the repo's `data/*.json`.
 - Saves to JSON every morning, every 5 minutes, on F5 and on quit (`Saved/SaveGames/willowmere_save.json`,
   previous save kept as `.bak`)
 
+## Milestone 2: the market
+- Rosa's market stand east of the house, down the path from the front door
+- Prices from `data/items.json` drift every morning, staying between 80% and 125% of the base price;
+  the menu marks prices that went up or down since yesterday
+- Sell one crop, or everything at once; buy wheat and potato seeds 1, 5, 10 or 25 at a time
+- Rosa greets you with one of her lines from `data/dialogue.json`
+- Prices and total earnings are saved
+
 ## Controls
 | Keyboard and mouse | Controller | Action |
 |---|---|---|
@@ -21,7 +29,8 @@ crops, prices and other numbers are read straight from the repo's `data/*.json`.
 | Mouse | Right stick | Look |
 | Shift | | Jog |
 | Left click / Space | A | Use the tool on the cell you look at |
-| E | X | Interact (sleep at the front door) |
+| E | X | Interact: trade at Rosa's stand, sleep at the front door |
+| W/S, A/D, Enter, E/Esc/Backspace | D-pad or stick, A, B | In the market: choose, change amount, buy or sell, close |
 | 1 - 4 / mouse wheel | LB / RB | Hoe, seeds, watering can, hands |
 | Q | Y | Next seed type |
 | F5 / F9 | Start | Save / load |

@@ -146,6 +146,17 @@ void AWmCharacter::BuildInput()
 	Map(Save, EKeys::Gamepad_Special_Right);
 	Map(Action(TEXT("Load"), EInputActionValueType::Boolean), EKeys::F9);
 	Map(Action(TEXT("Quit"), EInputActionValueType::Boolean), EKeys::Escape);
+	UInputAction* Back = Action(TEXT("Back"), EInputActionValueType::Boolean);
+	Map(Back, EKeys::Gamepad_FaceButton_Right);
+	Map(Back, EKeys::BackSpace);
+	// d-pad moves through menus (and does nothing while walking)
+	UInputAction* Nav = Action(TEXT("MenuNav"), EInputActionValueType::Axis2D);
+	Map(Nav, EKeys::Gamepad_DPad_Up, {Swizzle()});
+	Map(Nav, EKeys::Gamepad_DPad_Down, {Swizzle(), Negate()});
+	Map(Nav, EKeys::Gamepad_DPad_Right);
+	Map(Nav, EKeys::Gamepad_DPad_Left, {Negate()});
+	UInputAction* Confirm = Action(TEXT("MenuConfirm"), EInputActionValueType::Boolean);
+	Map(Confirm, EKeys::Enter);
 }
 
 void AWmCharacter::NotifyControllerChanged()
@@ -193,12 +204,20 @@ void AWmCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 	In->BindAction(A(TEXT("Save")), ETriggerEvent::Started, this, &AWmCharacter::OnSave);
 	In->BindAction(A(TEXT("Load")), ETriggerEvent::Started, this, &AWmCharacter::OnLoad);
 	In->BindAction(A(TEXT("Quit")), ETriggerEvent::Started, this, &AWmCharacter::OnQuit);
+	In->BindAction(A(TEXT("Back")), ETriggerEvent::Started, this, &AWmCharacter::OnBack);
+	In->BindAction(A(TEXT("MenuNav")), ETriggerEvent::Triggered, this, &AWmCharacter::OnMenuNav);
+	In->BindAction(A(TEXT("MenuConfirm")), ETriggerEvent::Started, this, &AWmCharacter::OnUse);
 }
 
 void AWmCharacter::OnMove(const FInputActionValue& V)
 {
 	bPad = false;
 	const FVector2D In = V.Get<FVector2D>().GetClampedToMaxSize(1.f);
+	if (bMenu)
+	{
+		NavInput = In;
+		return;
+	}
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), In.Y);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), In.X);
@@ -208,6 +227,11 @@ void AWmCharacter::OnMovePad(const FInputActionValue& V)
 {
 	bPad = true;
 	const FVector2D In = V.Get<FVector2D>();
+	if (bMenu)
+	{
+		NavInput = In;
+		return;
+	}
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
 	// Push the stick gently to walk slowly: movement input keeps the stick's size.
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), In.Y);
@@ -221,7 +245,7 @@ void AWmCharacter::OnLook(const FInputActionValue& V)
 	{
 		bPad = false;
 	}
-	if (Controller)
+	if (Controller && !bMenu)
 	{
 		FRotator R = Controller->GetControlRotation();
 		R.Yaw += In.X * MouseDegrees;
@@ -239,12 +263,128 @@ void AWmCharacter::OnLookPad(const FInputActionValue& V)
 	}
 }
 
-void AWmCharacter::OnUse() { UseTool(); }
+void AWmCharacter::OnUse()
+{
+	if (bMenu)
+	{
+		MenuConfirm();
+		return;
+	}
+	UseTool();
+}
+
+void AWmCharacter::OnMenuNav(const FInputActionValue& V)
+{
+	bPad = true;
+	if (bMenu)
+	{
+		NavInput = V.Get<FVector2D>();
+	}
+}
+
+void AWmCharacter::OnBack()
+{
+	if (bMenu)
+	{
+		CloseMenu();
+	}
+}
+
+// ---------------------------------------------------------------- market menu
+
+int32 AWmCharacter::BuyQty() const
+{
+	return Wm::BuySizes()[FMath::Clamp(BuyQtyIndex, 0, Wm::BuySizes().Num() - 1)];
+}
+
+void AWmCharacter::OpenMarket()
+{
+	AWmGameMode* G = Game();
+	if (!G)
+	{
+		return;
+	}
+	bMenu = true;
+	MenuIndex = -1;
+	MenuStep(1);
+	G->Say(G->RosaGreeting(), 6.f);
+}
+
+void AWmCharacter::CloseMenu()
+{
+	bMenu = false;
+	NavInput = FVector2D::ZeroVector;
+}
+
+void AWmCharacter::MenuStep(int32 Dir)
+{
+	AWmGameMode* G = Game();
+	if (!G)
+	{
+		return;
+	}
+	const TArray<FWmMenuRow> Rows = G->MarketRows(BuyQty());
+	const int32 N = Rows.Num();
+	int32 i = MenuIndex;
+	for (int32 Tries = 0; Tries < N; ++Tries)
+	{
+		i = (i + Dir + N) % N;
+		if (Rows[i].bEnabled || (!Rows[i].bHeading && Rows[i].Kind == FWmMenuRow::Buy))
+		{
+			MenuIndex = i;   // greyed-out seed rows stay selectable so you can see the price
+			return;
+		}
+	}
+}
+
+void AWmCharacter::MenuConfirm()
+{
+	AWmGameMode* G = Game();
+	if (!G)
+	{
+		return;
+	}
+	const TArray<FWmMenuRow> Rows = G->MarketRows(BuyQty());
+	if (!Rows.IsValidIndex(MenuIndex))
+	{
+		return;
+	}
+	const FWmMenuRow Row = Rows[MenuIndex];
+	if (Row.Kind == FWmMenuRow::Close)
+	{
+		CloseMenu();
+		return;
+	}
+	const FString Msg = G->MarketAct(Row, BuyQty());
+	if (!Msg.IsEmpty())
+	{
+		G->Say(Msg, 3.f);
+	}
+	// Rows can disappear after selling; keep the cursor on something selectable.
+	const TArray<FWmMenuRow> After = G->MarketRows(BuyQty());
+	MenuIndex = FMath::Min(MenuIndex, After.Num() - 1);
+	if (!After[MenuIndex].bEnabled && After[MenuIndex].Kind != FWmMenuRow::Buy)
+	{
+		MenuStep(1);
+	}
+}
 
 void AWmCharacter::OnInteract()
 {
 	AWmGameMode* G = Game();
-	if (G && bNearDoor && G->SleepFade <= 0.f)
+	if (!G || G->SleepFade > 0.f)
+	{
+		return;
+	}
+	if (bMenu)
+	{
+		CloseMenu();
+	}
+	else if (bNearStand)
+	{
+		OpenMarket();
+	}
+	else if (bNearDoor)
 	{
 		G->Sleep();
 	}
@@ -301,6 +441,11 @@ void AWmCharacter::OnLoad()
 
 void AWmCharacter::OnQuit()
 {
+	if (bMenu)
+	{
+		CloseMenu();
+		return;
+	}
 	AWmGameMode* G = Game();
 	const double Now = FPlatformTime::Seconds();
 	if (Now < QuitArmedUntil)
@@ -330,7 +475,7 @@ void AWmCharacter::SelectTool(EWmTool NewTool)
 void AWmCharacter::UseTool()
 {
 	AWmGameMode* G = Game();
-	if (!G || G->SleepFade > 0.f)
+	if (!G || G->SleepFade > 0.f || bMenu)
 	{
 		return;
 	}
@@ -418,6 +563,33 @@ void AWmCharacter::Tick(float DeltaSeconds)
 		Controller->SetControlRotation(R);
 	}
 
+	if (bMenu)
+	{
+		NavCooldown -= DeltaSeconds;
+		if (NavInput.Size() < 0.4f)
+		{
+			NavCooldown = 0.f;   // released: the next push moves at once
+		}
+		else if (NavCooldown <= 0.f)
+		{
+			if (FMath::Abs(NavInput.Y) >= FMath::Abs(NavInput.X))
+			{
+				MenuStep(NavInput.Y > 0 ? -1 : 1);
+			}
+			else
+			{
+				BuyQtyIndex = FMath::Clamp(BuyQtyIndex + (NavInput.X > 0 ? 1 : -1), 0, Wm::BuySizes().Num() - 1);
+			}
+			NavCooldown = 0.22f;
+		}
+		NavInput = FVector2D::ZeroVector;   // refreshed every frame while held
+		// walk away and the menu closes
+		if (FVector::Dist2D(GetActorLocation(), Wm::StandFront()) > 400.f)
+		{
+			CloseMenu();
+		}
+	}
+
 	UpdateTarget();
 
 	// A little swing of the held tool when it is used
@@ -426,12 +598,21 @@ void AWmCharacter::Tick(float DeltaSeconds)
 
 	AWmGameMode* G = Game();
 	bNearDoor = FVector::Dist2D(GetActorLocation(), Wm::DoorPos()) < 300.f;
+	bNearStand = FVector::Dist2D(GetActorLocation(), Wm::StandFront()) < 260.f;
 	Prompt.Reset();
 	if (!G)
 	{
 		return;
 	}
-	if (bNearDoor)
+	if (bMenu)
+	{
+		return;
+	}
+	if (bNearStand)
+	{
+		Prompt = FString::Printf(TEXT("%s  Trade with Rosa"), bPad ? TEXT("[X]") : TEXT("[E]"));
+	}
+	else if (bNearDoor)
 	{
 		Prompt = FString::Printf(TEXT("%s  Sleep until morning"), bPad ? TEXT("[X]") : TEXT("[E]"));
 	}

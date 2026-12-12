@@ -1,6 +1,7 @@
 #include "WmGameMode.h"
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -116,6 +117,28 @@ void AWmGameMode::LoadData()
 		}
 	}
 
+	if (TSharedPtr<FJsonValue> V = ReadJson(Dir / TEXT("items.json")))
+	{
+		for (const auto& Pair : V->AsObject()->Values)
+		{
+			const TSharedPtr<FJsonObject> O = Pair.Value->AsObject();
+			ItemNames.Add(FString(Pair.Key), O->GetStringField(TEXT("name")));
+			BasePrice.Add(FString(Pair.Key), O->GetNumberField(TEXT("price")));
+		}
+	}
+
+	if (TSharedPtr<FJsonValue> V = ReadJson(Dir / TEXT("dialogue.json")))
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Lines;
+		if (V->AsObject()->TryGetArrayField(TEXT("rosa_lines"), Lines))
+		{
+			for (const TSharedPtr<FJsonValue>& L : *Lines)
+			{
+				RosaLines.Add(L->AsString());
+			}
+		}
+	}
+
 	if (TSharedPtr<FJsonValue> V = ReadJson(Dir / TEXT("fields.json")))
 	{
 		for (const TSharedPtr<FJsonValue>& F : V->AsArray())
@@ -197,6 +220,8 @@ void AWmGameMode::BuildWorld()
 	const FVector Door = Wm::DoorPos() / 100.f;
 	WmBuild::Part(Land, TEXT("Cube"), FVector(Door.X + 1.f, 2.2f, 0.04f), FVector(Door.X * 0.5f, 0.f, 0.01f), Dirt);
 	WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, 24.f, 0.04f), FVector(0.f, -12.f, 0.01f), Dirt);
+	const FVector StandFrontM = Wm::StandFront() / 100.f;
+	WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, StandFrontM.Y + 1.f, 0.04f), FVector(StandFrontM.X - 1.f, StandFrontM.Y * 0.5f, 0.012f), Dirt);
 
 	// ---- farmhouse (simple shapes, original design)
 	const FVector H = Wm::HousePos() / 100.f;
@@ -264,7 +289,10 @@ void AWmGameMode::BuildWorld()
 	{
 		const FVector2D P(R.FRandRange(-80.f, 80.f), R.FRandRange(-80.f, 80.f));
 		const bool bPath = (FMath::Abs(P.Y) < 1.6f && P.X > -1.5f && P.X < Door.X + 1) || (FMath::Abs(P.X) < 1.6f && P.Y < 1.f && P.Y > -25.f);
-		if (FieldBox.IsInside(P) || HouseBox.IsInside(P) || bPath)
+		const FVector2D St(Wm::StandPos().X / 100.f, Wm::StandPos().Y / 100.f);
+		const bool bStand = FMath::Abs(P.X - St.X) < 4.f && FMath::Abs(P.Y - St.Y) < 5.f;
+		const bool bStandPath = FMath::Abs(P.X - (StandFrontM.X - 1.f)) < 1.6f && P.Y > 0.f && P.Y < StandFrontM.Y;
+		if (FieldBox.IsInside(P) || HouseBox.IsInside(P) || bPath || bStand || bStandPath)
 		{
 			continue;
 		}
@@ -272,6 +300,78 @@ void AWmGameMode::BuildWorld()
 		const float Wd = R.FRandRange(0.04f, 0.08f);
 		const FRotator Lean(R.FRandRange(-12.f, 12.f), R.FRandRange(0.f, 360.f), R.FRandRange(-12.f, 12.f));
 		Tufts[R.RandHelper(3)]->AddInstance(FTransform(Lean, FVector(P.X * 100.f, P.Y * 100.f, Ht * 45.f), FVector(Wd, Wd, Ht)), true);
+	}
+
+	// ---- Rosa's market stand (east of the house, facing the path)
+	{
+		const FVector S = Wm::StandPos() / 100.f;
+		const FLinearColor Boards = WmBuild::Hex(TEXT("b88a5a"));
+		const FLinearColor Post = WmBuild::Hex(TEXT("7a5a3a"));
+		WmBuild::Part(Land, TEXT("Cube"), FVector(1.4f, 6.f, 1.1f), S + FVector(0, 0, 0.55f), Boards);
+		WmBuild::Part(Land, TEXT("Cube"), FVector(1.7f, 6.3f, 0.1f), S + FVector(0, 0, 1.15f), WmBuild::Hex(TEXT("9a6e44")));
+		for (float Y : {-2.95f, 2.95f})
+		{
+			WmBuild::Part(Land, TEXT("Cube"), FVector(0.15f, 0.15f, 3.1f), S + FVector(-0.75f, Y, 1.55f), Post);
+			WmBuild::Part(Land, TEXT("Cube"), FVector(0.15f, 0.15f, 3.7f), S + FVector(1.8f, Y, 1.85f), Post);
+		}
+		// striped awning, sloping down towards the customer
+		for (int32 k = 0; k < 8; ++k)
+		{
+			const FLinearColor C = WmBuild::Hex(k % 2 == 0 ? TEXT("3f7d5a") : TEXT("f4efe2"));
+			WmBuild::Part(Land, TEXT("Cube"), FVector(3.3f, 0.8f, 0.07f), S + FVector(0.55f, -2.8f + k * 0.8f, 3.45f), C, FRotator(12.f, 0, 0));
+		}
+		// crates of produce on the counter
+		const TCHAR* Produce[] = {TEXT("e0b84a"), TEXT("b98a52"), TEXT("e07a1f"), TEXT("c8342b"), TEXT("8f6ad1")};
+		for (int32 k = 0; k < 5; ++k)
+		{
+			if (k == 2)
+			{
+				continue;   // the middle of the counter stays clear so you can see Rosa
+			}
+			const float Y = -2.4f + k * 1.2f;
+			WmBuild::Part(Land, TEXT("Cube"), FVector(0.8f, 1.0f, 0.32f), S + FVector(0.05f, Y, 1.36f), WmBuild::Hex(TEXT("c09a6a")));
+			for (int32 q = 0; q < 6; ++q)
+			{
+				const FVector Off(-0.22f + (q / 3) * 0.4f, -0.3f + (q % 3) * 0.3f, 1.58f);
+				WmBuild::Part(Land, TEXT("Sphere"), FVector(0.2f), S + FVector(0.05f, Y, 0) + Off, WmBuild::Hex(Produce[k]), FRotator::ZeroRotator, nullptr, false);
+			}
+		}
+		// chalkboard sign hung between the front posts
+		WmBuild::Part(Land, TEXT("Cube"), FVector(0.06f, 3.4f, 0.7f), S + FVector(-0.8f, 0, 2.62f), WmBuild::Hex(TEXT("e8dcc0")));
+		WmBuild::Part(Land, TEXT("Cube"), FVector(0.06f, 3.2f, 0.55f), S + FVector(-0.83f, 0, 2.62f), WmBuild::Hex(TEXT("2f3b36")));
+		UTextRenderComponent* Sign = NewObject<UTextRenderComponent>(Land);
+		Sign->SetupAttachment(Land->GetRootComponent());
+		Sign->SetText(FText::FromString(TEXT("Rosa's Market")));
+		Sign->SetHorizontalAlignment(EHTA_Center);
+		Sign->SetVerticalAlignment(EVRTA_TextCenter);
+		Sign->SetWorldSize(34.f);
+		Sign->SetTextRenderColor(FColor(244, 239, 226));
+		Sign->SetRelativeLocation((S + FVector(-0.87f, 0, 2.62f)) * 100.f);
+		Sign->SetRelativeRotation(FRotator(0, 180.f, 0));
+		Sign->RegisterComponent();
+		Land->AddInstanceComponent(Sign);
+
+		// Rosa, behind the counter
+		const FVector RosaM = S + FVector(0.95f, 0.f, 0.12f);   // on a low step behind the counter
+		WmBuild::Part(Land, TEXT("Cube"), FVector(0.8f, 1.2f, 0.12f), S + FVector(0.95f, 0.f, 0.06f), WmBuild::Hex(TEXT("8a6a45")));
+		const FLinearColor Skin = WmBuild::Hex(TEXT("c99872"));
+		const FLinearColor Hair = WmBuild::Hex(TEXT("4a2c20"));
+		WmBuild::Part(Land, TEXT("Cone"), FVector(0.62f, 0.62f, 1.0f), RosaM + FVector(0, 0, 0.5f), WmBuild::Hex(TEXT("2f5d50")));
+		WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.4f, 0.46f, 0.6f), RosaM + FVector(0, 0, 1.2f), WmBuild::Hex(TEXT("e0956f")));
+		WmBuild::Part(Land, TEXT("Cube"), FVector(0.04f, 0.36f, 0.62f), RosaM + FVector(-0.22f, 0, 1.05f), WmBuild::Hex(TEXT("f4efe2")));
+		for (float Y : {-0.26f, 0.26f})
+		{
+			WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.11f, 0.11f, 0.5f), RosaM + FVector(-0.12f, Y, 1.22f), WmBuild::Hex(TEXT("e0956f")), FRotator(-25.f, 0, 0));
+			WmBuild::Part(Land, TEXT("Sphere"), FVector(0.11f), RosaM + FVector(-0.24f, Y, 0.99f), Skin);
+		}
+		WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.12f, 0.12f, 0.12f), RosaM + FVector(0, 0, 1.55f), Skin);
+		WmBuild::Part(Land, TEXT("Sphere"), FVector(0.28f, 0.26f, 0.3f), RosaM + FVector(0, 0, 1.73f), Skin);
+		WmBuild::Part(Land, TEXT("Sphere"), FVector(0.3f, 0.29f, 0.26f), RosaM + FVector(0.04f, 0, 1.8f), Hair);
+		WmBuild::Part(Land, TEXT("Sphere"), FVector(0.15f), RosaM + FVector(0.14f, 0, 1.9f), Hair);
+		for (float Y : {-0.055f, 0.055f})
+		{
+			WmBuild::Part(Land, TEXT("Sphere"), FVector(0.03f), RosaM + FVector(-0.13f, Y, 1.75f), WmBuild::Hex(TEXT("2a1c16")), FRotator::ZeroRotator, nullptr, false);
+		}
 	}
 
 	// ---- the Home field
@@ -479,6 +579,172 @@ FString AWmGameMode::Hint(int32 Index, EWmTool Tool) const
 	}
 }
 
+// ---------------------------------------------------------------- market
+
+double AWmGameMode::Price(const FString& Item) const
+{
+	return BasePrice.FindRef(Item) * PriceMult.FindRef(Item);
+}
+
+int32 AWmGameMode::Trend(const FString& Item) const
+{
+	const double A = PriceMult.FindRef(Item);
+	const double B = PrevMult.Contains(Item) ? PrevMult.FindRef(Item) : A;
+	return A > B + 0.02 ? 1 : (A < B - 0.02 ? -1 : 0);
+}
+
+void AWmGameMode::RollPrices()
+{
+	// Prices drift a little every morning and stay between 80% and 125% of the base price.
+	for (const auto& P : BasePrice)
+	{
+		const double Prev = PriceMult.Contains(P.Key) ? PriceMult[P.Key] : 1.0;
+		PrevMult.Add(P.Key, Prev);
+		PriceMult.Add(P.Key, FMath::Clamp(Prev + FMath::FRandRange(-0.14, 0.14), 0.8, 1.25));
+	}
+}
+
+FString AWmGameMode::Sell(const FString& Item, int32 N)
+{
+	N = FMath::Min(N, Inv.FindRef(Item));
+	if (N <= 0)
+	{
+		return TEXT("Nothing to sell.");
+	}
+	const double V = Price(Item) * N;
+	Inv.FindOrAdd(Item) -= N;
+	Money += V;
+	Earned += V;
+	return FString::Printf(TEXT("Sold %d %s for %s."), N, *ItemNames.FindRef(Item).ToLower(), *Wm::MoneyText(V));
+}
+
+FString AWmGameMode::SellAll()
+{
+	double Total = 0.0;
+	for (auto& P : Inv)
+	{
+		if (P.Value > 0 && BasePrice.Contains(P.Key))
+		{
+			Total += Price(P.Key) * P.Value;
+			P.Value = 0;
+		}
+	}
+	if (Total <= 0.0)
+	{
+		return TEXT("Nothing to sell.");
+	}
+	Money += Total;
+	Earned += Total;
+	return FString::Printf(TEXT("Sold everything for %s."), *Wm::MoneyText(Total));
+}
+
+FString AWmGameMode::BuySeeds(const FString& Crop, int32 N)
+{
+	const FWmCrop* C = Crops.Find(Crop);
+	if (!C || !CropUnlocked(Crop) || N <= 0)
+	{
+		return TEXT("Rosa doesn't have those seeds yet.");
+	}
+	const double Cost = double(C->SeedPrice) * N;
+	if (Money + 0.001 < Cost)
+	{
+		return FString::Printf(TEXT("Not enough money. You need %s."), *Wm::MoneyText(Cost));
+	}
+	Money -= Cost;
+	Seeds.FindOrAdd(Crop) += N;
+	return FString::Printf(TEXT("Bought %d %s seeds for %s."), N, *C->Name.ToLower(), *Wm::MoneyText(Cost));
+}
+
+FString AWmGameMode::RosaGreeting() const
+{
+	if (RosaLines.IsEmpty())
+	{
+		return TEXT("Rosa: Hello, neighbour!");
+	}
+	return TEXT("Rosa: ") + RosaLines[Day % RosaLines.Num()];
+}
+
+TArray<FWmMenuRow> AWmGameMode::MarketRows(int32 BuyQty) const
+{
+	TArray<FWmMenuRow> Rows;
+	auto Heading = [&Rows](const FString& Text) {
+		FWmMenuRow R;
+		R.Label = Text;
+		R.bHeading = true;
+		R.bEnabled = false;
+		Rows.Add(R);
+	};
+
+	Heading(TEXT("Sell your harvest"));
+	double Total = 0.0;
+	TArray<FWmMenuRow> Items;
+	for (const FString& K : CropOrder)
+	{
+		const int32 N = Inv.FindRef(K);
+		if (N <= 0)
+		{
+			continue;
+		}
+		Total += Price(K) * N;
+		FWmMenuRow R;
+		R.Kind = FWmMenuRow::Sell;
+		R.Key = K;
+		const int32 T = Trend(K);
+		R.Label = FString::Printf(TEXT("%s  x%d"), *ItemNames.FindRef(K), N);
+		R.Right = FString::Printf(TEXT("%s each %s"), *Wm::MoneyText(Price(K), 2), T > 0 ? TEXT("(up)") : (T < 0 ? TEXT("(down)") : TEXT("")));
+		Items.Add(R);
+	}
+	FWmMenuRow All;
+	All.Kind = FWmMenuRow::SellAll;
+	All.Label = TEXT("Sell everything");
+	All.Right = Total > 0 ? Wm::MoneyText(Total) : TEXT("");
+	All.bEnabled = Total > 0;
+	Rows.Add(All);
+	if (Items.IsEmpty())
+	{
+		FWmMenuRow None;
+		None.Label = TEXT("Nothing to sell yet. Harvest ripe crops with your hands (4).");
+		None.bEnabled = false;
+		Rows.Add(None);
+	}
+	Rows.Append(Items);
+
+	Heading(FString::Printf(TEXT("Buy seeds  (left / right: %d at a time)"), BuyQty));
+	for (const FString& K : CropOrder)
+	{
+		if (!CropUnlocked(K))
+		{
+			continue;
+		}
+		const FWmCrop& C = Crops[K];
+		const double Cost = double(C.SeedPrice) * BuyQty;
+		FWmMenuRow R;
+		R.Kind = FWmMenuRow::Buy;
+		R.Key = K;
+		R.Label = FString::Printf(TEXT("Seeds: %s  x%d%s"), *C.Name, BuyQty, InSeason(K) ? TEXT("") : TEXT("  (out of season)"));
+		R.Right = FString::Printf(TEXT("%s   have %d"), *Wm::MoneyText(Cost), Seeds.FindRef(K));
+		R.bEnabled = Money + 0.001 >= Cost;
+		Rows.Add(R);
+	}
+
+	FWmMenuRow Close;
+	Close.Kind = FWmMenuRow::Close;
+	Close.Label = TEXT("Goodbye, Rosa");
+	Rows.Add(Close);
+	return Rows;
+}
+
+FString AWmGameMode::MarketAct(const FWmMenuRow& Row, int32 BuyQty)
+{
+	switch (Row.Kind)
+	{
+	case FWmMenuRow::SellAll: return SellAll();
+	case FWmMenuRow::Sell: return Sell(Row.Key, Inv.FindRef(Row.Key));
+	case FWmMenuRow::Buy: return BuySeeds(Row.Key, BuyQty);
+	default: return TEXT("");
+	}
+}
+
 void AWmGameMode::Say(const FString& Msg, float Seconds)
 {
 	UE_LOG(LogWillowmere, Log, TEXT("Message: %s"), *Msg);
@@ -537,6 +803,7 @@ void AWmGameMode::NewDay(bool bPassedOut)
 		}
 	}
 	const float RainP = Season() == 3 ? 0.f : RainChance.FindRef(SeasonKeys[Season()]);
+	RollPrices();
 	bRain = !bAutoTest && FMath::FRand() < RainP;
 	if (bRain)
 	{
@@ -643,6 +910,10 @@ void AWmGameMode::NewGame()
 	Seeds.Add(TEXT("potato"), 20);
 	SelSeed = TEXT("wheat");
 	Harvested = 0;
+	Earned = 0.0;
+	PriceMult.Reset();
+	PrevMult.Reset();
+	RollPrices();
 	Cells.Init(FWmCell(), FieldCW * FieldCH);
 	bHasPlayerPos = false;
 	if (Field)
@@ -661,6 +932,16 @@ bool AWmGameMode::SaveGame()
 	Root->SetBoolField(TEXT("rain"), bRain);
 	Root->SetStringField(TEXT("sel_seed"), SelSeed);
 	Root->SetNumberField(TEXT("harvested"), Harvested);
+	Root->SetNumberField(TEXT("earned"), Earned);
+	{
+		TSharedRef<FJsonObject> M = MakeShared<FJsonObject>();
+		for (const auto& P : PriceMult)
+		{
+			M->SetNumberField(P.Key, P.Value);
+			M->SetNumberField(P.Key + TEXT("_prev"), PrevMult.FindRef(P.Key));
+		}
+		Root->SetObjectField(TEXT("mult"), M);
+	}
 
 	auto CountMap = [](const TMap<FString, int32>& M) {
 		TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
@@ -741,6 +1022,25 @@ bool AWmGameMode::LoadGame()
 	Root->TryGetBoolField(TEXT("rain"), bRain);
 	Root->TryGetStringField(TEXT("sel_seed"), SelSeed);
 	Root->TryGetNumberField(TEXT("harvested"), Harvested);
+	Root->TryGetNumberField(TEXT("earned"), Earned);
+	{
+		const TSharedPtr<FJsonObject>* M;
+		if (Root->TryGetObjectField(TEXT("mult"), M))
+		{
+			for (const auto& P : (*M)->Values)
+			{
+				const FString K(P.Key);
+				if (K.EndsWith(TEXT("_prev")))
+				{
+					PrevMult.Add(K.LeftChop(5), P.Value->AsNumber());
+				}
+				else
+				{
+					PriceMult.Add(K, P.Value->AsNumber());
+				}
+			}
+		}
+	}
 
 	auto ReadCounts = [&Root](const TCHAR* Key, TMap<FString, int32>& M) {
 		const TSharedPtr<FJsonObject>* O;
@@ -855,6 +1155,60 @@ void AWmGameMode::RunAutoTest(float DeltaSeconds)
 	Check(LoadGame(), TEXT("load"));
 	Check(Money == SavedMoney && Cells[0].S == 3 && Inv.FindRef(TEXT("wheat")) == 4 && Day == 5, TEXT("load restores money, field and harvest"));
 
+	// ---- market
+	Check(BasePrice.Num() >= 9 && FMath::IsNearlyEqual(BasePrice.FindRef(TEXT("wheat")), 3.5), TEXT("items.json loaded (wheat $3.50)"));
+	Check(RosaLines.Num() > 0 && RosaGreeting().StartsWith(TEXT("Rosa: ")), TEXT("Rosa's lines loaded"));
+	{
+		bool bInRange = true;
+		for (int32 n = 0; n < 60; ++n)
+		{
+			RollPrices();
+			for (const auto& P : PriceMult)
+			{
+				bInRange &= P.Value >= 0.8 - 1e-9 && P.Value <= 1.25 + 1e-9;
+			}
+		}
+		Check(bInRange, TEXT("daily prices stay between 80% and 125%"));
+	}
+	{
+		const double Before = Money;
+		const double Expect = Price(TEXT("wheat")) * 4;
+		Sell(TEXT("wheat"), 99);
+		Check(FMath::IsNearlyEqual(Money, Before + Expect, 0.001) && Inv.FindRef(TEXT("wheat")) == 0, TEXT("selling 4 wheat pays 4 x today's price"));
+		Check(SellAll() == TEXT("Nothing to sell.") && FMath::IsNearlyEqual(Money, Before + Expect, 0.001), TEXT("sell everything with nothing to sell"));
+	}
+	{
+		const double Before = Money;
+		const int32 Had = Seeds.FindRef(TEXT("wheat"));
+		BuySeeds(TEXT("wheat"), 10);
+		Check(FMath::IsNearlyEqual(Money, Before - 30.0) && Seeds.FindRef(TEXT("wheat")) == Had + 10, TEXT("10 wheat seeds cost $30"));
+		Money = 5;
+		const int32 HadP = Seeds.FindRef(TEXT("potato"));
+		BuySeeds(TEXT("potato"), 10);
+		Check(Money == 5 && Seeds.FindRef(TEXT("potato")) == HadP, TEXT("can't buy seeds you can't afford"));
+		BuySeeds(TEXT("pumpkin"), 1);
+		Check(Money == 5 && Seeds.FindRef(TEXT("pumpkin")) == 0, TEXT("locked seeds aren't for sale"));
+		Money = Before;
+	}
+	{
+		Inv.Add(TEXT("potato"), 3);
+		Inv.Add(TEXT("wheat"), 2);
+		const double Before = Money;
+		const double Expect = Price(TEXT("potato")) * 3 + Price(TEXT("wheat")) * 2;
+		SellAll();
+		Check(FMath::IsNearlyEqual(Money, Before + Expect, 0.001) && Inv.FindRef(TEXT("potato")) == 0, TEXT("sell everything"));
+		const TArray<FWmMenuRow> Rows = MarketRows(10);
+		const int32 Buys = Rows.FilterByPredicate([](const FWmMenuRow& R) { return R.Kind == FWmMenuRow::Buy; }).Num();
+		Check(Buys == 2 && Rows.Last().Kind == FWmMenuRow::Close, TEXT("stand sells wheat and potato seeds, then Goodbye"));
+	}
+	{
+		PriceMult.Add(TEXT("wheat"), 1.2);
+		SaveGame();
+		PriceMult.Add(TEXT("wheat"), 0.9);
+		LoadGame();
+		Check(FMath::IsNearlyEqual(PriceMult.FindRef(TEXT("wheat")), 1.2), TEXT("prices are saved"));
+	}
+
 	Check(Season(8) == 1 && Season(22) == 3, TEXT("seasons are 7 days"));
 	Day = 8;
 	Check(!InSeason(TEXT("potato")) && InSeason(TEXT("wheat")), TEXT("potatoes can't be sown in summer"));
@@ -917,6 +1271,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		float Yaw;
 		float Pitch;
 		EWmTool Tool;
+		bool bMenu = false;
 	};
 	const FVector Edge = Wm::G2U(FieldX0 + FieldCW * Wm::CellM * 0.5f, FieldZ0 - 2.f) + FVector(0, 0, 100.f);
 	const FShot Shots[] = {
@@ -924,6 +1279,8 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		{TEXT("field_noon"), 13.f * 60.f, Edge + FVector(-500, 0, 0), 180.f, -40.f, EWmTool::Can},
 		{TEXT("start_view"), 9.5f * 60.f, Wm::G2U(2.f, -20.f) + FVector(0, 0, 100.f), -115.f, -12.f, EWmTool::Hoe},
 		{TEXT("house"), 17.f * 60.f, Wm::DoorPos() + FVector(-900, -500, 100.f), 30.f, 0.f, EWmTool::Hand},
+		{TEXT("market_stand"), 11.f * 60.f, Wm::StandFront() + FVector(-700, -500, 100.f), 35.f, -2.f, EWmTool::Hand},
+		{TEXT("market_menu"), 11.5f * 60.f, Wm::StandFront() + FVector(0, 0, 100.f), 0.f, -8.f, EWmTool::Hand, true},
 		{TEXT("sunset"), 19.6f * 60.f, Edge + FVector(-300, 0, 0), 160.f, -10.f, EWmTool::Hoe},
 		{TEXT("night"), 23.f * 60.f, Edge, 180.f, -20.f, EWmTool::Seeds},
 	};
@@ -943,6 +1300,16 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		Time = S.Time;
 		P->SetView(S.Pos, S.Yaw, S.Pitch);
 		P->SelectTool(S.Tool);
+		if (S.bMenu)
+		{
+			Inv.Add(TEXT("wheat"), 24);
+			Inv.Add(TEXT("potato"), 9);
+			P->OpenMarket();
+		}
+		else if (P->bMenu)
+		{
+			P->CloseMenu();
+		}
 		++ScriptStep;
 		ScriptTimer = 0.f;
 	}
