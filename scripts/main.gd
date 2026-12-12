@@ -246,6 +246,7 @@ var ground_mat: ShaderMaterial
 var bush_mm: MultiMesh
 var bush_seeds: Array = []
 var grass_mat: ShaderMaterial
+var pen_grass: MultiMeshInstance3D
 var grass_inst: MultiMeshInstance3D
 var flower_inst: MultiMeshInstance3D
 var bed_flowers: MultiMeshInstance3D
@@ -843,6 +844,34 @@ func _build_nature() -> void:
 	add_child(grass_inst)
 	for f in fields:
 		f.attach_grass(grass_mat)
+	# grazed pasture: short, sparse tufts inside the cow and sheep pens
+	var prng := RandomNumberGenerator.new()
+	prng.seed = 515
+	var ppts := []
+	for pen in [COW_PEN, SHEEP_PEN]:
+		var pr: Rect2 = pen
+		var shed := Vector2(SHEEP_PEN.end.x - 6, SHEEP_PEN.position.y + 4.5)
+		for k in range(int(pr.get_area() * 1.6)):
+			var px := prng.randf_range(pr.position.x + 0.6, pr.end.x - 0.6)
+			var pz := prng.randf_range(pr.position.y + 0.6, pr.end.y - 0.6)
+			if pen == SHEEP_PEN and Vector2(px, pz).distance_to(shed) < 6.0:
+				continue
+			ppts.append(Vector3(px, 0, pz))
+	var pmm := MultiMesh.new()
+	pmm.transform_format = MultiMesh.TRANSFORM_3D
+	pmm.use_colors = true
+	pmm.mesh = gmesh
+	pmm.instance_count = ppts.size()
+	for i in range(ppts.size()):
+		var ps := prng.randf_range(0.4, 0.75)
+		pmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, prng.randf() * TAU) * Basis.from_scale(Vector3(ps, ps * prng.randf_range(0.6, 1.0), ps)), ppts[i]))
+		pmm.set_instance_color(i, Color(0.4, 0.6, 0.22).lerp(Color(0.55, 0.62, 0.26), prng.randf()).darkened(prng.randf() * 0.15))
+	pen_grass = MultiMeshInstance3D.new()
+	pen_grass.multimesh = pmm
+	pen_grass.material_override = grass_mat
+	pen_grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pen_grass.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(pen_grass)
 	# --- wildflowers ---
 	# a slim stem, two leaves, a ring of five flat petals and a darker eye
 	var fparts := [[B.cyl_mesh(0.006, 0.012, 0.35, 4), B.xf(Vector3(0, 0.17, 0)), Color(0.4, 0.6, 0.25)]]
@@ -953,6 +982,8 @@ func _apply_season() -> void:
 			var bc: Color = [Color("4c8a30").lerp(Color("6a9e3a"), bs), Color("3a6e26").lerp(Color("527f2e"), bs), Color("b06a2a").lerp(Color("8a7a34"), bs), Color("dfe5e8")][se]
 			bush_mm.set_instance_color(i, bc)
 	grass_inst.visible = se != 3
+	if pen_grass:
+		pen_grass.visible = se != 3
 	grass_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(1.08, 1.02, 0.82), Color(1.45, 1.08, 0.55), Color(1, 1, 1)][se])
 	flower_inst.visible = se <= 1
 	if bed_flowers:

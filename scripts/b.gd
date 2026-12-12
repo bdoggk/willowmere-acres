@@ -1043,8 +1043,8 @@ static func cow(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 	var spot := tmat("fabric", st[1], 4.0, 0.9, 0.0, 0.5)
 	loft_inst(g, [Vector4(-1.12, 0.2, 0.2, 0.0), Vector4(-1.05, 0.45, 0.48, 0.0), Vector4(-0.7, 0.52, 0.55, 0.0), Vector4(0.2, 0.53, 0.55, 0.0),
 		Vector4(0.75, 0.49, 0.52, -0.03), Vector4(1.05, 0.36, 0.38, -0.06), Vector4(1.14, 0.15, 0.15, -0.06)], Vector3(0, 1.28, -0.05), hide, Vector3(PI / 2.0, 0, 0), 3.0, 32)
-	for i in range(4):
-		var side := -1.0 if rng.randf() < 0.5 else 1.0
+	for i in range(6):
+		var side := -1.0 if i % 2 == 0 else 1.0
 		sphere(g, rng.randf_range(0.28, 0.4), Vector3(side * 0.33, rng.randf_range(1.15, 1.45), rng.randf_range(-0.75, 0.65)), spot, Vector3(0.55, 1.0, 1.25), 12)
 	var head := Node3D.new()
 	head.position = Vector3(0, 1.55, 1.12)
