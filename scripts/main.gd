@@ -1108,7 +1108,7 @@ func _apply_season() -> void:
 		fern_inst.visible = se != 3
 		litter_inst.visible = se != 3
 		fern_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(0.9, 0.96, 0.85), Color(1.7, 1.0, 0.42), Color(1, 1, 1)][se])
-	grass_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(1.08, 1.02, 0.82), Color(1.45, 1.08, 0.55), Color(1, 1, 1)][se])
+	grass_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(1.08, 1.02, 0.82), Color(1.3, 1.0, 0.62), Color(1, 1, 1)][se])
 	flower_inst.visible = se <= 1
 	if bed_flowers:
 		bed_flowers.visible = se <= 2
