@@ -26,6 +26,7 @@ var sign_node: Node3D
 var meadow := Color("6f8f45")
 var grass_mmi: MultiMeshInstance3D
 var fringe_mmi: MultiMeshInstance3D
+var winter := false
 const TUFTS := 6
 static var tuft_mesh: ArrayMesh
 
@@ -282,6 +283,32 @@ static func _invert(im: Image, ch_i: int) -> void:
 			c[ch_i] = 1.0 - c[ch_i]
 			im.set_pixel(x, y, c)
 
+static var snow_tiles := {}
+
+## Winter versions of the worked-soil tiles: snow lying in the furrows, the ridges
+## still showing faintly through.
+static func _snowy() -> void:
+	if not snow_tiles.is_empty():
+		return
+	for n in ["plowed", "planted", "wet", "stubble"]:
+		var vars := []
+		for v in tiles[n]:
+			var a: Image = v[0].duplicate()
+			for y in range(a.get_height()):
+				for x in range(a.get_width()):
+					var px := a.get_pixel(x, y)
+					var lum := px.get_luminance()
+					var sc := Color(0.9, 0.92, 0.95) * (0.86 + 0.3 * lum)
+					a.set_pixel(x, y, px.lerp(sc, 0.8))
+			vars.append([a, v[1]])
+		snow_tiles[n] = vars
+
+func set_winter(on: bool) -> void:
+	if def.get("greenhouse", false) or winter == on:
+		return
+	winter = on
+	refresh_all()
+
 static func _meadow(c: Color) -> void:
 	if meadow_for == c and not meadow_tiles.is_empty():
 		return
@@ -340,6 +367,10 @@ func _draw_cell(i: int) -> void:
 			pair = tiles["wet"][v] if c["w"] else tiles["planted"][v]
 		_:
 			pair = tiles["stubble"][v]
+	if winter and s != 0:
+		_snowy()
+		var nm := "plowed" if s == 1 else ("stubble" if s >= 3 else ("wet" if c["w"] else "planted"))
+		pair = snow_tiles[nm][v]
 	var r := Rect2i(0, 0, PX, PX)
 	img.blit_rect(pair[0], r, Vector2i(cx, cz))
 	nimg.blit_rect(pair[1], r, Vector2i(cx, cz))

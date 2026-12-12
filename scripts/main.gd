@@ -994,6 +994,7 @@ func _apply_season() -> void:
 	var meadow: Color = [Color("6f9a45"), Color("7d9a42"), Color("9a8f4a"), Color("e6ebee")][se]
 	for f in fields:
 		f.set_season_meadow(meadow)
+		f.set_winter(se == 3)
 		f.set_grass_visible(se != 3)
 	var autumn := [Color("d9822b"), Color("c9562c"), Color("e0a43a"), Color("a88a2e"), Color("b9672a")]
 	for i in range(canopy_mm.instance_count):
