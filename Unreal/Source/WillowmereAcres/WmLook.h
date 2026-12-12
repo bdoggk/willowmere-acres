@@ -17,10 +17,13 @@ class UHierarchicalInstancedStaticMeshComponent;
 namespace WmLook
 {
 	/** A world-aligned surface from a Megascans surface folder name (e.g. "Stony_Soil"), tiled every TileM metres. */
-	UMaterialInterface* Surface(const FString& Key, float TileM, const FLinearColor& Tint = FLinearColor::White, float Roughness = 1.f);
+	UMaterialInterface* Surface(const FString& Key, float TileM, const FLinearColor& Tint = FLinearColor::White, float Roughness = 1.f, bool bMoving = false);
 
-	/** Put a surface on a component. False if the surface isn't installed. */
-	bool Skin(UPrimitiveComponent* C, const FString& Key, float TileM, const FLinearColor& Tint = FLinearColor::White, float Roughness = 1.f);
+	/**
+	 * Put a surface on a component. False if the surface isn't installed. bMoving projects the texture
+	 * from the actor's position instead of the world, so it travels with a tractor or an animal.
+	 */
+	bool Skin(UPrimitiveComponent* C, const FString& Key, float TileM, const FLinearColor& Tint = FLinearColor::White, float Roughness = 1.f, bool bMoving = false);
 
 	/** Every installed mesh whose path holds all the keywords. */
 	TArray<UStaticMesh*> Meshes(const TArray<FString>& Keys);

@@ -1,7 +1,8 @@
 """Builds the game's own materials. Run headless:
 UnrealEditor-Cmd.exe WillowmereAcres.uproject -run=pythonscript -script=Tools/make_materials.py
 
-M_WmWorld: a world-aligned (box-projected) PBR surface. Give it the base colour, normal and ORM
+M_WmWorld: a world-aligned (box-projected) PBR surface. M_WmMoving is the same, projected from the
+actor's position, for things that move (the tractor, animals, tools in the hand). Give it the base colour, normal and ORM
 textures of any Megascans surface and a tile size in centimetres, and it tiles at real-world scale
 on any shape: ground, walls, roofs, posts, without stretching.
 """
@@ -10,119 +11,136 @@ import unreal
 MEL = unreal.MaterialEditingLibrary
 AT = unreal.AssetToolsHelpers.get_asset_tools()
 FOLDER = "/Game/Wm"
-NAME = "M_WmWorld"
-PATH = FOLDER + "/" + NAME
-
-if unreal.EditorAssetLibrary.does_asset_exist(PATH):
-    unreal.EditorAssetLibrary.delete_asset(PATH)
-
-mat = AT.create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
-mat.set_editor_property("tangent_space_normal", False)   # the world-aligned normal comes out in world space
-for usage in ("used_with_instanced_static_meshes", "used_with_nanite", "used_with_static_lighting"):
-    try:
-        mat.set_editor_property(usage, True)
-    except Exception:
-        pass
-
-
-def node(cls, x, y):
-    return MEL.create_material_expression(mat, cls, x, y)
-
-
-def tex_param(name, default, sampler, x, y):
-    t = node(unreal.MaterialExpressionTextureObjectParameter, x, y)
-    t.set_editor_property("parameter_name", name)
-    t.set_editor_property("texture", unreal.load_asset(default))
-    t.set_editor_property("sampler_type", sampler)
-    return t
-
-
-def func(path, x, y):
-    f = node(unreal.MaterialExpressionMaterialFunctionCall, x, y)
-    f.set_editor_property("material_function", unreal.load_asset(path))
-    return f
-
-
 WAT = "/Engine/Functions/Engine_MaterialFunctions01/Texturing/WorldAlignedTexture"
 WAN = "/Engine/Functions/Engine_MaterialFunctions01/Texturing/WorldAlignedNormal"
 
-# tile size (cm) as a vector
-tile = node(unreal.MaterialExpressionScalarParameter, -1400, 0)
-tile.set_editor_property("parameter_name", "TileCm")
-tile.set_editor_property("default_value", 300.0)
-one = node(unreal.MaterialExpressionConstant3Vector, -1400, 120)
-one.set_editor_property("constant", unreal.LinearColor(1, 1, 1, 1))
-size = node(unreal.MaterialExpressionMultiply, -1200, 40)
-MEL.connect_material_expressions(tile, "", size, "A")
-MEL.connect_material_expressions(one, "", size, "B")
 
-contrast = node(unreal.MaterialExpressionConstant, -1200, 160)
-contrast.set_editor_property("r", 4.0)
+def build(NAME, moving):
+    """moving: project from the actor's position, so a tractor or an animal carries its texture with it
+    instead of sliding through it."""
+    PATH = FOLDER + "/" + NAME
+    if unreal.EditorAssetLibrary.does_asset_exist(PATH):
+        unreal.EditorAssetLibrary.delete_asset(PATH)
+    mat = AT.create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("tangent_space_normal", False)   # the world-aligned normal comes out in world space
+    for usage in ("used_with_instanced_static_meshes", "used_with_nanite", "used_with_static_lighting"):
+        try:
+            mat.set_editor_property(usage, True)
+        except Exception:
+            pass
 
-base_t = tex_param("BaseColorTexture", "/Engine/EngineMaterials/DefaultDiffuse", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -1200, -400)
-norm_t = tex_param("NormalTexture", "/Engine/EngineMaterials/DefaultNormal", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -1200, 300)
-orm_t = tex_param("ORMTexture", "/Engine/EngineMaterials/DefaultDiffuse_TC_Masks", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -1200, 600)
+    def node(cls, x, y):
+        return MEL.create_material_expression(mat, cls, x, y)
 
-base = func(WAT, -800, -400)
-MEL.connect_material_expressions(base_t, "", base, "TextureObject")
-MEL.connect_material_expressions(size, "", base, "TextureSize")
-MEL.connect_material_expressions(contrast, "", base, "ProjectionTransitionContrast")
+    def tex_param(name, default, sampler, x, y):
+        t = node(unreal.MaterialExpressionTextureObjectParameter, x, y)
+        t.set_editor_property("parameter_name", name)
+        t.set_editor_property("texture", unreal.load_asset(default))
+        t.set_editor_property("sampler_type", sampler)
+        return t
 
-orm = func(WAT, -800, 600)
-MEL.connect_material_expressions(orm_t, "", orm, "TextureObject")
-MEL.connect_material_expressions(size, "", orm, "TextureSize")
-MEL.connect_material_expressions(contrast, "", orm, "ProjectionTransitionContrast")
+    def func(path, x, y):
+        f = node(unreal.MaterialExpressionMaterialFunctionCall, x, y)
+        f.set_editor_property("material_function", unreal.load_asset(path))
+        return f
 
-nrm = func(WAN, -800, 300)
-MEL.connect_material_expressions(norm_t, "", nrm, "TextureObject")
-MEL.connect_material_expressions(size, "", nrm, "TextureSize")
-MEL.connect_material_expressions(contrast, "", nrm, "ProjectionTransitionContrast")
+    pos = None
+    if moving:
+        wp = node(unreal.MaterialExpressionWorldPosition, -1600, 800)
+        ap = node(unreal.MaterialExpressionActorPositionWS, -1600, 900)
+        pos = node(unreal.MaterialExpressionSubtract, -1400, 850)
+        MEL.connect_material_expressions(wp, "", pos, "A")
+        MEL.connect_material_expressions(ap, "", pos, "B")
 
-# colour tint
-tint = node(unreal.MaterialExpressionVectorParameter, -500, -550)
-tint.set_editor_property("parameter_name", "Tint")
-tint.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
-tinted = node(unreal.MaterialExpressionMultiply, -300, -400)
-MEL.connect_material_expressions(base, "XYZ Texture", tinted, "A")
-MEL.connect_material_expressions(tint, "", tinted, "B")
-MEL.connect_material_property(tinted, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    # tile size (cm) as a vector
+    tile = node(unreal.MaterialExpressionScalarParameter, -1400, 0)
+    tile.set_editor_property("parameter_name", "TileCm")
+    tile.set_editor_property("default_value", 300.0)
+    one = node(unreal.MaterialExpressionConstant3Vector, -1400, 120)
+    one.set_editor_property("constant", unreal.LinearColor(1, 1, 1, 1))
+    size = node(unreal.MaterialExpressionMultiply, -1200, 40)
+    MEL.connect_material_expressions(tile, "", size, "A")
+    MEL.connect_material_expressions(one, "", size, "B")
 
-MEL.connect_material_property(nrm, "XYZ Texture", unreal.MaterialProperty.MP_NORMAL)
+    contrast = node(unreal.MaterialExpressionConstant, -1200, 160)
+    contrast.set_editor_property("r", 4.0)
 
-ao = node(unreal.MaterialExpressionComponentMask, -400, 550)
-ao.set_editor_property("r", True)
-ao.set_editor_property("g", False)
-ao.set_editor_property("b", False)
-ao.set_editor_property("a", False)
-MEL.connect_material_expressions(orm, "XYZ Texture", ao, "")
-MEL.connect_material_property(ao, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    base_t = tex_param("BaseColorTexture", "/Engine/EngineMaterials/DefaultDiffuse", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -1200, -400)
+    norm_t = tex_param("NormalTexture", "/Engine/EngineMaterials/DefaultNormal", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -1200, 300)
+    orm_t = tex_param("ORMTexture", "/Engine/EngineMaterials/DefaultDiffuse_TC_Masks", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -1200, 600)
 
-rough = node(unreal.MaterialExpressionComponentMask, -400, 650)
-rough.set_editor_property("r", False)
-rough.set_editor_property("g", True)
-rough.set_editor_property("b", False)
-rough.set_editor_property("a", False)
-MEL.connect_material_expressions(orm, "XYZ Texture", rough, "")
-rough_mul = node(unreal.MaterialExpressionScalarParameter, -400, 760)
-rough_mul.set_editor_property("parameter_name", "RoughnessScale")
-rough_mul.set_editor_property("default_value", 1.0)
-rough_out = node(unreal.MaterialExpressionMultiply, -200, 650)
-MEL.connect_material_expressions(rough, "", rough_out, "A")
-MEL.connect_material_expressions(rough_mul, "", rough_out, "B")
-MEL.connect_material_property(rough_out, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    base = func(WAT, -800, -400)
+    MEL.connect_material_expressions(base_t, "", base, "TextureObject")
+    MEL.connect_material_expressions(size, "", base, "TextureSize")
+    MEL.connect_material_expressions(contrast, "", base, "ProjectionTransitionContrast")
+    if pos:
+        if not MEL.connect_material_expressions(pos, "", base, "WorldPosition"):
+            unreal.log_warning("WMMAT could not connect WorldPosition on the base colour")
 
-metal = node(unreal.MaterialExpressionComponentMask, -400, 860)
-metal.set_editor_property("r", False)
-metal.set_editor_property("g", False)
-metal.set_editor_property("b", True)
-metal.set_editor_property("a", False)
-MEL.connect_material_expressions(orm, "XYZ Texture", metal, "")
-MEL.connect_material_property(metal, "", unreal.MaterialProperty.MP_METALLIC)
+    orm = func(WAT, -800, 600)
+    MEL.connect_material_expressions(orm_t, "", orm, "TextureObject")
+    MEL.connect_material_expressions(size, "", orm, "TextureSize")
+    MEL.connect_material_expressions(contrast, "", orm, "ProjectionTransitionContrast")
+    if pos:
+        MEL.connect_material_expressions(pos, "", orm, "WorldPosition")
 
-MEL.layout_material_expressions(mat)
-MEL.recompile_material(mat)
-unreal.EditorAssetLibrary.save_asset(PATH)
-unreal.log("WMMAT built " + PATH)
+    nrm = func(WAN, -800, 300)
+    MEL.connect_material_expressions(norm_t, "", nrm, "TextureObject")
+    MEL.connect_material_expressions(size, "", nrm, "TextureSize")
+    MEL.connect_material_expressions(contrast, "", nrm, "ProjectionTransitionContrast")
+    if pos:
+        if not MEL.connect_material_expressions(pos, "", nrm, "WorldPosition"):
+            unreal.log_warning("WMMAT could not connect WorldPosition on the normal")
+
+    # colour tint
+    tint = node(unreal.MaterialExpressionVectorParameter, -500, -550)
+    tint.set_editor_property("parameter_name", "Tint")
+    tint.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
+    tinted = node(unreal.MaterialExpressionMultiply, -300, -400)
+    MEL.connect_material_expressions(base, "XYZ Texture", tinted, "A")
+    MEL.connect_material_expressions(tint, "", tinted, "B")
+    MEL.connect_material_property(tinted, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    MEL.connect_material_property(nrm, "XYZ Texture", unreal.MaterialProperty.MP_NORMAL)
+
+    ao = node(unreal.MaterialExpressionComponentMask, -400, 550)
+    ao.set_editor_property("r", True)
+    ao.set_editor_property("g", False)
+    ao.set_editor_property("b", False)
+    ao.set_editor_property("a", False)
+    MEL.connect_material_expressions(orm, "XYZ Texture", ao, "")
+    MEL.connect_material_property(ao, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+
+    rough = node(unreal.MaterialExpressionComponentMask, -400, 650)
+    rough.set_editor_property("r", False)
+    rough.set_editor_property("g", True)
+    rough.set_editor_property("b", False)
+    rough.set_editor_property("a", False)
+    MEL.connect_material_expressions(orm, "XYZ Texture", rough, "")
+    rough_mul = node(unreal.MaterialExpressionScalarParameter, -400, 760)
+    rough_mul.set_editor_property("parameter_name", "RoughnessScale")
+    rough_mul.set_editor_property("default_value", 1.0)
+    rough_out = node(unreal.MaterialExpressionMultiply, -200, 650)
+    MEL.connect_material_expressions(rough, "", rough_out, "A")
+    MEL.connect_material_expressions(rough_mul, "", rough_out, "B")
+    MEL.connect_material_property(rough_out, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    metal = node(unreal.MaterialExpressionComponentMask, -400, 860)
+    metal.set_editor_property("r", False)
+    metal.set_editor_property("g", False)
+    metal.set_editor_property("b", True)
+    metal.set_editor_property("a", False)
+    MEL.connect_material_expressions(orm, "XYZ Texture", metal, "")
+    MEL.connect_material_property(metal, "", unreal.MaterialProperty.MP_METALLIC)
+
+    MEL.layout_material_expressions(mat)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(PATH)
+    unreal.log("WMMAT built " + PATH)
+
+
+build("M_WmWorld", False)
+build("M_WmMoving", True)
 
 
 # ---- Downloaded Fab / Megascans content: the game draws plants and trees as instanced meshes, which

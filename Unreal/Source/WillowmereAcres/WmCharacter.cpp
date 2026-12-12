@@ -13,6 +13,7 @@
 #include "InputModifiers.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "WmBuild.h"
+#include "WmLook.h"
 #include "WmField.h"
 #include "WmGameMode.h"
 #include "WmTractor.h"
@@ -345,7 +346,7 @@ void AWmCharacter::MenuStep(int32 Dir)
 	for (int32 Tries = 0; Tries < N; ++Tries)
 	{
 		i = (i + Dir + N) % N;
-		if (Rows[i].bEnabled || (!Rows[i].bHeading && (Rows[i].Kind == FWmMenuRow::Buy || Rows[i].Kind == FWmMenuRow::Upgrade)))
+		if (Rows[i].bEnabled || (!Rows[i].bHeading && Rows[i].IsShopRow()))
 		{
 			MenuIndex = i;   // greyed-out seed rows stay selectable so you can see the price
 			return;
@@ -379,7 +380,7 @@ void AWmCharacter::MenuConfirm()
 	// Rows can disappear after selling; keep the cursor on something selectable.
 	const TArray<FWmMenuRow> After = G->MarketRows(BuyQty());
 	MenuIndex = FMath::Min(MenuIndex, After.Num() - 1);
-	if (!After[MenuIndex].bEnabled && After[MenuIndex].Kind != FWmMenuRow::Buy && After[MenuIndex].Kind != FWmMenuRow::Upgrade)
+	if (!After[MenuIndex].bEnabled && !After[MenuIndex].IsShopRow())
 	{
 		MenuStep(1);
 	}
@@ -410,6 +411,14 @@ void AWmCharacter::OnInteract()
 	else if (bNearDoor)
 	{
 		G->Sleep();
+	}
+	else if (!Station.IsEmpty())
+	{
+		const FString Msg = G->Chore(Station);
+		if (!Msg.IsEmpty())
+		{
+			G->Say(Msg, 3.f);
+		}
 	}
 	else if (bNearTractor && G->Tractor)
 	{
@@ -641,9 +650,15 @@ void AWmCharacter::UpdateToolModel()
 		return;
 	}
 	const FLinearColor Wood = WmBuild::Hex(TEXT("8a6a45"));
-	auto Set = [](UStaticMeshComponent* C, const TCHAR* MeshName, const FVector& Size, const FVector& Pos, const FRotator& Rot, const FLinearColor& Col) {
+	// Shapes in the hand, covered with scanned wood, steel or cloth when installed.
+	auto Set = [](UStaticMeshComponent* C, const TCHAR* MeshName, const FVector& Size, const FVector& Pos, const FRotator& Rot, const FLinearColor& Col,
+				   const TCHAR* Surf = nullptr, float Tile = 0.3f, const FLinearColor& Tint = FLinearColor::White) {
 		C->SetStaticMesh(WmBuild::Mesh(MeshName));
 		C->SetMaterial(0, WmBuild::Mat(Col));
+		if (Surf)
+		{
+			WmLook::Skin(C, Surf, Tile, Tint, 1.f, true);
+		}
 		C->SetRelativeScale3D(Size);
 		C->SetRelativeLocation(Pos * 100.f);
 		C->SetRelativeRotation(Rot);
@@ -652,16 +667,22 @@ void AWmCharacter::UpdateToolModel()
 	switch (Tool)
 	{
 	case EWmTool::Hoe:
-		Set(ToolHandle, TEXT("Cylinder"), FVector(0.03f, 0.03f, 0.7f), FVector(0.f, 0.f, 0.05f), FRotator(-35.f, 0.f, 0.f), Wood);
-		Set(ToolHead, TEXT("Cube"), FVector(0.05f, 0.16f, 0.09f), FVector(0.2f, 0.f, 0.32f), FRotator(-35.f, 0.f, 0.f), WmBuild::Hex(TEXT("7d8288")));
+		Set(ToolHandle, TEXT("Cylinder"), FVector(0.028f, 0.028f, 0.75f), FVector(0.f, 0.f, 0.05f), FRotator(-35.f, 0.f, 0.f), Wood,
+			TEXT("Painted_Planks"), 0.25f, FLinearColor(0.75f, 0.6f, 0.45f));
+		Set(ToolHead, TEXT("Cube"), FVector(0.11f, 0.15f, 0.012f), FVector(0.25f, 0.f, 0.36f), FRotator(-100.f, 0.f, 0.f), WmBuild::Hex(TEXT("7d8288")),
+			TEXT("Rusty_Metal_Sheet"), 0.2f, FLinearColor(0.8f, 0.8f, 0.8f));
 		break;
 	case EWmTool::Seeds:
-		Set(ToolHead, TEXT("Sphere"), FVector(0.2f, 0.18f, 0.22f), FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("cdb98a")));
-		Set(ToolHandle, TEXT("Cylinder"), FVector(0.08f, 0.08f, 0.05f), FVector(0.f, 0.f, 0.12f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("a68c5c")));
+		Set(ToolHead, TEXT("Sphere"), FVector(0.2f, 0.18f, 0.22f), FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("cdb98a")),
+			TEXT("Plain_Wool_Fabric"), 0.15f, FLinearColor(0.85f, 0.72f, 0.5f));
+		Set(ToolHandle, TEXT("Cylinder"), FVector(0.08f, 0.08f, 0.05f), FVector(0.f, 0.f, 0.12f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("a68c5c")),
+			TEXT("Plain_Wool_Fabric"), 0.15f, FLinearColor(0.7f, 0.58f, 0.4f));
 		break;
 	case EWmTool::Can:
-		Set(ToolHead, TEXT("Cylinder"), FVector(0.17f, 0.17f, 0.2f), FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("4f8a78")));
-		Set(ToolHandle, TEXT("Cylinder"), FVector(0.025f, 0.025f, 0.26f), FVector(0.12f, 0.f, 0.06f), FRotator(-55.f, 0.f, 0.f), WmBuild::Hex(TEXT("4f8a78")));
+		Set(ToolHead, TEXT("Cylinder"), FVector(0.17f, 0.17f, 0.2f), FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("4f8a78")),
+			TEXT("Scratched_Painted_Metal"), 0.3f, WmBuild::Hex(TEXT("4f8a78")) * 1.3f);
+		Set(ToolHandle, TEXT("Cylinder"), FVector(0.025f, 0.025f, 0.26f), FVector(0.12f, 0.f, 0.06f), FRotator(-55.f, 0.f, 0.f), WmBuild::Hex(TEXT("4f8a78")),
+			TEXT("Scratched_Painted_Metal"), 0.3f, WmBuild::Hex(TEXT("4f8a78")) * 1.3f);
 		break;
 	default:
 		break;
@@ -768,6 +789,7 @@ void AWmCharacter::Tick(float DeltaSeconds)
 	bNearStand = !Driving && FVector::Dist2D(GetActorLocation(), Wm::StandFront()) < 260.f;
 	bNearDoor = bNearDoor && !Driving;
 	bNearTractor = !Driving && G && G->Tractor && FVector::Dist2D(GetActorLocation(), G->Tractor->GetActorLocation()) < 380.f;
+	Station = (!Driving && G) ? G->StationAt(GetActorLocation()) : FString();
 	Prompt.Reset();
 	if (!G)
 	{
@@ -790,6 +812,11 @@ void AWmCharacter::Tick(float DeltaSeconds)
 	else if (bNearDoor)
 	{
 		Prompt = FString::Printf(TEXT("%s  Sleep until morning"), bPad ? TEXT("[X]") : TEXT("[E]"));
+	}
+	else if (!Station.IsEmpty())
+	{
+		const FString H = G->ChoreHint(Station);
+		Prompt = H.StartsWith(TEXT("i:")) ? H.Mid(2) : FString::Printf(TEXT("%s  %s"), bPad ? TEXT("[X]") : TEXT("[E]"), *H);
 	}
 	else if (TargetCell >= 0)
 	{

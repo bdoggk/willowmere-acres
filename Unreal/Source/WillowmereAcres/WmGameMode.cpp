@@ -20,6 +20,7 @@
 #include "WmHUD.h"
 #include "WmSky.h"
 #include "WmTractor.h"
+#include "WmAnimals.h"
 #include "WmLook.h"
 #include "WmAssets.h"
 #include "AssetCompilingManager.h"
@@ -114,6 +115,7 @@ void AWmGameMode::LoadData()
 	{
 		const TSharedPtr<FJsonObject> O = V->AsObject();
 		O->TryGetNumberField(TEXT("start_money"), StartMoney);
+		O->TryGetNumberField(TEXT("feed_price"), FeedPrice);
 		const TSharedPtr<FJsonObject>* Hop;
 		if (O->TryGetObjectField(TEXT("hopper_upgrade"), Hop))
 		{
@@ -160,6 +162,8 @@ void AWmGameMode::LoadData()
 			}
 		}
 	}
+
+	LoadAnimals();
 
 	if (TSharedPtr<FJsonValue> V = ReadJson(Dir / TEXT("fields.json")))
 	{
@@ -242,6 +246,11 @@ void AWmGameMode::BuildWorld()
 	const FVector Door = Wm::DoorPos() / 100.f;
 	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(Door.X + 1.f, 2.2f, 0.04f), FVector(Door.X * 0.5f, 0.f, 0.01f), Dirt), TEXT("Trampled_Forest_Path"), 2.5f);
 	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, 24.f, 0.04f), FVector(0.f, -12.f, 0.01f), Dirt), TEXT("Trampled_Forest_Path"), 2.5f);
+	// a path from the front door round the side of the house to the yard gate
+	const FVector GateM = Wm::GatePos() / 100.f;
+	const float YardPathX0 = Door.X - 1.f;
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, -GateM.Y + 1.1f, 0.04f), FVector(YardPathX0, GateM.Y * 0.5f, 0.011f), Dirt), TEXT("Trampled_Forest_Path"), 2.5f);
+	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(GateM.X - YardPathX0 + 2.f, 2.2f, 0.04f), FVector((YardPathX0 + GateM.X + 2.f) * 0.5f, GateM.Y, 0.012f), Dirt), TEXT("Trampled_Forest_Path"), 2.5f);
 	const FVector StandFrontM = Wm::StandFront() / 100.f;
 	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, StandFrontM.Y + 1.f, 0.04f), FVector(StandFrontM.X - 1.f, StandFrontM.Y * 0.5f, 0.012f), Dirt), TEXT("Trampled_Forest_Path"), 2.5f);
 
@@ -298,6 +307,10 @@ void AWmGameMode::BuildWorld()
 			const float Dist = R.FRandRange(70.f, 120.f);
 			const FVector Base(FMath::Cos(Ang) * Dist * 100.f, FMath::Sin(Ang) * Dist * 100.f, 0.f);
 			const float Sc = R.FRandRange(0.8f, 1.15f);
+			if (Wm::InYardM(FVector2D(Base.X, Base.Y) / 100.f, 6.f))
+			{
+				continue;   // keep the animal yard open
+			}
 			Sets[R.RandHelper(Sets.Num())]->AddInstance(FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), Base, FVector(Sc)), true);
 		}
 		TArray<UHierarchicalInstancedStaticMeshComponent*>& Edge = FSets.Num() ? FSets : Sets;
@@ -393,7 +406,11 @@ void AWmGameMode::BuildWorld()
 		const bool bSilo = FVector2D::Distance(P, FVector2D(Wm::SiloPos().X, Wm::SiloPos().Y) / 100.f) < 9.f
 			|| FVector2D::Distance(P, FVector2D(Wm::PumpPos().X, Wm::PumpPos().Y) / 100.f) < 4.f;
 		const bool bStandPath = FMath::Abs(P.X - (StandFrontM.X - 1.f)) < 1.6f && P.Y > 0.f && P.Y < StandFrontM.Y;
-		if (FieldBox.IsInside(P) || HouseBox.IsInside(P) || bPath || bStand || bStandPath || bSilo)
+		const FVector2D GateP(Wm::GatePos().X / 100.f, Wm::GatePos().Y / 100.f);
+		const bool bYardPath = (FMath::Abs(P.Y - GateP.Y) < 1.4f && P.X > Door.X - 2.2f && P.X < GateP.X + 2.2f)
+			|| (FMath::Abs(P.X - (Door.X - 1.f)) < 1.4f && P.Y > GateP.Y - 1.f && P.Y < 0.5f);
+		const bool bYardBuilding = Wm::InYardM(P) && (P.Y < -13.5f || P.X > Wm::StyFenceX() / 100.f);   // coop, barn and the muddy sty
+		if (FieldBox.IsInside(P) || HouseBox.IsInside(P) || bPath || bStand || bStandPath || bSilo || bYardPath || bYardBuilding)
 		{
 			continue;
 		}
@@ -430,8 +447,18 @@ void AWmGameMode::BuildWorld()
 			const float Ang = R.FRandRange(0.f, 2.f * PI);
 			const float Dist = R.FRandRange(60.f, 130.f);
 			const float Sz = R.FRandRange(0.6f, 2.6f);
-			WmLook::Prop(Land, Rocks[R.RandHelper(Rocks.Num())], FVector(Sz, 0, 0),
-				FVector(FMath::Cos(Ang) * Dist, FMath::Sin(Ang) * Dist, -0.15f), FRotator(0, R.FRandRange(0.f, 360.f), 0));
+			UStaticMesh* Rock = Rocks[R.RandHelper(Rocks.Num())];
+			const float RockYaw = R.FRandRange(0.f, 360.f);
+			// rocks stay out of the yard and the farmland, so nothing blocks the tractor or the animals
+			const FVector2D At = FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * Dist;
+			const FVector2D F0 = FVector2D(Wm::G2U(FieldX0, FieldZ0)) / 100.f;
+			const FVector2D F1 = FVector2D(Wm::G2U(FieldX0 + FieldCW * Wm::CellM, FieldZ0 + FieldCH * Wm::CellM)) / 100.f;
+			const FBox2D Farm(F0.ComponentMin(F1) - FVector2D(8.f), F0.ComponentMax(F1) + FVector2D(8.f));
+			if (Wm::InYardM(At, 3.f) || Farm.IsInside(At))
+			{
+				continue;
+			}
+			WmLook::Prop(Land, Rock, FVector(Sz, 0, 0), FVector(At.X, At.Y, -0.15f), FRotator(0, RockYaw, 0));
 		}
 	}
 
@@ -530,12 +557,14 @@ void AWmGameMode::BuildWorld()
 		const FVector S = Wm::SiloPos() / 100.f;
 		const FLinearColor Steel = WmBuild::Hex(TEXT("c9ced3"));
 		const FLinearColor Ring = WmBuild::Hex(TEXT("9aa0a6"));
-		WmBuild::Part(Land, TEXT("Cylinder"), FVector(7.6f, 7.6f, 12.f), S + FVector(0, 0, 6.f), Steel);
-		WmBuild::Part(Land, TEXT("Cone"), FVector(8.0f, 8.0f, 2.6f), S + FVector(0, 0, 13.3f), Steel);
+		const FLinearColor SteelTint(1.1f, 1.12f, 1.15f);
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cylinder"), FVector(7.6f, 7.6f, 12.f), S + FVector(0, 0, 6.f), Steel), TEXT("Scratched_Painted_Metal"), 2.5f, SteelTint, 0.7f);
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cone"), FVector(8.0f, 8.0f, 2.6f), S + FVector(0, 0, 13.3f), Steel), TEXT("Scratched_Painted_Metal"), 2.5f, SteelTint, 0.7f);
 		for (float Z : {2.f, 4.5f, 7.f, 9.5f})
 		{
-			WmBuild::Part(Land, TEXT("Cylinder"), FVector(7.72f, 7.72f, 0.12f), S + FVector(0, 0, Z), Ring, FRotator::ZeroRotator, nullptr, false);
+			WmLook::Skin(WmBuild::Part(Land, TEXT("Cylinder"), FVector(7.72f, 7.72f, 0.12f), S + FVector(0, 0, Z), Ring, FRotator::ZeroRotator, nullptr, false), TEXT("Rusty_Metal_Sheet"), 1.f, FLinearColor(0.8f, 0.8f, 0.8f));
 		}
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cylinder"), FVector(7.9f, 7.9f, 0.4f), S + FVector(0, 0, 0.2f), Ring), TEXT("Gravel_on_Soil"), 1.f, FLinearColor(0.6f, 0.6f, 0.6f));   // concrete footing
 		// unloading pit with a yellow auger leaning to the top
 		WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(3.f, 3.f, 0.1f), S + FVector(-5.5f, 0, 0.03f), WmBuild::Hex(TEXT("4a4a46")), FRotator::ZeroRotator, nullptr, false), TEXT("Gravel_on_Soil"), 1.5f);
 		WmLook::Skin(WmBuild::Part(Land, TEXT("Cylinder"), FVector(18.f, 18.f, 0.04f), S + FVector(0, 0, 0.0f), WmBuild::Hex(TEXT("8b8478")), FRotator::ZeroRotator, nullptr, false), TEXT("Gravel_on_Soil"), 1.5f);
@@ -549,7 +578,8 @@ void AWmGameMode::BuildWorld()
 				}
 			}
 		}
-		WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.5f, 0.5f, 10.f), S + FVector(-4.f, 0, 5.5f), WmBuild::Hex(TEXT("d9b23a")), FRotator(-22.f, 0, 0), nullptr, false);
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.5f, 0.5f, 10.f), S + FVector(-4.f, 0, 5.5f), WmBuild::Hex(TEXT("d9b23a")), FRotator(-22.f, 0, 0), nullptr, false),
+			TEXT("Scratched_Painted_Metal"), 1.f, WmBuild::Hex(TEXT("d9b23a")) * 1.3f, 0.6f);
 		UTextRenderComponent* Label = NewObject<UTextRenderComponent>(Land);
 		Label->SetupAttachment(Land->GetRootComponent());
 		Label->SetText(FText::FromString(TEXT("GRAIN")));
@@ -564,15 +594,15 @@ void AWmGameMode::BuildWorld()
 		const FVector P = Wm::PumpPos() / 100.f;
 		const FLinearColor Red = WmBuild::Hex(TEXT("c23b2e"));
 		WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(1.6f, 1.6f, 0.15f), P + FVector(0, 0, 0.07f), WmBuild::Hex(TEXT("8b8478"))), TEXT("Gravel_on_Soil"), 1.f, FLinearColor(0.7f, 0.7f, 0.7f));
-		WmBuild::Part(Land, TEXT("Cube"), FVector(0.5f, 0.7f, 1.7f), P + FVector(0, 0, 1.0f), Red);
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(0.5f, 0.7f, 1.7f), P + FVector(0, 0, 1.0f), Red), TEXT("Scratched_Painted_Metal"), 0.8f, Red * 1.3f, 0.6f);
 		WmBuild::Part(Land, TEXT("Cube"), FVector(0.06f, 0.5f, 0.35f), P + FVector(-0.27f, 0, 1.45f), WmBuild::Hex(TEXT("f1ead6")));
 		WmBuild::Part(Land, TEXT("Cube"), FVector(0.25f, 0.12f, 0.35f), P + FVector(-0.3f, 0.42f, 1.1f), WmBuild::Hex(TEXT("2a2a2a")));
-		WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.05f, 0.05f, 1.0f), P + FVector(-0.35f, 0.4f, 0.6f), WmBuild::Hex(TEXT("2a2a2a")), FRotator(0, 0, 15.f), nullptr, false);
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.05f, 0.05f, 1.0f), P + FVector(-0.35f, 0.4f, 0.6f), WmBuild::Hex(TEXT("2a2a2a")), FRotator(0, 0, 15.f), nullptr, false), TEXT("Dirty_Rubber"), 0.5f, FLinearColor(0.12f, 0.12f, 0.12f));
 		// diesel tank on legs
-		WmBuild::Part(Land, TEXT("Cylinder"), FVector(1.4f, 1.4f, 3.2f), P + FVector(1.8f, 2.2f, 1.6f), Red, FRotator(0, 0, 90.f));
+		WmLook::Skin(WmBuild::Part(Land, TEXT("Cylinder"), FVector(1.4f, 1.4f, 3.2f), P + FVector(1.8f, 2.2f, 1.6f), Red, FRotator(0, 0, 90.f)), TEXT("Scratched_Painted_Metal"), 1.2f, Red * 1.3f, 0.6f);
 		for (float Y : {1.f, 3.4f})
 		{
-			WmBuild::Part(Land, TEXT("Cube"), FVector(0.15f, 0.15f, 0.9f), P + FVector(1.8f, Y, 0.45f), WmBuild::Hex(TEXT("2a2a2a")));
+			WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(0.15f, 0.15f, 0.9f), P + FVector(1.8f, Y, 0.45f), WmBuild::Hex(TEXT("2a2a2a"))), TEXT("Rusty_Metal_Sheet"), 0.6f, FLinearColor(0.7f, 0.7f, 0.7f));
 		}
 	}
 
@@ -580,6 +610,10 @@ void AWmGameMode::BuildWorld()
 	Tractor = W->SpawnActor<AWmTractor>(AWmTractor::StaticClass(), FTransform::Identity, SP);
 	Tractor->Place(bHasTractorPos ? TractorPos : Wm::TractorStart(), bHasTractorPos ? TractorYaw : -90.f);
 	Tractor->SetImplement(EWmImplement(TractorImplement));
+
+	// ---- the animal yard behind the house
+	Yard = W->SpawnActor<AWmYard>(AWmYard::StaticClass(), FTransform::Identity, SP);
+	Yard->Setup(this);
 
 	// ---- the Home field
 	Field = W->SpawnActor<AWmField>(AWmField::StaticClass(), FTransform::Identity, SP);
@@ -885,7 +919,7 @@ TArray<FWmMenuRow> AWmGameMode::MarketRows(int32 BuyQty) const
 	Heading(TEXT("Sell your harvest"));
 	double Total = 0.0;
 	TArray<FWmMenuRow> Items;
-	for (const FString& K : CropOrder)
+	for (const FString& K : SellOrder())
 	{
 		const int32 N = Inv.FindRef(K);
 		if (N <= 0)
@@ -910,7 +944,7 @@ TArray<FWmMenuRow> AWmGameMode::MarketRows(int32 BuyQty) const
 	if (Items.IsEmpty())
 	{
 		FWmMenuRow None;
-		None.Label = TEXT("Nothing to sell yet. Harvest ripe crops with your hands (4).");
+		None.Label = TEXT("Nothing to sell yet. Harvest ripe crops, or collect eggs, milk, truffles and wool.");
 		None.bEnabled = false;
 		Rows.Add(None);
 	}
@@ -931,6 +965,33 @@ TArray<FWmMenuRow> AWmGameMode::MarketRows(int32 BuyQty) const
 		R.Label = FString::Printf(TEXT("Seeds: %s  x%d%s"), *C.Name, BuyQty, InSeason(K) ? TEXT("") : TEXT("  (out of season)"));
 		R.Right = FString::Printf(TEXT("%s   have %d"), *Wm::MoneyText(Cost), Seeds.FindRef(K));
 		R.bEnabled = Money + 0.001 >= Cost;
+		Rows.Add(R);
+	}
+
+	Heading(TEXT("Animals  (they live in the yard behind the house)"));
+	{
+		const double Cost = FeedPrice * BuyQty;
+		FWmMenuRow R;
+		R.Kind = FWmMenuRow::BuyFeed;
+		R.Label = FString::Printf(TEXT("Animal feed  x%d scoops"), BuyQty);
+		R.Right = FString::Printf(TEXT("%s   have %d"), *Wm::MoneyText(Cost), Feed);
+		R.bEnabled = Money + 0.001 >= Cost;
+		Rows.Add(R);
+	}
+	for (const FString& K : Wm::AnimalKinds())
+	{
+		const FWmAnimalDef* A = Animals.Find(K);
+		if (!A)
+		{
+			continue;
+		}
+		const int32 Have = Herd.FindRef(K);
+		FWmMenuRow R;
+		R.Kind = FWmMenuRow::BuyAnimal;
+		R.Key = K;
+		R.Label = Have >= A->Max ? FString::Printf(TEXT("%s  (full)"), *A->Name) : A->Name;
+		R.Right = FString::Printf(TEXT("%s   have %d/%d"), *Wm::MoneyText(A->Price), Have, A->Max);
+		R.bEnabled = Have < A->Max && Money + 0.001 >= A->Price;
 		Rows.Add(R);
 	}
 
@@ -974,6 +1035,8 @@ FString AWmGameMode::MarketAct(const FWmMenuRow& Row, int32 BuyQty)
 	case FWmMenuRow::SellAll: return SellAll();
 	case FWmMenuRow::Sell: return Sell(Row.Key, Inv.FindRef(Row.Key));
 	case FWmMenuRow::Buy: return BuySeeds(Row.Key, BuyQty);
+	case FWmMenuRow::BuyFeed: return BuyFeed(BuyQty);
+	case FWmMenuRow::BuyAnimal: return BuyAnimal(Row.Key);
 	case FWmMenuRow::Upgrade:
 	{
 		const bool bSprayer = Row.Key == TEXT("sprayer");
@@ -1225,6 +1288,7 @@ void AWmGameMode::NewDay(bool bPassedOut)
 	{
 		Report.Add(TEXT("Your crops grew overnight."));
 	}
+	AnimalNight(OldSeason, Report);
 	if (Report.IsEmpty())
 	{
 		Report.Add(FString::Printf(TEXT("Good morning! Day %d."), Day));
@@ -1311,6 +1375,19 @@ void AWmGameMode::NewGame()
 		Seeds.Add(K, 0);
 		Inv.Add(K, 0);
 	}
+	for (const FString& K : SellOrder())
+	{
+		Inv.Add(K, 0);
+	}
+	Herd.Reset();
+	Waiting.Reset();
+	ChoreDay.Reset();
+	for (const FString& K : Wm::AnimalKinds())
+	{
+		Herd.Add(K, 0);
+	}
+	Feed = 20;
+	WoolGrow = 0.f;
 	Seeds.Add(TEXT("wheat"), 60);
 	Seeds.Add(TEXT("potato"), 20);
 	SelSeed = TEXT("wheat");
@@ -1330,6 +1407,10 @@ void AWmGameMode::NewGame()
 	if (Field)
 	{
 		Field->RefreshAll();
+	}
+	if (Yard)
+	{
+		Yard->Sync();
 	}
 }
 
@@ -1376,6 +1457,11 @@ bool AWmGameMode::SaveGame()
 	Root->SetObjectField(TEXT("seeds"), CountMap(Seeds));
 	Root->SetObjectField(TEXT("inv"), CountMap(Inv));
 	Root->SetObjectField(TEXT("hopper"), CountMap(Hopper));
+	Root->SetObjectField(TEXT("herd"), CountMap(Herd));
+	Root->SetObjectField(TEXT("waiting"), CountMap(Waiting));
+	Root->SetObjectField(TEXT("chore_day"), CountMap(ChoreDay));
+	Root->SetNumberField(TEXT("feed"), Feed);
+	Root->SetNumberField(TEXT("wool_grow"), WoolGrow);
 
 	TArray<TSharedPtr<FJsonValue>> Arr;
 	for (const FWmCell& C : Cells)
@@ -1478,6 +1564,11 @@ bool AWmGameMode::LoadGame()
 	ReadCounts(TEXT("seeds"), Seeds);
 	ReadCounts(TEXT("inv"), Inv);
 	ReadCounts(TEXT("hopper"), Hopper);
+	ReadCounts(TEXT("herd"), Herd);
+	ReadCounts(TEXT("waiting"), Waiting);
+	ReadCounts(TEXT("chore_day"), ChoreDay);
+	Root->TryGetNumberField(TEXT("feed"), Feed);
+	Root->TryGetNumberField(TEXT("wool_grow"), WoolGrow);
 	Root->TryGetNumberField(TEXT("fuel"), Fuel);
 	Root->TryGetNumberField(TEXT("hopper_cap"), HopperCap);
 	Root->TryGetBoolField(TEXT("sprayer"), bSprayerOwned);
@@ -1530,6 +1621,10 @@ bool AWmGameMode::LoadGame()
 	if (Field)
 	{
 		Field->RefreshAll();
+	}
+	if (Yard)
+	{
+		Yard->Sync();
 	}
 	return true;
 }
@@ -1747,6 +1842,82 @@ void AWmGameMode::RunAutoTest(float DeltaSeconds)
 			TEXT("tractor, fuel, hopper and equipment are saved"));
 	}
 
+	// ---- animals
+	{
+		NewGame();
+		Check(Animals.Num() == 4 && FMath::IsNearlyEqual(FeedPrice, 3.0) && Feed == 20, TEXT("animals.json loaded, 20 feed to start"));
+		Check(Yard != nullptr, TEXT("the animal yard is built"));
+		Money = 10000.0;
+		Check(!BuyAnimal(TEXT("hen")).IsEmpty() && Herd[TEXT("hen")] == 1 && FMath::IsNearlyEqual(Money, 9800.0), TEXT("buy a hen for $200"));
+		for (int32 i = 0; i < 9; ++i)
+		{
+			BuyAnimal(TEXT("hen"));
+		}
+		Check(Herd[TEXT("hen")] == 8 && FMath::IsNearlyEqual(Money, 8400.0), TEXT("the coop holds 8 hens"));
+		BuyAnimal(TEXT("cow"));
+		BuyAnimal(TEXT("pig"));
+		BuyAnimal(TEXT("sheep"));
+		Check(Yard && Yard->Count() == 11, TEXT("the yard shows every animal you own"));
+		const double M = Money;
+		BuyFeed(10);
+		Check(Feed == 30 && FMath::IsNearlyEqual(Money, M - 30.0), TEXT("feed costs $3 a scoop"));
+
+		Day = 1;   // spring: sheep graze
+		Feed = 30;
+		NewDay(false);
+		Check(Waiting.FindRef(TEXT("egg")) == 8 && Waiting.FindRef(TEXT("milk")) == 1 && Feed == 30 - 8 - 2 - 2, TEXT("fed animals make eggs and milk; sheep graze free"));
+		Check(FMath::IsNearlyEqual(WoolGrow, 0.34f, 0.01f), TEXT("wool grows on the sheep"));
+
+		Feed = 0;
+		Inv.Add(TEXT("wheat"), 3);
+		Inv.Add(TEXT("corn"), 0);
+		Waiting.Reset();
+		NewDay(false);
+		Check(Inv[TEXT("wheat")] == 0 && Waiting.FindRef(TEXT("egg")) == 3 && Waiting.FindRef(TEXT("milk")) == 0, TEXT("hens eat wheat when the feed runs out; hungry ones don't lay"));
+
+		Day = 22;   // winter: the sheep need feeding too
+		Feed = 0;
+		Inv.Add(TEXT("wheat"), 0);
+		const float Wool = WoolGrow;
+		NewDay(false);
+		Check(FMath::IsNearlyEqual(WoolGrow, Wool), TEXT("no grazing in winter"));
+
+		Waiting.Add(TEXT("egg"), 5);
+		Check(ChoreHint(TEXT("hen")).StartsWith(TEXT("Collect 5")), TEXT("the coop offers to collect eggs"));
+		const int32 Eggs = Inv.FindRef(TEXT("egg"));
+		Chore(TEXT("hen"));
+		Check(Inv[TEXT("egg")] == Eggs + 5 && Waiting[TEXT("egg")] == 0, TEXT("collect eggs"));
+		const float T0 = Time;
+		Chore(TEXT("hen"));
+		Check(ChoreDay.FindRef(TEXT("hen")) == Day && Time > T0 && ChoreHint(TEXT("hen")).StartsWith(TEXT("i:")), TEXT("pet the hens once a day"));
+		Check(Chore(TEXT("hen")).IsEmpty(), TEXT("nothing more to do at the coop today"));
+		WoolGrow = 2.5f;
+		Chore(TEXT("sheep"));
+		Check(Inv.FindRef(TEXT("wool")) == 2 && FMath::IsNearlyEqual(WoolGrow, 0.5f, 0.01f), TEXT("shear 2 bags of wool"));
+		Check(StationAt(Wm::StationPos(TEXT("cow")) + FVector(100, 0, 0)) == TEXT("cow") && StationAt(FVector::ZeroVector).IsEmpty(), TEXT("yard stations"));
+
+		const double Before = Money;
+		const double Expect = Price(TEXT("egg")) * Inv[TEXT("egg")] + Price(TEXT("wool")) * 2;
+		SellAll();
+		Check(FMath::IsNearlyEqual(Money, Before + Expect, 0.001) && Inv[TEXT("egg")] == 0, TEXT("Rosa buys eggs and wool"));
+		const TArray<FWmMenuRow> Rows = MarketRows(10);
+		Check(Rows.FilterByPredicate([](const FWmMenuRow& R) { return R.Kind == FWmMenuRow::BuyAnimal; }).Num() == 4
+			&& Rows.ContainsByPredicate([](const FWmMenuRow& R) { return R.Kind == FWmMenuRow::BuyFeed; }), TEXT("the stand sells feed and four animals"));
+
+		Waiting.Add(TEXT("milk"), 2);
+		Feed = 7;
+		SaveGame();
+		Herd.Reset();
+		Waiting.Reset();
+		Feed = 0;
+		WoolGrow = 0.f;
+		LoadGame();
+		Check(Herd.FindRef(TEXT("hen")) == 8 && Herd.FindRef(TEXT("sheep")) == 1 && Waiting.FindRef(TEXT("milk")) == 2 && Feed == 7
+			&& FMath::IsNearlyEqual(WoolGrow, 0.5f, 0.01f) && ChoreDay.FindRef(TEXT("hen")) == Day, TEXT("animals are saved"));
+		NewGame();
+		Check(Herd.FindRef(TEXT("hen")) == 0 && Yard && Yard->Count() == 0, TEXT("a new game starts with no animals"));
+	}
+
 	Check(Season(8) == 1 && Season(22) == 3, TEXT("seasons are 7 days"));
 	Day = 8;
 	Check(!InSeason(TEXT("potato")) && InSeason(TEXT("wheat")), TEXT("potatoes can't be sown in summer"));
@@ -1814,6 +1985,19 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		}
 		Cells[3].S = 3;
 		Field->RefreshAll();
+		// a yard full of animals, with eggs, milk and wool waiting
+		Herd.Add(TEXT("hen"), 6);
+		Herd.Add(TEXT("cow"), 2);
+		Herd.Add(TEXT("pig"), 2);
+		Herd.Add(TEXT("sheep"), 3);
+		Waiting.Add(TEXT("egg"), 6);
+		Waiting.Add(TEXT("milk"), 2);
+		Waiting.Add(TEXT("truffle"), 1);
+		WoolGrow = 2.f;
+		if (Yard)
+		{
+			Yard->Sync();
+		}
 		ScriptStep = 1;
 		ScriptTimer = 0.f;
 	}
@@ -1841,6 +2025,8 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		{TEXT("silo"), 15.f * 60.f, FVector(1700.f, 2900.f, 100.f), 40.f, 4.f, EWmTool::Hand},
 		{TEXT("market_stand"), 11.f * 60.f, Wm::StandFront() + FVector(-700, -500, 100.f), 35.f, -2.f, EWmTool::Hand},
 		{TEXT("market_menu"), 11.5f * 60.f, Wm::StandFront() + FVector(0, 0, 100.f), 0.f, -8.f, EWmTool::Hand, true},
+		{TEXT("animal_yard"), 10.5f * 60.f, FVector(4250.f, -250.f, 190.f), -32.f, -9.f, EWmTool::Hand},
+		{TEXT("barn"), 16.f * 60.f, FVector(5300.f, -500.f, 170.f), -60.f, 2.f, EWmTool::Hand},
 		{TEXT("sunset"), 19.6f * 60.f, Edge + FVector(-300, 0, 0), 160.f, -10.f, EWmTool::Hoe},
 		{TEXT("night"), 23.f * 60.f, Edge, 180.f, -20.f, EWmTool::Seeds},
 	};

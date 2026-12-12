@@ -35,6 +35,8 @@ public:
 	bool bNearDoor = false;
 	bool bNearStand = false;
 	bool bNearTractor = false;
+	/** The yard station you are standing at ("hen", "cow", "pig", "sheep"), or empty. */
+	FString Station;
 
 	// ---- tractor ----
 	/** The tractor the farmer is sitting in, or null when on foot. */

@@ -16,6 +16,20 @@ struct FWmCrop
 	FString Skill;         // skill that unlocks it ("" = available from the start)
 };
 
+/** One kind of farm animal, read from data/animals.json. */
+struct FWmAnimalDef
+{
+	FString Key;
+	FString Name;
+	double Price = 0.0;
+	int32 Max = 0;
+	int32 Feed = 1;               // scoops eaten each night
+	TArray<FString> FeedAlt;      // crops eaten from the store when there's no feed
+	FString Product;              // item key
+	float PerDay = 1.f;           // products per night; below 1 it's a chance
+	bool bGrazes = false;         // eats grass for free outside winter
+};
+
 /** One 3x3 m field cell. Mirrors the Godot save format: s, c, g, w, d. */
 struct FWmCell
 {
@@ -29,13 +43,15 @@ struct FWmCell
 /** One line of a menu, such as the market stand's. */
 struct FWmMenuRow
 {
-	enum EKind : uint8 { SellAll, Sell, Buy, Upgrade, Close };
+	enum EKind : uint8 { SellAll, Sell, Buy, Upgrade, BuyFeed, BuyAnimal, Close };
 	EKind Kind = Close;
 	FString Key;       // item or crop key
 	FString Label;     // left text
 	FString Right;     // right-aligned text (price, count)
 	bool bEnabled = true;
 	bool bHeading = false;   // a section title, not selectable
+	/** Things to buy stay selectable while greyed out, so you can still read the price. */
+	bool IsShopRow() const { return Kind == Buy || Kind == Upgrade || Kind == BuyFeed || Kind == BuyAnimal; }
 };
 
 enum class EWmTool : uint8
@@ -91,6 +107,41 @@ namespace Wm
 		case EWmImplement::Sprayer: return TEXT("Sprayer");
 		default: return TEXT("");
 		}
+	}
+
+	/**
+	 * The animal yard behind the house (centimetres): a fenced paddock with a hen coop, a cow barn and a shearing post,
+	 * and a pig sty fenced off at the far end. You walk in through the gate on the house side.
+	 */
+	inline FVector YardMin() { return FVector(4600.f, -2300.f, 0.f); }
+	inline FVector YardMax() { return FVector(7900.f, 200.f, 0.f); }
+	inline float StyFenceX() { return 6950.f; }
+	/** Where hens, cows and sheep wander, and where the pigs do. */
+	inline FBox2D RoamBox() { return FBox2D(FVector2D(4850.f, -1150.f), FVector2D(6750.f, 0.f)); }
+	inline FBox2D StyBox() { return FBox2D(FVector2D(7150.f, -2050.f), FVector2D(7700.f, -150.f)); }
+	inline FVector CoopPos() { return FVector(5100.f, -1800.f, 0.f); }
+	inline FVector BarnPos() { return FVector(6100.f, -1750.f, 0.f); }
+	/** The gap in the fence, and the path from the front door round to it. */
+	inline FVector GatePos() { return FVector(4600.f, -750.f, 0.f); }
+	/** Where you stand to look after each kind of animal. */
+	inline FVector StationPos(const FString& Kind)
+	{
+		if (Kind == TEXT("hen")) return FVector(5100.f, -1400.f, 0.f);
+		if (Kind == TEXT("cow")) return FVector(6100.f, -1150.f, 0.f);
+		if (Kind == TEXT("pig")) return FVector(6800.f, -1300.f, 0.f);
+		if (Kind == TEXT("sheep")) return FVector(5000.f, -300.f, 0.f);
+		return FVector::ZeroVector;
+	}
+	inline const TArray<FString>& AnimalKinds()
+	{
+		static const TArray<FString> Kinds = {TEXT("hen"), TEXT("cow"), TEXT("pig"), TEXT("sheep")};
+		return Kinds;
+	}
+	/** True if a point (metres) is inside the yard, with a margin. */
+	inline bool InYardM(const FVector2D& P, float Margin = 0.f)
+	{
+		return P.X > YardMin().X / 100.f - Margin && P.X < YardMax().X / 100.f + Margin
+			&& P.Y > YardMin().Y / 100.f - Margin && P.Y < YardMax().Y / 100.f + Margin;
 	}
 
 	/** Buy batch sizes in the market menu. */

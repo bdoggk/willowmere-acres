@@ -17,12 +17,14 @@ namespace
 	{
 		TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Surfaces;
 		TObjectPtr<UMaterialInterface> World = nullptr;
+		TObjectPtr<UMaterialInterface> Moving = nullptr;
 		bool bTriedWorld = false;
 
 		virtual void AddReferencedObjects(FReferenceCollector& Collector) override
 		{
 			Collector.AddReferencedObjects(Surfaces);
 			Collector.AddReferencedObject(World);
+			Collector.AddReferencedObject(Moving);
 		}
 		virtual FString GetReferencerName() const override { return TEXT("FLookCache"); }
 	};
@@ -43,10 +45,10 @@ namespace
 
 namespace WmLook
 {
-	UMaterialInterface* Surface(const FString& Key, float TileM, const FLinearColor& Tint, float Roughness)
+	UMaterialInterface* Surface(const FString& Key, float TileM, const FLinearColor& Tint, float Roughness, bool bMoving)
 	{
 		FLookCache& C = Cache();
-		const FString Id = FString::Printf(TEXT("%s|%.2f|%s|%.2f"), *Key, TileM, *Tint.ToString(), Roughness);
+		const FString Id = FString::Printf(TEXT("%s|%.2f|%s|%.2f|%d"), *Key, TileM, *Tint.ToString(), Roughness, bMoving ? 1 : 0);
 		if (TObjectPtr<UMaterialInstanceDynamic>* Found = C.Surfaces.Find(Id))
 		{
 			return *Found;
@@ -55,8 +57,10 @@ namespace WmLook
 		{
 			C.bTriedWorld = true;
 			C.World = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Wm/M_WmWorld.M_WmWorld"));
+			C.Moving = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Wm/M_WmMoving.M_WmMoving"));
 		}
-		if (!C.World)
+		UMaterialInterface* Master = (bMoving && C.Moving) ? C.Moving.Get() : C.World.Get();
+		if (!Master)
 		{
 			return nullptr;
 		}
@@ -65,7 +69,7 @@ namespace WmLook
 		{
 			return nullptr;
 		}
-		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(C.World, GetTransientPackage());
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Master, GetTransientPackage());
 		if (UTexture* B = Tex(Src, TEXT("BaseColorTexture"))) M->SetTextureParameterValue(TEXT("BaseColorTexture"), B);
 		if (UTexture* N = Tex(Src, TEXT("NormalTexture"))) M->SetTextureParameterValue(TEXT("NormalTexture"), N);
 		if (UTexture* O = Tex(Src, TEXT("MetallicRoughnessTexture"))) M->SetTextureParameterValue(TEXT("ORMTexture"), O);
@@ -76,13 +80,13 @@ namespace WmLook
 		return M;
 	}
 
-	bool Skin(UPrimitiveComponent* Comp, const FString& Key, float TileM, const FLinearColor& Tint, float Roughness)
+	bool Skin(UPrimitiveComponent* Comp, const FString& Key, float TileM, const FLinearColor& Tint, float Roughness, bool bMoving)
 	{
 		if (!Comp)
 		{
 			return false;
 		}
-		if (UMaterialInterface* M = Surface(Key, TileM, Tint, Roughness))
+		if (UMaterialInterface* M = Surface(Key, TileM, Tint, Roughness, bMoving))
 		{
 			Comp->SetMaterial(0, M);
 			return true;

@@ -9,6 +9,7 @@ class AWmField;
 class AWmSky;
 class AWmCharacter;
 class AWmTractor;
+class AWmYard;
 
 struct FWmToast
 {
@@ -68,6 +69,28 @@ public:
 	/** Real seconds left of the fade to black when sleeping. */
 	float SleepFade = 0.f;
 
+	// ---- animals ----
+	TMap<FString, FWmAnimalDef> Animals;   // from animals.json, by kind
+	double FeedPrice = 3.0;
+	TMap<FString, int32> Herd;             // how many of each kind you own
+	int32 Feed = 0;                        // scoops of animal feed
+	TMap<FString, int32> Waiting;          // eggs, milk and truffles ready to collect
+	float WoolGrow = 0.f;                  // bags of wool grown on the flock
+	TMap<FString, int32> ChoreDay;         // the day each kind was last petted
+	UPROPERTY() TObjectPtr<AWmYard> Yard;
+
+	FString BuyAnimal(const FString& Kind);
+	FString BuyFeed(int32 N);
+	/** Collect what a kind of animal made, or give them some attention. Returns the message. */
+	FString Chore(const FString& Kind);
+	/** What Chore would do, for the on-screen prompt. */
+	FString ChoreHint(const FString& Kind) const;
+	/** The yard station you're standing at ("hen", "cow", "pig", "sheep"), or "". */
+	FString StationAt(const FVector& Pos) const;
+	int32 WoolReady() const { return FMath::FloorToInt(WoolGrow + 1e-4f); }
+	/** Every item Rosa buys, crops first. */
+	TArray<FString> SellOrder() const;
+
 	UPROPERTY() TObjectPtr<AWmField> Field;
 	UPROPERTY() TObjectPtr<AWmSky> Sky;
 	UPROPERTY() TObjectPtr<AWmTractor> Tractor;
@@ -126,6 +149,9 @@ public:
 
 private:
 	void LoadData();
+	void LoadAnimals();
+	/** Feed the animals and collect overnight produce. Adds lines to the morning report. */
+	void AnimalNight(int32 OldSeason, TArray<FString>& Report);
 	void BuildWorld();
 	void RunAutoTest(float DeltaSeconds);
 	void RunShots(float DeltaSeconds);
