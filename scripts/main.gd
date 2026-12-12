@@ -709,7 +709,7 @@ func _build_paths() -> void:
 	_path(Rect2(-48, -32, 4, 13))
 	_path(Rect2(-25.5, -37.5, 3, 18.5))
 	_path(Rect2(26, -26, 4, 7))
-	_path(Rect2(36, -38, 20, 19), "b8b0a0", "stone")
+	_path(Rect2(36, -38, 20, 19), "8e877a", "stone")
 
 func _blocked(x: float, z: float, pad: float) -> bool:
 	var rects := [
