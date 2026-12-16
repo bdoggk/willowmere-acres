@@ -1506,9 +1506,9 @@ func chat_villager(id: String) -> void:
 		pass_time(10)
 		fun = minf(100, fun + 5)
 		befriend(id, FRIEND_CHAT)
-		say("%s: \"%s\"  Fun +5" % [c["name"], line])
+		say("%s: “%s”  Fun +5" % [c["name"], line])
 	else:
-		say("%s: \"%s\"" % [c["name"], line])
+		say("%s: “%s”" % [c["name"], line])
 
 # ---------------- save / load ----------------
 func has_save() -> bool:
@@ -1729,7 +1729,7 @@ func give_gift(id: String, item: String) -> void:
 	fun = minf(100, fun + 3)
 	var lines := ["Oh, %s! You remembered.", "For me? I do love %s.", "You shouldn't have. I adore %s!"]
 	var nm := String(ITEMS[item]["name"]).to_lower()
-	say("%s: \"%s\"  Friendship +%d" % [CUSTOMERS[id]["name"], lines[(day + id.length()) % lines.size()] % nm, FRIEND_GIFT])
+	say("%s: “%s”  Friendship +%d" % [CUSTOMERS[id]["name"], lines[(day + id.length()) % lines.size()] % nm, FRIEND_GIFT])
 	stats["gifts"] = int(stats.get("gifts", 0)) + 1
 
 # ---------------- valley goals ----------------

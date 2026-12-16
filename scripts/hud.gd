@@ -154,9 +154,11 @@ func _build_theme() -> void:
 	theme_res.default_font_size = 17
 	theme_res.set_stylebox("panel", "PanelContainer", _frame())
 	theme_res.set_color("font_color", "Label", INK)
-	theme_res.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
+	# a soft dark halo under every label keeps thin text legible over bright sky
+	theme_res.set_color("font_shadow_color", "Label", Color(0.02, 0.03, 0.02, 0.38))
 	theme_res.set_constant("shadow_offset_x", "Label", 0)
-	theme_res.set_constant("shadow_offset_y", "Label", 2)
+	theme_res.set_constant("shadow_offset_y", "Label", 0)
+	theme_res.set_constant("shadow_outline_size", "Label", 4)
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		theme_res.set_stylebox(st, "Button", _pill(st))
 	theme_res.set_color("font_color", "Button", INK)
@@ -957,7 +959,7 @@ func _market() -> void:
 				var kk: String = k
 				var cd: Dictionary = G.CROPS[k]
 				if not G.crop_unlocked(k):
-					_row("%s seeds  ·  locked" % cd["name"], "Learn \"%s\" in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[cd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
+					_row("%s seeds  ·  locked" % cd["name"], "Learn “%s” in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[cd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
 					continue
 				var ss := []
 				for s in cd["seasons"]:
@@ -972,7 +974,7 @@ func _market() -> void:
 				var fkk: String = fk
 				var fd: Dictionary = G.FERTS[fk]
 				if not G.fert_unlocked(fk):
-					_row("%s  ·  locked" % fd["name"], "Learn \"%s\" in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[fd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
+					_row("%s  ·  locked" % fd["name"], "Learn “%s” in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[fd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
 					continue
 				_row("%s  ·  $%d a bag" % [fd["name"], int(fd["price"])], "%s You have %d. Use with tool 5; %s switches type." % [fd["desc"], int(G.ferts[fk]), G.k("Q")],
 					[["+10", func(): G.buy_fert(10, fkk), true], ["+50", func(): G.buy_fert(50, fkk), true]])
@@ -1005,7 +1007,7 @@ func _market() -> void:
 			_heading("Rosa  ·  %s  (%d / 100)" % [G.friend_label(), G.friend])
 			_text("Rosa runs the stand and knows everyone in the valley. Chat once a day to become friends. Friends get cheaper seeds, better prices and the odd gift.")
 			if rosa_line != "":
-				_text("\"%s\"" % rosa_line, 18, INK)
+				_text("“%s”" % rosa_line, 18, INK)
 			_row("Have a chat", "Takes 15 minutes. Fun +6.", [["Chat", func(): rosa_line = G.talk_rosa(), true]])
 			_heading("Orders")
 			_text("Rosa pins orders from around the valley on the board beside the stand: %d up right now. Your reputation: %s." % [G.orders.size(), G.rep_name()])
@@ -1046,7 +1048,7 @@ func _orders() -> void:
 		var days := int(o["due"]) - G.day
 		_heading("%s  ·  %s" % [c["name"], c["from"]])
 		if String(o.get("note", "")) != "":
-			_text("\"%s\"" % o["note"], 16, INK)
+			_text("“%s”" % o["note"], 16, INK)
 		var have := []
 		for it in o["items"]:
 			have.append("%d of %d %s" % [mini(int(G.inv.get(it, 0)), int(o["items"][it])), int(o["items"][it]), String(G.ITEMS[it]["name"]).to_lower()])
