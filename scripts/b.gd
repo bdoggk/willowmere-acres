@@ -94,6 +94,44 @@ static func tmat(kind: String, hex: String, scale: float = 0.5, rough: float = 0
 	_tmats[key] = m
 	return m
 
+static var _font_files := {}
+static var _fonts := {}
+
+## The game's bundled fonts (fonts/*.ttf, SIL Open Font License), so text looks the
+## same on every machine. msdf=true gives a distance-field copy that stays crisp on
+## 3D signs at any distance or angle.
+static func _font_file(fname: String, msdf: bool) -> FontFile:
+	var key := "%s|%s" % [fname, msdf]
+	if _font_files.has(key):
+		return _font_files[key]
+	var ff: FontFile = load("res://fonts/%s.ttf" % fname)
+	if msdf:
+		ff = ff.duplicate()
+		ff.multichannel_signed_distance_field = true
+		ff.msdf_pixel_range = 32
+		ff.msdf_size = 64
+		ff.generate_mipmaps = true
+	else:
+		ff.hinting = TextServer.HINTING_LIGHT
+		ff.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	# anything the font lacks (symbols, accents) falls back to a system font
+	var sys := SystemFont.new()
+	sys.font_names = PackedStringArray(["Segoe UI Symbol", "Segoe UI", "Noto Sans", "Noto Sans Symbols 2", "DejaVu Sans", "Sans-Serif"])
+	ff.fallbacks = [sys]
+	_font_files[key] = ff
+	return ff
+
+static func font(fname: String, weight: int = 500, spacing: int = 0, msdf: bool = false) -> FontVariation:
+	var key := "%s|%d|%d|%s" % [fname, weight, spacing, msdf]
+	if _fonts.has(key):
+		return _fonts[key]
+	var fv := FontVariation.new()
+	fv.base_font = _font_file(fname, msdf)
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	fv.spacing_glyph = spacing
+	_fonts[key] = fv
+	return fv
+
 static var _wshader: Shader
 static var _wnoise: NoiseTexture2D
 static var _wmats := {}

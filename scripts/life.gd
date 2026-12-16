@@ -252,8 +252,11 @@ func _build_villagers() -> void:
 		lbl.font_size = 40
 		lbl.pixel_size = 0.004
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lbl.outline_size = 8
+		lbl.outline_size = 7
+		lbl.outline_modulate = Color(0.12, 0.09, 0.06, 0.9)
 		lbl.modulate = Color("f3ead6")
+		# writes depth, so depth of field doesn't smear it into the distant sky behind
+		lbl.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
 		lbl.position = Vector3(0, 2.25, 0)
 		lbl.visible = false
 		holder.add_child(lbl)

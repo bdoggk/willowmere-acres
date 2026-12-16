@@ -14,8 +14,8 @@ const NODE := 74.0
 var main: Node
 var serif: FontVariation
 var serif_wide: FontVariation
-var serif_italic: SystemFont
-var sans: SystemFont
+var serif_italic: Font
+var sans: Font
 var tab := "skills"
 var branch := "seeds"
 var sel := "seed_carrot"
@@ -32,21 +32,10 @@ var tab_keys: Array = []
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Cinzel", "Trajan Pro", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", "Georgia", "Times New Roman", "Liberation Serif", "DejaVu Serif", "Noto Serif", "Serif"])
-	sf.font_weight = 600
-	serif = FontVariation.new()
-	serif.base_font = sf
-	serif.spacing_glyph = 1
-	serif_wide = FontVariation.new()
-	serif_wide.base_font = sf
-	serif_wide.spacing_glyph = 4
-	serif_italic = SystemFont.new()
-	serif_italic.font_names = sf.font_names
-	serif_italic.font_italic = true
-	sans = SystemFont.new()
-	sans.font_names = PackedStringArray(["Segoe UI", "Nunito", "Noto Sans", "Helvetica", "Arial", "Sans-Serif"])
-	sans.font_weight = 500
+	serif = B.font("Cinzel", 600, 1)
+	serif_wide = B.font("Cinzel", 600, 4)
+	serif_italic = B.font("CormorantGaramond-Italic", 600)
+	sans = B.font("Nunito", 500)
 	_build_frame()
 	visible = false
 

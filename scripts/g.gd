@@ -411,6 +411,9 @@ func save_settings() -> void:
 	cf.save(SETTINGS_PATH)
 
 func _ready() -> void:
+	# 3D signs and labels with no font of their own use the bundled font as a crisp
+	# distance field instead of the engine's small default bitmap font
+	ThemeDB.fallback_font = B.font("Nunito", 700, 0, true)
 	if data_fatal:
 		OS.alert("A game data file couldn't be read:\n\n" + "\n".join(data_errors) + "\n\nFix the file in the data folder (or undo the last edit) and start the game again.", "Willowmere Acres")
 		get_tree().quit()

@@ -24,8 +24,8 @@ const GLASS := Color(0.06, 0.07, 0.09, 0.5)
 const RED := Color("b5452f")
 
 var main: Node
-var font: SystemFont
-var bold: SystemFont
+var font: Font
+var bold: Font
 var theme_res: Theme
 var root: Control
 var day_lbl: Label
@@ -71,22 +71,10 @@ var hand_sub: Label
 
 func _ready() -> void:
 	layer = 10
-	font = SystemFont.new()
-	font.font_names = PackedStringArray(["Segoe UI", "Nunito", "Noto Sans", "Helvetica", "Arial", "Sans-Serif"])
-	font.font_weight = 600
-	bold = SystemFont.new()
-	bold.font_names = font.font_names
-	bold.font_weight = 800
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Cinzel", "Trajan Pro", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", "Georgia", "Times New Roman", "Liberation Serif", "DejaVu Serif", "Noto Serif", "Serif"])
-	sf.font_weight = 600
-	serif = FontVariation.new()
-	serif.base_font = sf
-	serif.spacing_glyph = 1
-	serif_wide = FontVariation.new()
-	serif_wide.base_font = sf
-	serif_wide.spacing_glyph = 4
-	font.font_weight = 500
+	font = B.font("Nunito", 600)
+	bold = B.font("Nunito", 800)
+	serif = B.font("Cinzel", 600, 1)
+	serif_wide = B.font("Cinzel", 600, 4)
 	_build_theme()
 	root = Control.new()
 	root.theme = theme_res

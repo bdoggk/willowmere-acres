@@ -14,25 +14,16 @@ var hover := -1
 var icons := {}
 var serif: FontVariation
 var serif_wide: FontVariation
-var sans: SystemFont
+var sans: Font
 var title := "IN HAND"
 var _moved := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Cinzel", "Trajan Pro", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", "Georgia", "Times New Roman", "Liberation Serif", "DejaVu Serif", "Noto Serif", "Serif"])
-	sf.font_weight = 600
-	serif = FontVariation.new()
-	serif.base_font = sf
-	serif.spacing_glyph = 1
-	serif_wide = FontVariation.new()
-	serif_wide.base_font = sf
-	serif_wide.spacing_glyph = 4
-	sans = SystemFont.new()
-	sans.font_names = PackedStringArray(["Segoe UI", "Nunito", "Noto Sans", "Helvetica", "Arial", "Sans-Serif"])
-	sans.font_weight = 500
+	serif = B.font("Cinzel", 600, 1)
+	serif_wide = B.font("Cinzel", 600, 4)
+	sans = B.font("Nunito", 500)
 	visible = false
 
 func _icon(name: String) -> Texture2D:
