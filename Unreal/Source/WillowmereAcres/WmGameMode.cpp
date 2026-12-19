@@ -23,12 +23,16 @@
 #include "WmAnimals.h"
 #include "WmPond.h"
 #include "WmWoodlot.h"
+#include "WmArch.h"
 #include "WmLook.h"
 #include "WmAssets.h"
 #include "AssetCompilingManager.h"
 #include "ShaderCompiler.h"
 #include "ContentStreaming.h"
 #include "Engine/Engine.h"
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 
 namespace
 {
@@ -236,6 +240,41 @@ AWmCharacter* AWmGameMode::Player() const
 	return PC ? Cast<AWmCharacter>(PC->GetPawn()) : nullptr;
 }
 
+// Rosa as a MetaHuman: the assembled character blueprint, standing on PosCm and playing the female
+// idle loop that ships with the MetaHuman plugin. False when she hasn't been built on this PC.
+static bool SpawnRosaMetaHuman(UWorld* W, const FVector& PosCm, float Yaw)
+{
+	if (FParse::Param(FCommandLine::Get(), TEXT("wmshapes")))
+	{
+		return false;
+	}
+	UClass* Bp = LoadClass<AActor>(nullptr, TEXT("/Game/Fab/MetaHuman/Unpacked/MHC_Hannah/BP_MHC_Hannah.BP_MHC_Hannah_C"));
+	if (!W || !Bp)
+	{
+		return false;
+	}
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* Rosa = W->SpawnActor<AActor>(Bp, FTransform(FRotator(0.f, Yaw, 0.f), PosCm), SP);
+	if (!Rosa)
+	{
+		return false;
+	}
+	UAnimSequence* Idle = LoadObject<UAnimSequence>(nullptr,
+		TEXT("/MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/Idle/mhc_mh001_fmn_b_idle.mhc_mh001_fmn_b_idle"));
+	TArray<USkeletalMeshComponent*> Meshes;
+	Rosa->GetComponents(Meshes);
+	for (USkeletalMeshComponent* M : Meshes)
+	{
+		UE_LOG(LogWillowmere, Display, TEXT("Rosa part %s (%s)"), *M->GetName(), M->GetSkeletalMeshAsset() ? *M->GetSkeletalMeshAsset()->GetName() : TEXT("none"));
+		if (Idle && M->GetName() == TEXT("Body"))
+		{
+			M->PlayAnimation(Idle, true);
+		}
+	}
+	return true;
+}
+
 void AWmGameMode::BuildWorld()
 {
 	UWorld* W = GetWorld();
@@ -264,35 +303,9 @@ void AWmGameMode::BuildWorld()
 	const FVector StandFrontM = Wm::StandFront() / 100.f;
 	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(2.2f, StandFrontM.Y + 1.f, 0.04f), FVector(StandFrontM.X - 1.f, StandFrontM.Y * 0.5f, 0.012f), Dirt), TEXT("Trampled_Forest_Path"), 2.5f);
 
-	// ---- farmhouse (simple shapes, original design)
+	// ---- farmhouse, with its front porch (WmArch.cpp)
 	const FVector H = Wm::HousePos() / 100.f;
-	const FLinearColor Siding = WmBuild::Hex(TEXT("e9dcc0"));
-	const FLinearColor Roof = WmBuild::Hex(TEXT("7a3b2e"));
-	const FLinearColor Trim = WmBuild::Hex(TEXT("f6f1e6"));
-	const FLinearColor Glass = WmBuild::Hex(TEXT("2e3d47"));
-	const FLinearColor WallTint(1.f, 0.97f, 0.9f);
-	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(8.f, 11.f, 4.f), H + FVector(0, 0, 2.f), Siding), TEXT("Painted_Wooden_Planks"), 2.f, WallTint);
-	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(8.4f, 11.4f, 0.4f), H + FVector(0, 0, 0.2f), WmBuild::Hex(TEXT("8b8478"))), TEXT("Gravel_on_Soil"), 1.5f, FLinearColor(0.7f, 0.7f, 0.7f));
-	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(5.0f, 12.f, 0.25f), H + FVector(-2.1f, 0, 5.25f), Roof, FRotator(30.f, 0, 0)), TEXT("Wood_Roof_Shingles"), 2.f, FLinearColor(0.75f, 0.55f, 0.5f));
-	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(5.0f, 12.f, 0.25f), H + FVector(2.1f, 0, 5.25f), Roof, FRotator(-30.f, 0, 0)), TEXT("Wood_Roof_Shingles"), 2.f, FLinearColor(0.75f, 0.55f, 0.5f));
-	// gable ends: a stack of shrinking boards
-	for (int32 i = 0; i < 6; ++i)
-	{
-		const float Wd = 8.f * (1.f - (i + 0.5f) / 6.f);
-		for (float Side : {-5.45f, 5.45f})
-		{
-			WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(Wd, 0.1f, 0.4f), H + FVector(0, Side, 4.2f + i * 0.4f), Siding), TEXT("Painted_Wooden_Planks"), 2.f, WallTint);
-		}
-	}
-	const float Front = H.X - 4.f;
-	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(0.12f, 1.3f, 2.2f), FVector(Front - 0.03f, H.Y, 1.1f), WmBuild::Hex(TEXT("5b3a26"))), TEXT("Painted_Planks"), 1.2f, FLinearColor(0.55f, 0.38f, 0.28f));
-	for (float Y : {-3.2f, 3.2f})
-	{
-		WmBuild::Part(Land, TEXT("Cube"), FVector(0.1f, 1.6f, 1.3f), FVector(Front - 0.03f, H.Y + Y, 2.2f), Trim);
-		WmBuild::Part(Land, TEXT("Cube"), FVector(0.12f, 1.3f, 1.05f), FVector(Front - 0.06f, H.Y + Y, 2.2f), Glass);
-	}
-	WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(1.6f, 2.6f, 0.2f), FVector(Front - 0.8f, H.Y, 0.1f), WmBuild::Hex(TEXT("8a6a45"))), TEXT("Painted_Planks"), 1.5f);
-	WmBuild::Part(Land, TEXT("Cube"), FVector(0.6f, 0.6f, 1.6f), H + FVector(1.5f, 3.5f, 6.4f), WmBuild::Hex(TEXT("8a5a44")));
+	WmArch::Farmhouse(Land);
 
 	// ---- trees around the farm: scanned hornbeams and alders when installed, else simple shapes
 	FRandomStream R(20261211);
@@ -406,7 +419,7 @@ void AWmGameMode::BuildWorld()
 	const FVector FA = Wm::G2U(FieldX0, FieldZ0) / 100.f;
 	const FVector FB = Wm::G2U(FieldX0 + FieldCW * Wm::CellM, FieldZ0 + FieldCH * Wm::CellM) / 100.f;
 	const FBox2D FieldBox(FVector2D(FMath::Min(FA.X, FB.X) - 1, FMath::Min(FA.Y, FB.Y) - 1), FVector2D(FMath::Max(FA.X, FB.X) + 1, FMath::Max(FA.Y, FB.Y) + 1));
-	const FBox2D HouseBox(FVector2D(H.X - 6, H.Y - 7), FVector2D(H.X + 5, H.Y + 7));
+	const FBox2D HouseBox(FVector2D(H.X - 7.2f, H.Y - 7), FVector2D(H.X + 5, H.Y + 7));
 	const int32 TuftCount = bRealGrass ? (Wm::Handheld() ? 26000 : 60000) : 14000;
 	for (int32 i = 0; i < TuftCount; ++i)
 	{
@@ -576,25 +589,29 @@ void AWmGameMode::BuildWorld()
 		}
 
 		// Rosa, behind the counter
-		const FVector RosaM = S + FVector(0.95f, 0.f, 0.12f);   // on a low step behind the counter
-		WmBuild::Part(Land, TEXT("Cube"), FVector(0.8f, 1.2f, 0.12f), S + FVector(0.95f, 0.f, 0.06f), WmBuild::Hex(TEXT("8a6a45")));
-		const FLinearColor Skin = WmBuild::Hex(TEXT("c99872"));
-		const FLinearColor Hair = WmBuild::Hex(TEXT("4a2c20"));
-		WmBuild::Part(Land, TEXT("Cone"), FVector(0.62f, 0.62f, 1.0f), RosaM + FVector(0, 0, 0.5f), WmBuild::Hex(TEXT("2f5d50")));
-		WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.4f, 0.46f, 0.6f), RosaM + FVector(0, 0, 1.2f), WmBuild::Hex(TEXT("e0956f")));
-		WmBuild::Part(Land, TEXT("Cube"), FVector(0.04f, 0.36f, 0.62f), RosaM + FVector(-0.22f, 0, 1.05f), WmBuild::Hex(TEXT("f4efe2")));
-		for (float Y : {-0.26f, 0.26f})
+		const FVector RosaM = S + FVector(0.95f, 0.f, 0.3f);   // on a step behind the counter
+		WmBuild::Part(Land, TEXT("Cube"), FVector(0.8f, 1.2f, 0.3f), S + FVector(0.95f, 0.f, 0.15f), WmBuild::Hex(TEXT("8a6a45")));
+		// the photoreal MetaHuman when she's been built (Content/Fab/MetaHuman, not in git), else a figure of shapes
+		if (!SpawnRosaMetaHuman(GetWorld(), RosaM * 100.f, 90.f))
 		{
-			WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.11f, 0.11f, 0.5f), RosaM + FVector(-0.12f, Y, 1.22f), WmBuild::Hex(TEXT("e0956f")), FRotator(-25.f, 0, 0));
-			WmBuild::Part(Land, TEXT("Sphere"), FVector(0.11f), RosaM + FVector(-0.24f, Y, 0.99f), Skin);
-		}
-		WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.12f, 0.12f, 0.12f), RosaM + FVector(0, 0, 1.55f), Skin);
-		WmBuild::Part(Land, TEXT("Sphere"), FVector(0.28f, 0.26f, 0.3f), RosaM + FVector(0, 0, 1.73f), Skin);
-		WmBuild::Part(Land, TEXT("Sphere"), FVector(0.3f, 0.29f, 0.26f), RosaM + FVector(0.04f, 0, 1.8f), Hair);
-		WmBuild::Part(Land, TEXT("Sphere"), FVector(0.15f), RosaM + FVector(0.14f, 0, 1.9f), Hair);
-		for (float Y : {-0.055f, 0.055f})
-		{
-			WmBuild::Part(Land, TEXT("Sphere"), FVector(0.03f), RosaM + FVector(-0.13f, Y, 1.75f), WmBuild::Hex(TEXT("2a1c16")), FRotator::ZeroRotator, nullptr, false);
+			const FLinearColor Skin = WmBuild::Hex(TEXT("c99872"));
+			const FLinearColor Hair = WmBuild::Hex(TEXT("4a2c20"));
+			WmBuild::Part(Land, TEXT("Cone"), FVector(0.62f, 0.62f, 1.0f), RosaM + FVector(0, 0, 0.5f), WmBuild::Hex(TEXT("2f5d50")));
+			WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.4f, 0.46f, 0.6f), RosaM + FVector(0, 0, 1.2f), WmBuild::Hex(TEXT("e0956f")));
+			WmBuild::Part(Land, TEXT("Cube"), FVector(0.04f, 0.36f, 0.62f), RosaM + FVector(-0.22f, 0, 1.05f), WmBuild::Hex(TEXT("f4efe2")));
+			for (float Y : {-0.26f, 0.26f})
+			{
+				WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.11f, 0.11f, 0.5f), RosaM + FVector(-0.12f, Y, 1.22f), WmBuild::Hex(TEXT("e0956f")), FRotator(-25.f, 0, 0));
+				WmBuild::Part(Land, TEXT("Sphere"), FVector(0.11f), RosaM + FVector(-0.24f, Y, 0.99f), Skin);
+			}
+			WmBuild::Part(Land, TEXT("Cylinder"), FVector(0.12f, 0.12f, 0.12f), RosaM + FVector(0, 0, 1.55f), Skin);
+			WmBuild::Part(Land, TEXT("Sphere"), FVector(0.28f, 0.26f, 0.3f), RosaM + FVector(0, 0, 1.73f), Skin);
+			WmBuild::Part(Land, TEXT("Sphere"), FVector(0.3f, 0.29f, 0.26f), RosaM + FVector(0.04f, 0, 1.8f), Hair);
+			WmBuild::Part(Land, TEXT("Sphere"), FVector(0.15f), RosaM + FVector(0.14f, 0, 1.9f), Hair);
+			for (float Y : {-0.055f, 0.055f})
+			{
+				WmBuild::Part(Land, TEXT("Sphere"), FVector(0.03f), RosaM + FVector(-0.13f, Y, 1.75f), WmBuild::Hex(TEXT("2a1c16")), FRotator::ZeroRotator, nullptr, false);
+			}
 		}
 	}
 
@@ -2576,6 +2593,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		{TEXT("woodlot"), 9.5f * 60.f, Wm::WoodlotPos() + FVector(-2600.f, 900.f, 170.f), -18.f, -4.f, EWmTool::Axe},
 		{TEXT("workbench"), 16.f * 60.f, Wm::WorkbenchPos() + FVector(-200.f, 0.f, 100.f), 0.f, -10.f, EWmTool::Axe, false, false, false, false, true},
 		{TEXT("house_decor"), 18.4f * 60.f, Wm::HousePos() + FVector(-1500.f, 600.f, 170.f), -5.f, -4.f, EWmTool::Hand},
+		{TEXT("rosa"), 10.5f * 60.f, Wm::StandFront() + FVector(-60.f, 60.f, 160.f), -8.f, -6.f, EWmTool::Hand},
 		{TEXT("order_board"), 11.f * 60.f, Wm::StandPos() + FVector(-330.f, -340.f, 120.f), -13.f, -6.f, EWmTool::Hand},
 		{TEXT("animal_yard"), 10.5f * 60.f, FVector(4250.f, -250.f, 190.f), -32.f, -9.f, EWmTool::Hand},
 		{TEXT("barn"), 16.f * 60.f, FVector(5300.f, -500.f, 170.f), -60.f, 2.f, EWmTool::Hand},

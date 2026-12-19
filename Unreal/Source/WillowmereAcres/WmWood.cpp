@@ -215,9 +215,6 @@ void AWmGameMode::SyncDecor()
 	auto Plank = [&](const FVector& Size, const FVector& Pos, const FRotator& Rot = FRotator::ZeroRotator, bool bCollide = true) {
 		return WmLook::Skin(WmBuild::Part(Decor, TEXT("Cube"), Size, Pos, Wood, Rot, nullptr, bCollide), TEXT("Painted_Planks"), 1.f, WoodTint);
 	};
-	auto Post = [&](float Diam, float H, const FVector& Base) {
-		return WmLook::Skin(WmBuild::Part(Decor, TEXT("Cylinder"), FVector(Diam, Diam, H), Base + FVector(0, 0, H * 0.5f), Wood), TEXT("Painted_Planks"), 0.6f, WoodTint * 0.8f);
-	};
 
 	// ---- the workbench by the front door, and a log pile that grows with your wood
 	{
@@ -263,17 +260,28 @@ void AWmGameMode::SyncDecor()
 	}
 	if (IsBuilt(TEXT("lanterns")))
 	{
-		for (float Y : {-1.7f, 1.7f})
+		// wall lanterns either side of the front door, up on the porch
+		for (float Y : {-0.95f, 0.95f})
 		{
-			const FVector B(Front - 1.75f, H.Y + Y, 0.f);
-			Post(0.12f, 1.7f, B);
-			WmBuild::Part(Decor, TEXT("Cube"), FVector(0.22f, 0.22f, 0.3f), B + FVector(0, 0, 1.85f), WmBuild::Hex(TEXT("2b2b2b")), FRotator::ZeroRotator, nullptr, false);
-			UStaticMeshComponent* Glass = WmBuild::Part(Decor, TEXT("Cube"), FVector(0.17f, 0.17f, 0.22f), B + FVector(0, 0, 1.85f), WmBuild::Hex(TEXT("ffd27a")), FRotator::ZeroRotator, nullptr, false);
+			const FVector B(Front - 0.05f, H.Y + Y, 0.45f + 1.95f);
+			const FLinearColor Iron = WmBuild::Hex(TEXT("2b2b2b"));
+			WmBuild::Part(Decor, TEXT("Cube"), FVector(0.03f, 0.12f, 0.24f), B, Iron, FRotator::ZeroRotator, nullptr, false);
+			WmBuild::Part(Decor, TEXT("Cube"), FVector(0.16f, 0.03f, 0.03f), B + FVector(-0.08f, 0, 0.06f), Iron, FRotator::ZeroRotator, nullptr, false);
+			const FVector Lp = B + FVector(-0.18f, 0, -0.02f);
+			WmBuild::Part(Decor, TEXT("Cube"), FVector(0.17f, 0.17f, 0.05f), Lp + FVector(0, 0, -0.14f), Iron, FRotator::ZeroRotator, nullptr, false);
+			UStaticMeshComponent* Glass = WmBuild::Part(Decor, TEXT("Cube"), FVector(0.13f, 0.13f, 0.22f), Lp, WmBuild::Hex(TEXT("ffd27a")), FRotator::ZeroRotator, nullptr, false);
 			Glass->SetCastShadow(false);
-			WmBuild::Part(Decor, TEXT("Cone"), FVector(0.3f, 0.3f, 0.14f), B + FVector(0, 0, 2.06f), WmBuild::Hex(TEXT("2b2b2b")), FRotator::ZeroRotator, nullptr, false);
+			for (float Cx : {-0.065f, 0.065f})
+			{
+				for (float Cy : {-0.065f, 0.065f})
+				{
+					WmBuild::Part(Decor, TEXT("Cube"), FVector(0.02f, 0.02f, 0.24f), Lp + FVector(Cx, Cy, 0), Iron, FRotator::ZeroRotator, nullptr, false);
+				}
+			}
+			WmBuild::Part(Decor, TEXT("Cone"), FVector(0.24f, 0.24f, 0.12f), Lp + FVector(0, 0, 0.17f), Iron, FRotator::ZeroRotator, nullptr, false);
 			UPointLightComponent* L = NewObject<UPointLightComponent>(Decor);
 			L->SetupAttachment(Root);
-			L->SetRelativeLocation((B + FVector(0, 0, 1.85f)) * 100.f);
+			L->SetRelativeLocation((Lp + FVector(-0.1f, 0, 0)) * 100.f);
 			L->SetIntensity(1800.f);
 			L->SetAttenuationRadius(900.f);
 			L->SetLightColor(FLinearColor(1.f, 0.72f, 0.4f));
@@ -346,14 +354,14 @@ void AWmGameMode::SyncDecor()
 	};
 	if (IsBuilt(TEXT("coop")))
 	{
-		LeanTo(Wm::CoopPos() / 100.f + FVector(0.f, 2.4f, 0.f), FVector(1.6f, 1.6f, 1.3f));
+		LeanTo(Wm::CoopPos() / 100.f + FVector(-2.45f, 0.f, 0.f), FVector(1.6f, 1.8f, 1.3f));
 	}
 	if (IsBuilt(TEXT("barn")))
 	{
-		LeanTo(Wm::BarnPos() / 100.f + FVector(2.6f, 0.f, 0.f), FVector(1.8f, 3.2f, 2.2f));
+		LeanTo(Wm::BarnPos() / 100.f + FVector(5.45f, 0.f, 0.f), FVector(1.8f, 3.2f, 2.2f));
 	}
 	if (IsBuilt(TEXT("sty")))
 	{
-		LeanTo(FVector(7450.f, -1900.f, 0.f) / 100.f, FVector(1.6f, 2.0f, 1.2f));
+		LeanTo(FVector(7600.f, -1100.f, 0.f) / 100.f, FVector(1.4f, 1.8f, 1.2f));
 	}
 }

@@ -1,4 +1,5 @@
 #include "WmAnimals.h"
+#include "WmArch.h"
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Animation/AnimSequence.h"
@@ -417,8 +418,21 @@ void AWmYard::BuildCoop()
 	WmBuild::Part(this, TEXT("Cube"), FVector(0.5f, 0.06f, 0.6f), C + FVector(0.6f, 1.22f, 1.1f), WmBuild::Hex(TEXT("2a1f18")), FRotator::ZeroRotator, nullptr, false);   // hen door
 	Wall(this, FVector(0.5f, 1.4f, 0.05f), C + FVector(0.6f, 1.85f, 0.42f), White, TEXT("Painted_Planks"), 0.8f, FLinearColor(0.7f, 0.6f, 0.5f), FRotator(0, 0, -25.f), false);   // ramp
 	Wall(this, FVector(0.8f, 0.5f, 0.35f), C + FVector(-0.7f, 1.45f, 1.0f), White, TEXT("Painted_Planks"), 0.8f, FLinearColor(0.75f, 0.65f, 0.5f));   // nest box
-	WmBuild::Part(this, TEXT("Cube"), FVector(0.7f, 0.08f, 0.5f), C + FVector(-0.7f, 1.21f, 1.75f), White, FRotator::ZeroRotator, nullptr, false);   // window frame
-	WmBuild::Part(this, TEXT("Cube"), FVector(0.55f, 0.09f, 0.38f), C + FVector(-0.7f, 1.21f, 1.75f), WmBuild::Hex(TEXT("3a4a4e")), FRotator::ZeroRotator, nullptr, false);
+	WmArch::Window(this, WmArch::Pivot(this, C + FVector(-0.7f, 1.2f, 1.78f), 90.f), 0.5f, 0.4f, White, FLinearColor(0, 0, 0, 0), 2, 2);
+	// white corner boards and fascia, a ridge cap, and a little gable vent
+	for (float X : {-1.52f, 1.52f})
+	{
+		for (float Y : {-1.22f, 1.22f})
+		{
+			WmArch::Board(this, nullptr, FVector(0.1f, 0.1f, 1.6f), C + FVector(X, Y, 1.4f), White);
+		}
+		WmArch::Board(this, nullptr, FVector(0.06f, 0.5f, 0.3f), C + FVector(X * 1.01f, 0, 2.5f), White);
+	}
+	WmBuild::Part(this, TEXT("Cube"), FVector(3.4f, 0.16f, 0.08f), C + FVector(0, 0, 2.93f), WmBuild::Hex(TEXT("3a3330")));
+	for (float Y : {-1.33f, 1.33f})
+	{
+		WmArch::Board(this, nullptr, FVector(3.3f, 0.04f, 0.12f), C + FVector(0, Y, 2.17f), White);
+	}
 }
 
 void AWmYard::BuildBarn()
@@ -432,13 +446,70 @@ void AWmYard::BuildBarn()
 	Wall(this, FVector(9.f, 6.f, 4.f), B + FVector(0, 0, 2.f), Red, TEXT("Painted_Wooden_Planks"), 2.f, RedTint);
 	Wall(this, FVector(9.4f, 3.6f, 0.15f), B + FVector(0, -1.55f, 5.0f), Red, TEXT("Wood_Roof_Shingles"), 2.f, RoofTint, FRotator(0, 0, -35.f));
 	Wall(this, FVector(9.4f, 3.6f, 0.15f), B + FVector(0, 1.55f, 5.0f), Red, TEXT("Wood_Roof_Shingles"), 2.f, RoofTint, FRotator(0, 0, 35.f));
-	for (float X : {-4.5f, 4.5f})   // gable ends
+	for (float X : {-4.45f, 4.45f})   // gable ends: narrow boards tucked under the roof
 	{
-		for (int32 i = 0; i < 5; ++i)
+		for (int32 i = 0; i < 12; ++i)
 		{
-			const float W = 6.f * (1.f - (i + 0.5f) / 5.f);
-			Wall(this, FVector(0.1f, W, 0.4f), B + FVector(X, 0, 4.2f + i * 0.4f), Red, TEXT("Painted_Wooden_Planks"), 2.f, RedTint);
+			const float Zt = 4.f + (i + 1) * 0.18f;
+			const float HalfW = 3.02f - (Zt - 3.92f) / 0.7f;
+			if (HalfW <= 0.05f)
+			{
+				break;
+			}
+			Wall(this, FVector(0.1f, HalfW * 2.f, 0.18f), B + FVector(X, 0, Zt - 0.09f), Red, TEXT("Painted_Wooden_Planks"), 2.f, RedTint);
 		}
+	}
+	// white trim: corner boards, rake boards up the gables, fascia along the eaves
+	for (float X : {-4.52f, 4.52f})
+	{
+		for (float Y : {-3.02f, 3.02f})
+		{
+			WmArch::Board(this, nullptr, FVector(0.18f, 0.18f, 4.f), B + FVector(X, Y, 2.f), White);
+		}
+		for (float S : {-1.f, 1.f})
+		{
+			WmArch::Board(this, nullptr, FVector(0.06f, 3.75f, 0.2f), B + FVector(X + FMath::Sign(X) * 0.03f, S * 1.5f, 4.93f), White, FRotator(0, 0, S * 35.f));
+		}
+	}
+	for (float Y : {-3.05f, 3.05f})
+	{
+		WmArch::Board(this, nullptr, FVector(9.4f, 0.05f, 0.18f), B + FVector(0, Y + FMath::Sign(Y) * 0.0f, 3.93f), White);
+	}
+	WmBuild::Part(this, TEXT("Cube"), FVector(9.5f, 0.3f, 0.12f), B + FVector(0, 0, 6.08f), WmBuild::Hex(TEXT("3a3330")));   // ridge cap
+	WmLook::Skin(WmBuild::Part(this, TEXT("Cube"), FVector(9.2f, 6.2f, 0.3f), B + FVector(0, 0, 0.15f), WmBuild::Hex(TEXT("9a958c"))),
+		TEXT("Stony_Soil"), 0.9f, FLinearColor(0.75f, 0.74f, 0.7f));   // stone footing
+	// a louvred cupola on the ridge with a weather vane
+	{
+		const FVector Cu = B + FVector(0, 0, 6.0f);
+		Wall(this, FVector(1.1f, 1.1f, 0.9f), Cu + FVector(0, 0, 0.45f), Red, TEXT("Painted_Wooden_Planks"), 1.f, RedTint);
+		for (float S : {-1.f, 1.f})
+		{
+			for (int32 k = 0; k < 5; ++k)
+			{
+				const float Z = Cu.Z + 0.22f + k * 0.11f;
+				WmArch::Board(this, nullptr, FVector(0.7f, 0.04f, 0.015f), FVector(Cu.X, Cu.Y + S * 0.56f, Z), White, FRotator(0, 0, S * 35.f));
+				WmArch::Board(this, nullptr, FVector(0.04f, 0.7f, 0.015f), FVector(Cu.X + S * 0.56f, Cu.Y, Z), White, FRotator(-S * 35.f, 0, 0));
+			}
+		}
+		WmBuild::Part(this, TEXT("Cone"), FVector(1.5f, 1.5f, 0.6f), Cu + FVector(0, 0, 1.2f), WmBuild::Hex(TEXT("3e4246")), FRotator(0, 45.f, 0));
+		const FLinearColor Iron = WmBuild::Hex(TEXT("1f1f1f"));
+		WmBuild::Part(this, TEXT("Cylinder"), FVector(0.03f, 0.03f, 1.0f), Cu + FVector(0, 0, 1.9f), Iron, FRotator::ZeroRotator, nullptr, false);
+		WmBuild::Part(this, TEXT("Cube"), FVector(0.7f, 0.02f, 0.03f), Cu + FVector(0, 0, 2.15f), Iron, FRotator::ZeroRotator, nullptr, false);
+		WmBuild::Part(this, TEXT("Cone"), FVector(0.1f, 0.02f, 0.14f), Cu + FVector(0.38f, 0, 2.15f), Iron, FRotator(-90.f, 0, 0), nullptr, false);
+		WmBuild::Part(this, TEXT("Cube"), FVector(0.2f, 0.015f, 0.16f), Cu + FVector(-0.36f, 0, 2.18f), Iron, FRotator::ZeroRotator, nullptr, false);
+		for (float A : {0.f, 90.f})
+		{
+			WmBuild::Part(this, TEXT("Cube"), FVector(0.5f, 0.015f, 0.015f), Cu + FVector(0, 0, 2.0f), Iron, FRotator(0, A, 0), nullptr, false);
+		}
+	}
+	// windows along the front and on the gable ends
+	for (float X : {-3.2f, 3.2f})
+	{
+		WmArch::Window(this, WmArch::Pivot(this, B + FVector(X, 3.0f, 2.3f), 90.f), 0.9f, 0.9f, White, FLinearColor(0, 0, 0, 0), 2, 2);
+	}
+	for (float X : {-4.5f, 4.5f})
+	{
+		WmArch::Window(this, WmArch::Pivot(this, B + FVector(X, 0.f, 2.3f), X > 0 ? 0.f : 180.f), 0.9f, 0.9f, White, FLinearColor(0, 0, 0, 0), 2, 2);
 	}
 	// big sliding doors with white trim and cross braces
 	const FVector Door = B + FVector(0, 3.03f, 0);
@@ -455,9 +526,25 @@ void AWmYard::BuildBarn()
 			WmBuild::Part(this, TEXT("Cube"), FVector(0.12f, 0.1f, 3.5f), Door + FVector(X, 0.03f, 1.6f), White, FRotator(A, 0, 0), nullptr, false);
 		}
 	}
-	// hay loft window
-	WmBuild::Part(this, TEXT("Cube"), FVector(1.2f, 0.08f, 1.0f), B + FVector(0, 3.03f, 4.6f), White, FRotator::ZeroRotator, nullptr, false);
-	WmBuild::Part(this, TEXT("Cube"), FVector(1.0f, 0.1f, 0.8f), B + FVector(0, 3.03f, 4.6f), WmBuild::Hex(TEXT("2a1f18")), FRotator::ZeroRotator, nullptr, false);
+	// hay loft door with its own X brace, and the hoist beam above it
+	{
+		const FVector L = B + FVector(0, 3.03f, 4.55f);
+		WmBuild::Part(this, TEXT("Cube"), FVector(1.1f, 0.08f, 1.0f), L, WmBuild::Hex(TEXT("5a2418")), FRotator::ZeroRotator, nullptr, false);
+		for (float X : {-0.6f, 0.6f})
+		{
+			WmArch::Board(this, nullptr, FVector(0.12f, 0.1f, 1.1f), L + FVector(X, 0.02f, 0), White);
+		}
+		for (float Z : {-0.55f, 0.55f})
+		{
+			WmArch::Board(this, nullptr, FVector(1.32f, 0.1f, 0.12f), L + FVector(0, 0.02f, Z), White);
+		}
+		for (float A : {-42.f, 42.f})
+		{
+			WmArch::Board(this, nullptr, FVector(0.1f, 0.09f, 1.35f), L + FVector(0, 0.03f, 0), White, FRotator(A, 0, 0));
+		}
+		WmArch::Board(this, nullptr, FVector(0.18f, 1.4f, 0.18f), B + FVector(0, 3.0f + 0.4f, 5.45f), WmBuild::Hex(TEXT("6a4a32")));
+		WmBuild::Part(this, TEXT("Cylinder"), FVector(0.02f, 0.02f, 0.9f), B + FVector(0, 3.95f, 4.95f), WmBuild::Hex(TEXT("c9b48a")), FRotator::ZeroRotator, nullptr, false);
+	}
 
 	// hay bales stacked by the barn
 	TArray<UStaticMesh*> Hay = WmLook::Meshes({TEXT("/3D/"), TEXT("rlCay_tier")});

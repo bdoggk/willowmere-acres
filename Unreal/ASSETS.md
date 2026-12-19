@@ -70,6 +70,11 @@ The pond's ripples use `Content/Wm/T_Water_TilingNormal_Waves_02` (in git), a co
 own Water plugin, and the material `Content/Wm/M_WmWater` built by `Tools/make_materials.py`.
 
 ## Rosa (MetaHuman)
-Rosa is being made from a free MetaHuman preset. It needs the **MetaHuman Creator** plugin (on in the
-`.uproject`) and the launcher's **MetaHuman Creator core data** module (Epic Games Launcher → Unreal Engine →
-Library → 5.9 → Options). Until her assembled MetaHuman is in the project, Rosa is drawn with shapes.
+Rosa is the free MetaHuman preset **Hannah** from Fab, added to the project at `Content/Fab/MetaHuman/MHC_Hannah`.
+It needs the **MetaHuman Creator** plugin (on in the `.uproject`) and the launcher's **MetaHuman Creator core
+data** module (Epic Games Launcher → Unreal Engine → Library → 5.9 → Options).
+
+With the editor closed, run `Tools/build_rosa.ps1`. It gives her a messy bob, brows, lashes and the default
+outfit from the MetaHuman plugin, then assembles the optimized character into
+`Content/Fab/MetaHuman/Unpacked/MHC_Hannah` (about 5 minutes). The game spawns `BP_MHC_Hannah` behind the
+counter playing the plugin's female idle loop. Until she's built, or with `-wmshapes`, Rosa is drawn with shapes.
