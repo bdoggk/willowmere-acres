@@ -21,6 +21,7 @@
 #include "WmSky.h"
 #include "WmTractor.h"
 #include "WmAnimals.h"
+#include "WmPond.h"
 #include "WmLook.h"
 #include "WmAssets.h"
 #include "AssetCompilingManager.h"
@@ -140,6 +141,11 @@ void AWmGameMode::LoadData()
 			const TSharedPtr<FJsonObject> O = Pair.Value->AsObject();
 			ItemNames.Add(FString(Pair.Key), O->GetStringField(TEXT("name")));
 			BasePrice.Add(FString(Pair.Key), O->GetNumberField(TEXT("price")));
+			bool bFish = false;
+			if (O->TryGetBoolField(TEXT("fish"), bFish) && bFish)
+			{
+				FishKeys.AddUnique(FString(Pair.Key));
+			}
 		}
 	}
 
@@ -307,9 +313,9 @@ void AWmGameMode::BuildWorld()
 			const float Dist = R.FRandRange(70.f, 120.f);
 			const FVector Base(FMath::Cos(Ang) * Dist * 100.f, FMath::Sin(Ang) * Dist * 100.f, 0.f);
 			const float Sc = R.FRandRange(0.8f, 1.15f);
-			if (Wm::InYardM(FVector2D(Base.X, Base.Y) / 100.f, 6.f))
+			if (Wm::InYardM(FVector2D(Base.X, Base.Y) / 100.f, 6.f) || FVector::Dist2D(Base, Wm::PondPos()) < Wm::PondR + 900.f)
 			{
-				continue;   // keep the animal yard open
+				continue;   // keep the animal yard and the pond open
 			}
 			Sets[R.RandHelper(Sets.Num())]->AddInstance(FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), Base, FVector(Sc)), true);
 		}
@@ -410,7 +416,9 @@ void AWmGameMode::BuildWorld()
 		const bool bYardPath = (FMath::Abs(P.Y - GateP.Y) < 1.4f && P.X > Door.X - 2.2f && P.X < GateP.X + 2.2f)
 			|| (FMath::Abs(P.X - (Door.X - 1.f)) < 1.4f && P.Y > GateP.Y - 1.f && P.Y < 0.5f);
 		const bool bYardBuilding = Wm::InYardM(P) && (P.Y < -13.5f || P.X > Wm::StyFenceX() / 100.f);   // coop, barn and the muddy sty
-		if (FieldBox.IsInside(P) || HouseBox.IsInside(P) || bPath || bStand || bStandPath || bSilo || bYardPath || bYardBuilding)
+		const bool bPond = FVector2D::Distance(P, FVector2D(Wm::PondPos()) / 100.f) < Wm::PondR / 100.f + 1.8f
+			|| Wm::OnDock(FVector(P.X * 100.f, P.Y * 100.f, 0.f));
+		if (FieldBox.IsInside(P) || HouseBox.IsInside(P) || bPath || bStand || bStandPath || bSilo || bYardPath || bYardBuilding || bPond)
 		{
 			continue;
 		}
@@ -454,7 +462,7 @@ void AWmGameMode::BuildWorld()
 			const FVector2D F0 = FVector2D(Wm::G2U(FieldX0, FieldZ0)) / 100.f;
 			const FVector2D F1 = FVector2D(Wm::G2U(FieldX0 + FieldCW * Wm::CellM, FieldZ0 + FieldCH * Wm::CellM)) / 100.f;
 			const FBox2D Farm(F0.ComponentMin(F1) - FVector2D(8.f), F0.ComponentMax(F1) + FVector2D(8.f));
-			if (Wm::InYardM(At, 3.f) || Farm.IsInside(At))
+			if (Wm::InYardM(At, 3.f) || Farm.IsInside(At) || FVector2D::Distance(At, FVector2D(Wm::PondPos()) / 100.f) < Wm::PondR / 100.f + 4.f)
 			{
 				continue;
 			}
@@ -610,6 +618,10 @@ void AWmGameMode::BuildWorld()
 	Tractor = W->SpawnActor<AWmTractor>(AWmTractor::StaticClass(), FTransform::Identity, SP);
 	Tractor->Place(bHasTractorPos ? TractorPos : Wm::TractorStart(), bHasTractorPos ? TractorYaw : -90.f);
 	Tractor->SetImplement(EWmImplement(TractorImplement));
+
+	// ---- the fishing pond, out in the meadow west of the farm
+	Pond = W->SpawnActor<AWmPond>(AWmPond::StaticClass(), FTransform::Identity, SP);
+	Pond->Build();
 
 	// ---- the animal yard behind the house
 	Yard = W->SpawnActor<AWmYard>(AWmYard::StaticClass(), FTransform::Identity, SP);
@@ -1330,6 +1342,7 @@ void AWmGameMode::Tick(float DeltaSeconds)
 		RunShots(DeltaSeconds);
 	}
 
+	TickFishing(DeltaSeconds);
 	if (SleepFade > 0.f)
 	{
 		SleepFade -= DeltaSeconds;
@@ -1388,6 +1401,8 @@ void AWmGameMode::NewGame()
 	}
 	Feed = 20;
 	WoolGrow = 0.f;
+	FishCaught = 0;
+	StopFishing();
 	Seeds.Add(TEXT("wheat"), 60);
 	Seeds.Add(TEXT("potato"), 20);
 	SelSeed = TEXT("wheat");
@@ -1462,6 +1477,7 @@ bool AWmGameMode::SaveGame()
 	Root->SetObjectField(TEXT("chore_day"), CountMap(ChoreDay));
 	Root->SetNumberField(TEXT("feed"), Feed);
 	Root->SetNumberField(TEXT("wool_grow"), WoolGrow);
+	Root->SetNumberField(TEXT("fish_caught"), FishCaught);
 
 	TArray<TSharedPtr<FJsonValue>> Arr;
 	for (const FWmCell& C : Cells)
@@ -1569,6 +1585,8 @@ bool AWmGameMode::LoadGame()
 	ReadCounts(TEXT("chore_day"), ChoreDay);
 	Root->TryGetNumberField(TEXT("feed"), Feed);
 	Root->TryGetNumberField(TEXT("wool_grow"), WoolGrow);
+	Root->TryGetNumberField(TEXT("fish_caught"), FishCaught);
+	StopFishing();
 	Root->TryGetNumberField(TEXT("fuel"), Fuel);
 	Root->TryGetNumberField(TEXT("hopper_cap"), HopperCap);
 	Root->TryGetBoolField(TEXT("sprayer"), bSprayerOwned);
@@ -1918,6 +1936,49 @@ void AWmGameMode::RunAutoTest(float DeltaSeconds)
 		Check(Herd.FindRef(TEXT("hen")) == 0 && Yard && Yard->Count() == 0, TEXT("a new game starts with no animals"));
 	}
 
+	// ---- fishing
+	{
+		NewGame();
+		Check(FishKeys.Num() == 3 && SellOrder().Contains(TEXT("catfish")), TEXT("items.json has three fish, and Rosa buys them"));
+		Check(Pond != nullptr, TEXT("the pond is built"));
+		Check(FishFor(0.05f, false) == TEXT("catfish") && FishFor(0.1f, false) == TEXT("trout") && FishFor(0.5f, false) == TEXT("perch")
+			&& FishFor(0.15f, true) == TEXT("catfish") && FishFor(0.15f, false) == TEXT("trout"), TEXT("catfish are rare, and commoner at dusk"));
+		const FVector2D D = Wm::DockDir();
+		const FVector Shore = Wm::PondPos() + FVector(-D.Y, D.X, 0.f) * (Wm::PondR + 100.f);
+		const FVector DockEnd = Wm::PondPos() + FVector(D.X, D.Y, 0.f) * (Wm::PondR - Wm::DockLen + 60.f);
+		Check(Wm::CanFishFrom(Shore) && Wm::CanFishFrom(DockEnd) && Wm::OnDock(DockEnd) && !Wm::CanFishFrom(Wm::DoorPos()), TEXT("fish from the bank or the jetty"));
+		Check(StartFishing(Wm::DoorPos(), 0.f).IsEmpty() && FishState == EFish::None, TEXT("no fishing from the front door"));
+		Check(!StartFishing(Shore, 0.f).IsEmpty() && FishState == EFish::Wait && FishT >= 2.5f && FishT <= 7.f, TEXT("cast: a bite comes in 2.5-7 s"));
+		const float T0 = Time;
+		Check(Reel() == TEXT("You reeled in too early.") && FishCaught == 0 && FishState == EFish::None && Time > T0, TEXT("reeling in too early catches nothing"));
+		StartFishing(DockEnd, 0.f);
+		FishT = 0.f;
+		TickFishing(0.1f);
+		Check(FishState == EFish::Bite, TEXT("a fish bites"));
+		int32 Before = 0;
+		for (const FString& K : FishKeys)
+		{
+			Before += Inv.FindRef(K);
+		}
+		Reel();
+		int32 After = 0;
+		for (const FString& K : FishKeys)
+		{
+			After += Inv.FindRef(K);
+		}
+		Check(After == Before + 1 && FishCaught == 1, TEXT("reel in on a bite: a fish"));
+		StartFishing(Shore, 0.f);
+		FishT = 0.f;
+		TickFishing(0.1f);
+		TickFishing(1.3f);
+		Check(FishState == EFish::None && FishCaught == 1, TEXT("too slow and it gets away"));
+		SaveGame();
+		FishCaught = 0;
+		LoadGame();
+		Check(FishCaught == 1, TEXT("fish caught is saved"));
+		NewGame();
+	}
+
 	Check(Season(8) == 1 && Season(22) == 3, TEXT("seasons are 7 days"));
 	Day = 8;
 	Check(!InSeason(TEXT("potato")) && InSeason(TEXT("wheat")), TEXT("potatoes can't be sown in summer"));
@@ -2013,6 +2074,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		EWmTool Tool;
 		bool bMenu = false;
 		bool bDrive = false;
+		bool bFish = false;
 	};
 	const FVector Edge = Wm::G2U(FieldX0 + FieldCW * Wm::CellM * 0.5f, FieldZ0 - 2.f) + FVector(0, 0, 100.f);
 	const FShot Shots[] = {
@@ -2025,6 +2087,10 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		{TEXT("silo"), 15.f * 60.f, FVector(1700.f, 2900.f, 100.f), 40.f, 4.f, EWmTool::Hand},
 		{TEXT("market_stand"), 11.f * 60.f, Wm::StandFront() + FVector(-700, -500, 100.f), 35.f, -2.f, EWmTool::Hand},
 		{TEXT("market_menu"), 11.5f * 60.f, Wm::StandFront() + FVector(0, 0, 100.f), 0.f, -8.f, EWmTool::Hand, true},
+		{TEXT("pond"), 17.5f * 60.f, Wm::PondPos() + FVector(Wm::DockDir().X, Wm::DockDir().Y, 0.f) * (Wm::PondR + 900.f) + FVector(0, 0, 220.f),
+			FMath::RadiansToDegrees(FMath::Atan2(-Wm::DockDir().Y, -Wm::DockDir().X)) + 12.f, -8.f, EWmTool::Hand},
+		{TEXT("fishing"), 18.3f * 60.f, Wm::PondPos() + FVector(Wm::DockDir().X, Wm::DockDir().Y, 0.f) * (Wm::PondR - Wm::DockLen + 120.f) + FVector(0, 0, 130.f),
+			FMath::RadiansToDegrees(FMath::Atan2(-Wm::DockDir().Y, -Wm::DockDir().X)) - 20.f, -14.f, EWmTool::Hand, false, false, true},
 		{TEXT("animal_yard"), 10.5f * 60.f, FVector(4250.f, -250.f, 190.f), -32.f, -9.f, EWmTool::Hand},
 		{TEXT("barn"), 16.f * 60.f, FVector(5300.f, -500.f, 170.f), -60.f, 2.f, EWmTool::Hand},
 		{TEXT("sunset"), 19.6f * 60.f, Edge + FVector(-300, 0, 0), 160.f, -10.f, EWmTool::Hoe},
@@ -2065,6 +2131,12 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 			P->SetView(S.Pos, S.Yaw, S.Pitch);
 		}
 		P->SelectTool(S.Tool);
+		StopFishing();
+		if (S.bFish)
+		{
+			StartFishing(S.Pos, S.Yaw);
+			FishT = 1000.f;   // keep the bobber out for the picture
+		}
 		if (S.bMenu)
 		{
 			Inv.Add(TEXT("wheat"), 24);

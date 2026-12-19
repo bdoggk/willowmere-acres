@@ -139,8 +139,85 @@ def build(NAME, moving):
     unreal.log("WMMAT built " + PATH)
 
 
+def build_water():
+    """M_WmWater: still pond water. Dark, glossy, with two layers of ripples drifting past each other.
+    The ripple texture is a copy of one from the engine's Water plugin, kept in /Game/Wm so the game doesn't need the plugin."""
+    # (copied as a file from Engine/Plugins/Experimental/Water/Content/Textures/Normals)
+    dst = FOLDER + "/T_Water_TilingNormal_Waves_02"
+    if not unreal.EditorAssetLibrary.does_asset_exist(dst):
+        unreal.log_warning("WMMAT water normal not found in " + FOLDER)
+    normal_tex = unreal.load_asset(dst) if unreal.EditorAssetLibrary.does_asset_exist(dst) else unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
+
+    PATH = FOLDER + "/M_WmWater"
+    if unreal.EditorAssetLibrary.does_asset_exist(PATH):
+        unreal.EditorAssetLibrary.delete_asset(PATH)
+    mat = AT.create_asset("M_WmWater", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+
+    def node(cls, x, y):
+        return MEL.create_material_expression(mat, cls, x, y)
+
+    # world-space UVs, so the ripples are the same size however big the pond is
+    wp = node(unreal.MaterialExpressionWorldPosition, -1400, 0)
+    xy = node(unreal.MaterialExpressionComponentMask, -1250, 0)
+    xy.set_editor_property("r", True)
+    xy.set_editor_property("g", True)
+    xy.set_editor_property("b", False)
+    xy.set_editor_property("a", False)
+    MEL.connect_material_expressions(wp, "", xy, "")
+
+    def ripples(scale_cm, speed_x, speed_y, y):
+        div = node(unreal.MaterialExpressionDivide, -1100, y)
+        k = node(unreal.MaterialExpressionConstant, -1250, y + 80)
+        k.set_editor_property("r", scale_cm)
+        MEL.connect_material_expressions(xy, "", div, "A")
+        MEL.connect_material_expressions(k, "", div, "B")
+        pan = node(unreal.MaterialExpressionPanner, -950, y)
+        pan.set_editor_property("speed_x", speed_x)
+        pan.set_editor_property("speed_y", speed_y)
+        MEL.connect_material_expressions(div, "", pan, "Coordinate")
+        t = node(unreal.MaterialExpressionTextureSample, -750, y)
+        t.set_editor_property("texture", normal_tex)
+        t.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        MEL.connect_material_expressions(pan, "", t, "UVs")
+        return t
+
+    a = ripples(600.0, 0.012, 0.006, -200)
+    b = ripples(1100.0, -0.007, 0.01, 150)
+    blend = node(unreal.MaterialExpressionAdd, -500, 0)
+    MEL.connect_material_expressions(a, "RGB", blend, "A")
+    MEL.connect_material_expressions(b, "RGB", blend, "B")
+    # soften: mostly flat, a little ripple
+    flat = node(unreal.MaterialExpressionConstant3Vector, -500, 150)
+    flat.set_editor_property("constant", unreal.LinearColor(0, 0, 1, 1))
+    soft = node(unreal.MaterialExpressionLinearInterpolate, -300, 50)
+    amt = node(unreal.MaterialExpressionConstant, -500, 250)
+    amt.set_editor_property("r", 0.12)
+    MEL.connect_material_expressions(flat, "", soft, "A")
+    MEL.connect_material_expressions(blend, "", soft, "B")
+    MEL.connect_material_expressions(amt, "", soft, "Alpha")
+    norm = node(unreal.MaterialExpressionNormalize, -150, 50)
+    MEL.connect_material_expressions(soft, "", norm, "")
+    MEL.connect_material_property(norm, "", unreal.MaterialProperty.MP_NORMAL)
+
+    col = node(unreal.MaterialExpressionConstant3Vector, -300, -300)
+    col.set_editor_property("constant", unreal.LinearColor(0.012, 0.03, 0.028, 1))
+    MEL.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    rough = node(unreal.MaterialExpressionConstant, -300, 300)
+    rough.set_editor_property("r", 0.03)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    spec = node(unreal.MaterialExpressionConstant, -300, 380)
+    spec.set_editor_property("r", 0.6)
+    MEL.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+
+    MEL.layout_material_expressions(mat)
+    MEL.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(PATH)
+    unreal.log("WMMAT built " + PATH)
+
+
 build("M_WmWorld", False)
 build("M_WmMoving", True)
+build_water()
 
 
 # ---- Downloaded Fab / Megascans content: the game draws plants and trees as instanced meshes, which

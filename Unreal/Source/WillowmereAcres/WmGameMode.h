@@ -10,6 +10,7 @@ class AWmSky;
 class AWmCharacter;
 class AWmTractor;
 class AWmYard;
+class AWmPond;
 
 struct FWmToast
 {
@@ -90,6 +91,26 @@ public:
 	int32 WoolReady() const { return FMath::FloorToInt(WoolGrow + 1e-4f); }
 	/** Every item Rosa buys, crops first. */
 	TArray<FString> SellOrder() const;
+
+	// ---- fishing ----
+	enum class EFish : uint8 { None, Wait, Bite };
+	EFish FishState = EFish::None;
+	float FishT = 0.f;                     // seconds until a bite, or until the fish gets away
+	FVector FishFrom = FVector::ZeroVector;
+	int32 FishCaught = 0;
+	TArray<FString> FishKeys;              // items.json entries marked "fish"
+	UPROPERTY() TObjectPtr<AWmPond> Pond;
+
+	/** Cast from where you stand. Returns the message (empty if you can't fish here). */
+	FString StartFishing(const FVector& From, float FacingYaw);
+	/** Reel in: a catch if a fish is biting, else nothing. */
+	FString Reel();
+	void StopFishing();
+	/** Count down to a bite, and let the fish get away if you're too slow. */
+	void TickFishing(float Dt);
+	/** Which fish a roll (0..1) catches; catfish bite more at dusk and night. */
+	static FString FishFor(float Roll, bool bDusk);
+	bool IsDusk() const { return Time > 18.f * 60.f || Time < 7.f * 60.f; }
 
 	UPROPERTY() TObjectPtr<AWmField> Field;
 	UPROPERTY() TObjectPtr<AWmSky> Sky;

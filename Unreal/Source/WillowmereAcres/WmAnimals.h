@@ -7,6 +7,8 @@
 class AWmGameMode;
 class USceneComponent;
 class UHierarchicalInstancedStaticMeshComponent;
+class USkeletalMeshComponent;
+class UAnimSequence;
 
 /** One farm animal (hen, cow, pig or sheep), built from simple shapes, that wanders its pen. */
 UCLASS()
@@ -27,6 +29,9 @@ public:
 private:
 	FVector RandPoint();
 	USceneComponent* Pivot(const FVector& PosM, USceneComponent* Parent = nullptr);
+	/** An animated, realistic model from the Animal Variety pack, if it is installed. */
+	bool BuildSkeletal(const TCHAR* Folder, const TCHAR* Name, float LengthM);
+	void PlayAnim(UAnimSequence* Anim);
 
 	FBox2D Area;
 	FRandomStream R;
@@ -41,6 +46,10 @@ private:
 	UPROPERTY() TObjectPtr<USceneComponent> Tail;
 	UPROPERTY() TObjectPtr<USceneComponent> Fleece;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Legs;
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Skel;
+	UPROPERTY() TObjectPtr<UAnimSequence> WalkAnim;
+	UPROPERTY() TArray<TObjectPtr<UAnimSequence>> IdleAnims;
+	UPROPERTY() TObjectPtr<UAnimSequence> Playing;
 };
 
 /** The animal yard: fence, coop, barn, pig sty and shearing post, the animals in it and what they've made. */

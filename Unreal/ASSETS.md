@@ -52,3 +52,24 @@ The log line `Assets: N meshes, M materials found in /Game` tells you what the g
 - [Wooden Barrel](https://www.fab.com/listings/a9d0d237-ef5b-47f3-b153-f6b4ab9733f1)
 - [Mossy Rock](https://www.fab.com/listings/03d94d25-4061-4775-857e-59c62d9e600b)
 - [Icelandic Boulder](https://www.fab.com/listings/02907ec7-4736-4053-9167-8af9508c6062)
+
+## Machinery and animal surfaces
+Search these names in the Fab window (free, Megascans surfaces). They skin the tractor, tools, silo and animals.
+- Scratched Painted Metal, Rusty Metal Sheet, Dirty Rubber: tractor, silo, pump, tools
+- Plain Wool Fabric: the shearing table and sacks
+- Tileable Sheep Fur: sheep fleece
+- the scanned tractor tyre (search "tire" under 3D models; the game looks for `yc2kdcsqx`)
+
+## Animals
+- **Animal Variety Pack** (free on Fab, by Protofactor): realistic, animated pig. Add it to the project
+  (it lands in `Content/AnimalVarietyPack`). The game uses `Pig/Meshes/SK_Pig` and its walk and idle animations.
+  Cows, sheep and hens are built from shapes with scanned fur until free realistic ones turn up.
+
+## Pond
+The pond's ripples use `Content/Wm/T_Water_TilingNormal_Waves_02` (in git), a copy of a texture from the engine's
+own Water plugin, and the material `Content/Wm/M_WmWater` built by `Tools/make_materials.py`.
+
+## Rosa (MetaHuman)
+Rosa is being made from a free MetaHuman preset. It needs the **MetaHuman Creator** plugin (on in the
+`.uproject`) and the launcher's **MetaHuman Creator core data** module (Epic Games Launcher → Unreal Engine →
+Library → 5.9 → Options). Until her assembled MetaHuman is in the project, Rosa is drawn with shapes.

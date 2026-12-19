@@ -1,7 +1,10 @@
 #include "WmAnimals.h"
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "WmBuild.h"
 #include "WmGameMode.h"
@@ -47,6 +50,55 @@ USceneComponent* AWmAnimal::Pivot(const FVector& PosM, USceneComponent* Parent)
 	S->RegisterComponent();
 	AddInstanceComponent(S);
 	return S;
+}
+
+bool AWmAnimal::BuildSkeletal(const TCHAR* Folder, const TCHAR* Name, float LengthM)
+{
+	const FString Base = FString::Printf(TEXT("/Game/AnimalVarietyPack/%s"), Folder);
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/Meshes/SK_%s.SK_%s"), *Base, Name, Name));
+	if (!Mesh)
+	{
+		return false;
+	}
+	auto Anim = [&](const TCHAR* A) {
+		return LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/Animations/ANIM_%s_%s.ANIM_%s_%s"), *Base, Name, A, Name, A));
+	};
+	WalkAnim = Anim(TEXT("Walk"));
+	for (const TCHAR* A : {TEXT("IdleBreathe"), TEXT("SniffleforFood"), TEXT("IdleLookAround"), TEXT("Chew")})
+	{
+		if (UAnimSequence* S = Anim(A))
+		{
+			IdleAnims.Add(S);
+		}
+	}
+	Skel = NewObject<USkeletalMeshComponent>(this);
+	Skel->SetSkeletalMesh(Mesh);
+	Skel->SetupAttachment(Body);
+	Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Skel->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	// Fit it to size and stand it on the ground. The model's long side is its nose-to-tail;
+	// the pack faces its animals along +Y, so turn that to the game's forward (+X).
+	const FBox B = Mesh->GetBounds().GetBox();
+	const FVector Sz = B.GetSize();
+	const bool bAlongY = Sz.Y >= Sz.X;
+	const float S = LengthM * 100.f / FMath::Max(1.f, FMath::Max(Sz.X, Sz.Y));
+	Skel->SetRelativeScale3D(FVector(S));
+	Skel->SetRelativeRotation(FRotator(0.f, bAlongY ? -90.f : 0.f, 0.f));
+	Skel->SetRelativeLocation(FVector(0.f, 0.f, -B.Min.Z * S));
+	Skel->RegisterComponent();
+	AddInstanceComponent(Skel);
+	PlayAnim(IdleAnims.Num() ? IdleAnims[0].Get() : WalkAnim.Get());
+	return true;
+}
+
+void AWmAnimal::PlayAnim(UAnimSequence* Anim)
+{
+	if (Skel && Anim && Anim != Playing)
+	{
+		Playing = Anim;
+		Skel->PlayAnimation(Anim, true);
+		Skel->SetPosition(R.FRandRange(0.f, Anim->GetPlayLength()), false);   // out of step with the others
+	}
 }
 
 void AWmAnimal::Setup(const FString& InKind, const FBox2D& InArea, int32 Seed)
@@ -123,6 +175,10 @@ void AWmAnimal::Setup(const FString& InKind, const FBox2D& InArea, int32 Seed)
 			Bit(this, TEXT("Cylinder"), FVector(0.22f, 0.22f, 0.1f), FVector(0, 0, -0.76f), FLinearColor(0.08f, 0.07f, 0.06f), Legs.Last());   // hooves
 		}
 	}
+	else if (Kind == TEXT("pig") && BuildSkeletal(TEXT("Pig"), TEXT("Pig"), 1.35f))
+	{
+		Speed = 70.f;   // the real pig ambles
+	}
 	else if (Kind == TEXT("pig"))
 	{
 		const FLinearColor Skin = R.FRand() < 0.7f ? WmBuild::Hex(TEXT("eaa99a")) : WmBuild::Hex(TEXT("c98a7a"));
@@ -152,14 +208,14 @@ void AWmAnimal::Setup(const FString& InKind, const FBox2D& InArea, int32 Seed)
 		const FLinearColor Face = R.FRand() < 0.6f ? WmBuild::Hex(TEXT("2a2420")) : WmBuild::Hex(TEXT("e9dfcf"));
 		Speed = 75.f;
 		Fleece = Pivot(FVector(0, 0, 0.78f), Body);
-		Bit(this, TEXT("Sphere"), FVector(1.1f, 0.78f, 0.72f), FVector::ZeroVector, Wool * 1.9f, Fleece, TEXT("Plain_Wool_Fabric"), 0.12f);
+		Bit(this, TEXT("Sphere"), FVector(1.1f, 0.78f, 0.72f), FVector::ZeroVector, Wool * 1.6f, Fleece, TEXT("Tileable_Sheep_Fur"), 0.3f);
 		for (int32 k = 0; k < 7; ++k)   // lumpy wool
 		{
-			Bit(this, TEXT("Sphere"), FVector(0.42f), FVector(R.FRandRange(-0.4f, 0.4f), R.FRandRange(-0.25f, 0.25f), R.FRandRange(0.05f, 0.28f)), Wool * 1.9f, Fleece, TEXT("Plain_Wool_Fabric"), 0.12f);
+			Bit(this, TEXT("Sphere"), FVector(0.42f), FVector(R.FRandRange(-0.4f, 0.4f), R.FRandRange(-0.25f, 0.25f), R.FRandRange(0.05f, 0.28f)), Wool * 1.6f, Fleece, TEXT("Tileable_Sheep_Fur"), 0.3f);
 		}
 		Head = Pivot(FVector(0.55f, 0, 0.95f), Body);
 		Bit(this, TEXT("Cube"), FVector(0.34f, 0.24f, 0.26f), FVector(0.12f, 0, -0.04f), Face, Head, nullptr, 0.4f, FRotator(-30.f, 0, 0));
-		Bit(this, TEXT("Sphere"), FVector(0.28f, 0.3f, 0.18f), FVector(0.0f, 0, 0.1f), Wool * 1.9f, Head, TEXT("Plain_Wool_Fabric"), 0.12f);   // wool cap
+		Bit(this, TEXT("Sphere"), FVector(0.28f, 0.3f, 0.18f), FVector(0.0f, 0, 0.1f), Wool * 1.6f, Head, TEXT("Tileable_Sheep_Fur"), 0.3f);   // wool cap
 		for (float Y : {-1.f, 1.f})
 		{
 			Bit(this, TEXT("Cube"), FVector(0.06f, 0.16f, 0.05f), FVector(0.04f, Y * 0.17f, 0.04f), Face, Head, nullptr, 0.4f, FRotator(0, 0, Y * -20.f));   // ears
@@ -236,6 +292,17 @@ void AWmAnimal::Tick(float DeltaSeconds)
 		if (Tail)
 		{
 			Tail->SetRelativeRotation(FRotator(0, 0, FMath::Sin(T * 2.3f + Phase) * 18.f));
+		}
+	}
+	if (Skel)
+	{
+		if (bMoving)
+		{
+			PlayAnim(WalkAnim);
+		}
+		else if (IdleAnims.Num() && (!Playing || Playing == WalkAnim))
+		{
+			PlayAnim(IdleAnims[R.RandHelper(IdleAnims.Num())]);
 		}
 	}
 	else if (Kind == TEXT("pig"))

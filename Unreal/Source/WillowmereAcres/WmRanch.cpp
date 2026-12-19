@@ -58,6 +58,10 @@ TArray<FString> AWmGameMode::SellOrder() const
 			Out.AddUnique(A->Product);
 		}
 	}
+	for (const FString& K : FishKeys)
+	{
+		Out.AddUnique(K);
+	}
 	return Out;
 }
 

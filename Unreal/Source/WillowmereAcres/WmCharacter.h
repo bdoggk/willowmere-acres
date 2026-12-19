@@ -37,6 +37,10 @@ public:
 	bool bNearTractor = false;
 	/** The yard station you are standing at ("hen", "cow", "pig", "sheep"), or empty. */
 	FString Station;
+	/** Standing where you can cast into the pond. */
+	bool bNearPond = false;
+	/** The rod is out (shown while fishing). */
+	bool bRodOut = false;
 
 	// ---- tractor ----
 	/** The tractor the farmer is sitting in, or null when on foot. */
@@ -71,6 +75,7 @@ private:
 	void BuildInput();
 	void UpdateTarget();
 	void UpdateToolModel();
+	void UpdateFishing(class AWmGameMode* G);
 	AWmGameMode* Game() const;
 
 	void OnMove(const FInputActionValue& V);

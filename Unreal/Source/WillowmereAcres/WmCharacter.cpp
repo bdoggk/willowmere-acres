@@ -14,6 +14,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "WmBuild.h"
 #include "WmLook.h"
+#include "WmPond.h"
 #include "WmField.h"
 #include "WmGameMode.h"
 #include "WmTractor.h"
@@ -287,6 +288,11 @@ void AWmCharacter::OnUse()
 		Driving->ToggleLowered();
 		return;
 	}
+	if (AWmGameMode* G = Game(); G && G->FishState != AWmGameMode::EFish::None)
+	{
+		G->Say(G->Reel(), 3.f);
+		return;
+	}
 	UseTool();
 }
 
@@ -397,6 +403,10 @@ void AWmCharacter::OnInteract()
 	{
 		CloseMenu();
 	}
+	else if (G->FishState != AWmGameMode::EFish::None)
+	{
+		G->Say(G->Reel(), 3.f);
+	}
 	else if (Driving)
 	{
 		if (!ExitTractor())
@@ -411,6 +421,16 @@ void AWmCharacter::OnInteract()
 	else if (bNearDoor)
 	{
 		G->Sleep();
+	}
+	else if (bNearPond)
+	{
+		const float Yaw = Controller ? Controller->GetControlRotation().Yaw : GetActorRotation().Yaw;
+		const FString Msg = G->StartFishing(GetActorLocation(), Yaw);
+		if (!Msg.IsEmpty())
+		{
+			Swing = 1.f;
+			G->Say(Msg, 2.5f);
+		}
 	}
 	else if (!Station.IsEmpty())
 	{
@@ -689,6 +709,58 @@ void AWmCharacter::UpdateToolModel()
 	}
 }
 
+void AWmCharacter::UpdateFishing(AWmGameMode* G)
+{
+	// No walking on water: off the jetty, the pond pushes you back to the bank.
+	if (!Driving)
+	{
+		const FVector P = GetActorLocation();
+		const FVector2D Off = FVector2D(P) - FVector2D(Wm::PondPos());
+		const float Edge = Wm::PondR - 60.f;
+		if (Off.Size() < Edge && !Wm::OnDock(P))
+		{
+			const FVector2D Out = Off.GetSafeNormal() * Edge;
+			SetActorLocation(FVector(Wm::PondPos().X + Out.X, Wm::PondPos().Y + Out.Y, P.Z), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+	}
+	if (!G)
+	{
+		return;
+	}
+	const bool bFishing = G->FishState != AWmGameMode::EFish::None;
+	// walk off and the line comes in
+	if (bFishing && FVector::Dist2D(GetActorLocation(), G->FishFrom) > 300.f)
+	{
+		G->StopFishing();
+		G->Say(TEXT("You pulled your line in."), 2.f);
+	}
+	const bool bNowFishing = G->FishState != AWmGameMode::EFish::None;
+	if (bNowFishing != bRodOut)
+	{
+		bRodOut = bNowFishing;
+		if (bRodOut)
+		{
+			// a long rod held out over the water
+			ToolHead->SetVisibility(false);
+			ToolHandle->SetStaticMesh(WmBuild::Mesh(TEXT("Cylinder")));
+			ToolHandle->SetMaterial(0, WmBuild::Mat(WmBuild::Hex(TEXT("4a3626"))));
+			WmLook::Skin(ToolHandle, TEXT("Painted_Planks"), 0.25f, FLinearColor(0.45f, 0.32f, 0.22f), 1.f, true);
+			ToolHandle->SetRelativeScale3D(FVector(0.009f, 0.009f, 1.7f));
+			ToolHandle->SetRelativeRotation(FRotator(-58.f, 0.f, 0.f));
+			ToolHandle->SetRelativeLocation(FVector(55.f, 12.f, 25.f));
+			ToolHandle->SetVisibility(true);
+		}
+		else
+		{
+			UpdateToolModel();
+		}
+	}
+	if (bRodOut && G->Pond)
+	{
+		G->Pond->SetLine(ToolHandle->GetComponentTransform().TransformPosition(FVector(0.f, 0.f, 50.f)));
+	}
+}
+
 void AWmCharacter::SetView(const FVector& Pos, float Yaw, float Pitch)
 {
 	SetActorLocation(Pos, false, nullptr, ETeleportType::TeleportPhysics);
@@ -785,11 +857,13 @@ void AWmCharacter::Tick(float DeltaSeconds)
 	ToolRoot->SetRelativeRotation(FRotator(-45.f * FMath::Sin(Swing * PI), 0.f, 0.f));
 
 	AWmGameMode* G = Game();
+	UpdateFishing(G);
 	bNearDoor = FVector::Dist2D(GetActorLocation(), Wm::DoorPos()) < 300.f;
 	bNearStand = !Driving && FVector::Dist2D(GetActorLocation(), Wm::StandFront()) < 260.f;
 	bNearDoor = bNearDoor && !Driving;
 	bNearTractor = !Driving && G && G->Tractor && FVector::Dist2D(GetActorLocation(), G->Tractor->GetActorLocation()) < 380.f;
 	Station = (!Driving && G) ? G->StationAt(GetActorLocation()) : FString();
+	bNearPond = !Driving && Wm::CanFishFrom(GetActorLocation());
 	Prompt.Reset();
 	if (!G)
 	{
@@ -805,6 +879,14 @@ void AWmCharacter::Tick(float DeltaSeconds)
 		Prompt = FString::Printf(TEXT("%s  %s the %s     %s  Get out"), bPad ? TEXT("[A]") : TEXT("[Click]"),
 			Driving->bLowered ? TEXT("Raise") : TEXT("Lower"), *Imp, bPad ? TEXT("[X]") : TEXT("[E]"));
 	}
+	else if (G->FishState == AWmGameMode::EFish::Bite)
+	{
+		Prompt = FString::Printf(TEXT("Bite!  %s  Reel in now!"), bPad ? TEXT("[X]") : TEXT("[E]"));
+	}
+	else if (G->FishState == AWmGameMode::EFish::Wait)
+	{
+		Prompt = FString::Printf(TEXT("Fishing...     %s  Reel in"), bPad ? TEXT("[X]") : TEXT("[E]"));
+	}
 	else if (bNearStand)
 	{
 		Prompt = FString::Printf(TEXT("%s  Trade with Rosa"), bPad ? TEXT("[X]") : TEXT("[E]"));
@@ -812,6 +894,10 @@ void AWmCharacter::Tick(float DeltaSeconds)
 	else if (bNearDoor)
 	{
 		Prompt = FString::Printf(TEXT("%s  Sleep until morning"), bPad ? TEXT("[X]") : TEXT("[E]"));
+	}
+	else if (bNearPond)
+	{
+		Prompt = FString::Printf(TEXT("%s  Fish in the pond"), bPad ? TEXT("[X]") : TEXT("[E]"));
 	}
 	else if (!Station.IsEmpty())
 	{

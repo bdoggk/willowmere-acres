@@ -144,6 +144,29 @@ namespace Wm
 			&& P.Y > YardMin().Y / 100.f - Margin && P.Y < YardMax().Y / 100.f + Margin;
 	}
 
+	// ---- the fishing pond (milestone 5), where it was in the Godot version
+	inline FVector PondPos() { return G2U(70.f, 52.f); }
+	constexpr float PondR = 1000.f;   // water radius, cm
+	/** The jetty runs from the shore toward the middle, on the side facing the farm. */
+	inline FVector2D DockDir() { return (FVector2D(HousePos()) - FVector2D(PondPos())).GetSafeNormal(); }
+	constexpr float DockLen = 650.f;  // how far the jetty reaches over the water, cm
+	constexpr float DockHalfW = 110.f;
+	/** True if a point is on the jetty (or the shore end of it). */
+	inline bool OnDock(const FVector& P)
+	{
+		const FVector2D D = DockDir();
+		const FVector2D R = FVector2D(P) - FVector2D(PondPos());
+		const float Along = FVector2D::DotProduct(R, D);   // distance from the middle toward the shore
+		const float Side = FMath::Abs(D.X * R.Y - D.Y * R.X);
+		return Side < DockHalfW && Along > PondR - DockLen - 30.f && Along < PondR + 200.f;
+	}
+	/** Where you can cast from: the shore, or anywhere on the jetty. */
+	inline bool CanFishFrom(const FVector& P)
+	{
+		const float Dist = FVector::Dist2D(P, PondPos());
+		return (Dist > PondR - 150.f && Dist < PondR + 260.f) || OnDock(P);
+	}
+
 	/** Buy batch sizes in the market menu. */
 	inline const TArray<int32>& BuySizes()
 	{
