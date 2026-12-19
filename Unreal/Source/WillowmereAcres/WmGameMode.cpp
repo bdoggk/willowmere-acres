@@ -389,7 +389,7 @@ void AWmGameMode::BuildWorld()
 		FPlantSets P{{}, M.Weight, M.MinS, M.MaxS};
 		for (UStaticMesh* SM : WmLook::Meshes({FString(TEXT("/Plants/")), FString(TEXT("/SM_")) + M.Key}))
 		{
-			P.Sets.Add(WmLook::Scatter(Land, SM, false, false, 70.f));
+			P.Sets.Add(WmLook::Scatter(Land, SM, false, false, Wm::Handheld() ? 45.f : 70.f));
 		}
 		if (P.Sets.Num())
 		{
@@ -407,7 +407,7 @@ void AWmGameMode::BuildWorld()
 	const FVector FB = Wm::G2U(FieldX0 + FieldCW * Wm::CellM, FieldZ0 + FieldCH * Wm::CellM) / 100.f;
 	const FBox2D FieldBox(FVector2D(FMath::Min(FA.X, FB.X) - 1, FMath::Min(FA.Y, FB.Y) - 1), FVector2D(FMath::Max(FA.X, FB.X) + 1, FMath::Max(FA.Y, FB.Y) + 1));
 	const FBox2D HouseBox(FVector2D(H.X - 6, H.Y - 7), FVector2D(H.X + 5, H.Y + 7));
-	const int32 TuftCount = bRealGrass ? 60000 : 14000;
+	const int32 TuftCount = bRealGrass ? (Wm::Handheld() ? 26000 : 60000) : 14000;
 	for (int32 i = 0; i < TuftCount; ++i)
 	{
 		const FVector2D P(R.FRandRange(-80.f, 80.f), R.FRandRange(-80.f, 80.f));

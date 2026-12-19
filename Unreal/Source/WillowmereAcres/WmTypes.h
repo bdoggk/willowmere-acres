@@ -1,6 +1,19 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+namespace Wm
+{
+	/** A handheld build (Android, for the AYN Thor), or the PC with -handheld to preview it:
+	 *  controller only, lighter ground cover, bigger text for the small screen. */
+	inline bool Handheld()
+	{
+		static const bool bHandheld = PLATFORM_ANDROID || FParse::Param(FCommandLine::Get(), TEXT("handheld"));
+		return bHandheld;
+	}
+}
 
 /** One crop type, read from data/crops.json. */
 struct FWmCrop

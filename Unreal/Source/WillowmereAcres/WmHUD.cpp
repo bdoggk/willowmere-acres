@@ -42,7 +42,7 @@ void AWmHUD::DrawHUD()
 		return;
 	}
 	UI = Canvas->ClipY / 1080.f;
-	TextUI = UI * 1.35f;   // the engine font is small: draw text a bit larger than the boxes
+	TextUI = UI * (Wm::Handheld() ? 1.6f : 1.35f);   // bigger still on the handheld's 6-inch screen   // the engine font is small: draw text a bit larger than the boxes
 	const float CX = Canvas->ClipX * 0.5f;
 	const float CY = Canvas->ClipY * 0.5f;
 

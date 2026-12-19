@@ -68,6 +68,7 @@ AWmGameMode* AWmCharacter::Game() const
 void AWmCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	bPad = Wm::Handheld();   // the handheld is played with its controls only
 	UpdateToolModel();
 }
 
@@ -154,7 +155,9 @@ void AWmCharacter::BuildInput()
 	Map(Save, EKeys::F5);
 	Map(Save, EKeys::Gamepad_Special_Right);
 	Map(Action(TEXT("Load"), EInputActionValueType::Boolean), EKeys::F9);
-	Map(Action(TEXT("Quit"), EInputActionValueType::Boolean), EKeys::Escape);
+	UInputAction* Quit = Action(TEXT("Quit"), EInputActionValueType::Boolean);
+	Map(Quit, EKeys::Escape);
+	Map(Quit, EKeys::Android_Back);
 	UInputAction* Back = Action(TEXT("Back"), EInputActionValueType::Boolean);
 	Map(Back, EKeys::Gamepad_FaceButton_Right);
 	Map(Back, EKeys::BackSpace);
@@ -223,7 +226,7 @@ void AWmCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 
 void AWmCharacter::OnMove(const FInputActionValue& V)
 {
-	bPad = false;
+	bPad = Wm::Handheld();
 	const FVector2D In = V.Get<FVector2D>().GetClampedToMaxSize(1.f);
 	if (bMenu || bJournal)
 	{
@@ -265,7 +268,7 @@ void AWmCharacter::OnLook(const FInputActionValue& V)
 	const FVector2D In = V.Get<FVector2D>();
 	if (!In.IsNearlyZero())
 	{
-		bPad = false;
+		bPad = Wm::Handheld();
 	}
 	if (Controller && !bMenu)
 	{
