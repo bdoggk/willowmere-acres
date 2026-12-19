@@ -143,6 +143,11 @@ void AWmCharacter::BuildInput()
 	Map(Action(TEXT("Tool2"), EInputActionValueType::Boolean), EKeys::Two);
 	Map(Action(TEXT("Tool3"), EInputActionValueType::Boolean), EKeys::Three);
 	Map(Action(TEXT("Tool4"), EInputActionValueType::Boolean), EKeys::Four);
+	Map(Action(TEXT("Tool5"), EInputActionValueType::Boolean), EKeys::Five);
+	UInputAction* Journal = Action(TEXT("Journal"), EInputActionValueType::Boolean);
+	Map(Journal, EKeys::K);
+	Map(Journal, EKeys::Tab);
+	Map(Journal, EKeys::Gamepad_Special_Left);
 
 	UInputAction* Save = Action(TEXT("Save"), EInputActionValueType::Boolean);
 	Map(Save, EKeys::F5);
@@ -204,6 +209,8 @@ void AWmCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 	In->BindAction(A(TEXT("Tool2")), ETriggerEvent::Started, this, &AWmCharacter::OnTool2);
 	In->BindAction(A(TEXT("Tool3")), ETriggerEvent::Started, this, &AWmCharacter::OnTool3);
 	In->BindAction(A(TEXT("Tool4")), ETriggerEvent::Started, this, &AWmCharacter::OnTool4);
+	In->BindAction(A(TEXT("Tool5")), ETriggerEvent::Started, this, &AWmCharacter::OnTool5);
+	In->BindAction(A(TEXT("Journal")), ETriggerEvent::Started, this, &AWmCharacter::OnJournal);
 	In->BindAction(A(TEXT("Save")), ETriggerEvent::Started, this, &AWmCharacter::OnSave);
 	In->BindAction(A(TEXT("Load")), ETriggerEvent::Started, this, &AWmCharacter::OnLoad);
 	In->BindAction(A(TEXT("Quit")), ETriggerEvent::Started, this, &AWmCharacter::OnQuit);
@@ -216,7 +223,7 @@ void AWmCharacter::OnMove(const FInputActionValue& V)
 {
 	bPad = false;
 	const FVector2D In = V.Get<FVector2D>().GetClampedToMaxSize(1.f);
-	if (bMenu)
+	if (bMenu || bJournal)
 	{
 		NavInput = In;
 		return;
@@ -235,7 +242,7 @@ void AWmCharacter::OnMovePad(const FInputActionValue& V)
 {
 	bPad = true;
 	const FVector2D In = V.Get<FVector2D>();
-	if (bMenu)
+	if (bMenu || bJournal)
 	{
 		NavInput = In;
 		return;
@@ -278,6 +285,11 @@ void AWmCharacter::OnLookPad(const FInputActionValue& V)
 
 void AWmCharacter::OnUse()
 {
+	if (bJournal)
+	{
+		JournalLearn();
+		return;
+	}
 	if (bMenu)
 	{
 		MenuConfirm();
@@ -299,7 +311,7 @@ void AWmCharacter::OnUse()
 void AWmCharacter::OnMenuNav(const FInputActionValue& V)
 {
 	bPad = true;
-	if (bMenu)
+	if (bMenu || bJournal)
 	{
 		NavInput = V.Get<FVector2D>();
 	}
@@ -307,6 +319,11 @@ void AWmCharacter::OnMenuNav(const FInputActionValue& V)
 
 void AWmCharacter::OnBack()
 {
+	if (bJournal)
+	{
+		CloseJournal();
+		return;
+	}
 	if (bMenu)
 	{
 		CloseMenu();
@@ -399,7 +416,11 @@ void AWmCharacter::OnInteract()
 	{
 		return;
 	}
-	if (bMenu)
+	if (bJournal)
+	{
+		CloseJournal();
+	}
+	else if (bMenu)
 	{
 		CloseMenu();
 	}
@@ -465,15 +486,29 @@ void AWmCharacter::OnJogToggle()
 
 void AWmCharacter::OnNextSeed()
 {
-	if (AWmGameMode* G = Game())
+	AWmGameMode* G = Game();
+	if (!G || bJournal)
 	{
-		G->NextSeed();
-		SelectTool(EWmTool::Seeds);
+		return;
 	}
+	if (Tool == EWmTool::Fert && !Driving)
+	{
+		G->NextFert();
+		const FWmFert* F = G->FertDefs.Find(G->SelFert);
+		G->Say(F ? FString::Printf(TEXT("%s: %s"), *F->Name, *F->Desc) : FString(), 3.f);
+		return;
+	}
+	G->NextSeed();
+	SelectTool(EWmTool::Seeds);
 }
 
 void AWmCharacter::OnNextTool()
 {
+	if (bJournal)
+	{
+		JournalTab(1);
+		return;
+	}
 	if (Driving)
 	{
 		AWmGameMode* G = Game();
@@ -494,6 +529,11 @@ void AWmCharacter::OnNextTool()
 
 void AWmCharacter::OnPrevTool()
 {
+	if (bJournal)
+	{
+		JournalTab(-1);
+		return;
+	}
 	if (Driving)
 	{
 		AWmGameMode* G = Game();
@@ -513,10 +553,126 @@ void AWmCharacter::OnPrevTool()
 	SelectTool(EWmTool((uint8(Tool) + uint8(EWmTool::Count) - 1) % uint8(EWmTool::Count)));
 }
 
-void AWmCharacter::OnTool1() { Driving ? SelectImplement(0) : SelectTool(EWmTool::Hoe); }
-void AWmCharacter::OnTool2() { Driving ? SelectImplement(1) : SelectTool(EWmTool::Seeds); }
-void AWmCharacter::OnTool3() { Driving ? SelectImplement(2) : SelectTool(EWmTool::Can); }
-void AWmCharacter::OnTool4() { Driving ? SelectImplement(3) : SelectTool(EWmTool::Hand); }
+void AWmCharacter::OnTool1() { bJournal ? JournalTab(0 - JournalBranch) : (Driving ? SelectImplement(0) : SelectTool(EWmTool::Hoe)); }
+void AWmCharacter::OnTool2() { bJournal ? JournalTab(1 - JournalBranch) : (Driving ? SelectImplement(1) : SelectTool(EWmTool::Seeds)); }
+void AWmCharacter::OnTool3() { bJournal ? JournalTab(2 - JournalBranch) : (Driving ? SelectImplement(2) : SelectTool(EWmTool::Can)); }
+void AWmCharacter::OnTool4() { bJournal ? JournalTab(3 - JournalBranch) : (Driving ? SelectImplement(3) : SelectTool(EWmTool::Hand)); }
+void AWmCharacter::OnTool5()
+{
+	if (!bJournal && !Driving)
+	{
+		SelectTool(EWmTool::Fert);
+	}
+}
+
+// ---------------------------------------------------------------- skills journal
+
+void AWmCharacter::OnJournal()
+{
+	bJournal ? CloseJournal() : OpenJournal();
+}
+
+void AWmCharacter::OpenJournal()
+{
+	AWmGameMode* G = Game();
+	if (!G || G->Branches.IsEmpty())
+	{
+		return;
+	}
+	if (bMenu)
+	{
+		CloseMenu();
+	}
+	bJournal = true;
+	G->bJournalOpen = true;
+	NavInput = FVector2D::ZeroVector;
+	JournalTab(0);
+}
+
+void AWmCharacter::CloseJournal()
+{
+	bJournal = false;
+	NavInput = FVector2D::ZeroVector;
+	if (AWmGameMode* G = Game())
+	{
+		G->bJournalOpen = false;
+	}
+}
+
+void AWmCharacter::JournalTab(int32 Dir)
+{
+	AWmGameMode* G = Game();
+	if (!G || G->Branches.IsEmpty())
+	{
+		return;
+	}
+	const int32 N = G->Branches.Num();
+	const int32 Old = JournalBranch;
+	JournalBranch = ((JournalBranch + Dir) % N + N) % N;
+	const TArray<FString> List = G->BranchSkills(G->Branches[JournalBranch].Key);
+	if (JournalBranch != Old || !List.Contains(JournalSel))
+	{
+		// start on the first skill you can learn, else the first one
+		JournalSel = List.IsEmpty() ? FString() : List[0];
+		for (const FString& K : List)
+		{
+			if (G->SkillBlock(K).IsEmpty())
+			{
+				JournalSel = K;
+				break;
+			}
+		}
+	}
+}
+
+void AWmCharacter::JournalMove(int32 DX, int32 DY)
+{
+	AWmGameMode* G = Game();
+	const FWmSkill* Cur = G ? G->SkillDefs.Find(JournalSel) : nullptr;
+	if (!Cur)
+	{
+		return;
+	}
+	// The nearest skill that way: straight lines first, then diagonals.
+	FString Best;
+	int32 BestScore = MAX_int32;
+	for (const FString& K : G->BranchSkills(Cur->Branch))
+	{
+		const FWmSkill& S = G->SkillDefs[K];
+		const int32 Dx = S.Col - Cur->Col, Dy = S.Row - Cur->Row;
+		const int32 Along = DX != 0 ? Dx * DX : Dy * DY;
+		const int32 Across = DX != 0 ? FMath::Abs(Dy) : FMath::Abs(Dx);
+		if (Along <= 0)
+		{
+			continue;
+		}
+		const int32 Score = Along + Across * 3;
+		if (Score < BestScore)
+		{
+			BestScore = Score;
+			Best = K;
+		}
+	}
+	if (!Best.IsEmpty())
+	{
+		JournalSel = Best;
+	}
+	else if (DX != 0)
+	{
+		JournalTab(DX);   // past the edge: the next branch
+	}
+}
+
+void AWmCharacter::JournalLearn()
+{
+	AWmGameMode* G = Game();
+	if (!G || JournalSel.IsEmpty())
+	{
+		return;
+	}
+	const FString Block = G->SkillBlock(JournalSel);
+	G->Say(Block.IsEmpty() ? G->LearnSkill(JournalSel) : Block, 4.f);
+}
 
 // ---------------------------------------------------------------- tractor
 
@@ -611,6 +767,11 @@ void AWmCharacter::OnLoad()
 
 void AWmCharacter::OnQuit()
 {
+	if (bJournal)
+	{
+		CloseJournal();
+		return;
+	}
 	if (bMenu)
 	{
 		CloseMenu();
@@ -703,6 +864,12 @@ void AWmCharacter::UpdateToolModel()
 			TEXT("Scratched_Painted_Metal"), 0.3f, WmBuild::Hex(TEXT("4f8a78")) * 1.3f);
 		Set(ToolHandle, TEXT("Cylinder"), FVector(0.025f, 0.025f, 0.26f), FVector(0.12f, 0.f, 0.06f), FRotator(-55.f, 0.f, 0.f), WmBuild::Hex(TEXT("4f8a78")),
 			TEXT("Scratched_Painted_Metal"), 0.3f, WmBuild::Hex(TEXT("4f8a78")) * 1.3f);
+		break;
+	case EWmTool::Fert:
+		Set(ToolHead, TEXT("Cylinder"), FVector(0.2f, 0.16f, 0.26f), FVector(0.f, 0.f, 0.f), FRotator(0.f, 0.f, 8.f), WmBuild::Hex(TEXT("6b7a3a")),
+			TEXT("Plain_Wool_Fabric"), 0.15f, FLinearColor(0.45f, 0.52f, 0.28f));
+		Set(ToolHandle, TEXT("Cylinder"), FVector(0.12f, 0.1f, 0.05f), FVector(0.f, 0.f, 0.15f), FRotator::ZeroRotator, WmBuild::Hex(TEXT("4c5a28")),
+			TEXT("Plain_Wool_Fabric"), 0.15f, FLinearColor(0.35f, 0.4f, 0.2f));
 		break;
 	default:
 		break;
@@ -799,6 +966,28 @@ void AWmCharacter::Tick(float DeltaSeconds)
 		R.Yaw += PadLook.X * PadDegreesPerSec * DeltaSeconds;
 		R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch) + PadLook.Y * PadDegreesPerSec * 0.7f * DeltaSeconds, -85.f, 85.f);
 		Controller->SetControlRotation(R);
+	}
+
+	if (bJournal)
+	{
+		NavCooldown -= DeltaSeconds;
+		if (NavInput.Size() < 0.4f)
+		{
+			NavCooldown = 0.f;
+		}
+		else if (NavCooldown <= 0.f)
+		{
+			if (FMath::Abs(NavInput.Y) >= FMath::Abs(NavInput.X))
+			{
+				JournalMove(0, NavInput.Y > 0 ? -1 : 1);
+			}
+			else
+			{
+				JournalMove(NavInput.X > 0 ? 1 : -1, 0);
+			}
+			NavCooldown = 0.25f;
+		}
+		NavInput = FVector2D::ZeroVector;
 	}
 
 	if (bMenu)

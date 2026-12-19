@@ -109,8 +109,44 @@ public:
 	/** Count down to a bite, and let the fish get away if you're too slow. */
 	void TickFishing(float Dt);
 	/** Which fish a roll (0..1) catches; catfish bite more at dusk and night. */
-	static FString FishFor(float Roll, bool bDusk);
+	static FString FishFor(float Roll, bool bDusk, bool bAngler = false);
 	bool IsDusk() const { return Time > 18.f * 60.f || Time < 7.f * 60.f; }
+
+	// ---- skills journal (milestone 6) ----
+	TMap<FString, FWmSkill> SkillDefs;              // from skills.json
+	TArray<FString> SkillOrder;                     // as listed in the file
+	TArray<TPair<FString, FString>> Branches;       // key, title
+	TMap<FString, FWmFert> FertDefs;                // from fertilizers.json
+	TArray<FString> FertOrder;
+	double Xp = 0.0;
+	TArray<FString> Skills;                         // learned
+	TMap<FString, int32> Ferts;                     // bags of each fertilizer
+	FString SelFert = TEXT("basic");
+	/** The journal is open: the clock stops. */
+	bool bJournalOpen = false;
+
+	bool HasSkill(const FString& Id) const { return Skills.Contains(Id); }
+	static double XpFor(int32 Lv) { return 50.0 * (Lv - 1) * Lv / 2.0; }
+	int32 Level() const;
+	/** One point at level 1, then two more every level. */
+	int32 SkillPoints() const { return 1 + 2 * (Level() - 1) - Skills.Num(); }
+	/** "" if the skill can be learned now, otherwise why not. */
+	FString SkillBlock(const FString& Id) const;
+	/** Learn a skill. Returns the message ("" = couldn't). */
+	FString LearnSkill(const FString& Id);
+	void GainXp(double V);
+	/** Skills whose part of the farm isn't in this version yet: what they'll do and when. */
+	FString SkillNote(const FString& Id) const;
+	/** The skills of a branch, in file order. */
+	TArray<FString> BranchSkills(const FString& Branch) const;
+	bool FertUnlocked(const FString& Key) const;
+	void NextFert();
+	FString BuyFert(const FString& Key, int32 N);
+	/** Nights of growth a crop gains overnight. */
+	float GrowthPerNight(bool bWatered, const FString& Fert) const;
+	/** Crops a ripe cell gives when harvested. */
+	int32 HarvestYield(const FWmCell& C) const;
+	float FuelMult() const { return HasSkill(TEXT("frugal_engine")) ? 0.65f : 1.f; }
 
 	UPROPERTY() TObjectPtr<AWmField> Field;
 	UPROPERTY() TObjectPtr<AWmSky> Sky;
@@ -171,6 +207,7 @@ public:
 private:
 	void LoadData();
 	void LoadAnimals();
+	void LoadSkills();
 	/** Feed the animals and collect overnight produce. Adds lines to the morning report. */
 	void AnimalNight(int32 OldSeason, TArray<FString>& Report);
 	void BuildWorld();

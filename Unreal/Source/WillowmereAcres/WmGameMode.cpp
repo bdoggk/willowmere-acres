@@ -170,6 +170,7 @@ void AWmGameMode::LoadData()
 	}
 
 	LoadAnimals();
+	LoadSkills();
 
 	if (TSharedPtr<FJsonValue> V = ReadJson(Dir / TEXT("fields.json")))
 	{
@@ -654,7 +655,7 @@ bool AWmGameMode::IsRipe(const FWmCell& C) const
 bool AWmGameMode::CropUnlocked(const FString& Key) const
 {
 	const FWmCrop* C = Crops.Find(Key);
-	return C && C->Skill.IsEmpty();   // skills come in a later milestone
+	return C && (C->Skill.IsEmpty() || HasSkill(C->Skill));
 }
 
 bool AWmGameMode::InSeason(const FString& Key) const
@@ -755,12 +756,42 @@ FString AWmGameMode::Act(int32 Index, EWmTool Tool)
 		}
 		break;
 
+	case EWmTool::Fert:
+	{
+		const FWmFert* F = FertDefs.Find(SelFert);
+		if (C.S != 2 || C.D)
+		{
+			Msg = TEXT("Fertilize what you've sown.");
+		}
+		else if (!C.F.IsEmpty())
+		{
+			Msg = TEXT("Already fertilized.");
+		}
+		else if (!F || !FertUnlocked(SelFert))
+		{
+			Msg = TEXT("You haven't learned to make that yet.");
+		}
+		else if (Ferts.FindRef(SelFert) <= 0)
+		{
+			Msg = FString::Printf(TEXT("You're out of %s. Rosa sells it."), *F->Name);
+		}
+		else
+		{
+			Ferts.FindOrAdd(SelFert) -= 1;
+			C.F = SelFert;
+			bChanged = true;
+		}
+		break;
+	}
+
 	case EWmTool::Hand:
 		if (IsRipe(C) && Crop)
 		{
-			Inv.FindOrAdd(C.C) += Crop->Yield;
-			Harvested += Crop->Yield;
-			Msg = FString::Printf(TEXT("+%d %s"), Crop->Yield, *Crop->Name);
+			const int32 N = HarvestYield(C);
+			Inv.FindOrAdd(C.C) += N;
+			Harvested += N;
+			GainXp(N * 0.15);
+			Msg = FString::Printf(TEXT("+%d %s"), N, *Crop->Name);
 			C = FWmCell();
 			C.S = 3;
 			bChanged = true;
@@ -811,8 +842,15 @@ FString AWmGameMode::Hint(int32 Index, EWmTool Tool) const
 		{
 			return FString::Printf(TEXT("Water the %s"), *Crop->Name);
 		}
-		const int32 Left = FMath::CeilToInt((Crop->Days - C.G) / 1.f);
-		return FString::Printf(TEXT("i:%s, %s, ripe in about %d night%s if watered"), *Crop->Name, C.W ? TEXT("watered") : TEXT("dry"), Left, Left == 1 ? TEXT("") : TEXT("s"));
+		if (Tool == EWmTool::Fert && C.F.IsEmpty())
+		{
+			const FWmFert* F = FertDefs.Find(SelFert);
+			return F ? FString::Printf(TEXT("Spread %s (%d bags)"), *F->Name, Ferts.FindRef(SelFert)) : TEXT("");
+		}
+		const int32 Left = FMath::Max(1, FMath::CeilToInt((Crop->Days - C.G) / GrowthPerNight(true, C.F) - 1e-3f));
+		const FWmFert* F = FertDefs.Find(C.F);
+		return FString::Printf(TEXT("i:%s, %s%s, ripe in about %d night%s if watered"), *Crop->Name, C.W ? TEXT("watered") : TEXT("dry"),
+			F ? *(TEXT(", ") + F->Name.ToLower()) : TEXT(""), Left, Left == 1 ? TEXT("") : TEXT("s"));
 	}
 	switch (Tool)
 	{
@@ -827,6 +865,8 @@ FString AWmGameMode::Hint(int32 Index, EWmTool Tool) const
 		return TEXT("i:Hoe the ground first (1)");
 	case EWmTool::Can:
 		return TEXT("i:Nothing to water here");
+	case EWmTool::Fert:
+		return TEXT("i:Fertilizer goes on sown crops");
 	default:
 		return C.S == 3 ? TEXT("i:Stubble: hoe it to sow again") : TEXT("");
 	}
@@ -836,7 +876,20 @@ FString AWmGameMode::Hint(int32 Index, EWmTool Tool) const
 
 double AWmGameMode::Price(const FString& Item) const
 {
-	return BasePrice.FindRef(Item) * PriceMult.FindRef(Item);
+	double P = BasePrice.FindRef(Item) * PriceMult.FindRef(Item);
+	if (HasSkill(TEXT("silver_tongue")))
+	{
+		P *= 1.08;
+	}
+	if (HasSkill(TEXT("master_grower")) && Crops.Contains(Item))
+	{
+		P *= 1.15;
+	}
+	if (HasSkill(TEXT("best_in_show")) && (Item == TEXT("egg") || Item == TEXT("milk") || Item == TEXT("wool") || Item == TEXT("truffle")))
+	{
+		P *= 1.25;
+	}
+	return P;
 }
 
 int32 AWmGameMode::Trend(const FString& Item) const
@@ -868,6 +921,7 @@ FString AWmGameMode::Sell(const FString& Item, int32 N)
 	Inv.FindOrAdd(Item) -= N;
 	Money += V;
 	Earned += V;
+	GainXp(V / 25.0);
 	return FString::Printf(TEXT("Sold %d %s for %s."), N, *ItemNames.FindRef(Item).ToLower(), *Wm::MoneyText(V));
 }
 
@@ -888,6 +942,7 @@ FString AWmGameMode::SellAll()
 	}
 	Money += Total;
 	Earned += Total;
+	GainXp(Total / 25.0);
 	return FString::Printf(TEXT("Sold everything for %s."), *Wm::MoneyText(Total));
 }
 
@@ -980,6 +1035,24 @@ TArray<FWmMenuRow> AWmGameMode::MarketRows(int32 BuyQty) const
 		Rows.Add(R);
 	}
 
+	Heading(FString::Printf(TEXT("Fertilizer  (tool 5, %d bags at a time)"), BuyQty));
+	for (const FString& K : FertOrder)
+	{
+		if (!FertUnlocked(K))
+		{
+			continue;
+		}
+		const FWmFert& F = FertDefs[K];
+		const double Cost = F.Price * BuyQty;
+		FWmMenuRow R;
+		R.Kind = FWmMenuRow::BuyFert;
+		R.Key = K;
+		R.Label = FString::Printf(TEXT("%s  x%d"), *F.Name, BuyQty);
+		R.Right = FString::Printf(TEXT("%s   have %d"), *Wm::MoneyText(Cost), Ferts.FindRef(K));
+		R.bEnabled = Money + 0.001 >= Cost;
+		Rows.Add(R);
+	}
+
 	Heading(TEXT("Animals  (they live in the yard behind the house)"));
 	{
 		const double Cost = FeedPrice * BuyQty;
@@ -1049,6 +1122,7 @@ FString AWmGameMode::MarketAct(const FWmMenuRow& Row, int32 BuyQty)
 	case FWmMenuRow::Buy: return BuySeeds(Row.Key, BuyQty);
 	case FWmMenuRow::BuyFeed: return BuyFeed(BuyQty);
 	case FWmMenuRow::BuyAnimal: return BuyAnimal(Row.Key);
+	case FWmMenuRow::BuyFert: return BuyFert(Row.Key, BuyQty);
 	case FWmMenuRow::Upgrade:
 	{
 		const bool bSprayer = Row.Key == TEXT("sprayer");
@@ -1152,13 +1226,15 @@ bool AWmGameMode::MachineAct(int32 Index, EWmImplement I)
 		{
 			return false;
 		}
-		if (HopperTotal() + Crop->Yield > HopperCap)
+		const int32 N = HarvestYield(C);
+		if (HopperTotal() + N > HopperCap)
 		{
 			SayOnce(TEXT("hopper_full"), TEXT("The hopper is full. Unload it at the silo."), 10.f);
 			return false;
 		}
-		Hopper.FindOrAdd(C.C) += Crop->Yield;
-		Harvested += Crop->Yield;
+		Hopper.FindOrAdd(C.C) += N;
+		Harvested += N;
+		GainXp(N * 0.15);
 		C = FWmCell();
 		C.S = 3;
 		break;
@@ -1254,7 +1330,7 @@ void AWmGameMode::NewDay(bool bPassedOut)
 		if (C.S == 2 && !C.D)
 		{
 			const bool bWasRipe = IsRipe(C);
-			C.G += C.W ? 1.f : 0.5f;   // watered crops grow twice as fast
+			C.G += GrowthPerNight(C.W, C.F);   // watered crops grow twice as fast; skills and fertilizer add more
 			if (!bWasRipe)
 			{
 				++Grown;
@@ -1349,7 +1425,7 @@ void AWmGameMode::Tick(float DeltaSeconds)
 	}
 	else if (!bShots)
 	{
-		Time += DeltaSeconds * Wm::MinPerSec;
+		Time += bJournalOpen ? 0.f : DeltaSeconds * Wm::MinPerSec;
 		if (Time >= Wm::PassOut)
 		{
 			NewDay(true);
@@ -1403,6 +1479,15 @@ void AWmGameMode::NewGame()
 	WoolGrow = 0.f;
 	FishCaught = 0;
 	StopFishing();
+	Xp = 0.0;
+	Skills.Reset();
+	Ferts.Reset();
+	for (const FString& K : FertOrder)
+	{
+		Ferts.Add(K, 0);
+	}
+	Ferts.Add(TEXT("basic"), 10);
+	SelFert = TEXT("basic");
 	Seeds.Add(TEXT("wheat"), 60);
 	Seeds.Add(TEXT("potato"), 20);
 	SelSeed = TEXT("wheat");
@@ -1478,6 +1563,17 @@ bool AWmGameMode::SaveGame()
 	Root->SetNumberField(TEXT("feed"), Feed);
 	Root->SetNumberField(TEXT("wool_grow"), WoolGrow);
 	Root->SetNumberField(TEXT("fish_caught"), FishCaught);
+	Root->SetNumberField(TEXT("xp"), Xp);
+	{
+		TArray<TSharedPtr<FJsonValue>> Learned;
+		for (const FString& K : Skills)
+		{
+			Learned.Add(MakeShared<FJsonValueString>(K));
+		}
+		Root->SetArrayField(TEXT("skills"), Learned);
+	}
+	Root->SetObjectField(TEXT("ferts"), CountMap(Ferts));
+	Root->SetStringField(TEXT("sel_fert"), SelFert);
 
 	TArray<TSharedPtr<FJsonValue>> Arr;
 	for (const FWmCell& C : Cells)
@@ -1488,6 +1584,7 @@ bool AWmGameMode::SaveGame()
 		O->SetNumberField(TEXT("g"), C.G);
 		O->SetBoolField(TEXT("w"), C.W);
 		O->SetBoolField(TEXT("d"), C.D);
+		O->SetStringField(TEXT("f"), C.F);
 		Arr.Add(MakeShared<FJsonValueObject>(O));
 	}
 	TSharedRef<FJsonObject> CellsObj = MakeShared<FJsonObject>();
@@ -1587,6 +1684,27 @@ bool AWmGameMode::LoadGame()
 	Root->TryGetNumberField(TEXT("wool_grow"), WoolGrow);
 	Root->TryGetNumberField(TEXT("fish_caught"), FishCaught);
 	StopFishing();
+	Root->TryGetNumberField(TEXT("xp"), Xp);
+	{
+		Skills.Reset();
+		const TArray<TSharedPtr<FJsonValue>>* Learned;
+		if (Root->TryGetArrayField(TEXT("skills"), Learned))
+		{
+			for (const TSharedPtr<FJsonValue>& L : *Learned)
+			{
+				if (SkillDefs.Contains(L->AsString()))
+				{
+					Skills.AddUnique(L->AsString());
+				}
+			}
+		}
+	}
+	ReadCounts(TEXT("ferts"), Ferts);
+	Root->TryGetStringField(TEXT("sel_fert"), SelFert);
+	if (!FertUnlocked(SelFert))
+	{
+		SelFert = TEXT("basic");
+	}
 	Root->TryGetNumberField(TEXT("fuel"), Fuel);
 	Root->TryGetNumberField(TEXT("hopper_cap"), HopperCap);
 	Root->TryGetBoolField(TEXT("sprayer"), bSprayerOwned);
@@ -1621,6 +1739,13 @@ bool AWmGameMode::LoadGame()
 				O->TryGetNumberField(TEXT("g"), C.G);
 				O->TryGetBoolField(TEXT("w"), C.W);
 				O->TryGetBoolField(TEXT("d"), C.D);
+				// Godot saves stored true/false before there were several fertilizers
+				bool bOldFert = false;
+				C.F.Reset();
+				if (!O->TryGetStringField(TEXT("f"), C.F) && O->TryGetBoolField(TEXT("f"), bOldFert))
+				{
+					C.F = bOldFert ? TEXT("basic") : TEXT("");
+				}
 			}
 		}
 	}
@@ -1936,6 +2061,65 @@ void AWmGameMode::RunAutoTest(float DeltaSeconds)
 		Check(Herd.FindRef(TEXT("hen")) == 0 && Yard && Yard->Count() == 0, TEXT("a new game starts with no animals"));
 	}
 
+	// ---- skills journal
+	{
+		NewGame();
+		Check(SkillDefs.Num() == 28 && Branches.Num() == 4 && FertDefs.Num() == 4, TEXT("skills.json and fertilizers.json load"));
+		Check(Level() == 1 && SkillPoints() == 1 && XpFor(2) == 50.0 && XpFor(3) == 150.0, TEXT("level 1 with one point; levels need 50, 150 XP"));
+		Xp = XpFor(3);
+		Check(Level() == 3 && SkillPoints() == 5, TEXT("two more points every level"));
+		Check(!CropUnlocked(TEXT("carrot")) && SkillBlock(TEXT("seed_corn")).StartsWith(TEXT("Needs")), TEXT("carrots locked; corn needs carrots first"));
+		Check(SkillBlock(TEXT("bountiful")) == TEXT("Needs Deep Roots first"), TEXT("skills need the one before"));
+		Check(!LearnSkill(TEXT("seed_carrot")).IsEmpty() && CropUnlocked(TEXT("carrot")) && Seeds.FindRef(TEXT("carrot")) == 10, TEXT("learn carrots: unlocked with 10 free seeds"));
+		Check(LearnSkill(TEXT("seed_carrot")).IsEmpty(), TEXT("can't learn a skill twice"));
+		Check(SkillBlock(TEXT("seed_pumpkin")).StartsWith(TEXT("Needs")) && SkillBlock(TEXT("golden_tonic")).StartsWith(TEXT("Needs")), TEXT("deeper skills wait"));
+		Check(!FertUnlocked(TEXT("compost")) && !LearnSkill(TEXT("compost")).IsEmpty() && FertUnlocked(TEXT("compost"))
+			&& Ferts.FindRef(TEXT("compost")) == 10 && SelFert == TEXT("compost"), TEXT("learn compost: 10 bags, selected"));
+		const float Dry = GrowthPerNight(false, TEXT(""));
+		LearnSkill(TEXT("green_thumb"));
+		LearnSkill(TEXT("deep_roots"));
+		Check(FMath::IsNearlyEqual(Dry, 0.5f) && FMath::IsNearlyEqual(GrowthPerNight(false, TEXT("")), 0.75f * 1.15f)
+			&& FMath::IsNearlyEqual(GrowthPerNight(true, TEXT("compost")), 1.35f * 1.15f), TEXT("green thumb, deep roots and compost speed growth"));
+		LearnSkill(TEXT("rich_soil"));
+		Check(SkillPoints() == 0 && SkillBlock(TEXT("gentle_hands")).StartsWith(TEXT("No skill points")), TEXT("out of points"));
+		Check(FMath::IsNearlyEqual(GrowthPerNight(true, TEXT("basic")), 1.5f * 1.15f), TEXT("rich soil doubles fertilizer"));
+		// fertilizer tool on a sown cell, and the extra crop it gives
+		Cells[0] = FWmCell();
+		Act(0, EWmTool::Hoe);
+		Act(0, EWmTool::Seeds);
+		SelFert = TEXT("basic");
+		Check(Act(0, EWmTool::Fert).IsEmpty() && Cells[0].F == TEXT("basic") && Ferts.FindRef(TEXT("basic")) == 9, TEXT("spread fertilizer on a sown crop"));
+		Check(!Act(0, EWmTool::Fert).IsEmpty() && Ferts.FindRef(TEXT("basic")) == 9, TEXT("only once per crop"));
+		Cells[0].G = 100.f;
+		const int32 Wheat = Inv.FindRef(TEXT("wheat"));
+		Act(0, EWmTool::Hand);
+		Check(Inv.FindRef(TEXT("wheat")) == Wheat + Crops[TEXT("wheat")].Yield + 1, TEXT("fertilized crops give one more"));
+		Xp = XpFor(6);
+		LearnSkill(TEXT("bountiful"));
+		Cells[0] = FWmCell();
+		Cells[0].S = 2;
+		Cells[0].C = TEXT("wheat");
+		Cells[0].G = 100.f;
+		Check(HarvestYield(Cells[0]) == FMath::RoundToInt(Crops[TEXT("wheat")].Yield * 1.25f), TEXT("bountiful: 25% more"));
+		const double P0 = Price(TEXT("wheat"));
+		LearnSkill(TEXT("master_grower"));
+		Check(FMath::IsNearlyEqual(Price(TEXT("wheat")), P0 * 1.15, 1e-6), TEXT("master grower: crops sell for 15% more"));
+		const double X0 = Xp;
+		Sell(TEXT("wheat"), 1);
+		Check(Xp > X0, TEXT("selling earns XP"));
+		Check(FuelMult() == 1.f && !LearnSkill(TEXT("frugal_engine")).IsEmpty() && FuelMult() < 0.7f, TEXT("frugal engine saves fuel"));
+		Check(FishFor(0.1f, false, true) == TEXT("catfish") && FishFor(0.1f, false, false) == TEXT("trout"), TEXT("angler: more catfish"));
+		SaveGame();
+		const int32 Learned = Skills.Num();
+		const double SavedXp = Xp;
+		Skills.Reset();
+		Xp = 0.0;
+		LoadGame();
+		Check(Skills.Num() == Learned && FMath::IsNearlyEqual(Xp, SavedXp) && Ferts.FindRef(TEXT("compost")) == 10, TEXT("skills, XP and fertilizer are saved"));
+		NewGame();
+		Check(Skills.IsEmpty() && Xp == 0.0 && Ferts.FindRef(TEXT("basic")) == 10, TEXT("a new game starts with no skills and 10 bags"));
+	}
+
 	// ---- fishing
 	{
 		NewGame();
@@ -2075,6 +2259,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		bool bMenu = false;
 		bool bDrive = false;
 		bool bFish = false;
+		bool bJournal = false;
 	};
 	const FVector Edge = Wm::G2U(FieldX0 + FieldCW * Wm::CellM * 0.5f, FieldZ0 - 2.f) + FVector(0, 0, 100.f);
 	const FShot Shots[] = {
@@ -2091,6 +2276,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 			FMath::RadiansToDegrees(FMath::Atan2(-Wm::DockDir().Y, -Wm::DockDir().X)) + 12.f, -8.f, EWmTool::Hand},
 		{TEXT("fishing"), 18.3f * 60.f, Wm::PondPos() + FVector(Wm::DockDir().X, Wm::DockDir().Y, 0.f) * (Wm::PondR - Wm::DockLen + 120.f) + FVector(0, 0, 130.f),
 			FMath::RadiansToDegrees(FMath::Atan2(-Wm::DockDir().Y, -Wm::DockDir().X)) - 20.f, -14.f, EWmTool::Hand, false, false, true},
+		{TEXT("journal"), 12.f * 60.f, Wm::DoorPos() + FVector(-600, 0, 100.f), 0.f, 0.f, EWmTool::Fert, false, false, false, true},
 		{TEXT("animal_yard"), 10.5f * 60.f, FVector(4250.f, -250.f, 190.f), -32.f, -9.f, EWmTool::Hand},
 		{TEXT("barn"), 16.f * 60.f, FVector(5300.f, -500.f, 170.f), -60.f, 2.f, EWmTool::Hand},
 		{TEXT("sunset"), 19.6f * 60.f, Edge + FVector(-300, 0, 0), 160.f, -10.f, EWmTool::Hoe},
@@ -2136,6 +2322,23 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		{
 			StartFishing(S.Pos, S.Yaw);
 			FishT = 1000.f;   // keep the bobber out for the picture
+		}
+		if (S.bJournal)
+		{
+			Xp = XpFor(4) + 60.0;
+			for (const TCHAR* K : {TEXT("seed_carrot"), TEXT("seed_corn"), TEXT("compost"), TEXT("green_thumb")})
+			{
+				LearnSkill(K);
+			}
+			Toasts.Reset();
+			P->OpenJournal();
+			P->JournalSel = TEXT("seed_tomato");
+		}
+		else if (P->bJournal)
+		{
+			P->CloseJournal();
+			Skills.Reset();
+			Xp = 0.0;
 		}
 		if (S.bMenu)
 		{

@@ -318,7 +318,7 @@ void AWmTractor::Drive(const FVector2D& Input, float Dt)
 	const float Moved = FVector::Dist2D(Before, GetActorLocation()) / 100.f;
 	if (G && Moved > 0.f)
 	{
-		G->Fuel = FMath::Max(0.f, G->Fuel - Moved * (bLowered ? FuelPerMetreWorking : FuelPerMetre));
+		G->Fuel = FMath::Max(0.f, G->Fuel - Moved * (bLowered ? FuelPerMetreWorking : FuelPerMetre) * G->FuelMult());
 		if (G->Fuel <= 0.f)
 		{
 			G->SayOnce(TEXT("nofuel"), TEXT("Out of fuel! The red pump is by the silo, east of Rosa's stand."), 20.f);

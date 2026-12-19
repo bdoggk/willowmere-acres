@@ -134,6 +134,12 @@ void AWmGameMode::AnimalNight(int32 OldSeason, TArray<FString>& Report)
 				++Fed;
 				continue;
 			}
+			// Thrifty Feed: three nights in ten an animal is fed without using any.
+			if (HasSkill(TEXT("thrifty_feed")) && FMath::FRand() < 0.3f)
+			{
+				++Fed;
+				continue;
+			}
 			if (Feed >= A->Feed)
 			{
 				Feed -= A->Feed;
@@ -169,6 +175,12 @@ void AWmGameMode::AnimalNight(int32 OldSeason, TArray<FString>& Report)
 				Made += FMath::FloorToInt(A->PerDay);
 				const float Frac = A->PerDay - FMath::FloorToFloat(A->PerDay);
 				if (Frac > 0.f && FMath::FRand() < Frac)
+				{
+					++Made;
+				}
+				// Good Layers and Dairy Hand: a chance at a second egg or bottle
+				if ((K == TEXT("hen") && HasSkill(TEXT("good_layers")) && FMath::FRand() < 0.4f)
+					|| (K == TEXT("cow") && HasSkill(TEXT("dairy_hand")) && FMath::FRand() < 0.5f))
 				{
 					++Made;
 				}
@@ -256,6 +268,7 @@ FString AWmGameMode::Chore(const FString& Kind)
 		WoolGrow -= N;
 		Inv.FindOrAdd(TEXT("wool")) += N;
 		Time += 30.f;
+		GainXp(N * 4.0);
 		Msg = FString::Printf(TEXT("Sheared %d bags of wool."), N);
 	}
 	else if (Kind != TEXT("sheep") && Waiting.FindRef(A->Product) > 0)
@@ -263,6 +276,7 @@ FString AWmGameMode::Chore(const FString& Kind)
 		const int32 N = Waiting[A->Product];
 		Waiting[A->Product] = 0;
 		Inv.FindOrAdd(A->Product) += N;
+		GainXp(N * (A->Product == TEXT("truffle") ? 6.0 : (A->Product == TEXT("milk") ? 3.0 : 2.0)));
 		static const TMap<FString, FString> Lines = {
 			{TEXT("egg"), TEXT("Collected %d eggs.")}, {TEXT("milk"), TEXT("Collected %d bottles of milk.")},
 			{TEXT("truffle"), TEXT("Collected %d truffles. The pigs look very proud.")}};
@@ -272,6 +286,7 @@ FString AWmGameMode::Chore(const FString& Kind)
 	{
 		ChoreDay.Add(Kind, Day);
 		Time += Kind == TEXT("cow") ? 20.f : 15.f;
+		GainXp(HasSkill(TEXT("gentle_hands")) ? 6.0 : 3.0);
 		static const TMap<FString, FString> Lines = {
 			{TEXT("hen"), TEXT("The hens cluck happily.")}, {TEXT("cow"), TEXT("The cows lean into the brush, mooing softly.")},
 			{TEXT("pig"), TEXT("The pigs flop over for belly rubs.")}, {TEXT("sheep"), TEXT("The sheep crowd round, baaing softly.")}};

@@ -7,9 +7,9 @@
 #include "WmPond.h"
 #include "WmTypes.h"
 
-FString AWmGameMode::FishFor(float Roll, bool bDusk)
+FString AWmGameMode::FishFor(float Roll, bool bDusk, bool bAngler)
 {
-	const float Catfish = bDusk ? 0.2f : 0.08f;
+	const float Catfish = (bDusk ? 0.2f : 0.08f) * (bAngler ? 1.6f : 1.f);
 	if (Roll < Catfish)
 	{
 		return TEXT("catfish");
@@ -24,7 +24,7 @@ FString AWmGameMode::StartFishing(const FVector& From, float FacingYaw)
 		return TEXT("");
 	}
 	FishState = EFish::Wait;
-	FishT = FMath::FRandRange(2.5f, 7.f);
+	FishT = FMath::FRandRange(2.5f, 7.f) * (HasSkill(TEXT("angler")) ? 0.5f : 1.f);
 	FishFrom = From;
 	if (Pond)
 	{
@@ -91,8 +91,9 @@ FString AWmGameMode::Reel()
 	{
 		return TEXT("You reeled in too early.");
 	}
-	const FString K = FishFor(FMath::FRand(), IsDusk());
+	const FString K = FishFor(FMath::FRand(), IsDusk(), HasSkill(TEXT("angler")));
 	Inv.FindOrAdd(K) += 1;
 	++FishCaught;
+	GainXp(8.0);
 	return FString::Printf(TEXT("You caught a %s!"), *ItemNames.FindRef(K).ToLower());
 }

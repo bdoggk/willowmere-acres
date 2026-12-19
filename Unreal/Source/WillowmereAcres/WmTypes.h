@@ -30,6 +30,32 @@ struct FWmAnimalDef
 	bool bGrazes = false;         // eats grass for free outside winter
 };
 
+/** One skill in the journal, read from data/skills.json. */
+struct FWmSkill
+{
+	FString Key;
+	FString Branch;
+	FString Name;
+	int32 Lvl = 1;          // level needed
+	FString Req;            // skill needed first ("" = none)
+	int32 Col = 0;          // place in the branch's tree: column 0-2, row 0-3
+	int32 Row = 0;
+	FString Desc;
+	FString Flavor;
+};
+
+/** One fertilizer, read from data/fertilizers.json. */
+struct FWmFert
+{
+	FString Key;
+	FString Name;
+	double Price = 0.0;
+	float Grow = 0.f;       // extra nights of growth each night
+	int32 Bonus = 0;        // extra crops per plot
+	FString Skill;          // skill that unlocks it
+	FString Desc;
+};
+
 /** One 3x3 m field cell. Mirrors the Godot save format: s, c, g, w, d. */
 struct FWmCell
 {
@@ -38,12 +64,13 @@ struct FWmCell
 	float G = 0.f;   // growth (nights)
 	bool W = false;  // watered today
 	bool D = false;  // dead (frost)
+	FString F;       // fertilizer key ("" = none)
 };
 
 /** One line of a menu, such as the market stand's. */
 struct FWmMenuRow
 {
-	enum EKind : uint8 { SellAll, Sell, Buy, Upgrade, BuyFeed, BuyAnimal, Close };
+	enum EKind : uint8 { SellAll, Sell, Buy, Upgrade, BuyFeed, BuyAnimal, BuyFert, Close };
 	EKind Kind = Close;
 	FString Key;       // item or crop key
 	FString Label;     // left text
@@ -51,7 +78,7 @@ struct FWmMenuRow
 	bool bEnabled = true;
 	bool bHeading = false;   // a section title, not selectable
 	/** Things to buy stay selectable while greyed out, so you can still read the price. */
-	bool IsShopRow() const { return Kind == Buy || Kind == Upgrade || Kind == BuyFeed || Kind == BuyAnimal; }
+	bool IsShopRow() const { return Kind == Buy || Kind == Upgrade || Kind == BuyFeed || Kind == BuyAnimal || Kind == BuyFert; }
 };
 
 enum class EWmTool : uint8
@@ -60,6 +87,7 @@ enum class EWmTool : uint8
 	Seeds,
 	Can,
 	Hand,
+	Fert,
 	Count
 };
 
@@ -197,6 +225,7 @@ namespace Wm
 		case EWmTool::Seeds: return TEXT("Seeds");
 		case EWmTool::Can: return TEXT("Watering can");
 		case EWmTool::Hand: return TEXT("Hands");
+		case EWmTool::Fert: return TEXT("Fertilizer");
 		default: return TEXT("");
 		}
 	}

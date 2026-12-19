@@ -64,6 +64,17 @@ public:
 	/** Move the selection up (-1) or down (+1), skipping headings and greyed-out rows. */
 	void MenuStep(int32 Dir);
 	void MenuConfirm();
+	// ---- skills journal ----
+	bool bJournal = false;
+	int32 JournalBranch = 0;
+	FString JournalSel;          // selected skill key
+	void OpenJournal();
+	void CloseJournal();
+	/** Move the selection through the branch's tree, by grid direction. */
+	void JournalMove(int32 DX, int32 DY);
+	void JournalTab(int32 Dir);
+	void JournalLearn();
+
 	/** True after a gamepad button or stick was used last, so the HUD shows pad buttons. */
 	bool bPad = false;
 
@@ -94,6 +105,8 @@ private:
 	void OnTool2();
 	void OnTool3();
 	void OnTool4();
+	void OnTool5();
+	void OnJournal();
 	void OnSave();
 	void OnLoad();
 	void OnQuit();
