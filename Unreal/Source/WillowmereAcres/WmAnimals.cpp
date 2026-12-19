@@ -152,14 +152,14 @@ void AWmAnimal::Setup(const FString& InKind, const FBox2D& InArea, int32 Seed)
 		const FLinearColor Face = R.FRand() < 0.6f ? WmBuild::Hex(TEXT("2a2420")) : WmBuild::Hex(TEXT("e9dfcf"));
 		Speed = 75.f;
 		Fleece = Pivot(FVector(0, 0, 0.78f), Body);
-		Bit(this, TEXT("Sphere"), FVector(1.1f, 0.78f, 0.72f), FVector::ZeroVector, Wool, Fleece, TEXT("Plain_Wool_Fabric"), 0.12f);
+		Bit(this, TEXT("Sphere"), FVector(1.1f, 0.78f, 0.72f), FVector::ZeroVector, Wool * 1.9f, Fleece, TEXT("Plain_Wool_Fabric"), 0.12f);
 		for (int32 k = 0; k < 7; ++k)   // lumpy wool
 		{
-			Bit(this, TEXT("Sphere"), FVector(0.42f), FVector(R.FRandRange(-0.4f, 0.4f), R.FRandRange(-0.25f, 0.25f), R.FRandRange(0.05f, 0.28f)), Wool, Fleece, TEXT("Plain_Wool_Fabric"), 0.12f);
+			Bit(this, TEXT("Sphere"), FVector(0.42f), FVector(R.FRandRange(-0.4f, 0.4f), R.FRandRange(-0.25f, 0.25f), R.FRandRange(0.05f, 0.28f)), Wool * 1.9f, Fleece, TEXT("Plain_Wool_Fabric"), 0.12f);
 		}
 		Head = Pivot(FVector(0.55f, 0, 0.95f), Body);
 		Bit(this, TEXT("Cube"), FVector(0.34f, 0.24f, 0.26f), FVector(0.12f, 0, -0.04f), Face, Head, nullptr, 0.4f, FRotator(-30.f, 0, 0));
-		Bit(this, TEXT("Sphere"), FVector(0.28f, 0.3f, 0.18f), FVector(0.0f, 0, 0.1f), Wool, Head, TEXT("Plain_Wool_Fabric"), 0.12f);   // wool cap
+		Bit(this, TEXT("Sphere"), FVector(0.28f, 0.3f, 0.18f), FVector(0.0f, 0, 0.1f), Wool * 1.9f, Head, TEXT("Plain_Wool_Fabric"), 0.12f);   // wool cap
 		for (float Y : {-1.f, 1.f})
 		{
 			Bit(this, TEXT("Cube"), FVector(0.06f, 0.16f, 0.05f), FVector(0.04f, Y * 0.17f, 0.04f), Face, Head, nullptr, 0.4f, FRotator(0, 0, Y * -20.f));   // ears
@@ -273,7 +273,8 @@ void AWmYard::Setup(AWmGameMode* InGame)
 	Cans = WmBuild::Instanced(this, TEXT("Cylinder"), WmBuild::Hex(TEXT("c9ccce")), false, true);
 	CanLids = WmBuild::Instanced(this, TEXT("Cylinder"), WmBuild::Hex(TEXT("8d9194")), false, true);
 	Truffles = WmBuild::Instanced(this, TEXT("Sphere"), WmBuild::Hex(TEXT("3a2a20")), false, true);
-	Sacks = WmBuild::Instanced(this, TEXT("Sphere"), WmBuild::Hex(TEXT("efe9da")), false, true);
+	Sacks = WmBuild::Instanced(this, TEXT("Cylinder"), WmBuild::Hex(TEXT("b59a6a")), false, true);   // burlap wool sacks
+	WmLook::Skin(Sacks, TEXT("Plain_Wool_Fabric"), 0.2f, FLinearColor(1.3f, 1.05f, 0.7f));
 	Sync();
 }
 
@@ -315,7 +316,16 @@ void AWmYard::BuildFence()
 	Run(FVector2D(Wm::StyFenceX() / 100.f, Lo.Y), FVector2D(Wm::StyFenceX() / 100.f, Hi.Y));   // pigs live behind this one
 
 	// Gate: an open board gate swung back against the fence
-	Wall(this, FVector(0.08f, 2.6f, 0.9f), FVector(Lo.X - 1.3f, GateHi + 0.1f, 0.6f), Wood, TEXT("Painted_Planks"), 1.f, Tint, FRotator(0, 90.f, 0), false);
+	// rails and a diagonal brace, not a solid board, so you can see through it
+	for (float Z : {0.35f, 0.7f, 1.05f})
+	{
+		Wall(this, FVector(2.6f, 0.06f, 0.1f), FVector(Lo.X - 1.3f, GateHi + 0.1f, Z), Wood, TEXT("Painted_Planks"), 1.f, Tint, FRotator::ZeroRotator, false);
+	}
+	for (float X : {0.05f, 2.55f})
+	{
+		Wall(this, FVector(0.1f, 0.07f, 0.95f), FVector(Lo.X - X, GateHi + 0.1f, 0.7f), Wood, TEXT("Painted_Planks"), 1.f, Tint * 0.9f, FRotator::ZeroRotator, false);
+	}
+	Wall(this, FVector(2.75f, 0.05f, 0.1f), FVector(Lo.X - 1.3f, GateHi + 0.1f, 0.7f), Wood, TEXT("Painted_Planks"), 1.f, Tint, FRotator(15.f, 0, 0), false);
 
 	// Water trough and a hay rack in the paddock
 	const FLinearColor Metal = WmBuild::Hex(TEXT("8d9194"));
@@ -327,7 +337,7 @@ void AWmYard::BuildCoop()
 {
 	const FVector C = Wm::CoopPos() / 100.f;
 	const FLinearColor Red = WmBuild::Hex(TEXT("a8402c"));
-	const FLinearColor RedTint(0.85f, 0.35f, 0.28f);
+	const FLinearColor RedTint(0.72f, 0.17f, 0.12f);
 	const FLinearColor White = WmBuild::Hex(TEXT("eeeae2"));
 	// raised on legs, door facing the paddock (+Y)
 	for (const FVector2D& L : {FVector2D(-1.3f, -1.0f), FVector2D(1.3f, -1.0f), FVector2D(-1.3f, 1.0f), FVector2D(1.3f, 1.0f)})
@@ -348,7 +358,7 @@ void AWmYard::BuildBarn()
 {
 	const FVector B = Wm::BarnPos() / 100.f;
 	const FLinearColor Red = WmBuild::Hex(TEXT("9c3a28"));
-	const FLinearColor RedTint(0.8f, 0.32f, 0.25f);
+	const FLinearColor RedTint(0.7f, 0.16f, 0.11f);
 	const FLinearColor White = WmBuild::Hex(TEXT("eeeae2"));
 	const FLinearColor RoofTint(0.5f, 0.45f, 0.42f);
 	// 9 m long (X), 6 m deep (Y), doors facing the paddock (+Y)
@@ -493,6 +503,6 @@ void AWmYard::Sync()
 	const FVector Table = Wm::StationPos(TEXT("sheep")) + FVector(90.f, 60.f, 92.f);
 	for (int32 i = 0; i < FMath::Min(Game->WoolReady(), 6); ++i)
 	{
-		Sacks->AddInstance(FTransform(FRotator::ZeroRotator, Table + FVector(-40.f + (i % 3) * 40.f, -15.f + (i / 3) * 30.f, 10.f), FVector(0.35f, 0.3f, 0.25f)), true);
+		Sacks->AddInstance(FTransform(FRotator::ZeroRotator, Table + FVector(-40.f + (i % 3) * 40.f, -15.f + (i / 3) * 30.f, 27.f), FVector(0.32f, 0.32f, 0.5f)), true);
 	}
 }
