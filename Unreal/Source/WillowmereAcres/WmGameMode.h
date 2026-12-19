@@ -148,6 +148,23 @@ public:
 	int32 HarvestYield(const FWmCell& C) const;
 	float FuelMult() const { return HasSkill(TEXT("frugal_engine")) ? 0.65f : 1.f; }
 
+	// ---- Rosa: friendship and orders (milestone 7) ----
+	int32 Friend = 0;                    // 0-100
+	int32 TalkedDay = 0;
+	TArray<int32> GiftsGiven;            // friendship levels she has given a gift at
+	FWmOrder Order;
+	FString FriendLabel() const;
+	/** Chat with Rosa, once a day. Returns what she says. */
+	FString TalkRosa();
+	FWmOrder MakeOrder() const;
+	FString DeliverOrder();
+	/** What a seed costs today: friends get a discount. */
+	double SeedCost(const FString& Crop) const;
+	/** Show the order on the board beside the stand. */
+	void UpdateBoard();
+	UPROPERTY() TObjectPtr<class UTextRenderComponent> BoardText;
+	UPROPERTY() TObjectPtr<USceneComponent> BoardNote;
+
 	UPROPERTY() TObjectPtr<AWmField> Field;
 	UPROPERTY() TObjectPtr<AWmSky> Sky;
 	UPROPERTY() TObjectPtr<AWmTractor> Tractor;

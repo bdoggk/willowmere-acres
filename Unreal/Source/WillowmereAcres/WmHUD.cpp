@@ -75,6 +75,13 @@ void AWmHUD::DrawHUD()
 	{
 		Text(TEXT("Store: ") + Store, 36 * UI, 198 * UI, 0.75f, Dim);
 	}
+	if (G->Order.IsSet())
+	{
+		const int32 Left = FMath::Max(0, G->Order.Due - G->Day);
+		Text(FString::Printf(TEXT("Rosa's order: %d %s, %s  (have %d)"), G->Order.Qty, *G->ItemNames.FindRef(G->Order.Item).ToLower(),
+			Left == 0 ? TEXT("due today") : *FString::Printf(TEXT("%d day%s left"), Left, Left == 1 ? TEXT("") : TEXT("s")), G->Inv.FindRef(G->Order.Item)),
+			36 * UI, 228 * UI, 0.75f, Gold);
+	}
 
 	if (P)
 	{
@@ -145,10 +152,14 @@ void AWmHUD::DrawHUD()
 	if (P && P->bMenu)
 	{
 		const TArray<FWmMenuRow> Rows = G->MarketRows(P->BuyQty());
-		const float W = 760 * UI, RowH = 40 * UI;
+		// rows shrink to fit between the messages at the top and the tool bar
+		const float W = 760 * UI;
+		const float Room = Canvas->ClipY - 250 * UI;
+		const float RowH = FMath::Min(40 * UI, Room / (Rows.Num() + 3));
+		const float RowScale = RowH / (40 * UI);
 		const float X = Canvas->ClipX - W - 40 * UI;
 		const float H = (Rows.Num() + 3) * RowH;
-		float Y = FMath::Max(40 * UI, CY - H * 0.5f);
+		float Y = 90 * UI + FMath::Max(0.f, (Room - H) * 0.5f);
 		Panel(X, Y, W, H, 0.78f);
 		Text(TEXT("Rosa's Market"), X + 24 * UI, Y + 14 * UI, 1.1f, Gold);
 		Text(FString::Printf(TEXT("Day %d prices"), G->Day), X + W - 24 * UI - 150 * UI, Y + 20 * UI, 0.7f, Dim);
@@ -163,12 +174,12 @@ void AWmHUD::DrawHUD()
 				DrawRect(Gold, X + 10 * UI, Y - 4 * UI, 4 * UI, RowH);
 			}
 			const FLinearColor C = R.bHeading ? Gold : (R.bEnabled ? Cream : FLinearColor(0.55f, 0.55f, 0.52f));
-			Text(R.Label, X + (R.bHeading ? 24 : 40) * UI, Y + 4 * UI, R.bHeading ? 0.75f : 0.8f, C);
+			Text(R.Label, X + (R.bHeading ? 24 : 40) * UI, Y + 3 * UI, (R.bHeading ? 0.75f : 0.8f) * RowScale, C);
 			if (!R.Right.IsEmpty())
 			{
 				float TW = 0.f, TH = 0.f;
-				GetTextSize(R.Right, TW, TH, GEngine->GetLargeFont(), 0.8f * TextUI);
-				Text(R.Right, X + W - 30 * UI - TW, Y + 4 * UI, 0.8f, C);
+				GetTextSize(R.Right, TW, TH, GEngine->GetLargeFont(), 0.8f * RowScale * TextUI);
+				Text(R.Right, X + W - 30 * UI - TW, Y + 3 * UI, 0.8f * RowScale, C);
 			}
 			Y += RowH;
 		}

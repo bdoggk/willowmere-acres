@@ -201,6 +201,7 @@ void AWmGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		NewGame();
 	}
 	BuildWorld();
+	UpdateBoard();
 }
 
 APawn* AWmGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot)
@@ -537,6 +538,39 @@ void AWmGameMode::BuildWorld()
 		Sign->SetRelativeRotation(FRotator(0, 180.f, 0));
 		Sign->RegisterComponent();
 		Land->AddInstanceComponent(Sign);
+
+		// Rosa's order board: a cork board on legs beside the stand, with her note pinned on it
+		{
+			const FVector B = S + FVector(-1.1f, -3.9f, 0.f);
+			const FRotator Face(0, 180.f, 0);   // facing the path, like the sign
+			for (float Y : {-0.55f, 0.55f})
+			{
+				WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(0.1f, 0.1f, 1.9f), B + FVector(0.04f, Y, 0.95f), Post), TEXT("Painted_Planks"), 1.f, FLinearColor(0.6f, 0.5f, 0.4f));
+			}
+			WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(0.08f, 1.3f, 0.95f), B + FVector(0.f, 0.f, 1.35f), WmBuild::Hex(TEXT("6b4a2e"))), TEXT("Painted_Planks"), 1.f, FLinearColor(0.5f, 0.38f, 0.26f));
+			WmBuild::Part(Land, TEXT("Cube"), FVector(0.03f, 1.16f, 0.8f), B + FVector(-0.045f, 0.f, 1.35f), WmBuild::Hex(TEXT("b98d5c")));   // cork
+			WmLook::Skin(WmBuild::Part(Land, TEXT("Cube"), FVector(0.16f, 1.45f, 0.08f), B + FVector(0.f, 0.f, 1.86f), Post), TEXT("Painted_Planks"), 1.f, FLinearColor(0.6f, 0.5f, 0.4f));
+			// a couple of old notes, and Rosa's order on top
+			WmBuild::Part(Land, TEXT("Cube"), FVector(0.01f, 0.26f, 0.2f), B + FVector(-0.065f, 0.4f, 1.55f), WmBuild::Hex(TEXT("e9e1c8")), FRotator(0, 0, 6.f), nullptr, false);
+			WmBuild::Part(Land, TEXT("Cube"), FVector(0.01f, 0.22f, 0.16f), B + FVector(-0.065f, -0.42f, 1.12f), WmBuild::Hex(TEXT("d9e4c8")), FRotator(0, 0, -5.f), nullptr, false);
+			BoardNote = NewObject<USceneComponent>(Land);
+			BoardNote->SetupAttachment(Land->GetRootComponent());
+			BoardNote->SetRelativeLocation((B + FVector(-0.07f, -0.02f, 1.34f)) * 100.f);
+			BoardNote->RegisterComponent();
+			Land->AddInstanceComponent(BoardNote);
+			WmBuild::Part(Land, TEXT("Cube"), FVector(0.01f, 0.5f, 0.62f), FVector::ZeroVector, WmBuild::Hex(TEXT("f6f0e0")), FRotator::ZeroRotator, BoardNote, false);
+			WmBuild::Part(Land, TEXT("Sphere"), FVector(0.035f), FVector(-0.02f, 0.f, 0.27f), WmBuild::Hex(TEXT("c8342b")), FRotator::ZeroRotator, BoardNote, false);   // pin
+			BoardText = NewObject<UTextRenderComponent>(Land);
+			BoardText->SetupAttachment(BoardNote);
+			BoardText->SetHorizontalAlignment(EHTA_Center);
+			BoardText->SetVerticalAlignment(EVRTA_TextCenter);
+			BoardText->SetWorldSize(7.f);
+			BoardText->SetTextRenderColor(FColor(14, 10, 6));
+			BoardText->SetRelativeLocation(FVector(-1.2f, 0.f, -1.f));
+			BoardText->SetRelativeRotation(Face);
+			BoardText->RegisterComponent();
+			Land->AddInstanceComponent(BoardText);
+		}
 
 		// Rosa, behind the counter
 		const FVector RosaM = S + FVector(0.95f, 0.f, 0.12f);   // on a low step behind the counter
@@ -876,7 +910,7 @@ FString AWmGameMode::Hint(int32 Index, EWmTool Tool) const
 
 double AWmGameMode::Price(const FString& Item) const
 {
-	double P = BasePrice.FindRef(Item) * PriceMult.FindRef(Item);
+	double P = BasePrice.FindRef(Item) * PriceMult.FindRef(Item) * (1.0 + Friend / 1000.0);   // friends get a little more
 	if (HasSkill(TEXT("silver_tongue")))
 	{
 		P *= 1.08;
@@ -953,7 +987,7 @@ FString AWmGameMode::BuySeeds(const FString& Crop, int32 N)
 	{
 		return TEXT("Rosa doesn't have those seeds yet.");
 	}
-	const double Cost = double(C->SeedPrice) * N;
+	const double Cost = SeedCost(Crop) * N;
 	if (Money + 0.001 < Cost)
 	{
 		return FString::Printf(TEXT("Not enough money. You need %s."), *Wm::MoneyText(Cost));
@@ -982,6 +1016,33 @@ TArray<FWmMenuRow> AWmGameMode::MarketRows(int32 BuyQty) const
 		R.bEnabled = false;
 		Rows.Add(R);
 	};
+
+	Heading(FString::Printf(TEXT("Rosa  -  %s  (%d / 100)"), *FriendLabel(), Friend));
+	{
+		FWmMenuRow R;
+		R.Kind = FWmMenuRow::Deliver;
+		if (Order.IsSet())
+		{
+			const int32 Have = Inv.FindRef(Order.Item);
+			const int32 Left = FMath::Max(0, Order.Due - Day);
+			R.Label = FString::Printf(TEXT("Deliver her order: %d %s"), Order.Qty, *ItemNames.FindRef(Order.Item).ToLower());
+			R.Right = FString::Printf(TEXT("%s   %s   have %d"), *Wm::MoneyText(Order.Reward), Left == 0 ? TEXT("due today") : *FString::Printf(TEXT("%d day%s left"), Left, Left == 1 ? TEXT("") : TEXT("s")), Have);
+			R.bEnabled = Have >= Order.Qty;
+		}
+		else
+		{
+			R.Label = TEXT("No order today. She posts a new one every couple of days.");
+			R.bEnabled = false;
+			R.Kind = FWmMenuRow::Close;
+		}
+		Rows.Add(R);
+		FWmMenuRow T;
+		T.Kind = FWmMenuRow::Talk;
+		T.Label = TalkedDay == Day ? TEXT("Chat with Rosa  (done for today)") : TEXT("Chat with Rosa");
+		T.Right = TEXT("15 min");
+		T.bEnabled = TalkedDay != Day;
+		Rows.Add(T);
+	}
 
 	Heading(TEXT("Sell your harvest"));
 	double Total = 0.0;
@@ -1025,7 +1086,7 @@ TArray<FWmMenuRow> AWmGameMode::MarketRows(int32 BuyQty) const
 			continue;
 		}
 		const FWmCrop& C = Crops[K];
-		const double Cost = double(C.SeedPrice) * BuyQty;
+		const double Cost = SeedCost(K) * BuyQty;
 		FWmMenuRow R;
 		R.Kind = FWmMenuRow::Buy;
 		R.Key = K;
@@ -1123,6 +1184,8 @@ FString AWmGameMode::MarketAct(const FWmMenuRow& Row, int32 BuyQty)
 	case FWmMenuRow::BuyFeed: return BuyFeed(BuyQty);
 	case FWmMenuRow::BuyAnimal: return BuyAnimal(Row.Key);
 	case FWmMenuRow::BuyFert: return BuyFert(Row.Key, BuyQty);
+	case FWmMenuRow::Talk: return TalkRosa();
+	case FWmMenuRow::Deliver: return DeliverOrder();
 	case FWmMenuRow::Upgrade:
 	{
 		const bool bSprayer = Row.Key == TEXT("sprayer");
@@ -1377,6 +1440,20 @@ void AWmGameMode::NewDay(bool bPassedOut)
 		Report.Add(TEXT("Your crops grew overnight."));
 	}
 	AnimalNight(OldSeason, Report);
+	if (Order.IsSet() && Day > Order.Due)
+	{
+		Report.Add(TEXT("Rosa found someone else to fill her order. No hard feelings."));
+		Order = FWmOrder();
+	}
+	if (!Order.IsSet() && Day % 2 == 0)
+	{
+		Order = MakeOrder();
+		if (Order.IsSet())
+		{
+			Report.Add(TEXT("Rosa has a new order for you at the market stand."));
+		}
+	}
+	UpdateBoard();
 	if (Report.IsEmpty())
 	{
 		Report.Add(FString::Printf(TEXT("Good morning! Day %d."), Day));
@@ -1488,6 +1565,9 @@ void AWmGameMode::NewGame()
 	}
 	Ferts.Add(TEXT("basic"), 10);
 	SelFert = TEXT("basic");
+	Friend = 0;
+	TalkedDay = 0;
+	GiftsGiven.Reset();
 	Seeds.Add(TEXT("wheat"), 60);
 	Seeds.Add(TEXT("potato"), 20);
 	SelSeed = TEXT("wheat");
@@ -1508,6 +1588,8 @@ void AWmGameMode::NewGame()
 	{
 		Field->RefreshAll();
 	}
+	Order = MakeOrder();   // Rosa starts you off with an order
+	UpdateBoard();
 	if (Yard)
 	{
 		Yard->Sync();
@@ -1574,6 +1656,25 @@ bool AWmGameMode::SaveGame()
 	}
 	Root->SetObjectField(TEXT("ferts"), CountMap(Ferts));
 	Root->SetStringField(TEXT("sel_fert"), SelFert);
+	Root->SetNumberField(TEXT("friend"), Friend);
+	Root->SetNumberField(TEXT("talked_day"), TalkedDay);
+	{
+		TArray<TSharedPtr<FJsonValue>> Gifts;
+		for (int32 G : GiftsGiven)
+		{
+			Gifts.Add(MakeShared<FJsonValueNumber>(G));
+		}
+		Root->SetArrayField(TEXT("gifts_given"), Gifts);
+		TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+		if (Order.IsSet())
+		{
+			O->SetStringField(TEXT("item"), Order.Item);
+			O->SetNumberField(TEXT("qty"), Order.Qty);
+			O->SetNumberField(TEXT("due"), Order.Due);
+			O->SetNumberField(TEXT("reward"), Order.Reward);
+		}
+		Root->SetObjectField(TEXT("order"), O);
+	}
 
 	TArray<TSharedPtr<FJsonValue>> Arr;
 	for (const FWmCell& C : Cells)
@@ -1701,6 +1802,29 @@ bool AWmGameMode::LoadGame()
 	}
 	ReadCounts(TEXT("ferts"), Ferts);
 	Root->TryGetStringField(TEXT("sel_fert"), SelFert);
+	Root->TryGetNumberField(TEXT("friend"), Friend);
+	Root->TryGetNumberField(TEXT("talked_day"), TalkedDay);
+	{
+		GiftsGiven.Reset();
+		const TArray<TSharedPtr<FJsonValue>>* Gifts;
+		if (Root->TryGetArrayField(TEXT("gifts_given"), Gifts))
+		{
+			for (const TSharedPtr<FJsonValue>& Gv : *Gifts)
+			{
+				GiftsGiven.Add(int32(Gv->AsNumber()));
+			}
+		}
+		Order = FWmOrder();
+		const TSharedPtr<FJsonObject>* O;
+		if (Root->TryGetObjectField(TEXT("order"), O))
+		{
+			(*O)->TryGetStringField(TEXT("item"), Order.Item);
+			(*O)->TryGetNumberField(TEXT("qty"), Order.Qty);
+			(*O)->TryGetNumberField(TEXT("due"), Order.Due);
+			(*O)->TryGetNumberField(TEXT("reward"), Order.Reward);
+		}
+		UpdateBoard();
+	}
 	if (!FertUnlocked(SelFert))
 	{
 		SelFert = TEXT("basic");
@@ -2120,6 +2244,67 @@ void AWmGameMode::RunAutoTest(float DeltaSeconds)
 		Check(Skills.IsEmpty() && Xp == 0.0 && Ferts.FindRef(TEXT("basic")) == 10, TEXT("a new game starts with no skills and 10 bags"));
 	}
 
+	// ---- Rosa: friendship and orders
+	{
+		NewGame();
+		Check(Order.IsSet() && Order.Qty > 0 && Order.Due >= Day + 3 && Order.Due <= Day + 5, TEXT("a new game starts with an order, due in 3-5 days"));
+		Check(Order.Reward == FMath::RoundToInt(BasePrice.FindRef(Order.Item) * Order.Qty * 1.7), TEXT("orders pay 1.7 times the base price"));
+		Check(FriendLabel() == TEXT("Acquaintance") && Friend == 0, TEXT("Rosa starts as an acquaintance"));
+		const double Seed0 = SeedCost(TEXT("wheat"));
+		const double Price0 = Price(TEXT("wheat"));
+		const float T0 = Time;
+		Check(TalkRosa().StartsWith(TEXT("Rosa:")) && Friend == 6 && Time > T0, TEXT("a chat: friendship +6, 15 minutes"));
+		TalkRosa();
+		Check(Friend == 6, TEXT("one chat a day"));
+		Friend = 29;
+		TalkedDay = 0;
+		const int32 Sun0 = Seeds.FindRef(TEXT("wheat"));
+		TalkRosa();
+		Check(Friend == 35 && Seeds.FindRef(TEXT("wheat")) == Sun0 + 20 && GiftsGiven.Contains(30) && FriendLabel() == TEXT("Friends"), TEXT("friends at 30: a gift of 20 seeds"));
+		Check(SeedCost(TEXT("wheat")) < Seed0 && Price(TEXT("wheat")) > Price0, TEXT("friends get cheaper seeds and better prices"));
+		Order.Item = TEXT("wheat");
+		Order.Qty = 10;
+		Order.Due = Day + 2;
+		Order.Reward = 60;
+		Inv.Add(TEXT("wheat"), 4);
+		Check(DeliverOrder().StartsWith(TEXT("You need")) && Order.IsSet(), TEXT("can't deliver short"));
+		Inv.Add(TEXT("wheat"), 12);
+		const double M0 = Money, X0 = Xp;
+		Check(DeliverOrder().StartsWith(TEXT("Order delivered")) && !Order.IsSet() && Inv.FindRef(TEXT("wheat")) == 2
+			&& FMath::IsNearlyEqual(Money, M0 + 60.0) && Friend == 45 && Xp >= X0 + 30.0, TEXT("deliver: paid, +10 friendship, +30 XP"));
+		Order.Item = TEXT("wheat");
+		Order.Qty = 10;
+		Order.Due = Day;
+		Order.Reward = 60;
+		NewDay(false);
+		Check(!Order.IsSet() || Order.Due > Day, TEXT("a missed order goes to someone else"));
+		Order = FWmOrder();
+		if (Day % 2 == 1)
+		{
+			NewDay(false);
+		}
+		else
+		{
+			NewDay(false);
+			NewDay(false);
+		}
+		Check(Order.IsSet(), TEXT("a new order every couple of days"));
+		Order.Item = TEXT("potato");
+		Order.Qty = 30;
+		Order.Due = Day + 3;
+		Order.Reward = 331;
+		Friend = 59;
+		TalkedDay = 0;
+		TalkRosa();
+		SaveGame();
+		Order = FWmOrder();
+		Friend = 0;
+		GiftsGiven.Reset();
+		LoadGame();
+		Check(Order.Item == TEXT("potato") && Order.Qty == 30 && Order.Reward == 331 && Friend == 65 && GiftsGiven.Contains(60), TEXT("friendship, gifts and the order are saved"));
+		NewGame();
+	}
+
 	// ---- fishing
 	{
 		NewGame();
@@ -2277,6 +2462,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		{TEXT("fishing"), 18.3f * 60.f, Wm::PondPos() + FVector(Wm::DockDir().X, Wm::DockDir().Y, 0.f) * (Wm::PondR - Wm::DockLen + 120.f) + FVector(0, 0, 130.f),
 			FMath::RadiansToDegrees(FMath::Atan2(-Wm::DockDir().Y, -Wm::DockDir().X)) - 20.f, -14.f, EWmTool::Hand, false, false, true},
 		{TEXT("journal"), 12.f * 60.f, Wm::DoorPos() + FVector(-600, 0, 100.f), 0.f, 0.f, EWmTool::Fert, false, false, false, true},
+		{TEXT("order_board"), 11.f * 60.f, Wm::StandPos() + FVector(-330.f, -340.f, 120.f), -13.f, -6.f, EWmTool::Hand},
 		{TEXT("animal_yard"), 10.5f * 60.f, FVector(4250.f, -250.f, 190.f), -32.f, -9.f, EWmTool::Hand},
 		{TEXT("barn"), 16.f * 60.f, FVector(5300.f, -500.f, 170.f), -60.f, 2.f, EWmTool::Hand},
 		{TEXT("sunset"), 19.6f * 60.f, Edge + FVector(-300, 0, 0), 160.f, -10.f, EWmTool::Hoe},

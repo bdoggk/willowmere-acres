@@ -172,7 +172,6 @@ FString AWmGameMode::SkillNote(const FString& Id) const
 		{TEXT("loyal_companion"), TEXT("Biscuit the dog hasn't moved in yet. This takes effect when he does.")},
 		{TEXT("hearty_cook"), TEXT("Takes effect when the kitchen opens.")},
 		{TEXT("early_riser"), TEXT("Takes effect when energy comes to the farm.")},
-		{TEXT("rosas_favourite"), TEXT("Takes effect with Rosa's order board.")},
 		{TEXT("cozy_home"), TEXT("Takes effect when you can decorate the house.")}};
 	return Notes.FindRef(Id);
 }

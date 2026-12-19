@@ -56,6 +56,16 @@ struct FWmFert
 	FString Desc;
 };
 
+/** Rosa's current order: bring her Qty of Item by the end of day Due. */
+struct FWmOrder
+{
+	FString Item;           // "" = no order
+	int32 Qty = 0;
+	int32 Due = 0;
+	int32 Reward = 0;
+	bool IsSet() const { return !Item.IsEmpty(); }
+};
+
 /** One 3x3 m field cell. Mirrors the Godot save format: s, c, g, w, d. */
 struct FWmCell
 {
@@ -70,7 +80,7 @@ struct FWmCell
 /** One line of a menu, such as the market stand's. */
 struct FWmMenuRow
 {
-	enum EKind : uint8 { SellAll, Sell, Buy, Upgrade, BuyFeed, BuyAnimal, BuyFert, Close };
+	enum EKind : uint8 { SellAll, Sell, Buy, Upgrade, BuyFeed, BuyAnimal, BuyFert, Talk, Deliver, Close };
 	EKind Kind = Close;
 	FString Key;       // item or crop key
 	FString Label;     // left text
@@ -78,7 +88,7 @@ struct FWmMenuRow
 	bool bEnabled = true;
 	bool bHeading = false;   // a section title, not selectable
 	/** Things to buy stay selectable while greyed out, so you can still read the price. */
-	bool IsShopRow() const { return Kind == Buy || Kind == Upgrade || Kind == BuyFeed || Kind == BuyAnimal || Kind == BuyFert; }
+	bool IsShopRow() const { return Kind == Buy || Kind == Upgrade || Kind == BuyFeed || Kind == BuyAnimal || Kind == BuyFert || Kind == Talk || Kind == Deliver; }
 };
 
 enum class EWmTool : uint8
