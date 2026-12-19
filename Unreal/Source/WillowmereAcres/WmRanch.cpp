@@ -62,6 +62,10 @@ TArray<FString> AWmGameMode::SellOrder() const
 	{
 		Out.AddUnique(K);
 	}
+	if (BasePrice.Contains(TEXT("wood")))
+	{
+		Out.AddUnique(TEXT("wood"));
+	}
 	return Out;
 }
 
@@ -72,7 +76,7 @@ FString AWmGameMode::BuyAnimal(const FString& Kind)
 	{
 		return TEXT("");
 	}
-	if (Herd.FindRef(Kind) >= A->Max)
+	if (Herd.FindRef(Kind) >= MaxOf(Kind))
 	{
 		static const TMap<FString, FString> Full = {
 			{TEXT("hen"), TEXT("The coop is full.")}, {TEXT("cow"), TEXT("The barn is full.")},

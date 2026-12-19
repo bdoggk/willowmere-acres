@@ -144,6 +144,7 @@ void AWmCharacter::BuildInput()
 	Map(Action(TEXT("Tool3"), EInputActionValueType::Boolean), EKeys::Three);
 	Map(Action(TEXT("Tool4"), EInputActionValueType::Boolean), EKeys::Four);
 	Map(Action(TEXT("Tool5"), EInputActionValueType::Boolean), EKeys::Five);
+	Map(Action(TEXT("Tool6"), EInputActionValueType::Boolean), EKeys::Six);
 	UInputAction* Journal = Action(TEXT("Journal"), EInputActionValueType::Boolean);
 	Map(Journal, EKeys::K);
 	Map(Journal, EKeys::Tab);
@@ -210,6 +211,7 @@ void AWmCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 	In->BindAction(A(TEXT("Tool3")), ETriggerEvent::Started, this, &AWmCharacter::OnTool3);
 	In->BindAction(A(TEXT("Tool4")), ETriggerEvent::Started, this, &AWmCharacter::OnTool4);
 	In->BindAction(A(TEXT("Tool5")), ETriggerEvent::Started, this, &AWmCharacter::OnTool5);
+	In->BindAction(A(TEXT("Tool6")), ETriggerEvent::Started, this, &AWmCharacter::OnTool6);
 	In->BindAction(A(TEXT("Journal")), ETriggerEvent::Started, this, &AWmCharacter::OnJournal);
 	In->BindAction(A(TEXT("Save")), ETriggerEvent::Started, this, &AWmCharacter::OnSave);
 	In->BindAction(A(TEXT("Load")), ETriggerEvent::Started, this, &AWmCharacter::OnLoad);
@@ -345,9 +347,28 @@ void AWmCharacter::OpenMarket()
 		return;
 	}
 	bMenu = true;
+	bBuildMenu = false;
 	MenuIndex = -1;
 	MenuStep(1);
 	G->Say(G->RosaGreeting(), 6.f);
+}
+
+TArray<FWmMenuRow> AWmCharacter::MenuRows() const
+{
+	const AWmGameMode* G = Game();
+	if (!G)
+	{
+		return {};
+	}
+	return bBuildMenu ? G->BuildRows() : G->MarketRows(BuyQty());
+}
+
+void AWmCharacter::OpenBuild()
+{
+	bMenu = true;
+	bBuildMenu = true;
+	MenuIndex = -1;
+	MenuStep(1);
 }
 
 void AWmCharacter::CloseMenu()
@@ -363,7 +384,7 @@ void AWmCharacter::MenuStep(int32 Dir)
 	{
 		return;
 	}
-	const TArray<FWmMenuRow> Rows = G->MarketRows(BuyQty());
+	const TArray<FWmMenuRow> Rows = MenuRows();
 	const int32 N = Rows.Num();
 	int32 i = MenuIndex;
 	for (int32 Tries = 0; Tries < N; ++Tries)
@@ -384,7 +405,7 @@ void AWmCharacter::MenuConfirm()
 	{
 		return;
 	}
-	const TArray<FWmMenuRow> Rows = G->MarketRows(BuyQty());
+	const TArray<FWmMenuRow> Rows = MenuRows();
 	if (!Rows.IsValidIndex(MenuIndex))
 	{
 		return;
@@ -395,13 +416,13 @@ void AWmCharacter::MenuConfirm()
 		CloseMenu();
 		return;
 	}
-	const FString Msg = G->MarketAct(Row, BuyQty());
+	const FString Msg = Row.Kind == FWmMenuRow::Build ? G->BuildProject(Row.Key) : G->MarketAct(Row, BuyQty());
 	if (!Msg.IsEmpty())
 	{
 		G->Say(Msg, 3.f);
 	}
 	// Rows can disappear after selling; keep the cursor on something selectable.
-	const TArray<FWmMenuRow> After = G->MarketRows(BuyQty());
+	const TArray<FWmMenuRow> After = MenuRows();
 	MenuIndex = FMath::Min(MenuIndex, After.Num() - 1);
 	if (!After[MenuIndex].bEnabled && !After[MenuIndex].IsShopRow())
 	{
@@ -438,6 +459,10 @@ void AWmCharacter::OnInteract()
 	else if (bNearStand)
 	{
 		OpenMarket();
+	}
+	else if (bNearBench)
+	{
+		OpenBuild();
 	}
 	else if (bNearDoor)
 	{
@@ -557,6 +582,14 @@ void AWmCharacter::OnTool1() { bJournal ? JournalTab(0 - JournalBranch) : (Drivi
 void AWmCharacter::OnTool2() { bJournal ? JournalTab(1 - JournalBranch) : (Driving ? SelectImplement(1) : SelectTool(EWmTool::Seeds)); }
 void AWmCharacter::OnTool3() { bJournal ? JournalTab(2 - JournalBranch) : (Driving ? SelectImplement(2) : SelectTool(EWmTool::Can)); }
 void AWmCharacter::OnTool4() { bJournal ? JournalTab(3 - JournalBranch) : (Driving ? SelectImplement(3) : SelectTool(EWmTool::Hand)); }
+void AWmCharacter::OnTool6()
+{
+	if (!bJournal && !Driving)
+	{
+		SelectTool(EWmTool::Axe);
+	}
+}
+
 void AWmCharacter::OnTool5()
 {
 	if (!bJournal && !Driving)
@@ -811,6 +844,22 @@ void AWmCharacter::UseTool()
 		return;
 	}
 	Swing = 1.f;
+	if (Tool == EWmTool::Axe)
+	{
+		if (TargetTree >= 0)
+		{
+			const FString Msg = G->Chop(TargetTree);
+			if (!Msg.IsEmpty())
+			{
+				G->Say(Msg, 4.f);
+			}
+		}
+		else
+		{
+			G->SayOnce(TEXT("axe_where"), TEXT("Chop trees in the woodlot, north-west of the house beside the animal yard."), 20.f);
+		}
+		return;
+	}
 	if (TargetCell < 0)
 	{
 		return;
@@ -864,6 +913,12 @@ void AWmCharacter::UpdateToolModel()
 			TEXT("Scratched_Painted_Metal"), 0.3f, WmBuild::Hex(TEXT("4f8a78")) * 1.3f);
 		Set(ToolHandle, TEXT("Cylinder"), FVector(0.025f, 0.025f, 0.26f), FVector(0.12f, 0.f, 0.06f), FRotator(-55.f, 0.f, 0.f), WmBuild::Hex(TEXT("4f8a78")),
 			TEXT("Scratched_Painted_Metal"), 0.3f, WmBuild::Hex(TEXT("4f8a78")) * 1.3f);
+		break;
+	case EWmTool::Axe:
+		Set(ToolHandle, TEXT("Cylinder"), FVector(0.035f, 0.035f, 0.7f), FVector(0.f, 0.f, 0.05f), FRotator(-35.f, 0.f, 0.f), Wood,
+			TEXT("Painted_Planks"), 0.25f, FLinearColor(0.75f, 0.6f, 0.45f));
+		Set(ToolHead, TEXT("Cube"), FVector(0.14f, 0.022f, 0.09f), FVector(0.24f, 0.f, 0.31f), FRotator(-35.f, 0.f, 0.f), WmBuild::Hex(TEXT("6e7378")),
+			TEXT("Rusty_Metal_Sheet"), 0.2f, FLinearColor(0.75f, 0.75f, 0.75f));
 		break;
 	case EWmTool::Fert:
 		Set(ToolHead, TEXT("Cylinder"), FVector(0.2f, 0.16f, 0.26f), FVector(0.f, 0.f, 0.f), FRotator(0.f, 0.f, 8.f), WmBuild::Hex(TEXT("6b7a3a")),
@@ -1011,7 +1066,7 @@ void AWmCharacter::Tick(float DeltaSeconds)
 		}
 		NavInput = FVector2D::ZeroVector;   // refreshed every frame while held
 		// walk away and the menu closes
-		if (FVector::Dist2D(GetActorLocation(), Wm::StandFront()) > 400.f)
+		if (FVector::Dist2D(GetActorLocation(), bBuildMenu ? Wm::WorkbenchPos() : Wm::StandFront()) > 400.f)
 		{
 			CloseMenu();
 		}
@@ -1049,6 +1104,8 @@ void AWmCharacter::Tick(float DeltaSeconds)
 	UpdateFishing(G);
 	bNearDoor = FVector::Dist2D(GetActorLocation(), Wm::DoorPos()) < 300.f;
 	bNearStand = !Driving && FVector::Dist2D(GetActorLocation(), Wm::StandFront()) < 260.f;
+	bNearBench = !Driving && FVector::Dist2D(GetActorLocation(), Wm::WorkbenchPos()) < 260.f;
+	TargetTree = (!Driving && Tool == EWmTool::Axe && G) ? G->TreeAt(GetActorLocation(), GetControlRotation().Vector()) : -1;
 	bNearDoor = bNearDoor && !Driving;
 	bNearTractor = !Driving && G && G->Tractor && FVector::Dist2D(GetActorLocation(), G->Tractor->GetActorLocation()) < 380.f;
 	Station = (!Driving && G) ? G->StationAt(GetActorLocation()) : FString();
@@ -1079,6 +1136,15 @@ void AWmCharacter::Tick(float DeltaSeconds)
 	else if (bNearStand)
 	{
 		Prompt = FString::Printf(TEXT("%s  Trade with Rosa"), bPad ? TEXT("[X]") : TEXT("[E]"));
+	}
+	else if (bNearBench)
+	{
+		Prompt = FString::Printf(TEXT("%s  Build at the workbench  (%d wood)"), bPad ? TEXT("[X]") : TEXT("[E]"), G->Inv.FindRef(TEXT("wood")));
+	}
+	else if (TargetTree >= 0)
+	{
+		const int32 Left = Wm::ChopsPerTree - (G->Hits.IsValidIndex(TargetTree) ? G->Hits[TargetTree] : 0);
+		Prompt = FString::Printf(TEXT("%s  Chop the tree  (%d more swing%s)"), bPad ? TEXT("[A]") : TEXT("[Click]"), Left, Left == 1 ? TEXT("") : TEXT("s"));
 	}
 	else if (bNearDoor)
 	{

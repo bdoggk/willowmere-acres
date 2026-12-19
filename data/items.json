@@ -65,5 +65,9 @@
 		"name": "Catfish",
 		"price": 48,
 		"fish": true
+	},
+	"wood": {
+		"name": "Wood",
+		"price": 4
 	}
 }

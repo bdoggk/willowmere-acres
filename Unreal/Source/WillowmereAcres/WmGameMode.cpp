@@ -22,6 +22,7 @@
 #include "WmTractor.h"
 #include "WmAnimals.h"
 #include "WmPond.h"
+#include "WmWoodlot.h"
 #include "WmLook.h"
 #include "WmAssets.h"
 #include "AssetCompilingManager.h"
@@ -171,6 +172,7 @@ void AWmGameMode::LoadData()
 
 	LoadAnimals();
 	LoadSkills();
+	LoadProjects();
 
 	if (TSharedPtr<FJsonValue> V = ReadJson(Dir / TEXT("fields.json")))
 	{
@@ -315,9 +317,10 @@ void AWmGameMode::BuildWorld()
 			const float Dist = R.FRandRange(70.f, 120.f);
 			const FVector Base(FMath::Cos(Ang) * Dist * 100.f, FMath::Sin(Ang) * Dist * 100.f, 0.f);
 			const float Sc = R.FRandRange(0.8f, 1.15f);
-			if (Wm::InYardM(FVector2D(Base.X, Base.Y) / 100.f, 6.f) || FVector::Dist2D(Base, Wm::PondPos()) < Wm::PondR + 900.f)
+			if (Wm::InYardM(FVector2D(Base.X, Base.Y) / 100.f, 6.f) || FVector::Dist2D(Base, Wm::PondPos()) < Wm::PondR + 900.f
+				|| FVector::Dist2D(Base, Wm::WoodlotPos()) < 2600.f)
 			{
-				continue;   // keep the animal yard and the pond open
+				continue;   // keep the animal yard, the pond and the woodlot open
 			}
 			Sets[R.RandHelper(Sets.Num())]->AddInstance(FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), Base, FVector(Sc)), true);
 		}
@@ -657,6 +660,11 @@ void AWmGameMode::BuildWorld()
 	// ---- the fishing pond, out in the meadow west of the farm
 	Pond = W->SpawnActor<AWmPond>(AWmPond::StaticClass(), FTransform::Identity, SP);
 	Pond->Build();
+
+	// ---- the woodlot north-west of the house, and the workbench by the door
+	Woodlot = W->SpawnActor<AWmWoodlot>(AWmWoodlot::StaticClass(), FTransform::Identity, SP);
+	Woodlot->Build();
+	SyncDecor();
 
 	// ---- the animal yard behind the house
 	Yard = W->SpawnActor<AWmYard>(AWmYard::StaticClass(), FTransform::Identity, SP);
@@ -1135,9 +1143,10 @@ TArray<FWmMenuRow> AWmGameMode::MarketRows(int32 BuyQty) const
 		FWmMenuRow R;
 		R.Kind = FWmMenuRow::BuyAnimal;
 		R.Key = K;
-		R.Label = Have >= A->Max ? FString::Printf(TEXT("%s  (full)"), *A->Name) : A->Name;
-		R.Right = FString::Printf(TEXT("%s   have %d/%d"), *Wm::MoneyText(A->Price), Have, A->Max);
-		R.bEnabled = Have < A->Max && Money + 0.001 >= A->Price;
+		const int32 Max = MaxOf(K);
+		R.Label = Have >= Max ? FString::Printf(TEXT("%s  (full)"), *A->Name) : A->Name;
+		R.Right = FString::Printf(TEXT("%s   have %d/%d"), *Wm::MoneyText(A->Price), Have, Max);
+		R.bEnabled = Have < Max && Money + 0.001 >= A->Price;
 		Rows.Add(R);
 	}
 
@@ -1440,6 +1449,18 @@ void AWmGameMode::NewDay(bool bPassedOut)
 		Report.Add(TEXT("Your crops grew overnight."));
 	}
 	AnimalNight(OldSeason, Report);
+	for (int32 i = 0; i < Felled.Num(); ++i)
+	{
+		if (Felled[i] >= 0 && Day - Felled[i] >= Wm::RegrowDays)
+		{
+			Felled[i] = -1;   // grown back
+		}
+	}
+	Hits.Init(0, Wm::WoodlotTrees);
+	if (Woodlot)
+	{
+		Woodlot->Sync();
+	}
 	if (Order.IsSet() && Day > Order.Due)
 	{
 		Report.Add(TEXT("Rosa found someone else to fill her order. No hard feelings."));
@@ -1568,6 +1589,9 @@ void AWmGameMode::NewGame()
 	Friend = 0;
 	TalkedDay = 0;
 	GiftsGiven.Reset();
+	Felled.Init(-1, Wm::WoodlotTrees);
+	Hits.Init(0, Wm::WoodlotTrees);
+	Built.Reset();
 	Seeds.Add(TEXT("wheat"), 60);
 	Seeds.Add(TEXT("potato"), 20);
 	SelSeed = TEXT("wheat");
@@ -1590,6 +1614,11 @@ void AWmGameMode::NewGame()
 	}
 	Order = MakeOrder();   // Rosa starts you off with an order
 	UpdateBoard();
+	if (Woodlot)
+	{
+		Woodlot->Sync();
+	}
+	SyncDecor();
 	if (Yard)
 	{
 		Yard->Sync();
@@ -1657,6 +1686,19 @@ bool AWmGameMode::SaveGame()
 	Root->SetObjectField(TEXT("ferts"), CountMap(Ferts));
 	Root->SetStringField(TEXT("sel_fert"), SelFert);
 	Root->SetNumberField(TEXT("friend"), Friend);
+	{
+		TArray<TSharedPtr<FJsonValue>> F, B;
+		for (int32 D : Felled)
+		{
+			F.Add(MakeShared<FJsonValueNumber>(D));
+		}
+		for (const FString& K : Built)
+		{
+			B.Add(MakeShared<FJsonValueString>(K));
+		}
+		Root->SetArrayField(TEXT("felled"), F);
+		Root->SetArrayField(TEXT("built"), B);
+	}
 	Root->SetNumberField(TEXT("talked_day"), TalkedDay);
 	{
 		TArray<TSharedPtr<FJsonValue>> Gifts;
@@ -1803,6 +1845,34 @@ bool AWmGameMode::LoadGame()
 	ReadCounts(TEXT("ferts"), Ferts);
 	Root->TryGetStringField(TEXT("sel_fert"), SelFert);
 	Root->TryGetNumberField(TEXT("friend"), Friend);
+	{
+		Felled.Init(-1, Wm::WoodlotTrees);
+		Hits.Init(0, Wm::WoodlotTrees);
+		Built.Reset();
+		const TArray<TSharedPtr<FJsonValue>>* Arr;
+		if (Root->TryGetArrayField(TEXT("felled"), Arr))
+		{
+			for (int32 i = 0; i < Arr->Num() && i < Felled.Num(); ++i)
+			{
+				Felled[i] = int32((*Arr)[i]->AsNumber());
+			}
+		}
+		if (Root->TryGetArrayField(TEXT("built"), Arr))
+		{
+			for (const TSharedPtr<FJsonValue>& Bv : *Arr)
+			{
+				if (Projects.ContainsByPredicate([&Bv](const FProject& P) { return P.Key == Bv->AsString(); }))
+				{
+					Built.AddUnique(Bv->AsString());
+				}
+			}
+		}
+		if (Woodlot)
+		{
+			Woodlot->Sync();
+		}
+		SyncDecor();
+	}
 	Root->TryGetNumberField(TEXT("talked_day"), TalkedDay);
 	{
 		GiftsGiven.Reset();
@@ -2244,6 +2314,46 @@ void AWmGameMode::RunAutoTest(float DeltaSeconds)
 		Check(Skills.IsEmpty() && Xp == 0.0 && Ferts.FindRef(TEXT("basic")) == 10, TEXT("a new game starts with no skills and 10 bags"));
 	}
 
+	// ---- woodcutting and building
+	{
+		NewGame();
+		Check(Felled.Num() == Wm::WoodlotTrees && TreeStanding(0) && Projects.Num() == 9, TEXT("22 trees standing, 9 things to build"));
+		const FVector T0 = Wm::WoodlotTree(0).GetLocation();
+		const FVector Me = T0 + FVector(-200.f, 0.f, 0.f);
+		Check(TreeAt(Me, FVector(1, 0, 0)) == 0 && TreeAt(Me, FVector(-1, 0, 0)) != 0, TEXT("the tree in front of you"));
+		Check(Chop(0).IsEmpty() && Chop(0).IsEmpty() && TreeStanding(0), TEXT("two swings and it's still up"));
+		const FString Timber = Chop(0);
+		const int32 Wood = Inv.FindRef(TEXT("wood"));
+		Check(Timber.StartsWith(TEXT("Timber")) && !TreeStanding(0) && Wood >= 5 && Wood <= 7 && TreeGrowth(0) == 0.f, TEXT("third swing fells it: 5-7 wood, a stump"));
+		Check(TreeAt(Me, FVector(1, 0, 0)) != 0, TEXT("can't chop a stump"));
+		NewDay(false);
+		NewDay(false);
+		Check(!TreeStanding(0) && TreeGrowth(0) > 0.1f && TreeGrowth(0) < 0.5f, TEXT("a sapling after two nights"));
+		for (int32 d = 2; d < Wm::RegrowDays; ++d)
+		{
+			NewDay(false);
+		}
+		Check(TreeStanding(0) && TreeGrowth(0) == 1.f, TEXT("a full tree again after nine nights"));
+		Check(SellOrder().Contains(TEXT("wood")) && Price(TEXT("wood")) > 0.0, TEXT("Rosa buys wood"));
+		Inv.Add(TEXT("wood"), 10);
+		Money = 1000.0;
+		Check(BuildProject(TEXT("fence")).StartsWith(TEXT("You need 30 wood")) && !IsBuilt(TEXT("fence")), TEXT("not enough wood"));
+		Check(MaxOf(TEXT("hen")) == Animals[TEXT("hen")].Max, TEXT("the coop holds its usual number"));
+		Inv.Add(TEXT("wood"), 40);
+		Check(BuildProject(TEXT("coop")).StartsWith(TEXT("You built")) && IsBuilt(TEXT("coop")) && Inv.FindRef(TEXT("wood")) == 10
+			&& FMath::IsNearlyEqual(Money, 700.0) && MaxOf(TEXT("hen")) == Animals[TEXT("hen")].Max + 4, TEXT("build the bigger coop: 4 more hens"));
+		Check(BuildProject(TEXT("coop")).Contains(TEXT("already")), TEXT("build it once"));
+		BuildProject(TEXT("birdbath"));
+		Felled[3] = Day;
+		SaveGame();
+		Built.Reset();
+		Felled.Init(-1, Wm::WoodlotTrees);
+		LoadGame();
+		Check(IsBuilt(TEXT("coop")) && IsBuilt(TEXT("birdbath")) && Felled[3] == Day, TEXT("built things and felled trees are saved"));
+		NewGame();
+		Check(Built.IsEmpty() && TreeStanding(3), TEXT("a new game starts with nothing built"));
+	}
+
 	// ---- Rosa: friendship and orders
 	{
 		NewGame();
@@ -2445,6 +2555,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		bool bDrive = false;
 		bool bFish = false;
 		bool bJournal = false;
+		bool bBuild = false;
 	};
 	const FVector Edge = Wm::G2U(FieldX0 + FieldCW * Wm::CellM * 0.5f, FieldZ0 - 2.f) + FVector(0, 0, 100.f);
 	const FShot Shots[] = {
@@ -2462,6 +2573,9 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 		{TEXT("fishing"), 18.3f * 60.f, Wm::PondPos() + FVector(Wm::DockDir().X, Wm::DockDir().Y, 0.f) * (Wm::PondR - Wm::DockLen + 120.f) + FVector(0, 0, 130.f),
 			FMath::RadiansToDegrees(FMath::Atan2(-Wm::DockDir().Y, -Wm::DockDir().X)) - 20.f, -14.f, EWmTool::Hand, false, false, true},
 		{TEXT("journal"), 12.f * 60.f, Wm::DoorPos() + FVector(-600, 0, 100.f), 0.f, 0.f, EWmTool::Fert, false, false, false, true},
+		{TEXT("woodlot"), 9.5f * 60.f, Wm::WoodlotPos() + FVector(-2600.f, 900.f, 170.f), -18.f, -4.f, EWmTool::Axe},
+		{TEXT("workbench"), 16.f * 60.f, Wm::WorkbenchPos() + FVector(-200.f, 0.f, 100.f), 0.f, -10.f, EWmTool::Axe, false, false, false, false, true},
+		{TEXT("house_decor"), 18.4f * 60.f, Wm::HousePos() + FVector(-1500.f, 600.f, 170.f), -5.f, -4.f, EWmTool::Hand},
 		{TEXT("order_board"), 11.f * 60.f, Wm::StandPos() + FVector(-330.f, -340.f, 120.f), -13.f, -6.f, EWmTool::Hand},
 		{TEXT("animal_yard"), 10.5f * 60.f, FVector(4250.f, -250.f, 190.f), -32.f, -9.f, EWmTool::Hand},
 		{TEXT("barn"), 16.f * 60.f, FVector(5300.f, -500.f, 170.f), -60.f, 2.f, EWmTool::Hand},
@@ -2509,6 +2623,39 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 			StartFishing(S.Pos, S.Yaw);
 			FishT = 1000.f;   // keep the bobber out for the picture
 		}
+		if (FCString::Strcmp(S.Name, TEXT("woodlot")) == 0)
+		{
+			for (int32 i : {1, 4, 6})
+			{
+				Felled[i] = Day - 1;   // a few stumps
+			}
+			Felled[9] = Day - 5;   // and a sapling
+			if (Woodlot)
+			{
+				Woodlot->Sync();
+			}
+		}
+		if (S.bBuild)
+		{
+			Inv.Add(TEXT("wood"), 48);
+			Money = 2600.0;
+			Built = {TEXT("birdbath"), TEXT("lanterns")};
+			SyncDecor();
+			P->OpenBuild();
+		}
+		else if (P->bMenu && P->bBuildMenu)
+		{
+			P->CloseMenu();
+		}
+		if (FCString::Strcmp(S.Name, TEXT("house_decor")) == 0)
+		{
+			Built.Reset();
+			for (const FProject& Pr : Projects)
+			{
+				Built.Add(Pr.Key);
+			}
+			SyncDecor();
+		}
 		if (S.bJournal)
 		{
 			Xp = XpFor(4) + 60.0;
@@ -2532,7 +2679,7 @@ void AWmGameMode::RunShots(float DeltaSeconds)
 			Inv.Add(TEXT("potato"), 9);
 			P->OpenMarket();
 		}
-		else if (P->bMenu)
+		else if (P->bMenu && !S.bBuild)
 		{
 			P->CloseMenu();
 		}

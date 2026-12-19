@@ -80,7 +80,7 @@ struct FWmCell
 /** One line of a menu, such as the market stand's. */
 struct FWmMenuRow
 {
-	enum EKind : uint8 { SellAll, Sell, Buy, Upgrade, BuyFeed, BuyAnimal, BuyFert, Talk, Deliver, Close };
+	enum EKind : uint8 { SellAll, Sell, Buy, Upgrade, BuyFeed, BuyAnimal, BuyFert, Talk, Deliver, Build, Close };
 	EKind Kind = Close;
 	FString Key;       // item or crop key
 	FString Label;     // left text
@@ -88,7 +88,7 @@ struct FWmMenuRow
 	bool bEnabled = true;
 	bool bHeading = false;   // a section title, not selectable
 	/** Things to buy stay selectable while greyed out, so you can still read the price. */
-	bool IsShopRow() const { return Kind == Buy || Kind == Upgrade || Kind == BuyFeed || Kind == BuyAnimal || Kind == BuyFert || Kind == Talk || Kind == Deliver; }
+	bool IsShopRow() const { return Kind == Buy || Kind == Upgrade || Kind == BuyFeed || Kind == BuyAnimal || Kind == BuyFert || Kind == Talk || Kind == Deliver || Kind == Build; }
 };
 
 enum class EWmTool : uint8
@@ -98,6 +98,7 @@ enum class EWmTool : uint8
 	Can,
 	Hand,
 	Fert,
+	Axe,
 	Count
 };
 
@@ -205,6 +206,26 @@ namespace Wm
 		return (Dist > PondR - 150.f && Dist < PondR + 260.f) || OnDock(P);
 	}
 
+	// ---- woodcutting and building (milestone 8)
+	/** The woodlot north-west of the house, beside the animal yard. */
+	inline FVector WoodlotPos() { return FVector(4300.f, -5200.f, 0.f); }
+	constexpr int32 WoodlotTrees = 22;
+	/** Where tree i of the woodlot stands, how big it is, and which way it faces (the same every game). */
+	inline FTransform WoodlotTree(int32 i)
+	{
+		FRandomStream R(8800 + i * 31);
+		// rings of trees, loosely spaced, with an open middle where you can stack logs
+		const float Ang = (i * 2.399963f) + R.FRandRange(-0.2f, 0.2f);   // golden angle spiral
+		const float Dist = 650.f + 1150.f * FMath::Sqrt((i + 0.5f) / WoodlotTrees) + R.FRandRange(-120.f, 120.f);
+		const FVector P = WoodlotPos() + FVector(FMath::Cos(Ang) * Dist, FMath::Sin(Ang) * Dist, 0.f);
+		return FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), P, FVector(R.FRandRange(0.75f, 1.f)));
+	}
+	constexpr int32 StumpDays = 2;      // a stump sprouts after this many nights
+	constexpr int32 RegrowDays = 9;     // and is a full tree again after this many
+	constexpr int32 ChopsPerTree = 3;
+	/** The workbench just west of the front door. */
+	inline FVector WorkbenchPos() { return G2U(-6.f, -27.f); }
+
 	/** Buy batch sizes in the market menu. */
 	inline const TArray<int32>& BuySizes()
 	{
@@ -236,6 +257,7 @@ namespace Wm
 		case EWmTool::Can: return TEXT("Watering can");
 		case EWmTool::Hand: return TEXT("Hands");
 		case EWmTool::Fert: return TEXT("Fertilizer");
+		case EWmTool::Axe: return TEXT("Axe");
 		default: return TEXT("");
 		}
 	}

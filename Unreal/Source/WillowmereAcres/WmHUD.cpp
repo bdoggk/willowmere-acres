@@ -71,6 +71,10 @@ void AWmHUD::DrawHUD()
 			Store += FString::Printf(TEXT("%s%s %d"), Store.IsEmpty() ? TEXT("") : TEXT("   "), *G->Crops[K].Name, N);
 		}
 	}
+	if (const int32 Wood = G->Inv.FindRef(TEXT("wood")); Wood > 0)
+	{
+		Store += FString::Printf(TEXT("%sWood %d"), Store.IsEmpty() ? TEXT("") : TEXT("   "), Wood);
+	}
 	if (!Store.IsEmpty())
 	{
 		Text(TEXT("Store: ") + Store, 36 * UI, 198 * UI, 0.75f, Dim);
@@ -151,7 +155,7 @@ void AWmHUD::DrawHUD()
 	// ---- market menu (right side)
 	if (P && P->bMenu)
 	{
-		const TArray<FWmMenuRow> Rows = G->MarketRows(P->BuyQty());
+		const TArray<FWmMenuRow> Rows = P->MenuRows();
 		// rows shrink to fit between the messages at the top and the tool bar
 		const float W = 760 * UI;
 		const float Room = Canvas->ClipY - 250 * UI;
@@ -161,8 +165,8 @@ void AWmHUD::DrawHUD()
 		const float H = (Rows.Num() + 3) * RowH;
 		float Y = 90 * UI + FMath::Max(0.f, (Room - H) * 0.5f);
 		Panel(X, Y, W, H, 0.78f);
-		Text(TEXT("Rosa's Market"), X + 24 * UI, Y + 14 * UI, 1.1f, Gold);
-		Text(FString::Printf(TEXT("Day %d prices"), G->Day), X + W - 24 * UI - 150 * UI, Y + 20 * UI, 0.7f, Dim);
+		Text(P->bBuildMenu ? TEXT("Workbench") : TEXT("Rosa's Market"), X + 24 * UI, Y + 14 * UI, 1.1f, Gold);
+		Text(P->bBuildMenu ? FString::Printf(TEXT("%d wood"), G->Inv.FindRef(TEXT("wood"))) : FString::Printf(TEXT("Day %d prices"), G->Day), X + W - 24 * UI - 150 * UI, Y + 20 * UI, 0.7f, Dim);
 		Y += RowH * 1.5f;
 		for (int32 i = 0; i < Rows.Num(); ++i)
 		{
@@ -183,7 +187,9 @@ void AWmHUD::DrawHUD()
 			}
 			Y += RowH;
 		}
-		const TCHAR* Keys = P->bPad
+		const TCHAR* Keys = P->bBuildMenu
+			? (P->bPad ? TEXT("D-pad / stick: choose    A: build    B: close") : TEXT("W / S: choose    Click, Space or Enter: build    E or Esc: close"))
+			: P->bPad
 			? TEXT("D-pad / stick: choose    left / right: amount    A: buy or sell    B: close")
 			: TEXT("W / S: choose    A / D: amount    Click, Space or Enter: buy or sell    E or Esc: close");
 		Text(Keys, X + 24 * UI, Y + 8 * UI, 0.62f, Dim);

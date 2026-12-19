@@ -165,6 +165,37 @@ public:
 	UPROPERTY() TObjectPtr<class UTextRenderComponent> BoardText;
 	UPROPERTY() TObjectPtr<USceneComponent> BoardNote;
 
+	// ---- woodcutting and building (milestone 8) ----
+	struct FProject
+	{
+		FString Key;
+		FString Name;
+		double Price = 0.0;
+		int32 Wood = 0;
+		FString Desc;
+	};
+	TArray<FProject> Projects;              // decorations from decor.json, then farm upgrades
+	TArray<int32> Felled;                   // per woodlot tree: the day it was felled, or -1 standing
+	TArray<int32> Hits;                     // swings so far on each standing tree (not saved)
+	TArray<FString> Built;                  // projects finished
+	UPROPERTY() TObjectPtr<class AWmWoodlot> Woodlot;
+	UPROPERTY() TObjectPtr<AActor> Decor;
+
+	/** The standing tree within reach in front of you, or -1. */
+	int32 TreeAt(const FVector& Pos, const FVector& Facing) const;
+	bool TreeStanding(int32 i) const { return Felled.IsValidIndex(i) && Felled[i] < 0; }
+	/** 0 = gone (stump), up to 1 = full grown. */
+	float TreeGrowth(int32 i) const;
+	/** Swing the axe at a tree. Returns the message ("" = a quiet swing). */
+	FString Chop(int32 i);
+	TArray<FWmMenuRow> BuildRows() const;
+	FString BuildProject(const FString& Key);
+	bool IsBuilt(const FString& Key) const { return Built.Contains(Key); }
+	/** How many of a kind of animal the yard holds, with any extensions built. */
+	int32 MaxOf(const FString& Kind) const;
+	/** Rebuild the decorations, extensions and log pile to match what's built. */
+	void SyncDecor();
+
 	UPROPERTY() TObjectPtr<AWmField> Field;
 	UPROPERTY() TObjectPtr<AWmSky> Sky;
 	UPROPERTY() TObjectPtr<AWmTractor> Tractor;
@@ -225,6 +256,7 @@ private:
 	void LoadData();
 	void LoadAnimals();
 	void LoadSkills();
+	void LoadProjects();
 	/** Feed the animals and collect overnight produce. Adds lines to the morning report. */
 	void AnimalNight(int32 OldSeason, TArray<FString>& Report);
 	void BuildWorld();

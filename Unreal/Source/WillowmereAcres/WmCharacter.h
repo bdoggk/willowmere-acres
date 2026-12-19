@@ -34,6 +34,9 @@ public:
 	FString Prompt;
 	bool bNearDoor = false;
 	bool bNearStand = false;
+	bool bNearBench = false;
+	/** The woodlot tree in front of you, with the axe out, or -1. */
+	int32 TargetTree = -1;
 	bool bNearTractor = false;
 	/** The yard station you are standing at ("hen", "cow", "pig", "sheep"), or empty. */
 	FString Station;
@@ -56,6 +59,10 @@ public:
 
 	// ---- market menu ----
 	bool bMenu = false;
+	/** The open menu is the workbench's, not Rosa's market. */
+	bool bBuildMenu = false;
+	TArray<FWmMenuRow> MenuRows() const;
+	void OpenBuild();
 	int32 MenuIndex = 0;
 	int32 BuyQtyIndex = 2;   // into Wm::BuySizes()
 	int32 BuyQty() const;
@@ -106,6 +113,7 @@ private:
 	void OnTool3();
 	void OnTool4();
 	void OnTool5();
+	void OnTool6();
 	void OnJournal();
 	void OnSave();
 	void OnLoad();
