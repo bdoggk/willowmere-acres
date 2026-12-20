@@ -167,7 +167,7 @@ void AWmCharacter::BuildInput()
 	Map(Action(TEXT("Load"), EInputActionValueType::Boolean), EKeys::F9);
 	UInputAction* Quit = Action(TEXT("Quit"), EInputActionValueType::Boolean);
 	Map(Quit, EKeys::Escape);
-	Map(Quit, EKeys::Android_Back);
+	// not Android_Back: Unreal sends it for the View button too, which would quit from the journal (see OnSave)
 	UInputAction* Back = Action(TEXT("Back"), EInputActionValueType::Boolean);
 	Map(Back, EKeys::Gamepad_FaceButton_Right);
 	Map(Back, EKeys::BackSpace);
@@ -799,7 +799,21 @@ void AWmCharacter::OnSave()
 {
 	if (AWmGameMode* G = Game())
 	{
-		G->Say(G->SaveGame() ? TEXT("Game saved.") : TEXT("Could not save the game."), 2.f);
+		// the handheld has no Esc: Start saves, and Start again quits
+		const double Now = FPlatformTime::Seconds();
+		const bool bSaved = G->SaveGame();
+		if (Wm::Handheld() && bSaved)
+		{
+			if (Now < QuitArmedUntil)
+			{
+				UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(Controller), EQuitPreference::Quit, false);
+				return;
+			}
+			QuitArmedUntil = Now + 3.0;
+			G->Say(TEXT("Game saved. Press Start again to quit."), 3.f);
+			return;
+		}
+		G->Say(bSaved ? TEXT("Game saved.") : TEXT("Could not save the game."), 2.f);
 	}
 }
 

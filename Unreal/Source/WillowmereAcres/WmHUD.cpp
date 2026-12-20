@@ -202,7 +202,7 @@ void AWmHUD::DrawHUD()
 
 	// ---- controls reminder (bottom left)
 	const TCHAR* Help = (P && P->bPad)
-		? TEXT("Left stick move (click to jog)   Right stick look   A use   X interact   View journal   Start save")
+		? TEXT("Left stick move (click to jog)   Right stick look   A use   X interact   View journal   Start save / quit")
 		: TEXT("WASD move   Shift jog   Mouse look   Click/Space use   E interact   K journal   F5 save   F9 load   Esc quit");
 	Text(Help, 24 * UI, Canvas->ClipY - 36 * UI, 0.6f, Dim);
 
