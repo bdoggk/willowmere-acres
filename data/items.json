@@ -99,5 +99,9 @@
 		"name": "Golden carp",
 		"price": 180,
 		"fish": true
+	},
+	"wood": {
+		"name": "Wood",
+		"price": 4
 	}
 }

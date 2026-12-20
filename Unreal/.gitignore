@@ -1,0 +1,14 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.slnx
+*.suo
+*.VC.db
+*.VC.opendb
+
+# Fab / Megascans downloads: licensed for use, not for sharing in a public repo
+Content/*
+!Content/Wm/
