@@ -40,4 +40,8 @@ namespace WmLook
 
 	/** An instanced set of a mesh with its own materials. */
 	UHierarchicalInstancedStaticMeshComponent* Scatter(AActor* Owner, UStaticMesh* Mesh, bool bCollide, bool bShadows, float CullM = 0.f);
+
+	/** On the handheld, skip a scanned tree's detailed models: up close they run to 1.6 million triangles each.
+	 *  Level 5 is 5,000 to 21,000. Does nothing on the PC. */
+	void Lighter(UStaticMeshComponent* C, int32 Lod = 5);
 }

@@ -42,6 +42,7 @@ void AWmWoodlot::Build()
 			C->SetupAttachment(T.Root);
 			C->SetRelativeRotation(FRotator(0.f, T.Yaw, 0.f));
 			C->SetCollisionProfileName(TEXT("BlockAll"));
+			WmLook::Lighter(C);
 			C->RegisterComponent();
 			AddInstanceComponent(C);
 		}

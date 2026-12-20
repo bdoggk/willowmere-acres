@@ -1,6 +1,7 @@
 #include "WmLook.h"
 #include "WillowmereAcres.h"
 #include "WmAssets.h"
+#include "WmTypes.h"
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -141,6 +142,16 @@ namespace WmLook
 		C->RegisterComponent();
 		Owner->AddInstanceComponent(C);
 		return C;
+	}
+
+	void Lighter(UStaticMeshComponent* C, int32 Lod)
+	{
+		if (C && C->GetStaticMesh() && Wm::Handheld())
+		{
+			C->bOverrideMinLOD = true;
+			C->MinLOD = FMath::Clamp(Lod, 0, C->GetStaticMesh()->GetNumLODs() - 1);
+			C->MarkRenderStateDirty();
+		}
 	}
 
 	UHierarchicalInstancedStaticMeshComponent* Scatter(AActor* Owner, UStaticMesh* Mesh, bool bCollide, bool bShadows, float CullM)

@@ -321,11 +321,13 @@ void AWmGameMode::BuildWorld()
 		for (UStaticMesh* M : TreeMeshes)
 		{
 			Sets.Add(WmLook::Scatter(Land, M, true, true));
+			WmLook::Lighter(Sets.Last());
 		}
 		TArray<UHierarchicalInstancedStaticMeshComponent*> FSets;
 		for (UStaticMesh* M : ForestMeshes)
 		{
 			FSets.Add(WmLook::Scatter(Land, M, true, true));
+			WmLook::Lighter(FSets.Last());
 		}
 		// lone field trees dotted around the farm, then a forest edge further out
 		for (int32 i = 0; i < 60; ++i)
