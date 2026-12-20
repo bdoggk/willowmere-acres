@@ -20,7 +20,7 @@ struct FWmToast
 
 /**
  * Game rules and state for Willowmere Acres: the clock, money, seeds, the field and saving.
- * Content (crops, start money, rain chances) comes from the repo's data/*.json, shared with the Godot version.
+ * Content (crops, start money, rain chances) comes from the repo's data/ JSON files, shared with the Godot version.
  */
 UCLASS()
 class AWmGameMode : public AGameModeBase

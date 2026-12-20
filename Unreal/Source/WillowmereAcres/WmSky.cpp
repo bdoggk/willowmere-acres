@@ -8,7 +8,11 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/VolumetricCloudComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "WmBuild.h"
+#include "WmTypes.h"
 
 AWmSky::AWmSky()
 {
@@ -81,6 +85,24 @@ AWmSky::AWmSky()
 	PP.AutoExposureSpeedDown = 1.f;
 }
 
+void AWmSky::BuildDome()
+{
+	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Wm/M_WmSky.M_WmSky"));
+	if (Dome || !M)
+	{
+		return;
+	}
+	DomeMat = UMaterialInstanceDynamic::Create(M, this);
+	Dome = NewObject<UStaticMeshComponent>(this);
+	Dome->SetStaticMesh(WmBuild::Mesh(TEXT("Sphere")));
+	Dome->SetMaterial(0, DomeMat);
+	Dome->SetupAttachment(RootComponent);
+	Dome->SetRelativeScale3D(FVector(10000.f));   // 5 km all round
+	Dome->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Dome->SetCastShadow(false);
+	Dome->RegisterComponent();
+}
+
 void AWmSky::SetTime(float Minutes, bool bRain)
 {
 	// Sun rises around 06:00 and sets around 20:00; it peaks at 13:00, 62 degrees up.
@@ -99,4 +121,18 @@ void AWmSky::SetTime(float Minutes, bool bRain)
 
 	SkyLight->SetIntensity(FMath::Lerp(0.35f, bRain ? 0.7f : 1.f, Day));
 	Fog->SetFogDensity(bRain ? 0.03f : 0.008f);
+
+	if (Wm::Handheld())
+	{
+		// no Lumen on the handheld: the sky light alone fills the shade, so it's stronger,
+		// and a faint blue glow in the sky keeps the farm readable after dark
+		// (it starts while the sun is still low, or dusk would be darker than midnight)
+		const float Bright = FMath::Clamp((Elev - 4.f) / 14.f, 0.f, 1.f);
+		BuildDome();
+		SkyLight->SetIntensity(FMath::Lerp(1.6f, bRain ? 1.f : 1.25f, Bright));
+		if (DomeMat)
+		{
+			DomeMat->SetVectorParameterValue(TEXT("Night"), FLinearColor(0.16f, 0.23f, 0.38f) * (1.f - Bright));
+		}
+	}
 }

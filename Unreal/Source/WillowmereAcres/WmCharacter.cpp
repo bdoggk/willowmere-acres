@@ -65,6 +65,16 @@ AWmGameMode* AWmCharacter::Game() const
 	return GetWorld() ? GetWorld()->GetAuthGameMode<AWmGameMode>() : nullptr;
 }
 
+/** Hints name the tool's number key, like "(1)": drop it for controller players. */
+static FString HintText(FString H, bool bPad)
+{
+	for (int32 i = 1; bPad && i <= int32(EWmTool::Count); ++i)
+	{
+		H.ReplaceInline(*FString::Printf(TEXT(" (%d)"), i), TEXT(""));
+	}
+	return H;
+}
+
 void AWmCharacter::BeginPlay()
 {
 	Super::BeginPlay();
@@ -1160,14 +1170,14 @@ void AWmCharacter::Tick(float DeltaSeconds)
 	else if (!Station.IsEmpty())
 	{
 		const FString H = G->ChoreHint(Station);
-		Prompt = H.StartsWith(TEXT("i:")) ? H.Mid(2) : FString::Printf(TEXT("%s  %s"), bPad ? TEXT("[X]") : TEXT("[E]"), *H);
+		Prompt = H.StartsWith(TEXT("i:")) ? HintText(H.Mid(2), bPad) : FString::Printf(TEXT("%s  %s"), bPad ? TEXT("[X]") : TEXT("[E]"), *H);
 	}
 	else if (TargetCell >= 0)
 	{
 		const FString H = G->Hint(TargetCell, Tool);
 		if (H.StartsWith(TEXT("i:")))
 		{
-			Prompt = H.Mid(2);   // information only, nothing to press
+			Prompt = HintText(H.Mid(2), bPad);   // information only, nothing to press
 		}
 		else if (!H.IsEmpty())
 		{

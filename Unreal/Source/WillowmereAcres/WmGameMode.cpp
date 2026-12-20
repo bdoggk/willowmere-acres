@@ -77,7 +77,11 @@ FString AWmGameMode::DataDir()
 	{
 		if (FPaths::FileExists(Dir / TEXT("crops.json")))
 		{
+#if PLATFORM_ANDROID
+			return Dir;   // files staged in the package are found by their relative path, not a full one
+#else
 			return FPaths::ConvertRelativePathToFull(Dir);
+#endif
 		}
 	}
 	return FPaths::ConvertRelativePathToFull(Candidates.Last());
@@ -244,9 +248,9 @@ AWmCharacter* AWmGameMode::Player() const
 // idle loop that ships with the MetaHuman plugin. False when she hasn't been built on this PC.
 static bool SpawnRosaMetaHuman(UWorld* W, const FVector& PosCm, float Yaw)
 {
-	if (FParse::Param(FCommandLine::Get(), TEXT("wmshapes")))
+	if (Wm::Handheld() || FParse::Param(FCommandLine::Get(), TEXT("wmshapes")))
 	{
-		return false;
+		return false;   // MetaHumans are PC-only for now
 	}
 	UClass* Bp = LoadClass<AActor>(nullptr, TEXT("/Game/Fab/MetaHuman/Unpacked/MHC_Hannah/BP_MHC_Hannah.BP_MHC_Hannah_C"));
 	if (!W || !Bp)

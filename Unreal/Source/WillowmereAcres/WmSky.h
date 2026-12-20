@@ -10,6 +10,8 @@ class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UPostProcessComponent;
 class UVolumetricCloudComponent;
+class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 
 /** Sun, moon, sky and fog, driven by the time of day. */
 UCLASS()
@@ -31,4 +33,9 @@ private:
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Fog;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Exposure;
 	UPROPERTY() TObjectPtr<UVolumetricCloudComponent> Clouds;
+
+	/** The handheld's sky: the mobile renderer only draws the atmosphere on a dome. */
+	void BuildDome();
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Dome;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> DomeMat;
 };
