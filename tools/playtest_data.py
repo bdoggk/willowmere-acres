@@ -23,6 +23,15 @@ LABELS = {
 ORDER = ["farmer", "rancher", "life", "chaos"]
 
 
+def nice(caption: str) -> str:
+    """Bot captions use internal persona names; say them as the page does."""
+    for a, b in (("Life heads", "The homebody heads"), ("Chaos bot mid-mash", "The button masher, mid-mash"),
+                 ("Farmer ", "The farmer "), ("Rancher ", "The rancher ")):
+        if caption.startswith(a):
+            caption = b + caption[len(a):]
+    return caption
+
+
 def jpg(src: Path, dst: Path) -> str:
     dst.parent.mkdir(parents=True, exist_ok=True)
     im = Image.open(src).convert("RGB")
@@ -51,9 +60,10 @@ def main() -> None:
             continue
         r = json.loads(rp.read_text())
         label, desc = LABELS.get(p, (p.capitalize(), ""))
-        shots = [{"src": img(p, s["file"]), "caption": s["caption"], "day": s["day"], "time": s["time"],
-                  "season": s.get("season", "")} for s in r["shots"] if (root / p / s["file"]).exists()]
-        total_days += r.get("days_played", 0)
+        shots = [{"src": img(p, s["file"]), "caption": nice(s["caption"]), "day": s["day"], "time": s["time"],
+                  "season": s.get("season", "")} for s in r["shots"] if (root / p / s["file"]).exists()
+                 and (not bots or "title" not in s["file"])]   # the title screen once is enough
+        total_days += max(0, r["final_day"] - 1)
         total_shots += len(shots)
         bots.append({"label": label, "desc": desc, "final_day": r["final_day"], "money": r["money"],
                      "level": r["level"], "shots": shots, "daily": r.get("daily", []),
@@ -73,7 +83,8 @@ def main() -> None:
             f["shot"] = img(persona, file) if (root / persona / file).exists() else ""
 
     fixed = sum(1 for f in findings if f["status"] == "fixed")
-    hero = next((s for b in bots for s in b["shots"] if "hero" in s["caption"].lower()), None) or \
+    hero_want = sys.argv[4] if len(sys.argv) > 4 else ""
+    hero = next((s for b in bots for s in b["shots"] if hero_want and hero_want in s["src"]), None) or \
         next((s for b in bots for s in b["shots"][1:]), None)
     data = {
         "title": f"Four bots played {total_days} days of Willowmere Acres and found {fixed} bugs, all now fixed" if fixed and fixed == sum(1 for f in findings if f['status'] in ('fixed', 'open')) else f"Four bots played {total_days} days of Willowmere Acres",

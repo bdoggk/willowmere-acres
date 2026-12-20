@@ -14,8 +14,8 @@ const NODE := 74.0
 var main: Node
 var serif: FontVariation
 var serif_wide: FontVariation
-var serif_italic: SystemFont
-var sans: SystemFont
+var serif_italic: Font
+var sans: Font
 var tab := "skills"
 var branch := "seeds"
 var sel := "seed_carrot"
@@ -32,21 +32,10 @@ var tab_keys: Array = []
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Cinzel", "Trajan Pro", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", "Georgia", "Times New Roman", "Liberation Serif", "DejaVu Serif", "Noto Serif", "Serif"])
-	sf.font_weight = 600
-	serif = FontVariation.new()
-	serif.base_font = sf
-	serif.spacing_glyph = 1
-	serif_wide = FontVariation.new()
-	serif_wide.base_font = sf
-	serif_wide.spacing_glyph = 4
-	serif_italic = SystemFont.new()
-	serif_italic.font_names = sf.font_names
-	serif_italic.font_italic = true
-	sans = SystemFont.new()
-	sans.font_names = PackedStringArray(["Segoe UI", "Nunito", "Noto Sans", "Helvetica", "Arial", "Sans-Serif"])
-	sans.font_weight = 500
+	serif = B.font("Cinzel", 600, 1)
+	serif_wide = B.font("Cinzel", 600, 4)
+	serif_italic = B.font("CormorantGaramond-Italic", 600)
+	sans = B.font("Nunito", 500)
 	_build_frame()
 	visible = false
 
@@ -647,24 +636,31 @@ func _build_stats() -> void:
 	v.add_child(_lbl("A LIFE IN THE VALLEY", 14, ACCENT_HI, serif_wide))
 	v.add_child(_line(420, Color(1, 1, 1, 0.18)))
 	var fields := 0
-	for k in G.owned:
-		if G.owned[k]:
+	var land := 0
+	for f in G.FIELDS:
+		if f.get("greenhouse", false):
+			continue
+		land += 1
+		if G.owned.get(f["id"], false):
 			fields += 1
 	var rows := [
 		["Days on the farm", str(G.day)],
 		["Total earned", G.money_text(float(G.stats.get("earned", 0.0)))],
 		["Crops harvested", str(int(G.stats.get("harvested", 0)))],
 		["Fish caught", str(int(G.stats.get("fish", 0)))],
-		["Fields owned", "%d of %d" % [fields, G.FIELDS.size()]],
+		["Fields owned", "%d of %d" % [fields, land]],
+		["Lumber chopped  ·  Built", "%d  ·  %d of %d" % [int(G.stats.get("wood", 0)), G.built.size(), G.PROJECTS.size()]],
 		["Hens  ·  Cows", "%d  ·  %d" % [G.chickens, G.cows]],
 		["Home comfort", str(G.comfort())],
 		["Rosa", G.friend_label()],
+		["Good friends in the valley", "%d of %d" % [G.CUSTOMERS.keys().filter(func(id): return id != "rosa" and G.friend_level(id) >= 3).size(), G.CUSTOMERS.size() - 1]],
 		["Skills learned", "%d of %d" % [G.skills.size(), G.SKILLS.size()]],
 		["Experience", "%d XP" % int(G.xp)],
 	]
+	v.add_theme_constant_override("separation", 3)
 	for row in rows:
 		var h := HBoxContainer.new()
-		h.custom_minimum_size = Vector2(420, 30)
+		h.custom_minimum_size = Vector2(420, 27)
 		h.add_child(_lbl(String(row[0]).to_upper(), 13, DIM, serif_wide))
 		var sp := Control.new()
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -672,3 +668,52 @@ func _build_stats() -> void:
 		h.add_child(_lbl(row[1], 17, TEXT, serif))
 		v.add_child(h)
 		v.add_child(_line(420, Color(1, 1, 1, 0.07)))
+	_build_goals()
+
+## Right side of the Stats page: the valley goals, with progress toward each.
+func _build_goals() -> void:
+	if G.GOALS.is_empty():
+		return
+	var pc := PanelContainer.new()
+	var bg := _sb(Color(0.03, 0.03, 0.04, 0.72), Color(1, 1, 1, 0.08), 1, 6)
+	bg.content_margin_left = 22
+	bg.content_margin_right = 22
+	bg.content_margin_top = 16
+	bg.content_margin_bottom = 14
+	pc.add_theme_stylebox_override("panel", bg)
+	pc.position = Vector2(get_viewport_rect().size.x - 600, 62)
+	body.add_child(pc)
+	var r := VBoxContainer.new()
+	r.add_theme_constant_override("separation", 3)
+	r.custom_minimum_size = Vector2(500, 0)
+	pc.add_child(r)
+	var done := G.GOALS.filter(func(gl): return gl["id"] in G.goals_done).size()
+	r.add_child(_lbl("VALLEY GOALS  ·  %d OF %d" % [done, G.GOALS.size()], 17, TEXT, serif_wide))
+	r.add_child(_line(500, Color(1, 1, 1, 0.18)))
+	for gl in G.GOALS:
+		var is_done: bool = gl["id"] in G.goals_done
+		var val := minf(G.goal_value(String(gl["kind"])), float(gl["target"]))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		h.add_child(_lbl(String(gl["title"]), 15, TEXT if not is_done else ACCENT_HI, serif))
+		var d := _lbl(String(gl["desc"]), 12, Color(0.93, 0.91, 0.88, 0.62))
+		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		d.clip_text = true
+		h.add_child(d)
+		var right := "DONE" if is_done else ("%s / %s" % [_short(val), _short(float(gl["target"]))])
+		h.add_child(_lbl(right + "   " + G.money_text(float(gl["reward"])), 13, ACCENT_HI if is_done else TEXT, serif_wide))
+		r.add_child(h)
+		var pb := ProgressBar.new()
+		pb.custom_minimum_size = Vector2(500, 4)
+		pb.show_percentage = false
+		pb.max_value = float(gl["target"])
+		pb.value = val
+		pb.add_theme_stylebox_override("background", _sb(Color(1, 1, 1, 0.08), Color(0, 0, 0, 0), 0, 2))
+		pb.add_theme_stylebox_override("fill", _sb(ACCENT if not is_done else Color("7cb66a"), Color(0, 0, 0, 0), 0, 2))
+		r.add_child(pb)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 5)
+		r.add_child(gap)
+
+func _short(v: float) -> String:
+	return ("%.1fk" % (v / 1000.0)).replace(".0k", "k") if v >= 1000.0 else str(int(v))

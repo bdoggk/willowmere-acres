@@ -24,6 +24,11 @@ var crops_dirty := true
 var tex_dirty := false
 var sign_node: Node3D
 var meadow := Color("6f8f45")
+var grass_mmi: MultiMeshInstance3D
+var fringe_mmi: MultiMeshInstance3D
+var winter := false
+const TUFTS := 6
+static var tuft_mesh: ArrayMesh
 
 func setup(d: Dictionary) -> void:
 	def = d
@@ -48,6 +53,8 @@ func setup(d: Dictionary) -> void:
 	for i in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(Vector3.UP)
 		st.set_uv(uvs[i])
+		# world-scale UV2 for the fine soil-crumb detail layer
+		st.set_uv2(Vector2(pts[i].x, pts[i].z) * 0.45)
 		st.add_vertex(pts[i])
 	st.index()
 	var mi := MeshInstance3D.new()
@@ -60,6 +67,11 @@ func setup(d: Dictionary) -> void:
 	m.roughness = 0.95
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.detail_enabled = true
+	m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	m.detail_albedo = _crumb_tex(false)
+	m.detail_normal = _crumb_tex(true)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -79,6 +91,121 @@ func setup(d: Dictionary) -> void:
 		mmi[k] = inst
 	_build_sign()
 	refresh_all()
+
+static var _crumbs := {}
+
+## Seamless speckle of soil crumbs and pebbles, shared by every field.
+static func _crumb_tex(normal: bool) -> Texture2D:
+	if _crumbs.has(normal):
+		return _crumbs[normal]
+	var nt := NoiseTexture2D.new()
+	nt.width = 256
+	nt.height = 256
+	nt.seamless = true
+	var fn := FastNoiseLite.new()
+	fn.noise_type = FastNoiseLite.TYPE_CELLULAR
+	fn.frequency = 0.06
+	fn.seed = 9
+	nt.noise = fn
+	if normal:
+		nt.as_normal_map = true
+		nt.bump_strength = 4.0
+	else:
+		var g := Gradient.new()
+		g.set_color(0, Color(0.72, 0.68, 0.64))
+		g.set_color(1, Color(1.0, 1.0, 1.0))
+		g.add_point(0.35, Color(0.93, 0.92, 0.9))
+		nt.color_ramp = g
+	_crumbs[normal] = nt
+	return nt
+
+## Short meadow grass on the cells that aren't being worked; uses the farm's grass material
+## so it sways and changes colour with the seasons like the rest of the lawn.
+func attach_grass(mat: Material) -> void:
+	if def.get("greenhouse", false):
+		return
+	if tuft_mesh == null:
+		tuft_mesh = B.grass_tuft(0.5, 0.3)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = tuft_mesh
+	mm.instance_count = cw * ch * TUFTS
+	mm.visible_instance_count = 0
+	grass_mmi = MultiMeshInstance3D.new()
+	grass_mmi.multimesh = mm
+	grass_mmi.material_override = mat
+	grass_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	grass_mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(grass_mmi)
+	_build_fringe(mat)
+	crops_dirty = true
+
+## A ragged band of taller grass along the field's edge, so the worked soil doesn't
+## meet the lawn in a ruler-straight line.
+func _build_fringe(mat: Material) -> void:
+	var w := cw * G.CELL
+	var h := ch * G.CELL
+	var pts: Array = []
+	var step := 0.32
+	var sides := [[Vector3(x0, 0, z0), Vector3(1, 0, 0), w, Vector3(0, 0, -1)], [Vector3(x0 + w, 0, z0), Vector3(0, 0, 1), h, Vector3(1, 0, 0)],
+		[Vector3(x0 + w, 0, z0 + h), Vector3(-1, 0, 0), w, Vector3(0, 0, 1)], [Vector3(x0, 0, z0 + h), Vector3(0, 0, -1), h, Vector3(-1, 0, 0)]]
+	var k := 0
+	for sd in sides:
+		var o: Vector3 = sd[0]
+		var dir: Vector3 = sd[1]
+		var ln: float = sd[2]
+		var out: Vector3 = sd[3]
+		var cnt := int(ln / step)
+		for j in range(cnt + 1):
+			k += 1
+			# most tufts sit just outside the soil, a few creep in over the edge
+			var off := -0.15 + _hash(k, 3) * 0.75
+			pts.append(o + dir * (j * step + (_hash(k, 7) - 0.5) * 0.25) + out * off)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = tuft_mesh
+	mm.instance_count = pts.size()
+	for i in range(pts.size()):
+		var p: Vector3 = pts[i]
+		var sc := 0.75 + _hash(i, 41) * 0.55
+		var bas := Basis(Vector3.UP, _hash(i, 43) * TAU) * Basis.from_scale(Vector3(sc, sc * (0.9 + _hash(i, 47) * 0.6), sc))
+		mm.set_instance_transform(i, Transform3D(bas, p + Vector3(0, 0.02, 0)))
+		mm.set_instance_color(i, Color(0.38, 0.6, 0.2).lerp(Color(0.52, 0.68, 0.24), _hash(i, 53)).darkened(_hash(i, 59) * 0.2))
+	fringe_mmi = MultiMeshInstance3D.new()
+	fringe_mmi.multimesh = mm
+	fringe_mmi.material_override = mat
+	fringe_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fringe_mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(fringe_mmi)
+
+func set_grass_visible(on: bool) -> void:
+	if grass_mmi:
+		grass_mmi.visible = on
+	if fringe_mmi:
+		fringe_mmi.visible = on
+
+func _rebuild_grass() -> void:
+	if grass_mmi == null:
+		return
+	var mm := grass_mmi.multimesh
+	var n := 0
+	var arr := cells()
+	for i in range(arr.size()):
+		if int(arr[i]["s"]) != 0:
+			continue
+		var cc := cell_center(i)
+		for t in range(TUFTS):
+			var px := (_hash(i, t * 5 + 1) - 0.5) * G.CELL * 0.92
+			var pz := (_hash(t * 7 + 2, i) - 0.5) * G.CELL * 0.92
+			var sc := 0.7 + _hash(i + t, 13) * 0.45
+			var bas := Basis(Vector3.UP, _hash(t, i + 5) * TAU) * Basis.from_scale(Vector3(sc, sc * (0.8 + _hash(i, t + 21) * 0.4), sc))
+			mm.set_instance_transform(n, Transform3D(bas, cc + Vector3(px, 0.02, pz)))
+			var hv := _hash(i * 3 + t, 29)
+			mm.set_instance_color(n, Color(0.38, 0.6, 0.2).lerp(Color(0.52, 0.68, 0.24), hv).darkened(_hash(t + 3, i) * 0.18))
+			n += 1
+	mm.visible_instance_count = n
 
 func _build_sign() -> void:
 	sign_node = Node3D.new()
@@ -156,6 +283,32 @@ static func _invert(im: Image, ch_i: int) -> void:
 			c[ch_i] = 1.0 - c[ch_i]
 			im.set_pixel(x, y, c)
 
+static var snow_tiles := {}
+
+## Winter versions of the worked-soil tiles: snow lying in the furrows, the ridges
+## still showing faintly through.
+static func _snowy() -> void:
+	if not snow_tiles.is_empty():
+		return
+	for n in ["plowed", "planted", "wet", "stubble"]:
+		var vars := []
+		for v in tiles[n]:
+			var a: Image = v[0].duplicate()
+			for y in range(a.get_height()):
+				for x in range(a.get_width()):
+					var px := a.get_pixel(x, y)
+					var lum := px.get_luminance()
+					var sc := Color(0.9, 0.92, 0.95) * (0.86 + 0.3 * lum)
+					a.set_pixel(x, y, px.lerp(sc, 0.8))
+			vars.append([a, v[1]])
+		snow_tiles[n] = vars
+
+func set_winter(on: bool) -> void:
+	if def.get("greenhouse", false) or winter == on:
+		return
+	winter = on
+	refresh_all()
+
 static func _meadow(c: Color) -> void:
 	if meadow_for == c and not meadow_tiles.is_empty():
 		return
@@ -184,7 +337,10 @@ func refresh_all() -> void:
 		_draw_cell(i)
 	_upload()
 	crops_dirty = true
-	sign_node.visible = not is_owned()
+	var glass: bool = def.get("greenhouse", false)
+	sign_node.visible = not is_owned() and not glass
+	# the greenhouse beds only exist once it's been built
+	visible = is_owned() or not glass
 
 func mark(i: int) -> void:
 	_draw_cell(i)
@@ -211,6 +367,10 @@ func _draw_cell(i: int) -> void:
 			pair = tiles["wet"][v] if c["w"] else tiles["planted"][v]
 		_:
 			pair = tiles["stubble"][v]
+	if winter and s != 0:
+		_snowy()
+		var nm := "plowed" if s == 1 else ("stubble" if s >= 3 else ("wet" if c["w"] else "planted"))
+		pair = snow_tiles[nm][v]
 	var r := Rect2i(0, 0, PX, PX)
 	img.blit_rect(pair[0], r, Vector2i(cx, cz))
 	nimg.blit_rect(pair[1], r, Vector2i(cx, cz))
@@ -267,6 +427,7 @@ func _rebuild_crops() -> void:
 				counts[k] = j + 1
 	for k in G.CROP_ORDER:
 		mmi[k].multimesh.visible_instance_count = counts[k]
+	_rebuild_grass()
 
 func _tint(k: String, gr: float, ripe: bool, dead: bool) -> Color:
 	if dead:
@@ -310,7 +471,7 @@ func act(i: int, action: String) -> String:
 				var k := G.sel_seed
 				if not G.crop_unlocked(k):
 					return "locked"
-				if not G.in_season(k):
+				if not G.in_season(k) and not def.get("greenhouse", false):
 					return "season"
 				if int(G.seeds[k]) <= 0:
 					return "noseed"

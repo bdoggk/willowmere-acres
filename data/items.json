@@ -51,6 +51,25 @@
 		"name": "Truffles",
 		"price": 55
 	},
+	"honey": {
+		"name": "Honey",
+		"price": 42
+	},
+	"mushroom": {
+		"name": "Wild mushrooms",
+		"price": 16,
+		"forage": true
+	},
+	"blackberry": {
+		"name": "Blackberries",
+		"price": 9,
+		"forage": true
+	},
+	"holly": {
+		"name": "Holly sprigs",
+		"price": 14,
+		"forage": true
+	},
 	"perch": {
 		"name": "Perch",
 		"price": 18,
@@ -64,6 +83,21 @@
 	"catfish": {
 		"name": "Catfish",
 		"price": 48,
+		"fish": true
+	},
+	"sunfish": {
+		"name": "Sunfish",
+		"price": 22,
+		"fish": true
+	},
+	"pike": {
+		"name": "Pike",
+		"price": 40,
+		"fish": true
+	},
+	"golden_carp": {
+		"name": "Golden carp",
+		"price": 180,
 		"fish": true
 	},
 	"wood": {

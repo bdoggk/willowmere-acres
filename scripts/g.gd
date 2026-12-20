@@ -35,6 +35,14 @@ var BRANCHES: Array = []
 var SKILLS := {}
 var ANIMALS := {}
 var ECON := {}
+var ORDERS_CFG := {}
+var CUSTOMERS := {}
+var BUILDS := {}            # woodcutting numbers ("chop") and the workbench projects
+var LETTERS := {}           # the mailbox: welcome, season, thank-you and chatter letters
+var FAIRS := {}             # the seasonal fair and its basket contest
+var GOALS: Array = []       # long-term valley goals shown in the journal
+const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills"]
+var PROJECTS: Array = []
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
 ## True when a data file couldn't be read at all (the game can't start).
@@ -125,6 +133,40 @@ func load_data() -> void:
 	ANIMALS = _read("animals.json", ["per_day", "good_layers", "dairy_hand"])
 	_need("animals.json", ANIMALS, ["name", "price", "max", "feed", "feed_alt", "product", "per_day"])
 	ECON = _read("economy.json", ["spring", "summer", "autumn"])
+	ORDERS_CFG = _read("orders.json", ["price_bonus_per_tier", "pay", "pay_per_tier"])
+	CUSTOMERS = {}
+	for c in ORDERS_CFG.get("customers", []):
+		CUSTOMERS[c["id"]] = c
+		for it in c.get("likes", []):
+			if not ITEMS.has(it):
+				data_errors.append("orders.json: \"%s\" likes \"%s\", which isn't in items.json" % [c["id"], it])
+	BUILDS = _read("builds.json", [])
+	PROJECTS = BUILDS.get("projects", [])
+	for pr in PROJECTS:
+		for key in ["id", "name", "wood", "price", "desc"]:
+			if not pr.has(key):
+				data_errors.append("builds.json: a project is missing \"%s\"" % key)
+	for key in ["swings", "energy", "minutes", "wood_min", "wood_max", "regrow_days", "firewood_price"]:
+		if not BUILDS.get("chop", {}).has(key):
+			data_errors.append("builds.json: \"chop\" is missing \"%s\"" % key)
+	LETTERS = _read("letters.json", ["thanks_chance"])
+	FAIRS = _read("festivals.json", ["open", "close"])
+	GOALS = _read("goals.json", []).get("goals", [])
+	for gl in GOALS:
+		for key in ["id", "title", "desc", "kind", "target", "reward"]:
+			if not gl.has(key):
+				data_errors.append("goals.json: a goal is missing \"%s\"" % key)
+		if not (String(gl.get("kind", "")) in GOAL_KINDS):
+			data_errors.append("goals.json: goal \"%s\" has an unknown kind \"%s\"" % [gl.get("id", "?"), gl.get("kind", "")])
+	if FAIRS.get("fairs", []).size() != 4:
+		data_errors.append("festivals.json: \"fairs\" needs one fair for each of the 4 seasons")
+	for key in ["day_of_season", "open", "close", "tiers", "letter"]:
+		if not FAIRS.has(key):
+			data_errors.append("festivals.json: missing \"%s\"" % key)
+	for l in _all_letters():
+		for key in ["from", "title", "body"]:
+			if not l.has(key):
+				data_errors.append("letters.json: a letter is missing \"%s\"" % key)
 	# cross-checks between files
 	for k in CROPS:
 		if not ITEMS.has(k):
@@ -190,7 +232,31 @@ var talked_day := 0
 var pantry_day := 0
 var hens_day := 0
 var cows_day := 0
-var order := {}
+var orders: Array = []      # the order board: [{who, items: {item: qty}, due, reward, note}]
+var reputation := 0        # reputation in the valley, from delivered orders
+const WOODLOT_N := 16
+var wood := 0              # lumber, from chopping trees in the woodlot
+var trees: Array = []      # woodlot trees: growth 0..1 (1 = grown and ready to chop)
+var built := {}            # workbench projects that have been built
+var honey_wait := 0
+var compost_wait := 0
+var picnic_day := 0
+# foraging: what grows wild each season (season numbers), and today's finds around the farm
+const FORAGE := {"mushroom": [0, 2], "blackberry": [1, 2], "holly": [3], "branch": [0, 1, 2, 3]}
+var forage: Array = []        # [{k: kind, x, z}]
+var forage_spots: Array = []  # Vector2 places things can turn up (set by the world at startup)
+var chatted := {}             # villager id -> day you last chatted
+var mail: Array = []          # letters: {key, from, title, body, gift, day, read, taken}
+var mail_sent: Array = []     # keys of one-off letters already delivered
+var thanks_due: Array = []    # customers whose orders you filled today
+var next_chatter := 4         # the day the next chatty letter is due
+var vfriend := {}             # villager id -> friendship points (0..100)
+var fair_entered := 0         # the day you last entered a fair basket
+var goals_done: Array = []    # ids of valley goals already rewarded
+var gifted := {}              # villager id -> day you last gave them a gift
+const FRIEND_CHAT := 3
+const FRIEND_GIFT := 8
+const FRIEND_NAMES := ["Stranger", "Acquaintance", "Friendly", "Good friend", "Close friend"]
 var weather := "sun"
 var mult := {}
 var owned := {}
@@ -210,6 +276,7 @@ var vol_sfx := 80
 var fullscreen := false
 var vsync := true
 ## Minutes between autosaves (0 = off).
+var look_sens := 1.0          # mouse look speed multiplier
 var autosave_min := 5
 
 ## True while the player is using a controller (switches back on any key, click or
@@ -344,6 +411,9 @@ func save_settings() -> void:
 	cf.save(SETTINGS_PATH)
 
 func _ready() -> void:
+	# 3D signs and labels with no font of their own use the bundled font as a crisp
+	# distance field instead of the engine's small default bitmap font
+	ThemeDB.fallback_font = B.font("Nunito", 700, 0, true)
 	if data_fatal:
 		OS.alert("A game data file couldn't be read:\n\n" + "\n".join(data_errors) + "\n\nFix the file in the data folder (or undo the last edit) and start the game again.", "Willowmere Acres")
 		get_tree().quit()
@@ -411,7 +481,28 @@ func new_game() -> void:
 	tractor_pos = Vector3(10, 0, -19)
 	tractor_heading = 0.0
 	roll_prices()
-	order = make_order()
+	orders = []
+	reputation = 0
+	fill_orders(true)
+	wood = 0
+	trees = []
+	for i in range(WOODLOT_N):
+		trees.append(1.0)
+	built = {}
+	honey_wait = 0
+	compost_wait = 0
+	picnic_day = 0
+	chatted = {}
+	mail = []
+	mail_sent = []
+	thanks_due = []
+	next_chatter = 4
+	vfriend = {}
+	gifted = {}
+	fair_entered = 0
+	goals_done = []
+	forage = []
+	spawn_forage()
 
 func blank_cell() -> Dictionary:
 	return {"s": 0, "c": "", "g": 0.0, "w": false, "f": "", "d": false}
@@ -431,8 +522,8 @@ func year() -> int:
 func day_in_season() -> int:
 	return (day - 1) % 7 + 1
 
-func clock_text() -> String:
-	var t := int(time) % 1440
+func clock_text(at: float = -1.0) -> String:
+	var t := int(time if at < 0.0 else at) % 1440
 	var h := t / 60
 	var m := t % 60
 	var ap := "am" if h < 12 else "pm"
@@ -458,7 +549,7 @@ func mood() -> float:
 	return (energy + hunger + fun) / 3.0
 
 func comfort() -> int:
-	return decor.size() * (2 if has_skill("cozy_home") else 1)
+	return decor.size() * (2 if has_skill("cozy_home") else 1) + (2 if built.get("stove", false) else 0)
 
 func mood_label() -> String:
 	var m := mood()
@@ -480,7 +571,7 @@ func mood_label() -> String:
 	return "Gloomy"
 
 func price_bonus() -> float:
-	var b := 1.0 + friend / 1000.0
+	var b := 1.0 + friend / 1000.0 + rep_tier() * float(ORDERS_CFG.get("price_bonus_per_tier", 0.0))
 	if mood() > 78:
 		b *= 1.1
 	if has_skill("silver_tongue"):
@@ -604,13 +695,26 @@ func sell(item: String, n: int) -> void:
 	gain_xp(v / 25.0)
 	say("Sold %d %s for %s" % [n, ITEMS[item]["name"].to_lower(), money_text(v)])
 
+## How many of each item the open board orders ask for, so "Sell everything" can keep them.
+func order_reserve() -> Dictionary:
+	var r := {}
+	for o in orders:
+		for it in o["items"]:
+			r[it] = int(r.get(it, 0)) + int(o["items"][it])
+	return r
+
+## What "Sell everything" would sell: everything except goods saved for board orders.
+func sellable(k: String) -> int:
+	return maxi(0, int(inv[k]) - int(order_reserve().get(k, 0)))
+
 func sell_everything() -> void:
 	var total := 0.0
+	var res := order_reserve()
 	for k in ITEM_ORDER:
-		var n := int(inv[k])
+		var n := maxi(0, int(inv[k]) - int(res.get(k, 0)))
 		if n > 0:
 			total += price(k) * n
-			inv[k] = 0
+			inv[k] = int(inv[k]) - n
 	if total > 0:
 		money += total
 		stats["earned"] = float(stats["earned"]) + total
@@ -705,8 +809,8 @@ func scratch_pigs() -> void:
 		return
 	pigs_day = day
 	var fv := 20 if has_skill("gentle_hands") else 10
-	fun = minf(100, fun + fv)
 	pass_time(15)
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The pigs flop over for belly rubs. Fun +%d" % fv)
 
@@ -716,8 +820,8 @@ func pet_sheep() -> void:
 		return
 	sheep_day = day
 	var fv := 16 if has_skill("gentle_hands") else 8
-	fun = minf(100, fun + fv)
 	pass_time(15)
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The sheep crowd round, baaing softly. Fun +%d" % fv)
 
@@ -805,9 +909,9 @@ func cook(r: Dictionary) -> void:
 			else:
 				inv[k] -= int(need[k])
 	var hg := float(r["hunger"]) * (1.3 if has_skill("hearty_cook") else 1.0)
+	pass_time(30)
 	hunger = minf(100, hunger + hg)
 	fun = minf(100, fun + float(r["fun"]))
-	pass_time(30)
 	gain_xp(6)
 	say("Mmm, %s. Hunger +%d" % [r["name"].to_lower(), int(hg)])
 
@@ -816,8 +920,8 @@ func pantry_snack() -> void:
 		say("The pantry is bare until tomorrow.")
 		return
 	pantry_day = day
-	hunger = minf(100, hunger + 22)
 	pass_time(10)
+	hunger = minf(100, hunger + 22)
 	say("Bread and jam from the pantry. Hunger +22")
 
 func nap() -> void:
@@ -855,8 +959,8 @@ func pet_hens() -> void:
 		return
 	hens_day = day
 	var fv := 16 if has_skill("gentle_hands") else 8
-	fun = minf(100, fun + fv)
 	pass_time(15)
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The hens cluck happily. Fun +%d" % fv)
 
@@ -866,8 +970,8 @@ func brush_cows() -> void:
 		return
 	cows_day = day
 	var fv := 20 if has_skill("gentle_hands") else 10
-	fun = minf(100, fun + fv)
 	pass_time(20)
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The cows lean into the brush. Fun +%d" % fv)
 
@@ -878,8 +982,8 @@ func talk_rosa() -> String:
 	talked_day = day
 	friend = mini(100, friend + (9 if has_skill("rosas_favourite") else 6))
 	gain_xp(3)
-	fun = minf(100, fun + 6)
 	pass_time(15)
+	fun = minf(100, fun + 6)
 	var line: String = ROSA_LINES[(day + friend) % ROSA_LINES.size()]
 	for th in [30, 60, 90]:
 		if friend >= th and not (th in gifts_given):
@@ -887,7 +991,7 @@ func talk_rosa() -> String:
 			if th == 30:
 				var gift := "sunflower" if crop_unlocked("sunflower") else "wheat"
 				seeds[gift] = int(seeds[gift]) + 20
-				line += "\n\nShe hands you a pouch: 20 %s seeds. \"For a friend.\"" % CROPS[gift]["name"].to_lower()
+				line += "\n\nShe hands you a pouch: 20 %s seeds. \"For a friend.\"" % gift
 			elif th == 60:
 				ferts["basic"] = int(ferts["basic"]) + 40
 				line += "\n\nShe gives you 40 bags of fertilizer from her shed."
@@ -907,7 +1011,32 @@ func friend_label() -> String:
 		return "Friendly"
 	return "Acquaintance"
 
-func make_order() -> Dictionary:
+# ---------------- the order board ----------------
+## Reputation tier: 0 = Newcomer ... (see data/orders.json)
+func rep_tier() -> int:
+	var t := 0
+	var tiers: Array = ORDERS_CFG.get("tiers", [])
+	for i in range(tiers.size()):
+		if reputation >= int(tiers[i]["rep"]):
+			t = i
+	return t
+
+func rep_name() -> String:
+	var tiers: Array = ORDERS_CFG.get("tiers", [])
+	return String(tiers[rep_tier()]["name"]) if not tiers.is_empty() else ""
+
+## Reputation needed for the next tier (or -1 at the top).
+func rep_next() -> int:
+	var tiers: Array = ORDERS_CFG.get("tiers", [])
+	return int(tiers[rep_tier() + 1]["rep"]) if rep_tier() + 1 < tiers.size() else -1
+
+func order_slots() -> int:
+	return 3 + (1 if rep_tier() >= 2 else 0)
+
+## Things you could produce right now: crops in season you've unlocked, animal
+## products from animals you own, and fish (the pond is always there; catfish
+## once you've some fishing behind you).
+func order_pool() -> Array:
 	var pool := []
 	var se := season()
 	for k in CROP_ORDER:
@@ -919,39 +1048,148 @@ func make_order() -> Dictionary:
 		pool.append("milk")
 	if sheep > 0:
 		pool.append("wool")
-	if pool.is_empty():
-		return {}
-	var it: String = pool[randi() % pool.size()]
-	var qty := 0
+	if pigs > 0:
+		pool.append("truffle")
+	if built.get("beehives", false) and season() != 3:
+		pool.append("honey")
+	for k in FORAGE:
+		if k != "branch" and season() in FORAGE[k] and int(stats.get("foraged", 0)) >= 3:
+			pool.append(k)
+	pool.append_array(["perch", "trout"])
+	if int(stats.get("fish", 0)) >= 5:
+		pool.append("catfish")
+		pool.append("sunfish" if season() <= 1 else "pike")
+	return pool
+
+## What bites: a rare golden carp, catfish (more at dusk), the season's fish
+## (sunfish in spring and summer, pike in autumn and winter), trout or perch.
+func roll_fish() -> String:
+	var angler := 1.6 if has_skill("angler") else 1.0
+	var dusk := time > 1080 or time < 420
+	var r := randf()
+	var gold := 0.015 * angler
+	if r < gold:
+		return "golden_carp"
+	var cat := (0.2 if dusk else 0.08) * angler
+	if r < gold + cat:
+		return "catfish"
+	if r < gold + cat + 0.24:
+		return "sunfish" if season() <= 1 else "pike"
+	return "trout" if r < gold + cat + 0.24 + 0.28 else "perch"
+
+func _order_qty(it: String) -> int:
 	match it:
 		"egg":
-			qty = 6 + randi() % 7
+			return 6 + randi() % 7
 		"milk", "wool":
-			qty = 3 + randi() % 4
+			return 3 + randi() % 4
+		"truffle":
+			return 1 + randi() % 3
+		"honey":
+			return 2 + randi() % 4
+		"mushroom", "blackberry", "holly":
+			return 3 + randi() % 4
 		"pumpkin":
-			qty = 4 + randi() % 6
+			return 4 + randi() % 6
+		"perch", "trout":
+			return 2 + randi() % 3
+		"catfish", "pike":
+			return 1 + randi() % 2
+		"sunfish":
+			return 2 + randi() % 3
 		"sunflower", "strawberry", "lavender":
-			qty = 12 + randi() % 20
-		_:
-			qty = 25 + randi() % 50
-	var pay := 1.7 * (1.25 if has_skill("rosas_favourite") else 1.0)
-	return {"item": it, "qty": qty, "due": day + 3 + randi() % 3, "reward": int(round(ITEMS[it]["price"] * qty * pay))}
+			return 12 + randi() % 20
+	return 25 + randi() % 50
 
-func deliver_order() -> void:
-	if order.is_empty():
+## A new order from a customer who wants something you can make ({} if nobody can).
+## exclude: customers who already have an order on the board.
+func make_order(exclude: Array = []) -> Dictionary:
+	var pool := order_pool()
+	var who := []
+	for id in CUSTOMERS:
+		if id in exclude:
+			continue
+		var want: Array = (CUSTOMERS[id]["likes"] as Array).filter(func(it): return it in pool)
+		if not want.is_empty():
+			who.append([id, want])
+	if who.is_empty():
+		return {}
+	var pick: Array = who[randi() % who.size()]
+	var want: Array = (pick[1] as Array).duplicate()
+	want.shuffle()
+	var n := 2 if want.size() >= 2 and randf() < 0.4 else 1
+	var items := {}
+	var worth := 0.0
+	for it in want.slice(0, n):
+		var q := _order_qty(it)
+		if n == 2:
+			q = maxi(1, int(round(q * 0.6)))
+		items[it] = q
+		worth += float(ITEMS[it]["price"]) * q
+	var pay := float(ORDERS_CFG.get("pay", 1.5)) + rep_tier() * float(ORDERS_CFG.get("pay_per_tier", 0.0))
+	if pick[0] == "rosa" and has_skill("rosas_favourite"):
+		pay *= 1.25
+	var notes: Array = CUSTOMERS[pick[0]].get("notes", [""])
+	# Always leave time to grow the slowest crop from seed, plus a day to gather it.
+	var lead := 3
+	for it in items:
+		if CROPS.has(it):
+			lead = maxi(lead, int(CROPS[it]["days"]) + 1)
+	return {"who": pick[0], "items": items, "due": day + lead + randi() % 3,
+		"reward": int(round(worth * pay)), "note": notes[randi() % notes.size()]}
+
+## Tops the board up. Each morning an empty slot fills with a fair chance, and
+## the board is never left empty. all = fill every slot (new game).
+func fill_orders(all: bool = false) -> Array:
+	var added := []
+	while orders.size() < order_slots():
+		if not all and not orders.is_empty() and randf() > 0.55:
+			break
+		var o := make_order(orders.map(func(x): return x["who"]))
+		if o.is_empty():
+			break
+		orders.append(o)
+		added.append(o)
+	return added
+
+func can_deliver(o: Dictionary) -> bool:
+	for it in o["items"]:
+		if int(inv.get(it, 0)) < int(o["items"][it]):
+			return false
+	return true
+
+func order_text(o: Dictionary) -> String:
+	var parts := []
+	for it in o["items"]:
+		parts.append("%d %s" % [int(o["items"][it]), String(ITEMS[it]["name"]).to_lower()])
+	return " and ".join(parts)
+
+func deliver_order(i: int) -> void:
+	if i < 0 or i >= orders.size():
 		return
-	var it: String = order["item"]
-	var q := int(order["qty"])
-	if int(inv[it]) < q:
-		say("You need %d %s. You have %d." % [q, ITEMS[it]["name"].to_lower(), int(inv[it])])
+	var o: Dictionary = orders[i]
+	if not can_deliver(o):
+		say("Not enough yet for %s's order." % CUSTOMERS[o["who"]]["name"])
 		return
-	inv[it] -= q
-	money += float(order["reward"])
-	stats["earned"] = float(stats["earned"]) + float(order["reward"])
-	friend = mini(100, friend + (15 if has_skill("rosas_favourite") else 10))
+	for it in o["items"]:
+		inv[it] = int(inv[it]) - int(o["items"][it])
+	var reward := float(o["reward"])
+	money += reward
+	stats["earned"] = float(stats["earned"]) + reward
+	stats["orders"] = int(stats.get("orders", 0)) + 1
+	var tier0 := rep_tier()
+	reputation += o["items"].size() + (1 if o["items"].size() > 1 else 0)
+	if o["who"] == "rosa":
+		friend = mini(100, friend + (15 if has_skill("rosas_favourite") else 10))
 	gain_xp(30)
-	say("Order delivered! +%s and Rosa beams at you." % money_text(float(order["reward"])))
-	order = {}
+	orders.remove_at(i)
+	if not (o["who"] in thanks_due):
+		thanks_due.append(o["who"])
+	say("Delivered to %s! +%s" % [CUSTOMERS[o["who"]]["name"], money_text(reward)])
+	if rep_tier() > tier0:
+		var pct := int(round(rep_tier() * float(ORDERS_CFG.get("price_bonus_per_tier", 0.0)) * 100))
+		say("Word gets around: you're now a %s! Sale prices +%d%%%s" % [rep_name(), pct, ", and a fourth order slot opens." if rep_tier() == 2 else "."])
+	world_changed.emit()
 
 # ---------------- day cycle ----------------
 func new_day(passed_out: bool) -> Array:
@@ -960,13 +1198,14 @@ func new_day(passed_out: bool) -> Array:
 	var winter_coming := season(day + 1) == 3 and old_season != 3
 	var grown := 0
 	for f in FIELDS:
+		var glass: bool = f.get("greenhouse", false)
 		for c in cells[f["id"]]:
 			if int(c["s"]) == 2 and not c["d"]:
 				var was_ripe := is_ripe(c)
 				c["g"] = float(c["g"]) + growth_per_night(bool(c["w"]), fert_of(c))
 				if not was_ripe:
 					grown += 1
-				if winter_coming:
+				if winter_coming and not glass:
 					c["d"] = true
 			c["w"] = false
 	day += 1
@@ -985,7 +1224,7 @@ func new_day(passed_out: bool) -> Array:
 	if se != old_season:
 		rep.append("%s has arrived!" % SEASONS[se])
 		if se == 3:
-			rep.append("Frost has withered the remaining crops. Plow the fields again in spring.")
+			rep.append("Frost has withered the remaining crops. Plow the fields again in spring." + (" The greenhouse kept its beds safe." if built.get("greenhouse", false) else ""))
 	var r := randf()
 	if se == 3:
 		weather = "snow" if r < 0.45 else ("cloud" if r < 0.7 else "sun")
@@ -994,6 +1233,8 @@ func new_day(passed_out: bool) -> Array:
 		weather = "rain" if r < rain_p else ("cloud" if r < rain_p + 0.25 else "sun")
 	if weather == "rain":
 		for f in FIELDS:
+			if f.get("greenhouse", false):
+				continue
 			for c in cells[f["id"]]:
 				if int(c["s"]) == 2:
 					c["w"] = true
@@ -1100,16 +1341,174 @@ func new_day(passed_out: bool) -> Array:
 			rep.append("%d sheep went hungry. In winter they need 1 feed or 1 wheat each." % (sheep - feds))
 		if wool_ready() > before:
 			rep.append("The sheep's fleeces are thick: %d bags of wool ready to shear." % wool_ready())
+	_new_day_woodwork(rep, se, passed_out)
+	_new_day_mail(rep, se, old_season)
+	_new_day_goals(rep)
+	spawn_forage()
 	roll_prices()
-	if not order.is_empty() and day > int(order["due"]):
-		rep.append("Rosa found someone else to fill her order. No hard feelings.")
-		order = {}
-	if order.is_empty() and day % 2 == 0:
-		order = make_order()
-		if not order.is_empty():
-			rep.append("Rosa has a new order for you at the market stand.")
+	for o in orders.duplicate():
+		if day > int(o["due"]):
+			rep.append("%s found another supplier for their order. No hard feelings." % CUSTOMERS[o["who"]]["name"])
+			orders.erase(o)
+	var added := fill_orders()
+	if added.size() == 1:
+		rep.append("New on the order board: %s wants %s." % [CUSTOMERS[added[0]["who"]]["name"], order_text(added[0])])
+	elif added.size() > 1:
+		rep.append("%d new orders on the board by Rosa's stand." % added.size())
 	save_game()
 	return rep
+
+# ---------------- woodcutting & building ----------------
+func chop_cfg(key: String) -> float:
+	return float(BUILDS["chop"][key])
+
+func project(id: String) -> Dictionary:
+	for pr in PROJECTS:
+		if pr["id"] == id:
+			return pr
+	return {}
+
+func can_build(id: String) -> bool:
+	var pr := project(id)
+	return not pr.is_empty() and not built.get(id, false) and wood >= int(pr["wood"]) and money >= float(pr["price"])
+
+func build(id: String) -> void:
+	if not can_build(id):
+		return
+	var pr := project(id)
+	wood -= int(pr["wood"])
+	money -= float(pr["price"])
+	built[id] = true
+	stats["built"] = int(stats.get("built", 0)) + 1
+	gain_xp(25)
+	if id == "greenhouse":
+		owned["G"] = true
+		# the beds come dug and ready to sow
+		for c in cells["G"]:
+			if int(c["s"]) == 0:
+				c["s"] = 1
+	say("You built the %s!" % String(pr["name"]).to_lower())
+	world_changed.emit()
+
+## A tree in the woodlot comes down: returns the lumber it gave.
+func fell_tree(i: int) -> int:
+	if i < 0 or i >= trees.size() or float(trees[i]) < 1.0:
+		return 0
+	trees[i] = 0.0
+	var n := randi_range(int(chop_cfg("wood_min")), int(chop_cfg("wood_max")))
+	wood += n
+	stats["wood"] = int(stats.get("wood", 0)) + n
+	gain_xp(6)
+	return n
+
+func sell_wood(n: int) -> void:
+	n = mini(n, wood)
+	if n <= 0:
+		return
+	var v := chop_cfg("firewood_price") * n
+	wood -= n
+	money += v
+	stats["earned"] = float(stats["earned"]) + v
+	say("Sold %d firewood for %s" % [n, money_text(v)])
+
+func collect_honey() -> void:
+	if honey_wait <= 0:
+		say("The bees are still busy. Come back tomorrow.")
+		return
+	inv["honey"] = int(inv["honey"]) + honey_wait
+	say("You collected %d jars of honey." % honey_wait)
+	gain_xp(honey_wait * 1.5)
+	honey_wait = 0
+	world_changed.emit()
+
+func collect_compost() -> void:
+	if compost_wait <= 0:
+		say("The compost needs another night.")
+		return
+	ferts["basic"] = int(ferts.get("basic", 0)) + compost_wait
+	say("You shovelled out %d bags of compost (basic fertilizer)." % compost_wait)
+	compost_wait = 0
+	world_changed.emit()
+
+func picnic() -> void:
+	if picnic_day == day:
+		say("You've had your picnic today. Come back tomorrow.")
+		return
+	picnic_day = day
+	pass_time(40)
+	fun = minf(100, fun + 20)
+	hunger = minf(100, hunger + 10)
+	say("Bread, cheese and a view of the pond. Fun +20, Hunger +10")
+
+func _new_day_woodwork(rep: Array, se: int, passed_out: bool) -> void:
+	var regrow := 1.0 / chop_cfg("regrow_days")
+	for i in range(trees.size()):
+		if float(trees[i]) < 1.0:
+			trees[i] = minf(1.0, float(trees[i]) + regrow * (0.5 if se == 3 else 1.0))
+	if built.get("beehives", false) and se != 3:
+		var made := 0
+		for h in range(3):
+			if randf() < 0.7:
+				made += 1
+		honey_wait = mini(12, honey_wait + made)
+		if made > 0 and honey_wait >= 3:
+			rep.append("The beehives are heavy with honey (%d jars)." % honey_wait)
+	if built.get("compost", false):
+		compost_wait = mini(6, compost_wait + 1)
+	if built.get("stove", false) and se == 3 and not passed_out:
+		energy = maxf(energy, 100.0)
+
+# ---------------- foraging & villagers ----------------
+## Scatters today's wild finds over the forage spots: 9 a day, in season.
+func spawn_forage() -> void:
+	forage = []
+	if forage_spots.is_empty():
+		return
+	var kinds := []
+	for k in FORAGE:
+		if season() in FORAGE[k] and k != "branch":
+			kinds.append(k)
+	var spots := forage_spots.duplicate()
+	spots.shuffle()
+	for i in range(mini(9, spots.size())):
+		var k: String = "branch" if kinds.is_empty() or randf() < 0.3 else kinds[randi() % kinds.size()]
+		var p: Vector2 = spots[i]
+		forage.append({"k": k, "x": p.x, "z": p.y})
+
+func forage_name(k: String) -> String:
+	return "a fallen branch" if k == "branch" else String(ITEMS[k]["name"]).to_lower()
+
+func pick_forage(i: int) -> void:
+	if i < 0 or i >= forage.size():
+		return
+	var f: Dictionary = forage[i]
+	forage.remove_at(i)
+	var k: String = f["k"]
+	stats["foraged"] = int(stats.get("foraged", 0)) + 1
+	gain_xp(3)
+	fun = minf(100, fun + 2)
+	if k == "branch":
+		wood += 2
+		say("You picked up a fallen branch: +2 lumber.")
+	else:
+		var n := 2 + randi() % 3 + (1 if has_skill("green_thumb") else 0)
+		inv[k] = int(inv[k]) + n
+		say("You foraged %d %s." % [n, String(ITEMS[k]["name"]).to_lower()])
+	world_changed.emit()
+
+## A friendly word with a villager visiting the market: once a day each, Fun +5.
+func chat_villager(id: String) -> void:
+	var c: Dictionary = CUSTOMERS[id]
+	var lines: Array = c.get("chat", ["Lovely day for it."])
+	var line: String = lines[(day + id.length()) % lines.size()]
+	if int(chatted.get(id, 0)) != day:
+		chatted[id] = day
+		pass_time(10)
+		fun = minf(100, fun + 5)
+		befriend(id, FRIEND_CHAT)
+		say("%s: “%s”  Fun +5" % [c["name"], line])
+	else:
+		say("%s: “%s”" % [c["name"], line])
 
 # ---------------- save / load ----------------
 func has_save() -> bool:
@@ -1124,7 +1523,10 @@ func save_game() -> bool:
 		"inv": inv, "seeds": seeds, "ferts": ferts, "sel_fert": sel_fert, "feed": feed, "fuel": fuel, "hopper": hopper,
 		"hop_cap": hop_cap, "imps": imps, "chickens": chickens, "cows": cows, "pigs": pigs, "sheep": sheep, "truffle_wait": truffle_wait, "wool_grow": wool_grow, "pigs_day": pigs_day, "sheep_day": sheep_day, "eggs_wait": eggs_wait,
 		"milk_wait": milk_wait, "decor": decor, "paint": paint, "friend": friend, "talked_day": talked_day,
-		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "order": order,
+		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
+		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
+		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "goals_done": goals_done,
 		"weather": weather, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1218,7 +1620,52 @@ func load_game() -> bool:
 	pantry_day = int(d.get("pantry_day", 0))
 	hens_day = int(d.get("hens_day", 0))
 	cows_day = int(d.get("cows_day", 0))
-	order = d.get("order", {})
+	orders = d.get("orders", [])
+	reputation = int(d.get("reputation", 0))
+	wood = int(d.get("wood", 0))
+	var st: Array = d.get("trees", [])
+	for i in range(mini(st.size(), WOODLOT_N)):
+		trees[i] = clampf(float(st[i]), 0.0, 1.0)
+	built = {}
+	var bd: Dictionary = d.get("built", {})
+	for k in bd:
+		if bool(bd[k]) and PROJECTS.any(func(pr): return pr["id"] == k):
+			built[k] = true
+	honey_wait = int(d.get("honey_wait", 0))
+	compost_wait = int(d.get("compost_wait", 0))
+	picnic_day = int(d.get("picnic_day", 0))
+	chatted = d.get("chatted", {})
+	mail = []
+	for l in d.get("mail", []):
+		if l is Dictionary and l.has("title") and l.has("body"):
+			var lg: Variant = l.get("gift", {})
+			mail.append({"key": str(l.get("key", "")), "from": str(l.get("from", "")), "title": str(l["title"]), "body": str(l["body"]),
+				"gift": lg if lg is Dictionary else {}, "day": int(l.get("day", 1)), "read": bool(l.get("read", true)), "taken": bool(l.get("taken", true))})
+	mail_sent = d.get("mail_sent", ["welcome"] if day > 2 else [])
+	thanks_due = d.get("thanks_due", [])
+	next_chatter = int(d.get("next_chatter", day + 3))
+	vfriend = {}
+	var vf: Dictionary = d.get("vfriend", {})
+	for id in vf:
+		if CUSTOMERS.has(id):
+			vfriend[id] = clampi(int(vf[id]), 0, 100)
+	gifted = d.get("gifted", {})
+	fair_entered = int(d.get("fair_entered", 0))
+	goals_done = d.get("goals_done", [])
+	if d.has("forage"):
+		forage = []
+		for f in d["forage"]:
+			if FORAGE.has(str(f.get("k", ""))):
+				forage.append({"k": str(f["k"]), "x": float(f["x"]), "z": float(f["z"])})
+	# saves from before the order board had a single order from Rosa
+	var old: Dictionary = d.get("order", {})
+	if orders.is_empty() and not old.is_empty() and old.has("item"):
+		orders = [{"who": "rosa", "items": {old["item"]: int(old["qty"])}, "due": int(old["due"]), "reward": int(old["reward"]), "note": ""}]
+	for o in orders:
+		var fixed := {}
+		for it in o["items"]:
+			fixed[it] = int(o["items"][it])
+		o["items"] = fixed
 	weather = str(d.get("weather", "sun"))
 	mult = d.get("mult", mult)
 	owned = d.get("owned", owned)
@@ -1247,3 +1694,236 @@ func load_game() -> bool:
 	tractor_heading = float(d.get("tractor_heading", 0.0))
 	sheep_shorn_day = int(d.get("sheep_shorn_day", -1))
 	return true
+
+# ---------------- villager friendships ----------------
+func befriend(id: String, pts: int) -> void:
+	vfriend[id] = mini(100, int(vfriend.get(id, 0)) + pts)
+
+func friend_level(id: String) -> int:
+	var p := int(vfriend.get(id, 0))
+	return 0 if p < 5 else (1 if p < 30 else (2 if p < 50 else (3 if p < 70 else 4)))
+
+func friend_name(id: String) -> String:
+	return FRIEND_NAMES[friend_level(id)]
+
+## Things in your storage this villager would love: the goods they order.
+func gift_options(id: String) -> Array:
+	var out := []
+	for it in CUSTOMERS.get(id, {}).get("likes", []):
+		if int(inv.get(it, 0)) > 0:
+			out.append(it)
+	return out
+
+func can_gift(id: String) -> bool:
+	return int(gifted.get(id, 0)) != day
+
+func give_gift(id: String, item: String) -> void:
+	if not can_gift(id):
+		say("You've already given %s a gift today." % CUSTOMERS[id]["name"])
+		return
+	if not (item in gift_options(id)):
+		return
+	inv[item] = int(inv[item]) - 1
+	gifted[id] = day
+	befriend(id, FRIEND_GIFT)
+	fun = minf(100, fun + 3)
+	var lines := ["Oh, %s! You remembered.", "For me? I do love %s.", "You shouldn't have. I adore %s!"]
+	var nm := String(ITEMS[item]["name"]).to_lower()
+	say("%s: “%s”  Friendship +%d" % [CUSTOMERS[id]["name"], lines[(day + id.length()) % lines.size()] % nm, FRIEND_GIFT])
+	stats["gifts"] = int(stats.get("gifts", 0)) + 1
+
+# ---------------- valley goals ----------------
+func goal_value(kind: String) -> float:
+	match kind:
+		"harvested", "orders", "fish", "wood", "foraged":
+			return float(stats.get(kind, 0))
+		"earned":
+			return float(stats.get("earned", 0.0))
+		"built":
+			return float(built.size())
+		"friends":
+			return float(CUSTOMERS.keys().filter(func(id): return id != "rosa" and friend_level(id) >= 3).size())
+		"ribbons":
+			return float(stats.get("ribbons", []).size())
+		"gold_ribbons":
+			return float(stats.get("ribbons", []).filter(func(r): return String(r).begins_with("Gold") or String(r).begins_with("Grand")).size())
+		"fields":
+			return float(FIELDS.filter(func(f): return not f.get("greenhouse", false) and owned.get(f["id"], false)).size())
+		"animals":
+			return float(chickens + cows + pigs + sheep)
+		"skills":
+			return float(skills.size())
+	return 0.0
+
+func goal_reached(gl: Dictionary) -> bool:
+	return goal_value(String(gl["kind"])) >= float(gl["target"])
+
+## Each morning, goals you've reached pay out once.
+func _new_day_goals(rep: Array) -> void:
+	for gl in GOALS:
+		if not (gl["id"] in goals_done) and goal_reached(gl):
+			goals_done.append(gl["id"])
+			money += float(gl["reward"])
+			gain_xp(25)
+			rep.append("Valley goal reached: %s! +%s" % [gl["title"], money_text(float(gl["reward"]))])
+
+# ---------------- seasonal fair ----------------
+func is_fair_day(d: int = -1) -> bool:
+	if d < 0:
+		d = day
+	return not FAIRS.is_empty() and (d - 1) % 7 + 1 == int(FAIRS["day_of_season"])
+
+func fair_open() -> bool:
+	return is_fair_day() and time >= float(FAIRS["open"]) * 60.0 and time < float(FAIRS["close"]) * 60.0
+
+func fair(d: int = -1) -> Dictionary:
+	return FAIRS["fairs"][season(d)]
+
+## Every kind of good in storage goes into the basket, one of each.
+func fair_basket() -> Array:
+	var out := []
+	for k in ITEMS:
+		if int(inv.get(k, 0)) > 0:
+			out.append(k)
+	return out
+
+## The best ribbon a basket with n kinds of goods wins ({} for none).
+func fair_tier(n: int) -> Dictionary:
+	var best := {}
+	for t in FAIRS.get("tiers", []):
+		if n >= int(t["kinds"]):
+			best = t
+	return best
+
+func enter_fair() -> void:
+	if not fair_open():
+		say("The fair isn't on right now.")
+		return
+	if fair_entered == day:
+		say("You've already entered a basket today.")
+		return
+	var basket := fair_basket()
+	var tier := fair_tier(basket.size())
+	if tier.is_empty():
+		say("The judges need at least %d kinds of goods in a basket." % int(FAIRS["tiers"][0]["kinds"]))
+		return
+	for k in basket:
+		inv[k] = int(inv[k]) - 1
+	fair_entered = day
+	var prize := float(tier["prize"])
+	money += prize
+	stats["earned"] = float(stats["earned"]) + prize
+	fun = minf(100, fun + float(FAIRS.get("fun", 10)))
+	var rib: Array = stats.get("ribbons", [])
+	rib.append("%s ribbon, %s, year %d" % [tier["name"], fair()["name"], year()])
+	stats["ribbons"] = rib
+	gain_xp(20 + basket.size() * 3)
+	say("The judges award your basket of %d goods a %s ribbon! +%s" % [basket.size(), String(tier["name"]).to_lower(), money_text(prize)])
+
+# ---------------- mailbox ----------------
+func _all_letters() -> Array:
+	var out := []
+	if LETTERS.has("welcome"):
+		out.append(LETTERS["welcome"])
+	out.append_array(LETTERS.get("season", []))
+	out.append_array(LETTERS.get("thanks", {}).values())
+	out.append_array(LETTERS.get("chatter", []))
+	for id in LETTERS.get("friends", {}):
+		out.append_array(LETTERS["friends"][id])
+	return out
+
+## Puts a letter in the mailbox. One-off letters (welcome, first thank-yous) are
+## remembered in mail_sent so they never come twice.
+func post_letter(key: String, l: Dictionary) -> void:
+	var gift: Dictionary = l.get("gift", {})
+	mail.append({"key": key, "from": str(l["from"]), "title": str(l["title"]), "body": str(l["body"]),
+		"gift": gift.duplicate(), "day": day, "read": false, "taken": gift.is_empty()})
+	while mail.size() > 24:
+		mail.remove_at(0)
+
+func unread_mail() -> int:
+	return mail.filter(func(l): return not l["read"]).size()
+
+func letter_from(l: Dictionary) -> String:
+	var c: Dictionary = CUSTOMERS.get(l["from"], {})
+	return str(c.get("name", l["from"]))
+
+func gift_text(g: Dictionary) -> String:
+	if g.has("money"):
+		return money_text(float(g["money"]))
+	if g.has("seeds"):
+		var k := _gift_crop(str(g["seeds"]))
+		return "%d %s seeds" % [int(g.get("n", 1)), k]
+	if g.has("item") and ITEMS.has(str(g["item"])):
+		return "%d %s" % [int(g.get("n", 1)), String(ITEMS[str(g["item"])]["name"]).to_lower()]
+	return ""
+
+func _gift_crop(k: String) -> String:
+	return k if CROPS.has(k) and crop_unlocked(k) else "wheat"
+
+## Opens a letter: marks it read and hands over anything tucked inside.
+func read_letter(i: int) -> void:
+	if i < 0 or i >= mail.size():
+		return
+	var l: Dictionary = mail[i]
+	l["read"] = true
+	if l["taken"]:
+		return
+	l["taken"] = true
+	var g: Dictionary = l["gift"]
+	var gt := gift_text(g)
+	if g.has("money"):
+		money += float(g["money"])
+	elif g.has("seeds"):
+		var k := _gift_crop(str(g["seeds"]))
+		seeds[k] = int(seeds.get(k, 0)) + int(g.get("n", 1))
+	elif g.has("item") and ITEMS.has(str(g["item"])):
+		inv[str(g["item"])] = int(inv.get(str(g["item"]), 0)) + int(g.get("n", 1))
+	if gt != "":
+		say("Tucked inside the letter: %s." % gt)
+
+func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
+	var before := mail.size()
+	if day >= 2 and not ("welcome" in mail_sent) and LETTERS.has("welcome"):
+		mail_sent.append("welcome")
+		post_letter("welcome", LETTERS["welcome"])
+	var sl: Array = LETTERS.get("season", [])
+	if se != old_season and se < sl.size():
+		post_letter("season%d" % se, sl[se])
+	var th: Dictionary = LETTERS.get("thanks", {})
+	for who in thanks_due:
+		if not th.has(who):
+			continue
+		var first: bool = not (("thanks_" + who) in mail_sent)
+		if first:
+			mail_sent.append("thanks_" + who)
+		if first or randf() < float(LETTERS.get("thanks_chance", 0.4)):
+			post_letter("thanks_" + who, th[who])
+	thanks_due = []
+	if is_fair_day(day + 2) and FAIRS.has("letter"):
+		var fl: Dictionary = FAIRS["letter"].duplicate()
+		var fname := String(fair(day + 2)["name"])
+		fl["title"] = String(fl["title"]).replace("{fair}", fname)
+		fl["body"] = String(fl["body"]).replace("{fair}", fname)
+		post_letter("fair%d" % (day + 2), fl)
+	if is_fair_day():
+		rep.append("Today is the %s! Bring a harvest basket to the market between %s and %s." % [fair()["name"], clock_text(float(FAIRS["open"]) * 60.0), clock_text(float(FAIRS["close"]) * 60.0)])
+	var fr: Dictionary = LETTERS.get("friends", {})
+	for id in fr:
+		for l in fr[id]:
+			var key := "friend_%s_%d" % [id, int(l.get("at", 0))]
+			if int(vfriend.get(id, 0)) >= int(l.get("at", 0)) and not (key in mail_sent):
+				mail_sent.append(key)
+				post_letter(key, l)
+	var ch: Array = LETTERS.get("chatter", [])
+	if day >= next_chatter and not ch.is_empty():
+		if mail.size() == before:
+			var k := randi() % ch.size()
+			post_letter("chatter%d" % k, ch[k])
+		var every: Array = LETTERS.get("chatter_every", [3, 5])
+		next_chatter = day + randi_range(int(every[0]), int(every[1]))
+	var n := mail.size() - before
+	if n == 1:
+		rep.append("A letter from %s is waiting in the mailbox." % letter_from(mail[mail.size() - 1]))
+	elif n > 1:
+		rep.append("%d letters are waiting in the mailbox." % n)

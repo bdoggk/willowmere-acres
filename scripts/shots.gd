@@ -30,6 +30,19 @@ func _shot(name: String) -> void:
 	img.save_png(out.path_join(name + ".png"))
 	print("saved ", name)
 
+const MARKET_VIEW := Vector3(28, 0, -19)
+
+## A first-person view from pos, looking along yaw/pitch, holding tool.
+func _fp(name: String, pos: Vector3, yaw: float, pitch: float, tool: int) -> void:
+	if not only.is_empty() and not (name in only):
+		return
+	m.player.global_position = pos
+	m.yaw = yaw
+	m.pitch = pitch
+	m.tool = tool
+	m.player.set_tool_look(tool)
+	await _shot(name)
+
 func _grow_field(id: String, crop: String, g: float) -> void:
 	G.owned[id] = true
 	for c in G.cells[id]:
@@ -73,6 +86,76 @@ func _run() -> void:
 	m.pitch = 0.3
 	m.dist = 13.0
 	await _shot("farmhouse")
+	# first person views
+	await _fp("fp_field", Vector3(-22, 0, 2), PI / 2, 0.55, 1)
+	await _fp("fp_yard", Vector3(10, 0, -12), 0.25, 0.05, 2)
+	await _fp("fp_market", MARKET_VIEW, 0.0, 0.08, 0)
+	await _fp("fp_pond", Vector3(70, 0, 40), PI, 0.3, 3)
+	await _fp("fp_board", Vector3(23.4, 0, -22.4), 0.26, 0.12, 0)
+	if only.is_empty() or "orders_menu" in only:
+		m.hud.open("orders")
+		await _shot("orders_menu")
+		m.hud.close_modal()
+	if _want(["fp_mailbox", "mail_menu"]):
+		G.day = 2
+		G.mail = []
+		G.post_letter("welcome", G.LETTERS["welcome"])
+		G.post_letter("thanks_chef", G.LETTERS["thanks"]["chef"])
+		G.time = 10 * 60
+		await _fp_at("fp_mailbox", m.MAILBOX + Vector3(1.6, 0, 2.2), m.MAILBOX + Vector3(0, 1.2, 0))
+		if only.is_empty() or "mail_menu" in only:
+			m.hud.open("mail")
+			await _shot("mail_menu")
+			m.hud.close_modal()
+	if _want(["fp_signpost", "fp_lamps_dusk", "fp_scarecrow", "fp_powerline", "fp_barn", "fp_valley", "fp_chapel"]):
+		G.time = 10 * 60
+		await _fp_at("fp_powerline", Vector3(3.0, 0, -45.0), Vector3(-6.0, 4.0, -80.0))
+		await _fp_at("fp_barn", Vector3(-30.0, 0, -22.0), m.BARN + Vector3(0, 5.0, 0))
+		await _fp_at("fp_valley", Vector3(92.0, 0, -45.0), Vector3(150.0, 8.0, -60.0))
+		await _fp_at("fp_chapel", Vector3(75.0, 0, -95.0), Vector3(120.0, 12.0, -170.0))
+		await _fp_at("fp_signpost", m.props.SIGN_AT + Vector3(2.6, 0, 3.2), m.props.SIGN_AT + Vector3(0, 2.0, 0))
+		await _fp_at("fp_scarecrow", Vector3(-21.0, 0, 23.5), Vector3(-24.6, 1.5, 19.6))
+		G.time = 19 * 60 + 50
+		await _fp_at("fp_lamps_dusk", Vector3(-12, 0, -17), Vector3(-40, 2.0, -17))
+	if _want(["fp_fair", "fair_menu", "fp_fair_night"]):
+		G.day = 21
+		G.weather = "sun"
+		G.time = 11 * 60
+		for k in ["wheat", "potato", "corn", "pumpkin", "egg", "milk", "honey"]:
+			G.inv[k] = maxi(int(G.inv.get(k, 0)), 2)
+		m._apply_all()
+		await _fp_at("fp_fair", m.fair.SPOT + Vector3(-2.5, 0, 6.5), m.fair.SPOT + Vector3(0.6, 1.2, 0))
+		if only.is_empty() or "fair_menu" in only:
+			m.hud.open("fair")
+			await _shot("fair_menu")
+			m.hud.close_modal()
+		G.time = 19 * 60 + 40
+		await _fp_at("fp_fair_night", m.fair.SPOT + Vector3(2.5, 0, 6.0), m.fair.SPOT + Vector3(0, 1.6, 0))
+		G.day = 3
+		m._apply_all()
+	await _woodwork_shots()
+	await _life_shots()
+	if only.is_empty() or "fp_tractor" in only:
+		m.tractor.global_position = Vector3(-20, 0, 0)
+		m.tractor.heading = -PI / 2
+		m.tractor.rotation.y = m.tractor.heading
+		m.player.global_position = Vector3(-18, 0, 2)
+		m._enter_tractor()
+		m.tractor.set_imp("plow")
+		m.pitch = 0.15
+		await _shot("fp_tractor")
+		m.look_off = 2.4
+		m.last_drag = Time.get_ticks_msec() / 1000.0 + 1000.0
+		await _shot("fp_tractor_back")
+		m.look_off = 0.0
+		if only.is_empty() or "tractor_night" in only:
+			var tsave: float = G.time
+			G.time = 22 * 60
+			await _frames(40)
+			await _shot("tractor_night")
+			G.time = tsave
+		m.tractor.speed = 0
+		m._exit_tractor()
 	if only.is_empty() or "settings" in only or "settings_gfx" in only or "settings_audio" in only or "settings_game" in only:
 		m.hud.open("menu", "Controls")
 		await _shot("settings")
@@ -101,6 +184,16 @@ func _run() -> void:
 		m.hud.journal.set_tab("skills")
 		m.hud.journal.set_tab("character")
 		await _shot("character")
+		m.toggle_journal()
+	if only.is_empty() or "journal_goals" in only:
+		G.stats["harvested"] = 64
+		G.stats["fish"] = 9
+		G.stats["orders"] = 6
+		G.stats["foraged"] = 11
+		G.stats["wood"] = 24
+		G.goals_done = ["first_harvest", "supplier"]
+		m.toggle_journal("stats")
+		await _shot("journal_goals")
 		m.toggle_journal()
 	if only.is_empty() or "wheel" in only:
 		G.xp = G.xp_for(6)
@@ -171,7 +264,7 @@ func _run() -> void:
 		m.pitch = 0.35
 		m.dist = 4.5
 		await _shot("hens_close")
-	if only.is_empty() or "pigs_sheep" in only:
+	if only.is_empty() or "pigs_sheep" in only or "pig_face" in only or "fp_sty" in only:
 		G.pigs = 4
 		G.sheep = 6
 		G.world_changed.emit()
@@ -189,9 +282,60 @@ func _run() -> void:
 		m.pitch = 0.22
 		m.dist = 8.0
 		await _shot("pigs_close")
+		if (only.is_empty() or "pig_face" in only) and not m.pigs.is_empty():
+			var pg: Node3D = m.pigs[0]
+			pg.set_process(false)
+			var pp := Vector3(-14, 0, -58)
+			var yw := -0.35
+			m.player.global_position = pp
+			m.yaw = yw
+			m.pitch = 0.4
+			pg.global_position = pp + Vector3(-sin(yw), 0, -cos(yw)) * 1.9 + Vector3(0.3, 0, 0)
+			pg.rotation.y = yw + 0.5
+			await _shot("pig_face")
+			pg.set_process(true)
+			if only.is_empty() or "dog_face" in only:
+				m.dog.set_process(false)
+				m.dog.global_position = pp + Vector3(-sin(yw), 0, -cos(yw)) * 1.6
+				m.dog.rotation.y = yw + 0.6
+				m.pitch = 0.45
+				await _shot("dog_face")
+				m.dog.set_process(true)
+			if (only.is_empty() or "cow_face" in only) and not m.cows.is_empty():
+				var cw: Node3D = m.cows[0]
+				cw.set_process(false)
+				cw.global_position = pp + Vector3(-sin(yw), 0, -cos(yw)) * 3.6 + Vector3(0.6, 0, 0)
+				cw.rotation.y = yw + 0.7
+				m.pitch = 0.12
+				await _shot("cow_face")
+				cw.set_process(true)
+			await _fp("fp_sty", Vector3(-21, 0, -61), 0.3, 0.28, 0)
+			m.player.global_position = pp
+			m.yaw = yw
+			if (only.is_empty() or "sheep_face" in only) and not m.flock.is_empty():
+				var sh: Node3D = m.flock[0]
+				sh.set_process(false)
+				sh.global_position = pp + Vector3(-sin(yw), 0, -cos(yw)) * 2.2 + Vector3(0.3, 0, 0)
+				sh.rotation.y = yw + 0.6
+				m.pitch = 0.35
+				await _shot("sheep_face")
+				sh.set_process(true)
+			m.player.global_position = Vector3(-14, 0, -58)
+			m.yaw = -0.35
+			m.pitch = 0.22
 		m.player.global_position = Vector3(12, 0, -60)
 		m.yaw = 0.25
 		await _shot("sheep_close")
+	if only.is_empty() or "fp_pump" in only:
+		G.time = 10 * 60
+		await _fp("fp_pump", Vector3(38.5, 0, -27.5), 0.15, 0.12, 0)
+	if only.is_empty() or "fp_hayrack" in only:
+		G.time = 10 * 60
+		await _fp("fp_hayrack", Vector3(5.5, 0, -73.5), 0.3, 0.3, 0)
+	if only.is_empty() or "fp_coop" in only:
+		G.time = 10 * 60
+		await _fp("fp_coop", Vector3(-19.5, 0, -32.5), 0.5, 0.12, 0)
+		await _fp("fp_coop_back", Vector3(-17.5, 0, -48.5), 2.45, 0.15, 0)
 	if only.is_empty() or "crops" in only:
 		var bands := ["carrot", "tomato", "strawberry", "pumpkin", "lavender", "corn"]
 		for i in range(G.cells["A"].size()):
@@ -265,3 +409,111 @@ func _run() -> void:
 	m.dist = 18.0
 	await _shot("winter")
 	get_tree().quit()
+
+func _want(names: Array) -> bool:
+	if only.is_empty():
+		return true
+	for n in names:
+		if n in only:
+			return true
+	return false
+
+## Looks from pos at a point (first person).
+func _fp_at(name: String, pos: Vector3, at: Vector3, tool: int = 0) -> void:
+	var d := at - pos
+	var yaw := atan2(-d.x, -d.z)
+	var pitch := atan2(m.EYE - at.y, Vector2(d.x, d.z).length())
+	await _fp(name, pos, yaw, pitch, tool)
+
+func _woodwork_shots() -> void:
+	var names := ["fp_woodlot", "fp_chop", "fp_fall", "fp_woodshed", "build_menu", "fp_greenhouse", "fp_greenhouse_in", "fp_hives", "fp_picnic", "fp_compost", "fp_greenhouse_winter", "fp_smoke"]
+	if not _want(names):
+		return
+	var ww: Node3D = m.woodwork
+	G.time = 10 * 60
+	var tp: Vector3 = ww.pts[0][0]
+	await _fp_at("fp_woodlot", Vector3(ww.WOODLOT.end.x + 6, 0, ww.WOODLOT.get_center().y), Vector3(ww.WOODLOT.get_center().x, 3.0, ww.WOODLOT.get_center().y))
+	var stand := tp + Vector3(1.2, 0, 1.6)
+	stand.y = 0
+	await _fp_at("fp_chop", stand, tp + Vector3(0, 1.3, 0))
+	if _want(["fp_chop", "fp_fall"]):
+		m.player.global_position = stand
+		for k in range(3):
+			ww.chop_cd = 0.0
+			ww.chop(0)
+			await _frames(4)
+		await get_tree().create_timer(0.75).timeout
+		if "fp_fall" in only or only.is_empty():
+			var img := get_viewport().get_texture().get_image()
+			img.save_png(out.path_join("fp_fall.png"))
+			print("saved fp_fall")
+	await _fp_at("fp_woodshed", ww.SHOP + Vector3(-1.5, 0, 6.0), ww.SHOP + Vector3(0, 1.2, 0))
+	if _want(["build_menu"]):
+		G.wood = 34
+		m.hud.open("build")
+		await _shot("build_menu")
+		m.hud.close_modal()
+	G.wood = 300
+	G.money = 50000.0
+	for pr in G.PROJECTS:
+		G.build(pr["id"])
+	G.cells["G"][0]["s"] = 1
+	for i in range(12):
+		G.cells["G"][i] = {"s": 2, "c": ["tomato", "strawberry", "carrot", "lavender"][i % 4], "g": 3.5 + (i % 3), "w": i % 2 == 0, "f": "", "d": false}
+	G.honey_wait = 5
+	G.world_changed.emit()
+	await _frames(5)
+	var ghc := Vector3(ww.GH.get_center().x, 1.5, ww.GH.get_center().y)
+	await _fp_at("fp_greenhouse", Vector3(-1.0, 0, 9.0), ghc)
+	await _fp_at("fp_greenhouse_in", Vector3(-8.6, 0, 1.5), ghc + Vector3(-3, -1.2, 0))
+	await _fp_at("fp_hives", ww.HIVES + Vector3(0.8, 0, 4.2), ww.HIVES + Vector3(0, 0.6, 0))
+	await _fp_at("fp_picnic", ww.PICNIC + Vector3(-3.5, 0, 2.5), ww.PICNIC + Vector3(0, 0.6, 0))
+	await _fp_at("fp_compost", ww.COMPOST + Vector3(3.6, 0, 1.5), ww.COMPOST + Vector3(0, 0.5, 0))
+	if _want(["fp_greenhouse_winter", "fp_smoke"]):
+		G.day = 24
+		G.weather = "snow"
+		m._apply_all()
+		G.time = 8.4 * 60
+		await get_tree().create_timer(3.0).timeout
+		await _fp_at("fp_smoke", Vector3(9, 0, -16), Vector3(2, 6.5, -33))
+		await _fp_at("fp_greenhouse_winter", Vector3(-1.0, 0, 9.0), ghc)
+		G.day = 3
+		G.weather = "sun"
+		m._apply_all()
+
+func _life_shots() -> void:
+	var names := ["fp_villagers", "villager_menu", "fp_forage", "fp_ducks", "fp_butterflies", "fp_birds", "fp_rabbit", "fp_fireflies"]
+	if not _want(names):
+		return
+	var lf: Node3D = m.life
+	G.day = 3
+	G.weather = "sun"
+	m._apply_all()
+	G.time = 12 * 60 + 10
+	await _fp_at("fp_villagers", Vector3(27, 0, -15.5), Vector3(28, 1.2, -24))
+	if only.is_empty() or "villager_menu" in only:
+		G.inv["honey"] = 3
+		G.inv["egg"] = 6
+		G.vfriend["bakery"] = 34
+		m.hud.villager_id = "bakery"
+		m.hud.open("villager")
+		await _shot("villager_menu")
+		m.hud.close_modal()
+	G.time = 10 * 60
+	G.forage = [{"k": "mushroom", "x": 8.6, "z": 5.8}, {"k": "blackberry", "x": 10.0, "z": 5.4}, {"k": "holly", "x": 11.6, "z": 5.9}, {"k": "branch", "x": 10.2, "z": 7.0}]
+	m._apply_all()
+	await _fp_at("fp_forage", Vector3(10.1, 0, 9.0), Vector3(10.1, 0.1, 6.0))
+	await _fp_at("fp_ducks", Vector3(63, 0, 42), m.POND + Vector3(0, 0.3, 0))
+	for bf in lf.butterflies:
+		bf["home"] = Vector3(-3.6, 0, -21.5) if randf() < 0.5 else Vector3(3.6, 0, -22)
+	await _fp_at("fp_butterflies", Vector3(-1.0, 0, -17.0), Vector3(0, 1.4, -24.0))
+	var fl: Dictionary = lf.birds[0]
+	await _fp_at("fp_birds", fl["home"] + Vector3(0, 0, 6.2), fl["home"])
+	var rb: Dictionary = lf.rabbits[0]
+	var rn: Node3D = rb["node"]
+	rn.position = rb["home"]
+	rb["target"] = rb["home"]
+	rb["wait"] = 99.0
+	await _fp_at("fp_rabbit", rn.position + Vector3(0.5, 0, 6.5), rn.position + Vector3(0, 0.2, 0))
+	G.time = 22.5 * 60
+	await _fp_at("fp_fireflies", Vector3(60, 0, 43), m.POND + Vector3(0, 0.8, 0))

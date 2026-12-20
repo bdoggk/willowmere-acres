@@ -6,6 +6,9 @@ grain hopper, silo, market prices, buying land) with home-life sim gameplay
 (needs, mood, cooking, sleeping, decorating and painting your house, a friendship
 with your neighbour Rosa, a dog, animals and fishing).
 
+You play in first person on foot (the dot in the middle of the screen is where
+your tools land), and the camera swings out behind the tractor when you drive.
+
 ## Play on Windows
 1. Unzip `WillowmereAcres-Windows.zip`.
 2. Double-click `WillowmereAcres.exe`.
@@ -29,8 +32,9 @@ Handhelds start on Medium graphics. You can change it in Settings (Start).
 | Key | Action |
 |---|---|
 | W A S D / arrow keys | Walk or drive |
-| Hold right mouse + move | Look around |
-| Mouse wheel | Zoom |
+| Mouse | Look around (first person; the dot in the middle is where your tools land) |
+| Mouse wheel | Previous / next tool |
+| Right click | Same as E |
 | E | Interact, get in or out of the tractor, reel in a fish |
 | Space or left click | Use tool / raise or lower the tractor implement |
 | Hold Tab | Item wheel: point the mouse at a tool, seed or fertilizer and let go to hold it (in the tractor: pick an implement). Seeds and fertilizers appear as you unlock them |
@@ -50,7 +54,6 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 |---|---|
 | Left stick | Walk or drive (push gently to walk slowly). Click it to jog |
 | Right stick | Look around |
-| D-pad up / down | Zoom |
 | A | Use tool / raise or lower the tractor implement |
 | X | Interact, get in or out of the tractor, reel in a fish |
 | Y | Next seed type (next fertilizer while holding fertilizer) |
@@ -69,7 +72,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 - **Needs:** Energy, Hunger and Fun. Sleep, nap, cook, read, sit on the bench or swing,
   pet Biscuit the dog, cuddle the hens, brush the cows, fish, chat with Rosa.
   A Joyful mood gives +10% sale prices.
-- **Seasons:** 7 days each. Frost in winter kills crops; it's a time to decorate, fish and look after animals.
+- **Seasons:** 7 days each. Frost in winter kills crops outdoors; it's a time to chop wood, build, fish and look after animals (or grow in the greenhouse).
 - **Progression:** buy more fields, a water sprayer, a bigger hopper, hens, cows, pigs, sheep and house decorations.
 - **Pigs and sheep:** pigs live in the sty north of the coop. Fed pigs (feed, potatoes, carrots or pumpkins) sniff out
   valuable truffles overnight. Sheep graze for free outside winter in the meadow behind the house and grow a fleece
@@ -81,13 +84,41 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   and Homestead (better prices, hearty meals, fishing, Rosa's friendship). Each skill needs the one above it
   and a minimum level. You start with wheat, potatoes and basic fertilizer. With the fertilizer tool (5) selected,
   Q switches fertilizer type.
-  Fill Rosa's orders for big rewards and friendship.
+  Fill requests on the **order board** beside Rosa's stand: the baker, the school, the inn, the weaver,
+  the chef and Rosa each post orders with a due date. Deliveries pay well and build your reputation,
+  which raises your sale prices and, at Trusted grower, opens a fourth order slot.
+- **Woodcutting and building:** fell grown trees in the woodlot southwest of the fields (look at a tree and press
+  interact three times). Stumps sprout and regrow in about six days. Take the lumber to the workbench in the
+  woodshed east of the house and build a picnic table by the pond, a compost bin (free fertilizer every morning),
+  beehives (honey to sell or deliver), a wood stove (home comfort, full energy on winter mornings) and a
+  greenhouse whose 12 beds grow any crop in any season, safe from the winter frost. Spare lumber sells as firewood.
+- **A living valley:** every morning wild things turn up around the farm, the woodlot and the pond: mushrooms
+  (spring, autumn), blackberries (summer, autumn), holly (winter) and fallen branches (lumber). Look for the
+  little twinkle in the grass. Mushroom soup and blackberry pie use them. Villagers from the order board walk in
+  to Rosa's stand through the day; stop for a chat (Fun +5 once a day each) or give them something they love
+  (once a day). Friendship grows from Stranger to Close friend, and good friends write with generous gifts. Ducks paddle on the pond, songbirds
+  scatter when you come close, rabbits bolt, butterflies visit the flowers and fireflies come out on warm nights.
+- **Seasonal fairs:** on the last day of every season (days 7, 14, 21 and 28) the valley gathers by Rosa's
+  market under bunting and string lights: the Blossom, Midsummer, Harvest and Lantern fairs. Bring a harvest
+  basket with one of each good you have; the more kinds, the better the ribbon (bronze, silver, gold, grand
+  champion) and the prize money. Rosa writes two days ahead.
+- **Fishing:** perch and trout all year, catfish more often at dusk, sunfish in spring and summer, pike in
+  autumn and winter, and once in a long while a golden carp worth a small fortune.
+- **Valley goals:** fourteen long-term milestones in the journal's Stats page (harvests, orders, fish,
+  lumber, animals, friends, ribbons, fields, buildings, earnings), each paying a reward the morning after.
+- **Mail:** the red flag on the mailbox by the front gate goes up when a letter comes. Neighbours write when a
+  season turns, after you fill their orders and now and then just to chat, often with seeds, a little money or
+  something from their pantry tucked inside.
 
 ## Editing the game
 Install Godot 4.3 (free, godotengine.org), choose **Import**, and select this folder's `project.godot`.
 All of the game is in `scripts/`:
 - `g.gd`: game state, economy, crops, prices, recipes, saving
 - `main.gd`: world building, day/night, weather, seasons, controls
+- `woodwork.gd`: the woodlot, the woodshed and the things you build there
+- `life.gd`: villagers, wildlife and foraging
+- `fair.gd`: the seasonal fair green by the market
+- `props.gd`: roadside dressing: signpost, lamp posts, scarecrows, wheelbarrow, the power line to the farmhouse, and the neighbouring farms and chapel on the hills
 - `field.gd`: fields and crops
 - `tractor.gd`, `player.gd`, `animal.gd`: vehicles and characters
 - `hud.gd`: interface and menus

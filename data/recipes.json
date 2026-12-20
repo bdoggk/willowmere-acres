@@ -38,5 +38,24 @@
 		"cost": 30,
 		"hunger": 50,
 		"fun": 8
+	},
+	{
+		"name": "Mushroom soup",
+		"need": {
+			"mushroom": 3,
+			"potato": 1
+		},
+		"hunger": 60,
+		"fun": 12
+	},
+	{
+		"name": "Blackberry pie",
+		"need": {
+			"blackberry": 4,
+			"wheat": 3,
+			"egg": 1
+		},
+		"hunger": 50,
+		"fun": 22
 	}
 ]

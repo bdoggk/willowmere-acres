@@ -24,8 +24,8 @@ const GLASS := Color(0.06, 0.07, 0.09, 0.5)
 const RED := Color("b5452f")
 
 var main: Node
-var font: SystemFont
-var bold: SystemFont
+var font: Font
+var bold: Font
 var theme_res: Theme
 var root: Control
 var day_lbl: Label
@@ -71,22 +71,10 @@ var hand_sub: Label
 
 func _ready() -> void:
 	layer = 10
-	font = SystemFont.new()
-	font.font_names = PackedStringArray(["Segoe UI", "Nunito", "Noto Sans", "Helvetica", "Arial", "Sans-Serif"])
-	font.font_weight = 600
-	bold = SystemFont.new()
-	bold.font_names = font.font_names
-	bold.font_weight = 800
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Cinzel", "Trajan Pro", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", "Georgia", "Times New Roman", "Liberation Serif", "DejaVu Serif", "Noto Serif", "Serif"])
-	sf.font_weight = 600
-	serif = FontVariation.new()
-	serif.base_font = sf
-	serif.spacing_glyph = 1
-	serif_wide = FontVariation.new()
-	serif_wide.base_font = sf
-	serif_wide.spacing_glyph = 4
-	font.font_weight = 500
+	font = B.font("Nunito", 600)
+	bold = B.font("Nunito", 800)
+	serif = B.font("Cinzel", 600, 1)
+	serif_wide = B.font("Cinzel", 600, 4)
 	_build_theme()
 	root = Control.new()
 	root.theme = theme_res
@@ -166,9 +154,11 @@ func _build_theme() -> void:
 	theme_res.default_font_size = 17
 	theme_res.set_stylebox("panel", "PanelContainer", _frame())
 	theme_res.set_color("font_color", "Label", INK)
-	theme_res.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
+	# a soft dark halo under every label keeps thin text legible over bright sky
+	theme_res.set_color("font_shadow_color", "Label", Color(0.02, 0.03, 0.02, 0.38))
 	theme_res.set_constant("shadow_offset_x", "Label", 0)
-	theme_res.set_constant("shadow_offset_y", "Label", 2)
+	theme_res.set_constant("shadow_offset_y", "Label", 0)
+	theme_res.set_constant("shadow_outline_size", "Label", 4)
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		theme_res.set_stylebox(st, "Button", _pill(st))
 	theme_res.set_color("font_color", "Button", INK)
@@ -288,7 +278,20 @@ var top_bar: HBoxContainer
 var bottom_left: VBoxContainer
 var bottom_center: VBoxContainer
 
+var crosshair: Control
+
+## First-person aiming dot: a soft dark ring with a light centre, readable on sky and soil.
+func _build_crosshair() -> void:
+	crosshair = Control.new()
+	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair.draw.connect(func():
+		crosshair.draw_circle(Vector2.ZERO, 4.0, Color(0, 0, 0, 0.45))
+		crosshair.draw_circle(Vector2.ZERO, 2.4, Color(1, 1, 1, 0.92)))
+	root.add_child(crosshair)
+
 func _build_layout() -> void:
+	_build_crosshair()
 	lay = MarginContainer.new()
 	lay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
@@ -551,6 +554,7 @@ func drop_toast(prefix: String) -> void:
 # ---------------- per-frame refresh ----------------
 func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	lay.visible = not title_scr.visible and not journal.visible
+	crosshair.visible = lay.visible and not modal.visible and not wheel.visible and not driving
 	var lv := G.level()
 	hud_lv.text = str(lv)
 	hud_xp.max_value = G.xp_for(lv + 1) - G.xp_for(lv)
@@ -649,6 +653,8 @@ func open(kind: String, tab: String = "") -> void:
 	cur_kind = kind
 	cur_tab = tab
 	_last_page = ""
+	if kind == "mail":
+		mail_open = -1
 	modal.visible = true
 	root.move_child(modal, -1)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -722,11 +728,20 @@ func _grab(c: Control) -> void:
 ## the same line are a row: left/right move along it, up/down go to the nearest
 ## control in the row above or below. Waits a frame so the layout is final.
 func _wire_neighbors(list: Array) -> void:
-	await get_tree().process_frame
+	# wait for the page's layout to settle: buttons get their final places over a
+	# frame or two, and rows worked out from half-placed buttons are wrong
 	var items := []
-	for c in list:
-		if is_instance_valid(c) and c.is_visible_in_tree():
-			items.append(c)
+	var last := []
+	for tries in range(8):
+		await get_tree().process_frame
+		items = []
+		for c in list:
+			if is_instance_valid(c) and c.is_visible_in_tree():
+				items.append(c)
+		var now := items.map(func(c): return c.get_global_rect())
+		if now == last and not now.any(func(r): return r.size == Vector2.ZERO):
+			break
+		last = now
 	items.sort_custom(func(a, b): return a.get_global_rect().get_center().y < b.get_global_rect().get_center().y)
 	var rows := []
 	for c in items:
@@ -815,6 +830,16 @@ func refresh() -> void:
 			_barn()
 		"silo":
 			_silo()
+		"orders":
+			_orders()
+		"build":
+			_workbench()
+		"mail":
+			_mail()
+		"villager":
+			_villager()
+		"fair":
+			_fair()
 		"report":
 			_report()
 		"help":
@@ -913,16 +938,28 @@ func _market() -> void:
 				var kk: String = k
 				_row(G.ITEMS[k]["name"], "You have %d  ·  %s each%s" % [n, G.money_text(G.price(k)) if G.price(k) >= 10 else "$%.2f" % G.price(k), arrow],
 					[["Sell 10", func(): G.sell(kk, 10), n > 0], ["Sell all", func(): G.sell(kk, 99999), n > 0]])
-				if n > 0:
+				if G.sellable(k) > 0:
 					any = true
-			_row("Sell everything", "Sell all produce in storage at today's prices.", [["Sell everything", func(): G.sell_everything(), any]])
+			var keep := G.order_reserve()
+			var kept := []
+			for k in G.ITEM_ORDER:
+				var kn := mini(int(G.inv[k]), int(keep.get(k, 0)))
+				if kn > 0:
+					kept.append("%d %s" % [kn, String(G.ITEMS[k]["name"]).to_lower()])
+			var sub := "Sell all produce in storage at today's prices."
+			if not kept.is_empty():
+				sub = "Sells everything except what your board orders need (keeps %s)." % ", ".join(kept)
+			_row("Sell everything", sub, [["Sell everything", func(): G.sell_everything(), any]])
+			if G.wood > 0:
+				_row("Firewood", "You have %d lumber  ·  %s a bundle. Keep what you need for building!" % [G.wood, G.money_text(G.chop_cfg("firewood_price"))],
+					[["Sell 10", func(): G.sell_wood(10), true], ["Sell all", func(): G.sell_wood(99999), true]])
 		"Buy":
 			_heading("Seeds")
 			for k in G.CROP_ORDER:
 				var kk: String = k
 				var cd: Dictionary = G.CROPS[k]
 				if not G.crop_unlocked(k):
-					_row("%s seeds  ·  locked" % cd["name"], "Learn \"%s\" in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[cd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
+					_row("%s seeds  ·  locked" % cd["name"], "Learn “%s” in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[cd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
 					continue
 				var ss := []
 				for s in cd["seasons"]:
@@ -937,7 +974,7 @@ func _market() -> void:
 				var fkk: String = fk
 				var fd: Dictionary = G.FERTS[fk]
 				if not G.fert_unlocked(fk):
-					_row("%s  ·  locked" % fd["name"], "Learn \"%s\" in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[fd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
+					_row("%s  ·  locked" % fd["name"], "Learn “%s” in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[fd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
 					continue
 				_row("%s  ·  $%d a bag" % [fd["name"], int(fd["price"])], "%s You have %d. Use with tool 5; %s switches type." % [fd["desc"], int(G.ferts[fk]), G.k("Q")],
 					[["+10", func(): G.buy_fert(10, fkk), true], ["+50", func(): G.buy_fert(50, fkk), true]])
@@ -970,15 +1007,146 @@ func _market() -> void:
 			_heading("Rosa  ·  %s  (%d / 100)" % [G.friend_label(), G.friend])
 			_text("Rosa runs the stand and knows everyone in the valley. Chat once a day to become friends. Friends get cheaper seeds, better prices and the odd gift.")
 			if rosa_line != "":
-				_text("\"%s\"" % rosa_line, 18, INK)
+				_text("“%s”" % rosa_line, 18, INK)
 			_row("Have a chat", "Takes 15 minutes. Fun +6.", [["Chat", func(): rosa_line = G.talk_rosa(), true]])
-			_heading("Rosa's order")
-			if G.order.is_empty():
-				_text("No order right now. She posts new ones every couple of days.")
-			else:
-				var it: String = G.order["item"]
-				_row("%d %s" % [int(G.order["qty"]), G.ITEMS[it]["name"].to_lower()], "Due in %d days  ·  Reward %s  ·  You have %d" % [maxi(0, int(G.order["due"]) - G.day), G.money_text(float(G.order["reward"])), int(G.inv[it])],
-					[["Deliver", func(): G.deliver_order(), int(G.inv[it]) >= int(G.order["qty"])]])
+			_heading("Orders")
+			_text("Rosa pins orders from around the valley on the board beside the stand: %d up right now. Your reputation: %s." % [G.orders.size(), G.rep_name()])
+
+## The workbench in the woodshed: build things for the farm with lumber from the woodlot.
+func _workbench() -> void:
+	modal_title.text = "Workbench"
+	_tabs([])
+	_heading("Lumber  ·  %d" % G.wood)
+	var grown := G.trees.filter(func(t): return float(t) >= 1.0).size()
+	_text("Chop trees in the woodlot, southwest past the fields: %d swings each with your axe. Stumps sprout again and grow back in about %d days. %d of %d trees are grown right now." % [int(G.chop_cfg("swings")), int(G.chop_cfg("regrow_days")), grown, G.trees.size()])
+	_heading("Build")
+	for pr in G.PROJECTS:
+		var id: String = pr["id"]
+		var done: bool = G.built.get(id, false)
+		var cost := "%d lumber" % int(pr["wood"])
+		if float(pr["price"]) > 0:
+			cost += " + " + G.money_text(float(pr["price"]))
+		_row(pr["name"], pr["desc"], [["Built" if done else "Build", func(): G.build(id), G.can_build(id)]], "Done" if done else cost)
+
+## The order board beside Rosa's stand: requests from around the valley.
+func _orders() -> void:
+	modal_title.text = "Order Board"
+	_tabs([])
+	var nxt := G.rep_next()
+	_heading("Your reputation  ·  %s" % G.rep_name())
+	if nxt > 0:
+		_text("%d / %d to the next standing. Each delivery helps; orders with two goods count extra. Every standing raises your sale prices%s." % [G.reputation, nxt, ", and the third one opens a fourth order slot" if G.rep_tier() < 2 else ""])
+	else:
+		_text("Everyone in the valley knows your name. (%d)" % G.reputation)
+	if G.orders.is_empty():
+		_heading("No orders right now")
+		_text("New orders go up in the morning. Grow, fish and raise animals, and the valley will come asking.")
+		return
+	for i in range(G.orders.size()):
+		var o: Dictionary = G.orders[i]
+		var c: Dictionary = G.CUSTOMERS.get(o["who"], {"name": o["who"], "from": ""})
+		var days := int(o["due"]) - G.day
+		_heading("%s  ·  %s" % [c["name"], c["from"]])
+		if String(o.get("note", "")) != "":
+			_text("“%s”" % o["note"], 16, INK)
+		var have := []
+		for it in o["items"]:
+			have.append("%d of %d %s" % [mini(int(G.inv.get(it, 0)), int(o["items"][it])), int(o["items"][it]), String(G.ITEMS[it]["name"]).to_lower()])
+		var due := "Due today" if days <= 0 else ("Due tomorrow" if days == 1 else "Due in %d days" % days)
+		var idx := i
+		_row(G.order_text(o), "%s  ·  You have %s" % [due, ", ".join(have)],
+			[["Deliver", func(): G.deliver_order(idx), G.can_deliver(o)]], G.money_text(float(o["reward"])))
+
+var mail_open := -1
+var villager_id := ""
+
+## The seasonal fair's judging table: what your basket would win, and the ribbons so far.
+func _fair() -> void:
+	var f := G.fair()
+	modal_title.text = String(f["name"])
+	_tabs([])
+	_text(String(f["desc"]), 16, INK)
+	var basket := G.fair_basket()
+	var tier := G.fair_tier(basket.size())
+	var names := basket.map(func(k): return String(G.ITEMS[k]["name"]).to_lower())
+	_heading("Your basket  ·  %d kinds" % basket.size())
+	_text(("One of each: " + ", ".join(names) + ".") if not basket.is_empty() else "Your storage is empty. Grow, fish, forage and raise animals, then bring one of everything.")
+	for t in G.FAIRS["tiers"]:
+		var won: bool = not tier.is_empty() and t["name"] == tier["name"]
+		_row("%s ribbon" % t["name"], "%d or more kinds of goods%s" % [int(t["kinds"]), "  ·  your basket wins this" if won else ""], [], G.money_text(float(t["prize"])))
+	var why := ""
+	if not G.fair_open():
+		why = "The judges are at their table from %s to %s." % [G.clock_text(float(G.FAIRS["open"]) * 60.0), G.clock_text(float(G.FAIRS["close"]) * 60.0)]
+	elif G.fair_entered == G.day:
+		why = "Your basket has been judged. Enjoy the fair!"
+	elif tier.is_empty():
+		why = "Bring at least %d different goods." % int(G.FAIRS["tiers"][0]["kinds"])
+	else:
+		why = "Hands over one of each good. Fun +%d." % int(G.FAIRS.get("fun", 10))
+	_row("Enter your basket", why, [["Enter", func(): G.enter_fair(), G.fair_open() and G.fair_entered != G.day and not tier.is_empty()]])
+	var rib: Array = G.stats.get("ribbons", [])
+	if not rib.is_empty():
+		_heading("Your ribbons")
+		for r in rib:
+			_text(String(r))
+
+## Talking to a villager: a chat once a day, and a gift of something they love.
+func _villager() -> void:
+	var c: Dictionary = G.CUSTOMERS.get(villager_id, {})
+	if c.is_empty():
+		return
+	modal_title.text = String(c["name"])
+	_tabs([])
+	var pts := int(G.vfriend.get(villager_id, 0))
+	_heading("%s  ·  %s" % [c.get("from", ""), G.friend_name(villager_id)])
+	_text("Friendship %d / 100. A chat each day and a gift they love bring you closer, and good friends write to you." % pts)
+	var chatted_today := int(G.chatted.get(villager_id, 0)) == G.day
+	_row("Have a chat", "Takes 10 minutes. Fun +5, friendship +%d." % G.FRIEND_CHAT if not chatted_today else "You've already caught up today.",
+		[["Chat", func(): G.chat_villager(villager_id), not chatted_today]])
+	_heading("Give a gift")
+	var likes: Array = c.get("likes", [])
+	var names := likes.map(func(it): return String(G.ITEMS[it]["name"]).to_lower())
+	var opts := G.gift_options(villager_id)
+	if not G.can_gift(villager_id):
+		_text("You've given %s a gift today. Come back tomorrow." % c["name"])
+		return
+	if opts.is_empty():
+		_text("%s loves %s. Bring one along next time." % [c["name"], ", ".join(names)])
+		return
+	for it in opts:
+		var item: String = it
+		_row("Give %s" % String(G.ITEMS[item]["name"]).to_lower(), "You have %d. Friendship +%d, Fun +3." % [int(G.inv[item]), G.FRIEND_GIFT],
+			[["Give", func(): G.give_gift(villager_id, item), true]])
+
+## The farmhouse mailbox: the open letter on top, then every letter, newest first.
+func _mail() -> void:
+	modal_title.text = "Mailbox"
+	_tabs([])
+	if G.mail.is_empty():
+		_heading("No letters yet")
+		_text("Neighbours write now and then: when a season turns, after you fill their orders, or just to say hello. Check back in the morning.")
+		return
+	if mail_open < 0 or mail_open >= G.mail.size():
+		mail_open = G.mail.size() - 1
+		for i in range(G.mail.size() - 1, -1, -1):
+			if not G.mail[i]["read"]:
+				mail_open = i
+				break
+	if not G.mail[mail_open]["read"]:
+		G.read_letter(mail_open)
+	var l: Dictionary = G.mail[mail_open]
+	_heading("%s  ·  from %s" % [l["title"], G.letter_from(l)])
+	_text(l["body"], 16, INK)
+	var gt := G.gift_text(l["gift"])
+	if gt != "":
+		_text("Enclosed: %s" % gt, 14, ACCENT_HI)
+	_heading("Letters  ·  %d" % G.mail.size())
+	for i in range(G.mail.size() - 1, -1, -1):
+		var li: Dictionary = G.mail[i]
+		var idx := i
+		var tag := "New  ·  " if not li["read"] else ""
+		_row(li["title"], "%sFrom %s  ·  day %d" % [tag, G.letter_from(li), int(li["day"])],
+			[["Open" if i != mail_open else "Reading", func(): mail_open = idx; G.read_letter(idx), i != mail_open]])
 
 func _home() -> void:
 	modal_title.text = "Home Sweet Home"
@@ -1113,16 +1281,18 @@ func _help() -> void:
 	_tabs([])
 	_help_body()
 
-const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around  ·  D-pad up/down: zoom\nX: interact, get in or out of the tractor\nA: use tool  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  Start: settings, save and this help"
+const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around\nX: interact, get in or out of the tractor\nA: use tool on the plot you look at  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  Start: settings, save and this help"
 
 func _help_body() -> void:
 	_text("Grow crops, raise animals and look after yourself and your home. Keep Energy, Hunger and Fun up and you'll be Joyful, which gets you better prices.", 17, INK)
 	_heading("Controls")
-	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive\nHold right mouse button and move: look around  ·  Mouse wheel: zoom\nE: interact, get in or out of the tractor\nSpace or left click: use tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
+	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive  ·  Mouse: look around\nE or right click: interact, get in or out of the tractor\nSpace or left click: use tool on the plot you look at  ·  Mouse wheel: previous or next tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
 	_heading("Farming")
-	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops. Use it to decorate, fish and care for your animals.", 16, INK)
+	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops outdoors (not in a greenhouse). Use winter to chop wood, build, fish and care for your animals.", 16, INK)
 	_heading("Life")
 	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. Biscuit the dog loves a pet. If you stay up past 2am, you'll pass out.", 16, INK)
+	_heading("Woodcutting and building")
+	_text("Fell grown trees in the woodlot southwest of the fields: look at one and press %s a few times. Bring the lumber to the workbench in the woodshed east of the house to build a picnic table, compost bin, beehives, a wood stove and a greenhouse that grows any crop all year." % G.k("E"), 16, INK)
 
 # ---------------- settings menu (Esc) ----------------
 func _menu() -> void:
@@ -1168,8 +1338,8 @@ func _menu() -> void:
 		content.add_child(hb)
 
 const PAD_CONTROLS := [
-	["On foot", [["Left stick", "Walk  (click it to jog)"], ["Right stick", "Look around"], ["D-pad up / down", "Zoom"],
-		["X", "Interact, talk, get in the tractor"], ["A", "Use what's in your hand"],
+	["On foot", [["Left stick", "Walk  (click it to jog)"], ["Right stick", "Look around"],
+		["X", "Interact, talk, get in the tractor"], ["A", "Use what's in your hand on the plot you look at"],
 		["Hold LT", "Item wheel: point with a stick, let go"], ["LB / RB", "Previous / next tool"], ["Y", "Next seed or fertilizer"]]],
 	["Tractor", [["Left stick", "Drive"], ["A", "Raise or lower the implement"], ["Hold LT", "Pick an implement"], ["LB / RB", "Previous / next implement"], ["Y", "Next seed"], ["X", "Get out"]]],
 	["Menus", [["Select", "Skills journal"], ["Start", "This menu"], ["D-pad / left stick", "Move between buttons"], ["A", "Press"], ["B", "Back / close"], ["LB / RB", "Switch tab"]]],
@@ -1182,8 +1352,8 @@ func _menu_controls() -> void:
 		return
 	_text("Using a controller? Press any button to see the controller layout.", 14, SOFT)
 	var groups := [
-		["On foot", [["W A S D", "Walk"], ["Shift", "Jog"], ["Right mouse + move", "Look around"], ["Mouse wheel", "Zoom"],
-			["E", "Interact, talk, get in the tractor"], ["Space / left click", "Use what's in your hand"],
+		["On foot", [["W A S D", "Walk"], ["Shift", "Jog"], ["Mouse", "Look around"], ["Mouse wheel", "Previous / next tool"],
+			["E / right click", "Interact, talk, get in the tractor"], ["Space / left click", "Use what's in your hand"],
 			["Hold Tab", "Item wheel: point and let go"], ["1 - 5", "Quick-pick a tool"], ["Q", "Next seed or fertilizer"]]],
 		["Tractor", [["W A S D", "Drive"], ["Space", "Raise or lower the implement"], ["Hold Tab", "Pick an implement"], ["Q", "Next seed"], ["E", "Get out"]]],
 		["Menus", [["K", "Skills journal"], ["H", "How to play"], ["F5", "Save now"], ["Esc", "This menu / close menus"]]],

@@ -7,6 +7,10 @@ const TractorScript := preload("res://scripts/tractor.gd")
 const AnimalScript := preload("res://scripts/animal.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
+const WoodworkScript := preload("res://scripts/woodwork.gd")
+const LifeScript := preload("res://scripts/life.gd")
+const FairScript := preload("res://scripts/fair.gd")
+const PropsScript := preload("res://scripts/props.gd")
 
 const BOUND := 98.0
 const HOUSE := Vector3(0, 0, -32)
@@ -61,10 +65,22 @@ void sky() {
 	if (!AT_CUBEMAP_PASS && h > 0.0) {
 		vec2 uv = d.xz / (h + 0.18) * 0.18 + vec2(time_off, time_off * 0.37);
 		float n = fbm(uv);
-		float c = smoothstep(0.98 - cloud_cover, 1.18 - cloud_cover, n);
-		float under = fbm(uv * 1.3 + vec2(0.05, 0.02));
-		vec3 lit = mix(vec3(1.0), hor_col, 0.2) + sun_col * pow(sd, 6.0) * 0.5;
-		vec3 cc = mix(lit, lit * vec3(0.62, 0.66, 0.72), smoothstep(0.45, 0.95, under));
+		// a broad, slow mask gathers the cloud into separate heaps with clear sky between
+		float big = texture(cloud_noise, uv * 0.23 + vec2(0.41, 0.13)).r;
+		float dens = n + (big - 0.5) * 0.55;
+		float c = smoothstep(0.87 - cloud_cover, 1.01 - cloud_cover, dens);
+		// self-shadowing: where the cloud is thicker toward the sun, this side is in shade
+		vec2 sdir = vec2(0.6, 0.4);
+		if (LIGHT0_ENABLED) {
+			sdir = normalize(LIGHT0_DIRECTION.xz + vec2(0.0001));
+		}
+		float toward = fbm(uv + sdir * 0.035);
+		float shade = clamp((toward - n) * 5.0 + 0.35, 0.0, 1.0);
+		float under = smoothstep(0.55, 1.05, dens);
+		vec3 lit = mix(vec3(1.0), hor_col, 0.18) + sun_col * pow(sd, 6.0) * 0.5;
+		vec3 cc = mix(lit, lit * vec3(0.6, 0.64, 0.72), clamp(shade * 0.7 + under * 0.35, 0.0, 1.0));
+		// thin edges facing the sun glow
+		cc += sun_col * pow(sd, 5.0) * (1.0 - c) * 0.8 * (1.0 - night);
 		cc *= mix(1.0, 0.55, cloud_dark);
 		cc *= mix(1.0, 0.1, night);
 		col = mix(col, cc, c * smoothstep(0.0, 0.12, h));
@@ -75,11 +91,50 @@ void sky() {
 	COLOR = col;
 }
 """
+const MUD_CODE := """
+shader_type spatial;
+uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void fragment() {
+	vec2 c = UV - 0.5;
+	float r = length(c) * 2.0;
+	float ang = atan(c.y, c.x);
+	float edge = 0.72 + 0.22 * texture(noise, vec2(ang / 6.2832, 0.13)).r + 0.05 * sin(ang * 7.0);
+	if (r > edge) { discard; }
+	float t = clamp(r / edge, 0.0, 1.0);
+	float n1 = texture(noise, UV * 1.6).r;
+	float n2 = texture(noise, UV * 5.0 + 0.37).r;
+	// wet centre, drying lighter and crackled towards the rim
+	vec3 wet = vec3(0.13, 0.085, 0.05);
+	vec3 dry = vec3(0.25, 0.18, 0.115);
+	float dryness = smoothstep(0.72, 1.05, t + (n2 - 0.5) * 0.3);
+	vec3 col = mix(wet, dry, dryness) * (0.85 + 0.3 * n2);
+	float rough = mix(0.35, 0.9, dryness);
+	// puddles of standing water in the low spots
+	float pud = smoothstep(0.6, 0.64, n1) * (1.0 - smoothstep(0.55, 0.8, t));
+	col = mix(col, vec3(0.05, 0.04, 0.028), pud);
+	rough = mix(rough, 0.12, pud);
+	// trotter prints pressed into the soft mud
+	vec2 g = UV * 26.0;
+	vec2 cell = floor(g);
+	vec2 f = fract(g) - 0.5;
+	float rnd = h21(cell);
+	vec2 o = vec2(h21(cell + 3.1), h21(cell + 7.7)) - 0.5;
+	vec2 q = (f - o * 0.4) * vec2(1.0, 0.7);
+	float pr = (1.0 - smoothstep(0.1, 0.16, length(q - vec2(0.06, 0.0)))) + (1.0 - smoothstep(0.1, 0.16, length(q + vec2(0.06, 0.0))));
+	pr *= step(0.55, rnd) * (1.0 - pud) * (1.0 - smoothstep(0.7, 0.95, t));
+	col *= 1.0 - 0.4 * clamp(pr, 0.0, 1.0);
+	ALBEDO = col;
+	ROUGHNESS = rough;
+	SPECULAR = mix(0.35, 0.4, pud);
+}
+"""
+
 const WATER_CODE := """
 shader_type spatial;
 render_mode specular_schlick_ggx;
-uniform vec3 deep : source_color = vec3(0.06, 0.18, 0.21);
-uniform vec3 shallow : source_color = vec3(0.24, 0.4, 0.34);
+uniform vec3 deep : source_color = vec3(0.035, 0.12, 0.13);
+uniform vec3 shallow : source_color = vec3(0.16, 0.3, 0.24);
 uniform sampler2D wave_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform vec3 center = vec3(0.0);
 uniform float radius = 10.0;
@@ -93,11 +148,110 @@ void fragment() {
 	float d = clamp(length(wp.xz - center.xz) / radius, 0.0, 1.0);
 	float depth = 1.0 - d * d;
 	vec3 c = mix(shallow, deep, smoothstep(0.0, 0.7, depth));
-	float foam = smoothstep(0.92, 1.0, d) * (0.55 + 0.45 * sin(TIME * 1.4 + wp.x * 2.0 + wp.z * 1.7));
-	ALBEDO = mix(c, vec3(0.86, 0.89, 0.87), foam * 0.55);
-	ROUGHNESS = mix(0.02, 0.45, foam);
+	// a muddy, sunlit bed shows through near the bank
+	c = mix(c, vec3(0.075, 0.065, 0.035), smoothstep(0.82, 0.99, d) * 0.65);
+	float foam = smoothstep(0.965, 1.0, d) * (0.55 + 0.45 * sin(TIME * 1.4 + wp.x * 2.0 + wp.z * 1.7));
+	// looking down into the pond shows its colour; skimming across it shows the sky
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	ALBEDO = mix(c * (1.0 - fres * 0.35), vec3(0.45, 0.48, 0.45), foam * 0.4);
+	ROUGHNESS = mix(0.05, 0.4, foam);
 	METALLIC = 0.0;
-	SPECULAR = 0.7;
+	SPECULAR = mix(0.35, 0.6, fres);
+}
+"""
+## Round hay bale: straw fibres wrapping the curved side, a rolled spiral on the ends,
+## twine bands, sun-bleached on top and darker where it sits on the ground.
+const BALE_CODE := """
+shader_type spatial;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform float radius = 0.75;
+uniform float half_len = 0.6;
+varying vec3 lp;
+varying vec3 ln;
+varying vec3 wn;
+void vertex() {
+	lp = VERTEX;
+	ln = NORMAL;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	float ang = atan(lp.x, lp.z);
+	float r = length(lp.xz);
+	float circ = ang * radius;
+	float side = 1.0 - smoothstep(0.55, 0.85, abs(ln.y));
+	// side: long fibres running round the bale
+	float f1 = texture(noise_tex, vec2(circ * 0.35, lp.y * 7.0)).r;
+	float f2 = texture(noise_tex, vec2(circ * 0.9 + 0.3, lp.y * 19.0)).r;
+	float fib_s = f1 * 0.6 + f2 * 0.4;
+	// ends: the rolled spiral, with fibre noise along it
+	float spiral = sin(6.28318 * (r * 10.0 - ang / 6.28318));
+	float f3 = texture(noise_tex, vec2(ang * 1.2, r * 9.0)).r;
+	float fib_e = 0.55 + 0.25 * spiral + 0.35 * (f3 - 0.5);
+	float fib = mix(fib_e, fib_s, side);
+	vec3 straw = mix(vec3(0.15, 0.095, 0.03), vec3(0.58, 0.42, 0.15), clamp(fib, 0.0, 1.0));
+	// a few greener and darker wisps
+	float wisp = smoothstep(0.7, 0.78, f2) * side;
+	straw = mix(straw, vec3(0.24, 0.23, 0.07), wisp * 0.5);
+	// twine bands round the side
+	float band = 1.0 - smoothstep(0.0, 0.012, abs(fract(lp.y * 3.2 + 0.5) - 0.5) - 0.004);
+	straw = mix(straw, vec3(0.6, 0.55, 0.42), band * side * 0.6);
+	// bleached where the weather hits, damp and dark at the bottom
+	straw = mix(straw, straw * vec3(1.1, 1.1, 1.2) + 0.03, clamp(wn.y, 0.0, 1.0) * 0.6);
+	straw *= mix(0.55, 1.0, smoothstep(-0.9, -0.2, wn.y));
+	ALBEDO = straw;
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.25;
+	NORMAL_MAP = normalize(vec3(0.5 + (f2 - 0.5) * 0.5, 0.5 + (fib - 0.5) * 0.4, 1.0));
+	BACKLIGHT = vec3(0.08, 0.06, 0.02);
+}
+"""
+## Galvanised corrugated steel for the silo and grain bin: sheet seams and bolt rows,
+## corrugation in the normal, grime run-off under each seam, and rust low down.
+const GALV_CODE := """
+shader_type spatial;
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D corr_n : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float radius = 3.8;
+uniform float base_y = 0.0;
+varying vec3 lp;
+varying vec3 ln;
+void vertex() { lp = VERTEX; ln = NORMAL; }
+void fragment() {
+	float ang = atan(lp.x, lp.z);
+	float s = ang * radius;
+	float y = lp.y - base_y;
+	vec2 suv = vec2(s, y);
+	float n1 = texture(noise_tex, suv * vec2(0.05, 0.03)).r;
+	float n2 = texture(noise_tex, suv * vec2(0.4, 0.4)).r;
+	float n3 = texture(noise_tex, suv * vec2(2.3, 2.3)).r;
+	// sheets 1 m tall and 2.7 m wide
+	float fy = fract(y / 1.0);
+	float seam = 1.0 - smoothstep(0.0, 0.02, min(fy, 1.0 - fy));
+	float fx = fract(s / 2.7 + floor(y / 1.0) * 0.5);
+	float vseam = 1.0 - smoothstep(0.0, 0.004, min(fx, 1.0 - fx));
+	float bolts = seam * step(0.6, fract(s * 4.0)) * step(fract(s * 4.0), 0.85);
+	// galvanised spangle: patchy grey sheets, some brighter and some dull
+	float sheet = texture(noise_tex, vec2(floor(s / 2.7 + floor(y / 1.0) * 0.5) * 0.37, floor(y / 1.0) * 0.29)).r;
+	vec3 c = vec3(0.56, 0.59, 0.61) * (0.86 + 0.18 * sheet) * (0.92 + 0.12 * n3);
+	// grime streaks run down from each horizontal seam
+	float streak = smoothstep(0.5, 0.8, texture(noise_tex, vec2(s * 1.3, floor(y / 1.0) * 0.21)).r);
+	c *= 1.0 - (1.0 - smoothstep(0.0, 0.6, 1.0 - fy)) * streak * 0.25;
+	// dirt splash and rust near the ground
+	float low = 1.0 - smoothstep(0.2, 2.2, y + (n1 - 0.5) * 1.2);
+	vec3 rust = vec3(0.33, 0.16, 0.07) * (0.8 + 0.4 * n2);
+	float rmask = clamp(low * smoothstep(0.45, 0.65, n2 + n1 * 0.3), 0.0, 1.0);
+	c = mix(c * mix(1.0, 0.7, low), rust, rmask * 0.8);
+	c *= 1.0 - seam * 0.35 - vseam * 0.25;
+	c = mix(c, vec3(0.75, 0.77, 0.78), bolts * 0.6);
+	ALBEDO = c;
+	METALLIC = mix(0.65, 0.1, rmask);
+	ROUGHNESS = clamp(0.32 + 0.25 * (1.0 - sheet) + rmask * 0.5 + low * 0.2, 0.0, 1.0);
+	// corrugation ridges round the circumference, faded out where they would shimmer
+	// (read from a mipmapped normal texture so distant ridges average out instead of shimmering)
+	float d = (texture(corr_n, vec2(s / 0.9, y / 0.9)).r * 2.0 - 1.0) * 0.8 * (1.0 - seam);
+	vec3 tng = vec3(cos(ang), 0.0, -sin(ang));
+	vec3 n = normalize(ln + tng * d);
+	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
 }
 """
 const PATH_CODE := """
@@ -166,10 +320,14 @@ var pitch_node: Node3D
 var arm: SpringArm3D
 var cam: Camera3D
 var yaw := 0.5
-var pitch := 0.42
-var dist := 11.0
+var pitch := 0.42          # radians; positive looks down
+var dist := 11.0           # only for the title screen and the journal portrait
 var dragging := false
 var last_drag := -10.0
+var look_off := 0.0        # in the tractor: how far you've turned your head from straight ahead
+const EYE := 1.9           # eye height on foot
+const DRIVE_DIST := 15.0   # third-person camera distance behind the tractor
+const REACH := 3.2         # how far ahead tools reach
 var fields: Array = []
 var driving := false
 var tool := 0
@@ -183,8 +341,17 @@ var ground_mat: ShaderMaterial
 var bush_mm: MultiMesh
 var bush_seeds: Array = []
 var grass_mat: ShaderMaterial
+var pen_grass: MultiMeshInstance3D
+var fern_inst: MultiMeshInstance3D
+var fern_mat: ShaderMaterial
+var litter_inst: MultiMeshInstance3D
 var grass_inst: MultiMeshInstance3D
 var flower_inst: MultiMeshInstance3D
+var bed_flowers: MultiMeshInstance3D
+var box_blooms: Node3D
+var box_sprigs: Node3D
+var mail_flag: Node3D
+const MAILBOX := Vector3(4.5, 0, -20.2)
 var canopy_mm: MultiMesh
 var pine_mm: MultiMesh
 var tree_seeds: Array = []
@@ -193,6 +360,8 @@ var rain: GPUParticles3D
 var snow: GPUParticles3D
 var decor_nodes := {}
 var lanterns: Array = []
+var barn_light: SpotLight3D
+var barn_bulb: StandardMaterial3D
 var hens: Array = []
 var pigs: Array = []
 var flock: Array = []
@@ -213,6 +382,10 @@ var swing_seat: Node3D
 var title_t := 0.0
 var day_f := 1.0
 var sfx: Node
+var woodwork: Node3D
+var life: Node3D
+var fair: Node3D
+var props: Node3D
 
 func _ready() -> void:
 	randomize()
@@ -234,6 +407,10 @@ func _ready() -> void:
 			_set_pad(false))
 	noise.seed = 7
 	noise.frequency = 0.012
+	woodwork = WoodworkScript.new()
+	woodwork.m = self
+	add_child(woodwork)
+	woodwork.plan_trees()
 	_build_env()
 	_build_ground()
 	_build_paths()
@@ -248,7 +425,20 @@ func _ready() -> void:
 		f.setup(d)
 		fields.append(f)
 	_build_nature()
+	woodwork.build_all()
 	_build_people()
+	life = LifeScript.new()
+	life.m = self
+	add_child(life)
+	life.build()
+	fair = FairScript.new()
+	fair.m = self
+	add_child(fair)
+	fair.build()
+	props = PropsScript.new()
+	props.m = self
+	add_child(props)
+	props.build()
 	_build_camera()
 	_build_weather()
 	_build_highlight()
@@ -260,6 +450,9 @@ func _ready() -> void:
 	add_child(sfx)
 	G.toast.connect(func(_m): sfx.play_blip())
 	_register_interactables()
+	woodwork.register(interactables)
+	life.register(interactables)
+	fair.register(interactables)
 	apply_gfx()
 	var scripted := false
 	for a in OS.get_cmdline_user_args():
@@ -457,6 +650,10 @@ func _update_sky() -> void:
 		l.visible = G.decor.get("lanterns", false) and glow > 0.15
 		l.light_energy = glow * 2.2
 	tractor.set_headlights(glow)
+	if barn_light:
+		barn_light.visible = glow > 0.15
+		barn_light.light_energy = glow * 3.0
+		barn_bulb.emission_energy_multiplier = 0.4 + glow * 3.0
 
 # =====================================================================
 # Ground, paths, nature
@@ -506,6 +703,7 @@ uniform vec4 grass_b : source_color = vec4(0.37, 0.58, 0.22, 1.0);
 uniform vec4 dirt : source_color = vec4(0.55, 0.45, 0.3, 1.0);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float snow = 0.0;
+uniform float flowers = 0.0;
 uniform sampler2D detail_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grass_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grass_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -520,21 +718,38 @@ void fragment() {
 	vec3 c = mix(grass_a.rgb, grass_b.rgb, smoothstep(0.35, 0.65, n1));
 	// sun-dried straw patches and lush damp hollows break up the lawn
 	float dry = smoothstep(0.56, 0.72, n4) * (1.0 - snow);
-	c = mix(c, c * vec3(1.15, 1.05, 0.72), dry * 0.45);
+	c = mix(c, c * vec3(1.1, 1.03, 0.76), dry * 0.35);
 	float lush = smoothstep(0.4, 0.24, n4) * (1.0 - snow);
 	c = mix(c, c * vec3(0.72, 0.86, 0.7), lush * 0.55);
 	c *= 0.86 + 0.28 * n2;
 	// bare trampled earth showing through, with a crisp, noisy edge
 	float bare = smoothstep(0.6, 0.66, n2 * 0.55 + n3 * 0.3 + n5 * 0.15);
-	vec3 earth = dirt.rgb * (0.75 + 0.35 * n5);
-	c = mix(c, earth, bare * 0.3 * (1.0 - snow));
+	vec3 earth = mix(c * 0.8, dirt.rgb * (0.5 + 0.3 * n5), 0.55);
+	c = mix(c, earth, bare * 0.4 * (1.0 - snow));
 	c *= 0.93 + 0.14 * n3;
+	// darker clover drifts, then tiny wildflower specks scattered through them
+	float clover = smoothstep(0.62, 0.7, texture(noise_tex, wp.xz * 0.11 + vec2(0.13, 0.58)).r) * (1.0 - snow) * (1.0 - bare);
+	c = mix(c, c * vec3(0.78, 0.92, 0.8), clover * 0.6);
+	vec2 cell = floor(wp.xz * 2.2);
+	float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+	float h2 = fract(sin(dot(cell, vec2(269.5, 183.3))) * 43758.5453);
+	vec2 fc = fract(wp.xz * 2.2) - vec2(0.3 + 0.4 * h2, 0.3 + 0.4 * h);
+	// five rounded petals round a golden eye, rather than plain dots
+	float fr = length(fc);
+	float lobe = 0.05 + 0.032 * abs(cos(2.5 * atan(fc.y, fc.x) + h * 6.28));
+	float speck = (1.0 - smoothstep(lobe * 0.78, lobe, fr)) * step(0.9 - 0.12 * clover, h) * flowers * (1.0 - bare) * (1.0 - snow);
+	vec3 petal = h2 < 0.45 ? vec3(0.88, 0.86, 0.8) : (h2 < 0.75 ? vec3(0.92, 0.76, 0.26) : vec3(0.72, 0.56, 0.84));
+	petal = mix(petal, vec3(0.86, 0.58, 0.12), 1.0 - smoothstep(0.012, 0.022, fr));
+	float fade = 1.0 - smoothstep(20.0, 38.0, length(wp - CAMERA_POSITION_WORLD));
 	// a touch less saturated than pure green: reads as real turf
-	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.86);
+	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8);
 	vec3 gt = texture(grass_tex, wp.xz * 0.35).rgb * texture(grass_tex, wp.xz * 0.083 + 0.37).rgb;
-	c *= mix(vec3(1.0), gt * 1.3, 0.8 * (1.0 - snow));
+	// neutral detail: the texture's own tint made the meadow lime
+	float gd = dot(gt, vec3(0.3, 0.5, 0.2)) / 0.78;
+	c *= mix(1.0, gd, 0.85 * (1.0 - snow));
 	c *= mix(0.74, 1.0, snow);
 	c = mix(c, vec3(0.92, 0.94, 0.97), snow * (0.82 + 0.18 * n3));
+	c = mix(c, petal, speck * fade);
 	ALBEDO = c;
 	NORMAL_MAP = mix(texture(detail_n, wp.xz * 0.3).rgb, texture(grass_n, wp.xz * 0.35).rgb, 0.6 * (1.0 - snow));
 	NORMAL_MAP_DEPTH = 0.8;
@@ -592,7 +807,7 @@ func _build_paths() -> void:
 	_path(Rect2(-48, -32, 4, 13))
 	_path(Rect2(-25.5, -37.5, 3, 18.5))
 	_path(Rect2(26, -26, 4, 7))
-	_path(Rect2(36, -38, 20, 19), "b8b0a0", "stone")
+	_path(Rect2(36, -38, 20, 19), "8e877a", "stone")
 
 func _blocked(x: float, z: float, pad: float) -> bool:
 	var rects := [
@@ -604,13 +819,13 @@ func _blocked(x: float, z: float, pad: float) -> bool:
 	for r in rects:
 		if x > r.position.x - pad and x < r.end.x + pad and z > r.position.y - pad and z < r.end.y + pad:
 			return true
-	return false
+	return woodwork != null and woodwork.blocked(x, z, pad)
 
 func _build_nature() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	# --- trees: detailed leaf-card canopies and branching trunks ---
-	var tparts := [[B.cyl_mesh(0.2, 0.36, 3.4, 14), B.xf(Vector3(0, 1.7, 0)), Color("6b4f36")]]
+	var tparts := [[B.cyl_mesh(0.2, 0.36, 3.4, 14), B.xf(Vector3(0, 1.7, 0)), Color("f2eadf")]]
 	var lumps := [[Vector3(0, 4.4, 0), 2.0], [Vector3(1.3, 3.8, 0.5), 1.5], [Vector3(-1.2, 4.0, -0.6), 1.55], [Vector3(0.2, 5.7, 0.3), 1.45], [Vector3(-0.6, 4.7, 1.2), 1.3], [Vector3(0.9, 5.0, -1.1), 1.25]]
 	for l in lumps:
 		var tgt: Vector3 = l[0]
@@ -618,11 +833,23 @@ func _build_nature() -> void:
 		var dv := tgt - from
 		var ln := dv.length() * 0.85
 		var bas := Basis(Quaternion(Vector3.UP, dv.normalized()))
-		tparts.append([B.cyl_mesh(0.06, 0.15, ln, 8), Transform3D(bas, from + dv.normalized() * ln * 0.5), Color("6b4f36")])
-	var trunk_mesh := B.merge(tparts)
+		tparts.append([B.cyl_mesh(0.06, 0.15, ln, 8), Transform3D(bas, from + dv.normalized() * ln * 0.5), Color("f6eee4")])
+	# the felled copy of a woodlot tree topples without its roots (they stay with the stump)
+	var fell_mesh := B.merge(tparts, 0.0, 1.0, Vector2(-0.2, 2.6))
+	# root flare: five roots spreading into the ground round the base
+	tparts.append([B.cyl_mesh(0.355, 0.5, 0.7, 14), B.xf(Vector3(0, 0.3, 0)), Color("d8d8b8")])
+	for k in range(6):
+		var ra := k * TAU / 6.0 + 0.4 + sin(k * 2.3) * 0.25
+		var reach := 0.8 + 0.25 * sin(k * 1.7)
+		var outer := Vector3(cos(ra) * reach, -0.12, sin(ra) * reach)
+		var inner := Vector3(cos(ra) * 0.2, 0.62, sin(ra) * 0.2)
+		var rv := inner - outer
+		var rb := Basis(Quaternion(Vector3.UP, rv.normalized()))
+		tparts.append([B.cyl_mesh(0.17, 0.05, rv.length(), 7), Transform3D(rb, outer + rv * 0.5), Color("c4cf98")])
+	var trunk_mesh := B.merge(tparts, 0.0, 1.0, Vector2(-0.2, 2.6))
 	var canopy_mesh := B.leaf_canopy(lumps, 56, 1.3, 7)
-	var pine_parts := [[B.cyl_mesh(0.08, 0.28, 8.6, 12), B.xf(Vector3(0, 4.3, 0)), Color("5c4330")]]
-	var pine_trunk := B.merge(pine_parts)
+	var pine_parts := [[B.cyl_mesh(0.08, 0.28, 8.6, 12), B.xf(Vector3(0, 4.3, 0)), Color("c9b2a0")]]
+	var pine_trunk := B.merge(pine_parts, 0.0, 1.0, Vector2(-0.2, 3.0))
 	var pine_mesh := B.pine_canopy(11, 1.7, 8.3, 2.6, 9)
 	var round_pts := []
 	var pine_pts := []
@@ -633,7 +860,7 @@ func _build_nature() -> void:
 		var z := rng.randf_range(-260, 260)
 		var r := maxf(absf(x), absf(z))
 		var inside := r < BOUND
-		if inside and (rng.randf() > 0.25 or _blocked(x, z, 4.0)):
+		if inside and (rng.randf() > 0.25 or _blocked(x, z, 4.0) or woodwork.reserved(x, z)):
 			continue
 		if r > 102 and r < 108:
 			continue
@@ -643,6 +870,10 @@ func _build_nature() -> void:
 			pine_pts.append(p)
 		else:
 			round_pts.append(p)
+	# the woodlot's trees go last, so they can be felled and regrown by index
+	var wood_first := round_pts.size()
+	for wp in woodwork.pts:
+		round_pts.append(wp)
 	var tmm := MultiMesh.new()
 	tmm.transform_format = MultiMesh.TRANSFORM_3D
 	tmm.use_colors = true
@@ -675,12 +906,19 @@ func _build_nature() -> void:
 		pine_mm.set_instance_transform(i, t)
 		ptm.set_instance_transform(i, t)
 		pine_seeds.append(p[3])
-	var bark := B.tmat("bark", "8a6a4e", 1.5, 0.95, 0.0, 1.5)
-	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, B.foliage_mat("leaves_a", 0.004, 0.035, 6.0, 0.0, 0.4)], [pine_mm, B.foliage_mat("needles_a", 0.002, 0.012, 8.0, 0.0, 0.25)]]:
+	# bark tinted per vertex: darker, mossy toward the roots and lighter up the trunk
+	var bark: StandardMaterial3D = B.tmat("barkv", "a08262", 0.9, 0.95, 0.0, 1.6).duplicate()
+	bark.vertex_color_use_as_albedo = true
+	bark.vertex_color_is_srgb = true
+	bark.albedo_color = Color("c99f74")
+	var leaves := B.foliage_mat("leaves_a", 0.004, 0.035, 6.0, 0.0, 0.4)
+	woodwork.attach(tmm, canopy_mm, wood_first, bark, leaves, fell_mesh)
+	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, B.foliage_mat("needles_a", 0.002, 0.012, 8.0, 0.0, 0.25)]]:
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm[0]
 		inst.material_override = mm[1]
 		add_child(inst)
+	_woodland_floor(woodwork.pts)
 	# --- grass tufts: crossed cards of fine textured blades ---
 	var gmesh := B.grass_tuft(0.62, 0.42)
 	var gpts := []
@@ -700,7 +938,7 @@ func _build_nature() -> void:
 	for i in range(gpts.size()):
 		var s := rng.randf_range(0.7, 1.5)
 		gmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), gpts[i]))
-		gmm.set_instance_color(i, Color(0.4, 0.68, 0.16).lerp(Color(0.56, 0.78, 0.2), rng.randf()).darkened(rng.randf() * 0.15))
+		gmm.set_instance_color(i, Color(0.38, 0.6, 0.2).lerp(Color(0.52, 0.68, 0.24), rng.randf()).darkened(rng.randf() * 0.18))
 	grass_inst = MultiMeshInstance3D.new()
 	grass_inst.multimesh = gmm
 	grass_mat = B.foliage_mat("grasstuft_a", 0.35, 0.01, 0.42, 0.22, 0.35)
@@ -709,8 +947,46 @@ func _build_nature() -> void:
 	grass_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grass_inst.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(grass_inst)
+	for f in fields:
+		f.attach_grass(grass_mat)
+	# grazed pasture: short, sparse tufts inside the cow and sheep pens
+	var prng := RandomNumberGenerator.new()
+	prng.seed = 515
+	var ppts := []
+	for pen in [COW_PEN, SHEEP_PEN]:
+		var pr: Rect2 = pen
+		var shed := Vector2(SHEEP_PEN.end.x - 6, SHEEP_PEN.position.y + 4.5)
+		for k in range(int(pr.get_area() * 1.6)):
+			var px := prng.randf_range(pr.position.x + 0.6, pr.end.x - 0.6)
+			var pz := prng.randf_range(pr.position.y + 0.6, pr.end.y - 0.6)
+			if pen == SHEEP_PEN and Vector2(px, pz).distance_to(shed) < 6.0:
+				continue
+			ppts.append(Vector3(px, 0, pz))
+	var pmm := MultiMesh.new()
+	pmm.transform_format = MultiMesh.TRANSFORM_3D
+	pmm.use_colors = true
+	pmm.mesh = gmesh
+	pmm.instance_count = ppts.size()
+	for i in range(ppts.size()):
+		var ps := prng.randf_range(0.4, 0.75)
+		pmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, prng.randf() * TAU) * Basis.from_scale(Vector3(ps, ps * prng.randf_range(0.6, 1.0), ps)), ppts[i]))
+		pmm.set_instance_color(i, Color(0.4, 0.6, 0.22).lerp(Color(0.55, 0.62, 0.26), prng.randf()).darkened(prng.randf() * 0.15))
+	pen_grass = MultiMeshInstance3D.new()
+	pen_grass.multimesh = pmm
+	pen_grass.material_override = grass_mat
+	pen_grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pen_grass.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(pen_grass)
 	# --- wildflowers ---
-	var fparts := [[B.cyl_mesh(0.0, 0.012, 0.35, 3), B.xf(Vector3(0, 0.17, 0)), Color(0.4, 0.6, 0.25)], [B.sph_mesh(0.06, 0.06, 6), B.xf(Vector3(0, 0.36, 0)), Color(1, 1, 1)]]
+	# a slim stem, two leaves, a ring of five flat petals and a darker eye
+	var fparts := [[B.cyl_mesh(0.006, 0.012, 0.35, 4), B.xf(Vector3(0, 0.17, 0)), Color(0.4, 0.6, 0.25)]]
+	var leaf := _diamond(0.09, 0.03)
+	var petal := _diamond(0.05, 0.03)
+	for lf in [[0.08, 0.4], [0.15, 3.6]]:
+		fparts.append([leaf, B.xf(Vector3(0, lf[0], 0), Vector3(0, lf[1], 0.5)), Color(0.36, 0.55, 0.22)])
+	for k in range(5):
+		fparts.append([petal, B.xf(Vector3(0, 0.355, 0), Vector3(0, k * TAU / 5.0, 0.22)), Color(1, 1, 1)])
+	fparts.append([B.cyl_mesh(0.012, 0.018, 0.02, 5), B.xf(Vector3(0, 0.362, 0)), Color(0.85, 0.62, 0.2)])
 	var fmesh := B.merge(fparts)
 	var fmm := MultiMesh.new()
 	fmm.transform_format = MultiMesh.TRANSFORM_3D
@@ -780,13 +1056,93 @@ func _build_nature() -> void:
 	binst.material_override = B.foliage_mat("leaves_a", 0.01, 0.03, 1.4, 0.35, 0.4)
 	add_child(binst)
 
+## A flat, double-sided diamond lying along +x from the origin: petals and leaves.
+func _diamond(l: float, w: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var p := [Vector3.ZERO, Vector3(l * 0.45, 0, w * 0.5), Vector3(l, 0, 0), Vector3(l * 0.45, 0, -w * 0.5)]
+	for side in [1.0, -1.0]:
+		st.set_normal(Vector3(0, side, 0))
+		var tris := [0, 1, 2, 0, 2, 3] if side < 0.0 else [0, 2, 1, 0, 3, 2]
+		for i in tris:
+			st.add_vertex(p[i])
+	return st.commit()
+
+## Ferns and drifts of fallen leaves under the woodlot trees.
+func _woodland_floor(trees: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 707
+	var wl: Rect2 = woodwork.WOODLOT.grow(2.0)
+	var near_tree := func(x: float, z: float, d: float) -> bool:
+		for t in trees:
+			var tp: Vector3 = t[0]
+			if Vector2(tp.x - x, tp.z - z).length() < d:
+				return true
+		return false
+	# ferns cluster in the shade near trunks
+	var fern_pts := []
+	var tries := 0
+	while fern_pts.size() < 260 and tries < 4000:
+		tries += 1
+		var x := rng.randf_range(wl.position.x, wl.end.x)
+		var z := rng.randf_range(wl.position.y, wl.end.y)
+		if near_tree.call(x, z, 1.3) or not near_tree.call(x, z, 5.0):
+			continue
+		fern_pts.append(Vector3(x, _height(x, z) - 0.03, z))
+	var fmm := MultiMesh.new()
+	fmm.transform_format = MultiMesh.TRANSFORM_3D
+	fmm.mesh = B.fern_mesh(9, 0.95, 31)
+	fmm.instance_count = fern_pts.size()
+	for i in range(fern_pts.size()):
+		var sc := rng.randf_range(0.65, 1.3)
+		fmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.85, 1.15), sc)), fern_pts[i]))
+	fern_mat = B.new_plant_mat(0.025, 0.45, 0.7)
+	fern_inst = MultiMeshInstance3D.new()
+	fern_inst.multimesh = fmm
+	fern_inst.material_override = fern_mat
+	fern_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fern_inst)
+	# leaf litter: little drifts of curled brown leaves lying flat
+	var parts := []
+	var browns := [Color("7a5a32").srgb_to_linear(), Color("8f6a3a").srgb_to_linear(), Color("6a4c2c").srgb_to_linear(), Color("9a7a44").srgb_to_linear(), Color("5e4a2e").srgb_to_linear()]
+	for k in range(16):
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * 0.55
+		var pos := Vector3(cos(a) * r, 0.02 + rng.randf() * 0.03, sin(a) * r)
+		parts.append([B.leaf_mesh(rng.randf_range(0.1, 0.16), rng.randf_range(0.06, 0.09), 0.5), B.xf(pos, Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))), browns[k % 5]])
+	var lmm := MultiMesh.new()
+	lmm.transform_format = MultiMesh.TRANSFORM_3D
+	lmm.mesh = B.merge(parts)
+	var lit_pts := []
+	tries = 0
+	while lit_pts.size() < 700 and tries < 6000:
+		tries += 1
+		var x := rng.randf_range(wl.position.x, wl.end.x)
+		var z := rng.randf_range(wl.position.y, wl.end.y)
+		if not near_tree.call(x, z, 4.5):
+			continue
+		lit_pts.append(Vector3(x, _height(x, z), z))
+	lmm.instance_count = lit_pts.size()
+	for i in range(lit_pts.size()):
+		var sc := rng.randf_range(0.8, 1.6)
+		lmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), lit_pts[i]))
+	litter_inst = MultiMeshInstance3D.new()
+	litter_inst.multimesh = lmm
+	litter_inst.material_override = B.plant_mat(0.0, 0.0, 1.0)
+	litter_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(litter_inst)
+
 func _apply_season() -> void:
 	var se := G.season()
-	var ga: Color = [Color("6a9a3e"), Color("648e36"), Color("9a9046"), Color("a39a4a")][se]
-	var gb: Color = [Color("55843a"), Color("7a8e3e"), Color("857238"), Color("8b7a3c")][se]
+	var ga: Color = [Color("61903a"), Color("5f8634"), Color("9a9046"), Color("a39a4a")][se]
+	var gb: Color = [Color("4c7b36"), Color("718738"), Color("857238"), Color("8b7a3c")][se]
 	ground_mat.set_shader_parameter("grass_a", ga)
 	ground_mat.set_shader_parameter("grass_b", gb)
+	ground_mat.set_shader_parameter("flowers", [1.0, 0.7, 0.15, 0.0][se])
 	ground_mat.set_shader_parameter("snow", 1.0 if se == 3 else 0.0)
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group("snowcap"):
+			(n as Node3D).visible = se == 3
 	for pm in path_mats:
 		pm.set_shader_parameter("grass_col", ga.darkened(0.1) if se != 3 else Color("d8dde0"))
 	if bush_mm:
@@ -795,11 +1151,24 @@ func _apply_season() -> void:
 			var bc: Color = [Color("4c8a30").lerp(Color("6a9e3a"), bs), Color("3a6e26").lerp(Color("527f2e"), bs), Color("b06a2a").lerp(Color("8a7a34"), bs), Color("dfe5e8")][se]
 			bush_mm.set_instance_color(i, bc)
 	grass_inst.visible = se != 3
-	grass_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(1.08, 1.02, 0.82), Color(1.45, 1.08, 0.55), Color(1, 1, 1)][se])
+	if pen_grass:
+		pen_grass.visible = se != 3
+	if fern_inst:
+		fern_inst.visible = se != 3
+		litter_inst.visible = se != 3
+		fern_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(0.9, 0.96, 0.85), Color(1.7, 1.0, 0.42), Color(1, 1, 1)][se])
+	grass_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(1.08, 1.02, 0.82), Color(1.3, 1.0, 0.62), Color(1, 1, 1)][se])
 	flower_inst.visible = se <= 1
+	if bed_flowers:
+		bed_flowers.visible = se <= 2
+	if box_blooms:
+		box_blooms.visible = se != 3
+		box_sprigs.visible = se == 3
 	var meadow: Color = [Color("6f9a45"), Color("7d9a42"), Color("9a8f4a"), Color("e6ebee")][se]
 	for f in fields:
 		f.set_season_meadow(meadow)
+		f.set_winter(se == 3)
+		f.set_grass_visible(se != 3)
 	var autumn := [Color("d9822b"), Color("c9562c"), Color("e0a43a"), Color("a88a2e"), Color("b9672a")]
 	for i in range(canopy_mm.instance_count):
 		var s: float = tree_seeds[i]
@@ -852,6 +1221,20 @@ func _build_buildings() -> void:
 	B.box(h, Vector3(1.7, 2.7, 0.15), Vector3(0, 1.95, 4.53), dark_wood)
 	B.box(h, Vector3(2.0, 0.15, 0.2), Vector3(0, 3.35, 4.55), white)
 	B.sphere(h, 0.06, Vector3(0.6, 1.9, 4.65), B.mat("d8b45a", 0.3, 0.8))
+	# a pair of panelled door leaves: glazed lights up top, raised panels below
+	var panel_m := B.mat("4a2c20", 0.55)
+	for lx in [-0.43, 0.43]:
+		B.box(h, Vector3(0.56, 0.5, 0.03), Vector3(lx, 2.9, 4.6), window_mat)
+		B.box(h, Vector3(0.03, 0.5, 0.04), Vector3(lx, 2.9, 4.61), white)
+		B.box(h, Vector3(0.56, 0.03, 0.04), Vector3(lx, 2.9, 4.61), white)
+		B.box(h, Vector3(0.56, 0.75, 0.04), Vector3(lx, 2.12, 4.61), panel_m)
+		B.box(h, Vector3(0.56, 0.68, 0.04), Vector3(lx, 1.2, 4.61), panel_m)
+	B.box(h, Vector3(0.05, 2.7, 0.05), Vector3(0, 1.95, 4.615), dark_wood)
+	B.box(h, Vector3(1.5, 0.12, 0.03), Vector3(0, 0.68, 4.615), B.mat("b8954a", 0.3, 0.8))
+	# white casing round the opening, and a coir mat on the porch boards
+	for sx in [-0.93, 0.93]:
+		B.box(h, Vector3(0.16, 2.85, 0.1), Vector3(sx, 1.92, 4.56), white)
+	B.box(h, Vector3(1.3, 0.025, 0.62), Vector3(0, 0.37, 5.05), B.tmat("fabric", "9a7446", 2.5, 0.95, 0.0, 1.5))
 	for wx in [-3.6, 3.6]:
 		B.box(h, Vector3(1.8, 1.6, 0.12), Vector3(wx, 2.6, 4.52), window_mat)
 		B.box(h, Vector3(2.0, 0.14, 0.3), Vector3(wx, 1.75, 4.6), white)
@@ -866,7 +1249,19 @@ func _build_buildings() -> void:
 	for wz in [-2.0, 2.0]:
 		for sx in [-6.06, 6.06]:
 			B.box(h, Vector3(0.12, 1.5, 1.6), Vector3(sx, 2.6, wz), window_mat)
+			# white casing, sill and glazing bars
+			var o := signf(sx) * 0.05
+			B.box(h, Vector3(0.1, 1.74, 1.84), Vector3(sx - o * 0.6, 2.6, wz), white)
+			B.box(h, Vector3(0.1, 1.5, 1.6), Vector3(sx + o * 0.2, 2.6, wz), window_mat)
+			B.box(h, Vector3(0.3, 0.12, 2.0), Vector3(sx + o * 1.5, 1.76, wz), white)
+			B.box(h, Vector3(0.06, 0.07, 1.6), Vector3(sx + o * 1.4, 2.6, wz), white)
+			B.box(h, Vector3(0.06, 1.5, 0.07), Vector3(sx + o * 1.4, 2.6, wz), white)
+	# gable window: casing, cross bars and a small sill
+	B.box(h, Vector3(1.64, 1.44, 0.1), Vector3(0, 6.2, 4.47), white)
 	B.box(h, Vector3(1.4, 1.2, 0.12), Vector3(0, 6.2, 4.5), window_mat)
+	B.box(h, Vector3(1.4, 0.07, 0.06), Vector3(0, 6.2, 4.58), white)
+	B.box(h, Vector3(0.07, 1.2, 0.06), Vector3(0, 6.2, 4.58), white)
+	B.box(h, Vector3(1.8, 0.1, 0.24), Vector3(0, 5.55, 4.6), white)
 	# porch
 	B.box(h, Vector3(12.6, 0.35, 3.2), Vector3(0, 0.18, 6.1), wood)
 	for px in [-6.0, -2.0, 2.0, 6.0]:
@@ -892,13 +1287,26 @@ func _build_buildings() -> void:
 		B.cyl(h, 0.06, 0.06, 4.9, Vector3(dx, 2.5, -4.95), tin, Vector3.ZERO, 8)
 		B.box(h, Vector3(0.3, 0.08, 0.5), Vector3(dx, 0.04, -5.1), B.wmat("stone", "9a948a", 1.0, 0.9, 1.0, 0.5, 0.0, 0.6))
 	B.solid(h, Vector3(12.2, 8, 9.2), Vector3(0, 4, 0))
-	# mailbox
+	# mailbox: a round-topped tin box on a post; the red flag goes up when a letter comes
 	var mb := Node3D.new()
-	mb.position = Vector3(4.5, 0, -20.2)
+	mb.position = MAILBOX
 	add_child(mb)
 	B.box(mb, Vector3(0.12, 1.1, 0.12), Vector3(0, 0.55, 0), wood)
-	B.box(mb, Vector3(0.4, 0.35, 0.6), Vector3(0, 1.25, 0), B.mat("3f6f9a", 0.5, 0.3))
-	B.box(mb, Vector3(0.04, 0.25, 0.12), Vector3(0.22, 1.4, 0.15), B.mat("c8342b"))
+	B.box(mb, Vector3(0.3, 0.05, 0.5), Vector3(0, 1.11, 0), wood)
+	var tin_blue := B.mat("3f6f9a", 0.45, 0.35)
+	B.box(mb, Vector3(0.36, 0.2, 0.56), Vector3(0, 1.23, 0), tin_blue)
+	B.cyl(mb, 0.18, 0.18, 0.56, Vector3(0, 1.33, 0), tin_blue, Vector3(PI / 2.0, 0, 0), 18)
+	var door_m := B.mat("33597e", 0.45, 0.35)
+	B.box(mb, Vector3(0.37, 0.21, 0.02), Vector3(0, 1.23, 0.285), door_m)
+	B.cyl(mb, 0.186, 0.186, 0.02, Vector3(0, 1.33, 0.285), door_m, Vector3(PI / 2.0, 0, 0), 18)
+	B.box(mb, Vector3(0.07, 0.025, 0.035), Vector3(0, 1.44, 0.305), B.mat("c9ced4", 0.3, 0.8))
+	var flag_m := B.mat("c8342b", 0.6)
+	mail_flag = Node3D.new()
+	mail_flag.position = Vector3(0.2, 1.26, 0.12)
+	mb.add_child(mail_flag)
+	B.box(mail_flag, Vector3(0.02, 0.03, 0.3), Vector3(0, 0, -0.14), flag_m)
+	B.box(mail_flag, Vector3(0.02, 0.12, 0.1), Vector3(0, 0.045, -0.26), flag_m)
+	B.cyl(mail_flag, 0.02, 0.02, 0.03, Vector3(-0.01, 0, 0), B.mat("c9ced4", 0.3, 0.8), Vector3(0, 0, PI / 2.0), 8)
 	# ---- barn ----
 	var b := Node3D.new()
 	b.position = BARN
@@ -917,9 +1325,16 @@ func _build_buildings() -> void:
 	B.box(b, Vector3(2.2, 1.8, 0.15), Vector3(0, 8.0, 6.03), B.wmat("boards", "a0402e", 0.8, 0.85, 1.0, 0.8, 0.6, 0.0, "8a857c"))
 	B.box(b, Vector3(2.4, 2.0, 0.1), Vector3(0, 8.0, 6.0), white)
 	B.solid(b, Vector3(14, 10, 12), Vector3(0, 5, 0))
+	_barn_details(b, red, white)
+	var bale_m := ShaderMaterial.new()
+	bale_m.shader = Shader.new()
+	bale_m.shader.code = BALE_CODE
+	bale_m.set_shader_parameter("noise_tex", path_noise)
 	for k in range(4):
-		var bale := B.cyl(b, 0.75, 0.75, 1.2, Vector3(8.2, 0.75, 3.0 - k * 1.7), B.tmat("fabric", "e0c870", 3.0, 0.95, 0.0, 1.5), Vector3(0, 0, PI / 2.0), 20)
+		var bale := B.cyl(b, 0.75, 0.75, 1.2, Vector3(8.2, 0.7, 3.0 - k * 1.7), bale_m, Vector3(0, 0, PI / 2.0), 20)
 		bale.rotation.y = 0.1 * k
+		# a round bale settles under its own weight
+		bale.scale = Vector3(0.93, 1.0, 1.0)
 	B.solid(b, Vector3(1.6, 2, 7), Vector3(8.2, 1, 0.5))
 	# ---- coop ----
 	var c := Node3D.new()
@@ -933,26 +1348,44 @@ func _build_buildings() -> void:
 	B.box(c, Vector3(1.0, 0.8, 0.12), Vector3(1.4, 2.0, 2.52), window_mat)
 	B.box(c, Vector3(0.8, 0.08, 2.2), Vector3(1.8, 0.3, -3.3), wood, Vector3(-0.25, 0, 0))
 	B.solid(c, Vector3(6, 5, 5), Vector3(0, 2.5, 0))
+	_coop_details(c, white, dark_wood, wood)
 	# ---- silo & grain bins ----
 	var metal := B.tmat("metal", "d4d8dc", 0.3, 0.35, 0.7)
-	B.cyl(self, 3.8, 3.8, 14, SILO + Vector3(0, 7, 0), metal, Vector3.ZERO, 32)
+	var galv_sh := Shader.new()
+	galv_sh.code = GALV_CODE
+	var galv := ShaderMaterial.new()
+	galv.shader = galv_sh
+	galv.set_shader_parameter("noise_tex", path_noise)
+	galv.set_shader_parameter("corr_n", load("res://textures/metal_n.png"))
+	galv.set_shader_parameter("radius", 3.8)
+	galv.set_shader_parameter("base_y", -7.0)
+	B.cyl(self, 3.8, 3.8, 14, SILO + Vector3(0, 7, 0), galv, Vector3.ZERO, 32)
 	B.sphere(self, 3.85, SILO + Vector3(0, 14, 0), metal, Vector3(1, 0.45, 1), 32)
 	for y in range(1, 14, 2):
 		B.cyl(self, 3.86, 3.86, 0.12, SILO + Vector3(0, y, 0), B.mat("9aa0a6", 0.4, 0.6), Vector3.ZERO, 32)
-	for y in range(0, 14):
-		B.box(self, Vector3(0.6, 0.06, 0.08), SILO + Vector3(0, y + 0.5, 3.9), B.mat("6a6f74", 0.5, 0.5))
-	B.cyl(self, 0.5, 0.5, 2.5, SILO + Vector3(0, 4.5, 4.5), B.mat("d9b23a", 0.5, 0.3), Vector3(0.6, 0, 0), 12)
+	_silo_details(metal)
 	B.solid_cyl(self, 3.9, 16, SILO + Vector3(0, 8, 0))
 	var bin := SILO + Vector3(9, 0, -1)
-	B.cyl(self, 3.0, 3.0, 7, bin + Vector3(0, 3.5, 0), metal, Vector3.ZERO, 28)
+	var galv_b: ShaderMaterial = galv.duplicate()
+	galv_b.set_shader_parameter("radius", 3.0)
+	galv_b.set_shader_parameter("base_y", -3.5)
+	B.cyl(self, 3.0, 3.0, 7, bin + Vector3(0, 3.5, 0), galv_b, Vector3.ZERO, 28)
 	B.cyl(self, 0.3, 3.1, 1.8, bin + Vector3(0, 7.9, 0), metal, Vector3.ZERO, 28)
+	# bin: concrete pad, stiffening bands, a cap vent and a hatch near the ground
+	B.cyl(self, 3.35, 3.4, 0.3, bin + Vector3(0, 0.15, 0), B.tmat("stone", "b9b5aa", 0.8, 0.95), Vector3.ZERO, 28)
+	for y in [1.6, 3.4, 5.2]:
+		B.cyl(self, 3.05, 3.05, 0.1, bin + Vector3(0, y, 0), B.mat("9aa0a6", 0.4, 0.6), Vector3.ZERO, 28)
+	B.cyl(self, 0.38, 0.38, 0.3, bin + Vector3(0, 8.9, 0), B.mat("9aa0a6", 0.4, 0.6), Vector3.ZERO, 12)
+	B.cyl(self, 0.0, 0.55, 0.3, bin + Vector3(0, 9.2, 0), B.mat("8a9096", 0.4, 0.6), Vector3.ZERO, 12)
+	B.box(self, Vector3(1.0, 1.0, 0.1), bin + Vector3(-1.6, 1.0, 2.55), B.mat("8a9096", 0.4, 0.6), Vector3(0, -0.56, 0))
 	B.solid_cyl(self, 3.1, 10, bin + Vector3(0, 5, 0))
 	var sl := Label3D.new()
 	sl.text = "GRAIN"
 	sl.font_size = 96
-	sl.pixel_size = 0.012
+	sl.pixel_size = 0.009
 	sl.modulate = Color("8c3b2c")
-	sl.position = SILO + Vector3(0, 10, 3.9)
+	sl.outline_size = 0
+	sl.position = SILO + Vector3(0, 10.4, 3.88)
 	add_child(sl)
 	# ---- fuel pump & tank ----
 	var p := Node3D.new()
@@ -964,6 +1397,26 @@ func _build_buildings() -> void:
 	B.cyl(p, 1.0, 1.0, 3.4, Vector3(-2.5, 1.6, 0), B.mat("e8e4da", 0.5, 0.2), Vector3(0, 0, PI / 2.0), 20)
 	for sx in [-3.6, -1.4]:
 		B.box(p, Vector3(0.15, 1.0, 1.4), Vector3(sx, 0.5, 0), B.mat("4a4a4e"))
+	# tank dressing: domed ends, steel bands, a fill cap and vent on top, and a
+	# hose running from the tank to the pump
+	var steel := B.mat("6a6f74", 0.5, 0.5)
+	for ex in [-4.2, -0.8]:
+		B.sphere(p, 1.0, Vector3(ex, 1.6, 0), B.mat("e8e4da", 0.5, 0.2), Vector3(0.28, 1, 1), 20)
+	for bx in [-3.6, -1.4]:
+		B.cyl(p, 1.03, 1.03, 0.08, Vector3(bx, 1.6, 0), steel, Vector3(0, 0, PI / 2.0), 20)
+	B.cyl(p, 0.14, 0.14, 0.14, Vector3(-2.0, 2.62, 0), steel, Vector3.ZERO, 10)
+	B.cyl(p, 0.16, 0.16, 0.04, Vector3(-2.0, 2.7, 0), B.mat("c8342b", 0.5, 0.2), Vector3.ZERO, 10)
+	B.cyl(p, 0.04, 0.04, 0.5, Vector3(-3.1, 2.8, 0), steel, Vector3.ZERO, 6)
+	B.cyl(p, 0.09, 0.0, 0.1, Vector3(-3.1, 3.08, 0), steel, Vector3.ZERO, 8)
+	var hose := B.mat("1f1f1f", 0.6)
+	B.cyl(p, 0.04, 0.04, 0.9, Vector3(-0.85, 0.95, 0), hose, Vector3(0, 0, 0.9), 6)
+	B.cyl(p, 0.04, 0.04, 0.55, Vector3(-0.45, 0.5, 0), hose, Vector3(0, 0, PI / 2.0), 6)
+	# a small warning diamond on the tank's flank
+	B.box(p, Vector3(0.36, 0.36, 0.02), Vector3(-1.1, 1.6, 1.01), B.mat("d93a2a", 0.5), Vector3(0, 0, PI / 4.0))
+	B.box(p, Vector3(0.26, 0.26, 0.02), Vector3(-1.1, 1.6, 1.018), B.mat("f4f1ea", 0.6), Vector3(0, 0, PI / 4.0))
+	# a drip tray and a nozzle hook on the pump
+	B.box(p, Vector3(1.4, 0.04, 1.1), Vector3(0, 0.02, 0.1), steel)
+	B.box(p, Vector3(0.12, 0.2, 0.1), Vector3(0.48, 1.45, 0.2), B.mat("2a2a2a", 0.5))
 	var dl := Label3D.new()
 	dl.text = "DIESEL"
 	dl.font_size = 64
@@ -984,12 +1437,63 @@ func _build_buildings() -> void:
 	for k in range(8):
 		var col: StandardMaterial3D = B.mat("c8463a" if k % 2 == 0 else "f4efe2", 0.9)
 		B.box(m, Vector3(0.8, 0.08, 3.2), Vector3(-2.8 + k * 0.8, 3.45, -0.5), col, Vector3(-0.22, 0, 0))
-	var produce := [["e0b84a", "crate"], ["b98a52", "crate"], ["f2c230", "crate"], ["f5b800", "crate"], ["c8342b", "crate"]]
-	for k in range(produce.size()):
+	# crates of produce, each its own shape, tilted toward the customer
+	var kinds := ["potato", "carrot", "corn", "tomato", "apple"]
+	for k in range(kinds.size()):
 		var x := -2.4 + k * 1.2
-		B.box(m, Vector3(1.0, 0.35, 0.8), Vector3(x, 1.38, 0.1), B.tmat("boards", "c09a6a", 1.2, 0.85))
-		for q in range(5):
-			B.sphere(m, 0.13, Vector3(x - 0.3 + (q % 3) * 0.3, 1.6, 0.1 + (q / 3) * 0.25 - 0.1), B.mat(produce[k][0], 0.6), Vector3.ONE, 8)
+		var crate := Node3D.new()
+		crate.position = Vector3(x, 1.2, 0.1)
+		crate.rotation.x = 0.18
+		m.add_child(crate)
+		var slat := B.tmat("boards", "c09a6a", 1.2, 0.85)
+		B.box(crate, Vector3(1.0, 0.05, 0.8), Vector3(0, 0.03, 0), slat)
+		for sz in [-0.38, 0.38]:
+			B.box(crate, Vector3(1.0, 0.28, 0.04), Vector3(0, 0.15, sz), slat)
+		for sx in [-0.48, 0.48]:
+			B.box(crate, Vector3(0.04, 0.28, 0.8), Vector3(sx, 0.15, 0), slat)
+		_produce(crate, kinds[k])
+	# a sheaf of wheat and a pumpkin at the ends of the counter
+	for j in range(14):
+		var an := j * 2.4
+		B.cyl(m, 0.006, 0.01, 0.8, Vector3(-2.95 + cos(an) * 0.05, 1.62, 0.55 + sin(an) * 0.05), B.mat("d8b45a", 0.85), Vector3(sin(an) * 0.1, 0, cos(an) * 0.1), 4)
+		B.capsule(m, 0.018, 0.1, Vector3(-2.95 + cos(an) * 0.09, 2.05, 0.55 + sin(an) * 0.09), B.mat("caa04a", 0.8), Vector3(sin(an) * 0.2, 0, cos(an) * 0.2))
+	B.sphere(m, 0.22, Vector3(2.85, 1.38, 0.5), B.mat("e07b2a", 0.6), Vector3(1, 0.8, 1), 14)
+	B.cyl(m, 0.02, 0.025, 0.1, Vector3(2.85, 1.58, 0.5), B.mat("5a4030"), Vector3.ZERO, 5)
+	# Rosa stands on a low platform behind the counter so you can see her over the crates
+	B.box(m, Vector3(5.6, 0.5, 1.5), Vector3(0, 0.25, -1.55), B.tmat("planks", "8f6a48", 0.8, 0.85))
+	# hanging baskets of flowers on the front posts
+	for px in [-2.9, 2.9]:
+		B.box(m, Vector3(0.35, 0.04, 0.04), Vector3(px + signf(px) * 0.16, 2.55, 0.7), B.mat("3a3a3a", 0.6, 0.5))
+		B.cyl(m, 0.003, 0.003, 0.3, Vector3(px + signf(px) * 0.3, 2.4, 0.7), B.mat("3a3a3a", 0.6, 0.5), Vector3.ZERO, 3)
+		var bx: float = px + signf(px) * 0.3
+		B.sphere(m, 0.2, Vector3(bx, 2.17, 0.7), B.tmat("planks", "a07a4a", 0.3, 0.9), Vector3(1, 0.6, 1), 10)
+		B.sphere(m, 0.2, Vector3(bx, 2.27, 0.7), B.mat("4f7a34", 0.8), Vector3(1.1, 0.5, 1.1), 10)
+		for f in range(7):
+			var fa := f * TAU / 7.0
+			B.sphere(m, 0.045, Vector3(bx + cos(fa) * 0.16, 2.3 - (f % 2) * 0.06, 0.7 + sin(fa) * 0.16), B.mat(["e88ab0", "f2c14e", "f4f1ea"][f % 3], 0.6), Vector3.ONE, 6)
+	# a hanging scale and a chalkboard of today's prices on an easel
+	B.box(m, Vector3(0.03, 0.4, 0.03), Vector3(1.5, 2.6, 0.2), B.mat("3a3a3a", 0.6, 0.5))
+	B.cyl(m, 0.12, 0.12, 0.08, Vector3(1.5, 2.34, 0.2), B.mat("c9ced4", 0.3, 0.8), Vector3(PI / 2.0, 0, 0), 14)
+	B.cyl(m, 0.17, 0.12, 0.05, Vector3(1.5, 2.12, 0.2), B.mat("c9ced4", 0.3, 0.8), Vector3.ZERO, 14)
+	var easel := Node3D.new()
+	easel.position = Vector3(-3.7, 0, 1.4)
+	easel.rotation.y = 0.35
+	m.add_child(easel)
+	for lx in [-0.3, 0.3]:
+		B.box(easel, Vector3(0.05, 1.3, 0.05), Vector3(lx, 0.62, 0), wood, Vector3(-0.12, 0, 0))
+	B.box(easel, Vector3(0.05, 1.25, 0.05), Vector3(0, 0.6, -0.3), wood, Vector3(0.35, 0, 0))
+	B.box(easel, Vector3(0.72, 0.62, 0.04), Vector3(0, 0.98, 0.05), B.mat("4a2e1c", 0.8), Vector3(-0.12, 0, 0))
+	B.box(easel, Vector3(0.64, 0.54, 0.02), Vector3(0, 0.98, 0.08), B.mat("27302a", 0.95), Vector3(-0.12, 0, 0))
+	var chalk := Label3D.new()
+	chalk.text = "FRESH TODAY\npotatoes · carrots\ncorn · tomatoes\neggs & milk"
+	chalk.font_size = 26
+	chalk.pixel_size = 0.0042
+	chalk.modulate = Color("eeeadf")
+	chalk.outline_size = 0
+	chalk.double_sided = false
+	chalk.position = Vector3(0, 0.98, 0.1)
+	chalk.rotation.x = -0.12
+	easel.add_child(chalk)
 	# Sign board hung from the front posts, under the awning (a floating label
 	# used to cut through the awning's tilted front edge).
 	B.box(m, Vector3(4.8, 0.62, 0.06), Vector3(0, 2.86, 0.81), B.tmat("planks", "efe6d2", 0.8, 0.9))
@@ -1005,8 +1509,258 @@ func _build_buildings() -> void:
 	sign.position = Vector3(0, 2.86, 0.85)
 	m.add_child(sign)
 	B.solid(m, Vector3(6.2, 3, 1.5), Vector3(0, 1.5, 0))
+	_build_order_board(m)
 	for k in range(3):
 		B.box(m, Vector3(0.9, 0.7, 0.9), Vector3(3.8, 0.35 + k * 0.0, -0.5 + k * 1.0), B.tmat("boards", "c09a6a", 1.2, 0.85), Vector3(0, k * 0.4, 0))
+
+## Produce heaped in a market crate (local to the crate, its floor at y 0.05).
+## Barn dressing: white corner boards, framed side windows, a louvred cupola
+## with a weathervane on the ridge, and a gooseneck lamp over the big doors.
+func _barn_details(b: Node3D, red: Material, white: Material) -> void:
+	for sx in [-7.03, 7.03]:
+		for sz in [-6.03, 6.03]:
+			B.box(b, Vector3(0.3, 6.5, 0.3), Vector3(sx, 3.25, sz), white)
+		for z in [-3.6, 0.0, 3.6]:
+			var o := signf(sx) * 0.06
+			B.box(b, Vector3(0.1, 1.3, 1.5), Vector3(sx + o * 0.5, 3.9, z), white)
+			B.box(b, Vector3(0.1, 1.06, 1.26), Vector3(sx + o, 3.9, z), window_mat)
+			B.box(b, Vector3(0.08, 0.08, 1.26), Vector3(sx + o * 1.8, 3.9, z), white)
+			B.box(b, Vector3(0.08, 1.06, 0.08), Vector3(sx + o * 1.8, 3.9, z), white)
+			B.box(b, Vector3(0.22, 0.1, 1.7), Vector3(sx + o * 2.0, 3.2, z), white)
+	# cupola astride the ridge
+	var cup := Node3D.new()
+	cup.position = Vector3(0, 10.9, 0)
+	b.add_child(cup)
+	B.box(cup, Vector3(1.6, 1.5, 1.6), Vector3(0, 0.75, 0), red)
+	for s in [Vector3(0, 0, 0.81), Vector3(0, 0, -0.81), Vector3(0.81, 0, 0), Vector3(-0.81, 0, 0)]:
+		var along_x := absf(s.z) > 0.0
+		for k in range(5):
+			var sz := Vector3(1.1, 0.07, 0.06) if along_x else Vector3(0.06, 0.07, 1.1)
+			B.box(cup, sz, s + Vector3(0, 0.45 + k * 0.16, 0), white, Vector3(0.35 if along_x else 0.0, 0, 0.0 if along_x else 0.35))
+	B.roof(cup, 1.6, 1.6, 0.75, 1.5, red, B.tmat("metal", "6f747c", 0.12, 0.45, 0.3, 0.6), 0.25)
+	# weathervane: rod, compass arms and an arrow
+	var vane_m := B.mat("2e2b28", 0.5, 0.6)
+	B.cyl(cup, 0.03, 0.03, 1.4, Vector3(0, 2.75, 0), vane_m, Vector3.ZERO, 6)
+	B.box(cup, Vector3(0.9, 0.03, 0.03), Vector3(0, 2.75, 0), vane_m)
+	B.box(cup, Vector3(0.03, 0.03, 0.9), Vector3(0, 2.75, 0), vane_m)
+	var arrow := Node3D.new()
+	arrow.position = Vector3(0, 3.25, 0)
+	arrow.rotation.y = 0.6
+	cup.add_child(arrow)
+	B.box(arrow, Vector3(1.3, 0.04, 0.04), Vector3.ZERO, vane_m)
+	B.box(arrow, Vector3(0.22, 0.22, 0.02), Vector3(0.62, 0, 0), vane_m, Vector3(0, 0, PI / 4.0))
+	B.box(arrow, Vector3(0.3, 0.28, 0.02), Vector3(-0.55, 0.04, 0), vane_m)
+	# gooseneck lamp over the doors
+	var shade := B.mat("2f4a3a", 0.5, 0.4)
+	B.cyl(b, 0.035, 0.035, 0.7, Vector3(0, 5.65, 6.45), shade, Vector3(PI / 2.0, 0, 0), 6)
+	B.cyl(b, 0.05, 0.36, 0.22, Vector3(0, 5.5, 6.8), shade, Vector3.ZERO, 16)
+	var bulb := StandardMaterial3D.new()
+	bulb.albedo_color = Color("fff0c8")
+	bulb.emission_enabled = true
+	bulb.emission = Color("ffd890")
+	bulb.emission_energy_multiplier = 1.5
+	B.sphere(b, 0.09, Vector3(0, 5.4, 6.8), bulb)
+	barn_bulb = bulb
+	# a warm pool of light on the barn doors after dark
+	barn_light = SpotLight3D.new()
+	barn_light.light_color = Color("ffcf88")
+	barn_light.spot_range = 9.0
+	barn_light.spot_angle = 50.0
+	barn_light.spot_attenuation = 0.8
+	barn_light.shadow_enabled = false
+	barn_light.position = Vector3(0, 5.3, 6.8)
+	barn_light.rotation = Vector3(-PI / 2.0 + 0.25, 0, 0)
+	barn_light.visible = false
+	b.add_child(barn_light)
+
+## Coop dressing: white corner boards, a framed and braced door, a framed window with
+## a sill, a pop-hole over the hen ramp, and a lidded nest box on the side.
+func _coop_details(c: Node3D, white: Material, dark_wood: Material, wood: Material) -> void:
+	for sx in [-3.02, 3.02]:
+		for sz in [-2.52, 2.52]:
+			B.box(c, Vector3(0.16, 2.6, 0.16), Vector3(sx, 1.8, sz), white)
+	# door: frame, Z brace and a latch
+	B.box(c, Vector3(1.44, 0.12, 0.08), Vector3(-1.4, 2.16, 2.58), white)
+	for dx in [-0.66, 0.66]:
+		B.box(c, Vector3(0.12, 1.66, 0.08), Vector3(-1.4 + dx, 1.33, 2.58), white)
+	for dy in [0.8, 1.85]:
+		B.box(c, Vector3(1.1, 0.1, 0.04), Vector3(-1.4, dy, 2.6), wood)
+	B.box(c, Vector3(1.25, 0.1, 0.04), Vector3(-1.4, 1.32, 2.61), wood, Vector3(0, 0, 0.75))
+	B.box(c, Vector3(0.05, 0.16, 0.05), Vector3(-0.95, 1.35, 2.64), B.mat("3a3a3a", 0.4, 0.6))
+	# window frame, glazing bars and sill
+	B.box(c, Vector3(1.2, 0.1, 0.08), Vector3(1.4, 2.45, 2.58), white)
+	B.box(c, Vector3(1.2, 0.1, 0.08), Vector3(1.4, 1.55, 2.58), white)
+	for dx in [-0.55, 0.0, 0.55]:
+		B.box(c, Vector3(0.08 if dx != 0.0 else 0.05, 0.85, 0.08), Vector3(1.4 + dx, 2.0, 2.58), white)
+	B.box(c, Vector3(0.05, 0.05, 0.06), Vector3(1.4, 2.0, 2.59), white)
+	B.box(c, Vector3(1.0, 0.05, 0.06), Vector3(1.4, 2.0, 2.59), white)
+	B.box(c, Vector3(1.4, 0.08, 0.22), Vector3(1.4, 1.48, 2.64), white)
+	# pop-hole at the top of the hen ramp, with a little sliding door above it
+	B.box(c, Vector3(0.5, 0.55, 0.04), Vector3(1.8, 0.85, -2.52), B.mat("1e1812", 0.95))
+	B.box(c, Vector3(0.66, 0.08, 0.08), Vector3(1.8, 1.16, -2.55), white)
+	B.box(c, Vector3(0.56, 0.5, 0.04), Vector3(1.8, 1.45, -2.56), dark_wood)
+	# rungs on the ramp
+	for k in range(5):
+		var rz := -2.75 - k * 0.38
+		B.box(c, Vector3(0.7, 0.04, 0.04), Vector3(1.8, 0.62 - k * 0.095, rz), wood)
+	# nest box bumped out of the east wall
+	B.box(c, Vector3(0.7, 0.8, 2.4), Vector3(3.35, 1.3, 0), wood)
+	B.box(c, Vector3(0.9, 0.08, 2.6), Vector3(3.42, 1.78, 0), B.wmat("shingles", "a8503c", 0.7, 0.85, 1.3, 0.3, 0.0, 0.8), Vector3(0, 0, -0.35))
+	for k in range(3):
+		B.box(c, Vector3(0.04, 0.05, 0.35), Vector3(3.72, 1.55, -0.8 + k * 0.8), B.mat("3a3a3a", 0.4, 0.6))
+	for k in range(2):
+		B.box(c, Vector3(0.6, 0.06, 0.06), Vector3(3.35, 0.95, -0.4 + k * 0.8), white)
+	# gable vent
+	B.box(c, Vector3(0.6, 0.4, 0.06), Vector3(0, 3.7, 2.53), white)
+	for k in range(3):
+		B.box(c, Vector3(0.5, 0.05, 0.05), Vector3(0, 3.58 + k * 0.12, 2.57), B.mat("6a5a4a", 0.8), Vector3(0.5, 0, 0))
+
+## Silo dressing: concrete footing, a caged ladder, roof railing and vent,
+## and a yellow fill pipe running up the side from a ground hopper.
+func _silo_details(metal: Material) -> void:
+	var steel := B.mat("6a6f74", 0.5, 0.5)
+	var paint := B.mat("d9b23a", 0.5, 0.3)
+	B.cyl(self, 4.15, 4.25, 0.35, SILO + Vector3(0, 0.17, 0), B.tmat("stone", "b9b5aa", 0.8, 0.95), Vector3.ZERO, 40)
+	# ladder on the farm side, with hoops from head height up
+	var lad := Node3D.new()
+	lad.position = SILO
+	lad.rotation.y = -0.9
+	add_child(lad)
+	for sx in [-0.28, 0.28]:
+		B.box(lad, Vector3(0.06, 14.6, 0.06), Vector3(sx, 7.5, 3.98), steel)
+	for y in range(0, 15):
+		B.box(lad, Vector3(0.56, 0.05, 0.05), Vector3(0, y + 0.5, 3.98), steel)
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 0.42
+	hoop.outer_radius = 0.47
+	hoop.rings = 16
+	hoop.ring_segments = 6
+	for y in range(3, 15, 2):
+		B.mesh_inst(lad, hoop, Vector3(0, y + 0.2, 4.15), steel)
+	for a in [-1.2, 0.0, 1.2]:
+		B.box(lad, Vector3(0.04, 12.0, 0.04), Vector3(sin(a) * 0.45, 9.0, 4.15 + cos(a) * 0.45), steel)
+	# railing round the roof edge, and a vent cap on the very top
+	var rail := TorusMesh.new()
+	rail.inner_radius = 3.68
+	rail.outer_radius = 3.74
+	rail.rings = 48
+	rail.ring_segments = 6
+	B.mesh_inst(self, rail, SILO + Vector3(0, 14.95, 0), steel)
+	for k in range(16):
+		var a := k * TAU / 16.0
+		B.box(self, Vector3(0.05, 0.95, 0.05), SILO + Vector3(cos(a) * 3.71, 14.5, sin(a) * 3.71), steel)
+	B.cyl(self, 0.5, 0.5, 0.45, SILO + Vector3(0, 15.85, 0), metal, Vector3.ZERO, 16)
+	B.cyl(self, 0.0, 0.75, 0.4, SILO + Vector3(0, 16.25, 0), B.mat("8a9096", 0.4, 0.6), Vector3.ZERO, 16)
+	# fill pipe: up the side, then over the roof to the centre
+	var pa := 0.95
+	var out := Vector3(sin(pa), 0, cos(pa))
+	var pb := SILO + out * 4.25
+	B.cyl(self, 0.17, 0.17, 15.0, pb + Vector3(0, 8.0, 0), paint, Vector3.ZERO, 12)
+	for y in [3.0, 7.0, 11.0, 14.5]:
+		B.box(self, Vector3(0.12, 0.12, 0.5), SILO + out * 4.0 + Vector3(0, y, 0), steel, Vector3(0, pa, 0))
+	B.sphere(self, 0.2, pb + Vector3(0, 15.5, 0), paint)
+	var run := SILO + out * 2.2 + Vector3(0, 15.5, 0)
+	B.cyl(self, 0.15, 0.15, 4.1, run, paint, Vector3(PI / 2.0, pa, 0), 12)
+	B.cyl(self, 0.15, 0.22, 0.5, SILO + out * 0.3 + Vector3(0, 15.5, 0), paint, Vector3(PI / 2.0, pa, 0), 12)
+	# the ground hopper the pipe starts from, on short legs
+	var hp := pb + out * 0.6
+	B.cyl(self, 0.75, 0.2, 0.8, hp + Vector3(0, 1.0, 0), paint, Vector3.ZERO, 4)
+	for k in range(4):
+		var la := k * PI / 2.0 + PI / 4.0
+		B.box(self, Vector3(0.08, 0.7, 0.08), hp + Vector3(cos(la) * 0.42, 0.35, sin(la) * 0.42), steel)
+	# access door at the foot
+	var da := -0.35
+	B.box(self, Vector3(1.1, 1.7, 0.08), SILO + Vector3(sin(da), 0, cos(da)) * 3.84 + Vector3(0, 1.2, 0), B.mat("8a9096", 0.4, 0.6), Vector3(0, da, 0))
+
+func _produce(c: Node3D, kind: String) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = kind.hash()
+	# a burlap liner, then the produce heaped in two layers, mounded in the middle
+	B.box(c, Vector3(0.9, 0.02, 0.7), Vector3(0, 0.065, 0), B.tmat("fabric", "a08660", 6.0, 0.95))
+	var count := {"potato": 26, "carrot": 22, "corn": 12, "tomato": 24, "apple": 24}.get(kind, 14) as int
+	for q in range(count):
+		var px := rng.randf_range(-0.38, 0.38)
+		var pz := rng.randf_range(-0.28, 0.28)
+		var mound := (1.0 - absf(px) / 0.45) * (1.0 - absf(pz) / 0.35)
+		var p := Vector3(px, 0.13 + (0.08 if q >= count / 2 else 0.0) + mound * 0.08 + rng.randf() * 0.03, pz)
+		var r := Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
+		match kind:
+			"potato":
+				B.sphere(c, 0.085, p, B.mat(["b98a52", "a87a46", "c29a62"][q % 3], 0.9), Vector3(1.3, 0.85, 1.0), 8).rotation = r
+			"carrot":
+				var cr := Node3D.new()
+				cr.position = p
+				cr.rotation = Vector3(PI / 2.0 + rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)
+				c.add_child(cr)
+				B.cyl(cr, 0.045, 0.008, 0.3, Vector3.ZERO, B.mat("e07a2a", 0.7), Vector3.ZERO, 7)
+				for fk in range(3):
+					B.cyl(cr, 0.003, 0.008, 0.16, Vector3(0, 0.22, 0), B.mat("4f8a34", 0.8), Vector3(0.35, fk * 2.1, 0.25), 4)
+			"corn":
+				var co := Node3D.new()
+				co.position = p
+				co.rotation = Vector3(PI / 2.0, rng.randf_range(-0.5, 0.5), 0)
+				c.add_child(co)
+				B.capsule(co, 0.06, 0.32, Vector3.ZERO, B.mat("f2c230", 0.6))
+				B.cyl(co, 0.07, 0.03, 0.18, Vector3(0, -0.17, 0.0), B.mat("9ab05a", 0.8), Vector3.ZERO, 6)
+			"tomato":
+				B.sphere(c, 0.075, p, B.mat(["c8342b", "d6402e", "b82e26"][q % 3], 0.35), Vector3(1.0, 0.85, 1.0), 10)
+				B.cyl(c, 0.03, 0.03, 0.012, p + Vector3(0, 0.064, 0), B.mat("4f7a34", 0.8), Vector3.ZERO, 5)
+			"apple":
+				B.sphere(c, 0.075, p, B.mat(["b8302a", "d65a2e", "9ab040"][q % 3], 0.4), Vector3(1.0, 0.92, 1.0), 10)
+				B.cyl(c, 0.006, 0.006, 0.05, p + Vector3(0, 0.08, 0), B.mat("5a4030"), Vector3.ZERO, 3)
+
+## The order board: a little roofed notice board left of the stand. Paper notes
+## pinned to it show how many orders are up (see _update_board).
+const BOARD_LOCAL := Vector3(-5.6, 0, 1.2)
+var board_notes: Node3D
+
+func _build_order_board(m: Node3D) -> void:
+	var b := Node3D.new()
+	b.position = BOARD_LOCAL
+	b.rotation.y = 0.25
+	m.add_child(b)
+	var wood := B.tmat("boards", "8a6440", 1.0, 0.85)
+	var dark := B.tmat("planks", "5e4128", 0.8, 0.9)
+	for px in [-1.05, 1.05]:
+		B.box(b, Vector3(0.14, 2.5, 0.14), Vector3(px, 1.25, 0), dark)
+	B.box(b, Vector3(2.0, 1.25, 0.08), Vector3(0, 1.55, 0), B.tmat("planks", "c9a77a", 0.9, 0.9))
+	# frame
+	for y in [0.92, 2.18]:
+		B.box(b, Vector3(2.16, 0.08, 0.12), Vector3(0, y, 0.02), wood)
+	# little gable roof
+	B.box(b, Vector3(2.5, 0.06, 0.62), Vector3(0, 2.62, 0.17), B.mat("7d2e26", 0.8), Vector3(0.42, 0, 0))
+	B.box(b, Vector3(2.5, 0.06, 0.62), Vector3(0, 2.62, -0.17), B.mat("7d2e26", 0.8), Vector3(-0.42, 0, 0))
+	var sign := Label3D.new()
+	sign.text = "ORDERS"
+	sign.font_size = 48
+	sign.pixel_size = 0.005
+	sign.modulate = Color("f4efe2")
+	sign.outline_size = 8
+	sign.outline_modulate = Color("3a2a1a")
+	sign.double_sided = false
+	sign.position = Vector3(0, 2.38, 0.08)
+	b.add_child(sign)
+	board_notes = Node3D.new()
+	b.add_child(board_notes)
+	B.solid(b, Vector3(2.3, 2.6, 0.4), Vector3(0, 1.3, 0))
+	_update_board()
+
+const NOTE_SPOTS := [Vector2(-0.6, 1.75), Vector2(0.05, 1.82), Vector2(0.65, 1.7), Vector2(-0.3, 1.25), Vector2(0.45, 1.25)]
+
+func _update_board() -> void:
+	if board_notes == null:
+		return
+	for c in board_notes.get_children():
+		c.queue_free()
+	var papers := ["f6f0dc", "efe3c2", "f3ead8", "e9e1cf", "f6eedd"]
+	for i in range(mini(G.orders.size(), NOTE_SPOTS.size())):
+		var sp: Vector2 = NOTE_SPOTS[i]
+		var tilt := sin(i * 2.3) * 0.12
+		B.box(board_notes, Vector3(0.42, 0.52, 0.012), Vector3(sp.x, sp.y, 0.05), B.mat(papers[i], 0.9), Vector3(0, 0, tilt))
+		# a few scribbled lines and a red pin
+		for k in range(3):
+			B.box(board_notes, Vector3(0.28 - k * 0.05, 0.018, 0.004), Vector3(sp.x - k * 0.02, sp.y + 0.12 - k * 0.09, 0.058), B.mat("6b6256", 0.9), Vector3(0, 0, tilt))
+		B.sphere(board_notes, 0.028, Vector3(sp.x, sp.y + 0.22, 0.065), B.mat("c8342b", 0.4), Vector3.ONE, 8)
 
 # =====================================================================
 # Decorations (bought from the home menu)
@@ -1017,12 +1771,25 @@ func _build_decor() -> void:
 	# flower boxes
 	var fl := Node3D.new()
 	add_child(fl)
+	box_blooms = Node3D.new()
+	box_sprigs = Node3D.new()
+	fl.add_child(box_blooms)
+	fl.add_child(box_sprigs)
+	box_sprigs.visible = false
 	for wx in [-3.6, 3.6]:
 		B.box(fl, Vector3(1.9, 0.35, 0.4), hpos + Vector3(wx, 1.55, 4.75), B.mat("7a5530"))
+		B.box(fl, Vector3(1.8, 0.04, 0.32), hpos + Vector3(wx, 1.72, 4.75), B.mat("4a3626", 0.95))
 		for k in range(7):
 			var col: String = ["e84d6a", "f2d64b", "f4f1ea", "9a7cd8"][k % 4]
-			B.sphere(fl, 0.17, hpos + Vector3(wx - 0.8 + k * 0.27, 1.82, 4.75), B.mat(col, 0.7), Vector3.ONE, 8)
-			B.sphere(fl, 0.15, hpos + Vector3(wx - 0.7 + k * 0.25, 1.75, 4.9), B.mat("4f8a3c", 0.8), Vector3.ONE, 6)
+			B.sphere(box_blooms, 0.17, hpos + Vector3(wx - 0.8 + k * 0.27, 1.82, 4.75), B.mat(col, 0.7), Vector3.ONE, 8)
+			B.sphere(box_blooms, 0.15, hpos + Vector3(wx - 0.7 + k * 0.25, 1.75, 4.9), B.mat("4f8a3c", 0.8), Vector3.ONE, 6)
+			# trailing ivy spilling over the front edge
+			if k % 2 == 0:
+				B.sphere(box_blooms, 0.06, hpos + Vector3(wx - 0.75 + k * 0.25, 1.5 - (k % 3) * 0.06, 4.97), B.mat("3f7a32", 0.8), Vector3(0.8, 2.6, 0.6), 6)
+			# winter: evergreen boughs, red berries and a dusting of snow
+			B.sphere(box_sprigs, 0.16, hpos + Vector3(wx - 0.78 + k * 0.26, 1.8, 4.78), B.mat("2f5a36", 0.85), Vector3(1.4, 0.7, 1.0), 7)
+			B.sphere(box_sprigs, 0.11, hpos + Vector3(wx - 0.78 + k * 0.26, 1.9, 4.74), B.mat("eef2f6", 0.75), Vector3(1.4, 0.45, 1.0), 7)
+			B.sphere(box_sprigs, 0.035, hpos + Vector3(wx - 0.7 + k * 0.26, 1.86, 4.92), B.mat("b8282a", 0.4), Vector3.ONE, 6)
 	decor_nodes["flowers"] = fl
 	# lanterns
 	var la := Node3D.new()
@@ -1084,6 +1851,7 @@ func _build_decor() -> void:
 		for y in [0.35, 0.75]:
 			B.box(pf, Vector3(0.05, 0.08, a.distance_to(e)), mid + Vector3(0, y, 0), white, Vector3(0, rot, 0))
 	decor_nodes["fence"] = pf
+	_flower_beds()
 	# porch swing
 	var sw := Node3D.new()
 	sw.position = hpos + Vector3(-3.8, 3.6, 6.4)
@@ -1096,6 +1864,67 @@ func _build_decor() -> void:
 	B.box(swing_seat, Vector3(2.0, 0.6, 0.08), Vector3(0, -2.15, -0.3), white)
 	B.box(swing_seat, Vector3(0.5, 0.3, 0.3), Vector3(-0.5, -2.25, -0.1), B.mat("c8574a", 0.95))
 	decor_nodes["swing"] = sw
+
+## Front garden: two beds between the porch and the picket fence, edged with stones,
+## with clipped shrubs at the ends and rows of tulips and daisies between.
+func _flower_beds() -> void:
+	var soil := B.tmat("soil", "5e4a38", 0.6, 1.0)
+	var edge := B.tmat("stone", "a8a296", 1.5, 0.9)
+	var shrub_mesh := B.leaf_canopy([[Vector3(0, 0.38, 0), 0.4], [Vector3(0.22, 0.32, 0.1), 0.3], [Vector3(-0.2, 0.34, -0.08), 0.3]], 26, 0.42, 5)
+	var shrub_m := B.foliage_mat("leaves_a", 0.002, 0.02, 0.8, 0.25, 0.3)
+	# a plain mesh has no per-instance colour, so the boxwood green comes from the tint
+	shrub_m.set_shader_parameter("tint", Color("3f7a2c"))
+	# one flower: stem, two leaves, five petals and an eye; coloured per instance
+	var leaf := _diamond(0.1, 0.035)
+	var petal := _diamond(0.055, 0.04)
+	var fp := [[B.cyl_mesh(0.007, 0.012, 0.42, 4), B.xf(Vector3(0, 0.21, 0)), Color(0.4, 0.62, 0.26)]]
+	for lf in [[0.1, 0.3], [0.18, 3.4]]:
+		fp.append([leaf, B.xf(Vector3(0, lf[0], 0), Vector3(0, lf[1], 0.6)), Color(0.36, 0.58, 0.24)])
+	for k in range(5):
+		fp.append([petal, B.xf(Vector3(0, 0.42, 0), Vector3(0, k * TAU / 5.0, 0.55)), Color(1, 1, 1)])
+	fp.append([B.cyl_mesh(0.014, 0.02, 0.025, 6), B.xf(Vector3(0, 0.43, 0)), Color(0.9, 0.7, 0.25)])
+	var fmesh := B.merge(fp)
+	var cols := [Color("e84d6a"), Color("f2d64b"), Color("f4f1ea"), Color("9a7cd8"), Color("ee8a3a")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var pts := []
+	for side in [-1.0, 1.0]:
+		var c := HOUSE + Vector3(side * 4.7, 0, 8.25)
+		var bed := B.box(self, Vector3(3.2, 0.12, 1.0), c + Vector3(0, 0.06, 0), soil)
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# edging stones round the front and ends
+		var n := 0
+		for k in range(15):
+			var ex := -1.6 + k * (3.2 / 14.0)
+			n += 1
+			var st := B.mesh_inst(self, B.rock_mesh(0.12, k + 2), c + Vector3(ex, 0.03, 0.52), edge, Vector3(0, rng.randf() * TAU, 0))
+			st.scale = Vector3(0.13, 0.1, 0.11)
+		for ez in [-0.25, 0.15]:
+			for ex in [-1.62, 1.62]:
+				var st2 := B.mesh_inst(self, B.rock_mesh(0.12, n), c + Vector3(ex, 0.03, ez), edge, Vector3(0, rng.randf() * TAU, 0))
+				st2.scale = Vector3(0.12, 0.1, 0.13)
+				n += 1
+		for ex in [-1.25, 1.25]:
+			var sh := B.mesh_inst(self, shrub_mesh, c + Vector3(ex, 0.08, 0), shrub_m, Vector3(0, rng.randf() * TAU, 0))
+			sh.scale = Vector3.ONE * rng.randf_range(0.9, 1.05)
+		for k in range(34):
+			var px := rng.randf_range(-0.85, 0.85)
+			var pz := rng.randf_range(-0.35, 0.35)
+			var col: Color = cols[(k + int(side + 1.0)) % cols.size()]
+			pts.append([c + Vector3(px, 0.1, pz), col])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = fmesh
+	mm.instance_count = pts.size()
+	for i in range(pts.size()):
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.15, 1.55)), pts[i][0]))
+		mm.set_instance_color(i, pts[i][1])
+	bed_flowers = MultiMeshInstance3D.new()
+	bed_flowers.multimesh = mm
+	bed_flowers.material_override = B.new_plant_mat(0.15, 0.3, 0.45)
+	bed_flowers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bed_flowers)
 
 func _apply_decor() -> void:
 	for k in decor_nodes:
@@ -1146,6 +1975,40 @@ func _build_fences() -> void:
 		var n := int(a.distance_to(e) / 0.5)
 		for k in range(n + 1):
 			B.box(self, Vector3(0.05, 0.9, 0.05), a.lerp(e, float(k) / n) + Vector3(0, 0.45, 0), B.mat("9a9488", 0.7, 0.2))
+	_chicken_wire([[q0, q1], [q1, q2], [q3, q0]])
+	# hen yard: hanging-style feeder, a fount waterer, a dust bath and scattered straw
+	var galv := B.tmat("metal", "b8bcc0", 0.3, 0.4, 0.7)
+	var fd := Vector3(hr.end.x - 2.5, 0, hr.position.y + 4.5)
+	B.cyl(self, 0.42, 0.45, 0.08, fd + Vector3(0, 0.12, 0), galv, Vector3.ZERO, 20)
+	B.cyl(self, 0.16, 0.2, 0.55, fd + Vector3(0, 0.45, 0), galv, Vector3.ZERO, 16)
+	B.cyl(self, 0.0, 0.24, 0.12, fd + Vector3(0, 0.78, 0), galv, Vector3.ZERO, 16)
+	B.cyl(self, 0.38, 0.38, 0.03, fd + Vector3(0, 0.15, 0), B.mat("c9a35a", 0.95), Vector3.ZERO, 20)
+	var wt := Vector3(hr.position.x + 2.5, 0, hr.position.y + 6.5)
+	B.cyl(self, 0.3, 0.32, 0.06, wt + Vector3(0, 0.05, 0), B.mat("c74a3a", 0.5), Vector3.ZERO, 18)
+	B.cyl(self, 0.18, 0.2, 0.4, wt + Vector3(0, 0.28, 0), B.mat("e8e4da", 0.35), Vector3.ZERO, 16)
+	B.sphere(self, 0.18, wt + Vector3(0, 0.48, 0), B.mat("c74a3a", 0.5), Vector3(1, 0.5, 1), 12)
+	B.cyl(self, 0.26, 0.26, 0.005, wt + Vector3(0, 0.085, 0), B.mat("6f9fb8", 0.05), Vector3.ZERO, 18)
+	var dust := CylinderMesh.new()
+	dust.top_radius = 1.0
+	dust.bottom_radius = 1.0
+	dust.height = 0.02
+	dust.radial_segments = 20
+	var dp := B.mesh_inst(self, dust, Vector3(hr.position.x + 4.0, 0.012, hr.position.y + 2.6), B.tmat("soil", "8c8068", 0.6, 1.0), Vector3.ZERO, false)
+	dp.scale = Vector3(1.0, 1, 0.65)
+	var srng := RandomNumberGenerator.new()
+	srng.seed = 41
+	var straw := []
+	for k in range(140):
+		var sp := Vector3(srng.randf_range(hr.position.x + 0.4, hr.end.x - 0.4), 0.015, srng.randf_range(hr.position.y + 0.4, hr.end.y - 0.4))
+		straw.append([B.cyl_mesh(0.009, 0.009, srng.randf_range(0.08, 0.18), 3), B.xf(sp, Vector3(PI / 2.0, srng.randf() * TAU, 0)), Color(0.62, 0.48, 0.22).darkened(srng.randf() * 0.25)])
+	var sm := MeshInstance3D.new()
+	sm.mesh = B.merge(straw)
+	var straw_m := StandardMaterial3D.new()
+	straw_m.vertex_color_use_as_albedo = true
+	straw_m.roughness = 0.9
+	sm.material_override = straw_m
+	sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sm)
 	_pen_fence(PIG_PEN)
 	_pen_fence(SHEEP_PEN)
 	_build_sty()
@@ -1154,6 +2017,54 @@ func _build_fences() -> void:
 	B.box(self, Vector3(3, 0.6, 0.9), Vector3(-40, 0.3, -60), B.mat("8a8f96", 0.4, 0.6))
 	B.box(self, Vector3(2.8, 0.05, 0.7), Vector3(-40, 0.58, -60), B.mat("6f9fb8", 0.1))
 	B.box(self, Vector3(2.5, 1.2, 1.6), Vector3(-66, 0.6, -56), B.mat("d8c06a", 0.95))
+
+## Diamond-mesh chicken wire stretched between the hen yard's stakes, with a top wire.
+func _chicken_wire(segs: Array) -> void:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for i in range(32):
+		for w in range(2):
+			img.set_pixel((i + w) % 32, i, Color(0.78, 0.78, 0.74, 1))
+			img.set_pixel((31 - i + w) % 32, i, Color(0.78, 0.78, 0.74, 1))
+	img.generate_mipmaps()
+	var wm := StandardMaterial3D.new()
+	wm.albedo_texture = ImageTexture.create_from_image(img)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	wm.alpha_scissor_threshold = 0.35
+	wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wm.metallic = 0.6
+	wm.roughness = 0.45
+	wm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cell := 0.11
+	var top_parts := []
+	for sg in segs:
+		var a: Vector3 = sg[0]
+		var e: Vector3 = sg[1]
+		var ln := a.distance_to(e)
+		var nrm := (e - a).cross(Vector3.UP).normalized()
+		var y0 := 0.04
+		var y1 := 0.86
+		var u1 := ln / cell
+		var v1 := (y1 - y0) / cell
+		var c := [a + Vector3(0, y0, 0), e + Vector3(0, y0, 0), e + Vector3(0, y1, 0), a + Vector3(0, y1, 0)]
+		var uv := [Vector2(0, v1), Vector2(u1, v1), Vector2(u1, 0), Vector2(0, 0)]
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(nrm)
+			st.set_uv(uv[i])
+			st.add_vertex(c[i])
+		var d := e - a
+		top_parts.append([B.cyl_mesh(0.012, 0.012, 1.0, 4), Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(1, ln, 1)), a + d * 0.5 + Vector3(0, 0.87, 0)), Color(0.6, 0.6, 0.58)])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = wm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var tw := MeshInstance3D.new()
+	tw.mesh = B.merge(top_parts)
+	tw.material_override = B.mat("9a9488", 0.5, 0.5)
+	add_child(tw)
 
 func _pen_fence(rc: Rect2) -> void:
 	var p0 := Vector3(rc.position.x, 0, rc.position.y)
@@ -1180,12 +2091,67 @@ func _build_sty() -> void:
 	B.box(hut, Vector3(1.6, 1.2, 0.2), Vector3(1.7, 0.6, 2.0), wood)
 	B.roof(hut, 5.4, 4.4, 1.0, 2.0, wood, roof_m, 0.3)
 	B.solid(self, Vector3(5.0, 3.0, 4.2), hut.position + Vector3(0, 1.5, 0))
-	var mud := CylinderMesh.new()
-	mud.top_radius = 3.2
-	mud.bottom_radius = 3.4
-	mud.height = 0.05
-	mud.radial_segments = 32
-	B.mesh_inst(self, mud, Vector3(rc.end.x - 6, 0.02, rc.end.y - 7), B.tmat("soil", "8a6040", 0.5, 0.2), Vector3.ZERO, false)
+	# straw bedding inside the hut, spilling out of the doorway
+	var srng2 := RandomNumberGenerator.new()
+	srng2.seed = 57
+	var bed := []
+	for k in range(260):
+		var bp := Vector3(srng2.randf_range(-2.2, 2.2), 0.03 + srng2.randf() * 0.05, srng2.randf_range(-1.8, 1.8))
+		if k > 200:
+			bp = Vector3(srng2.randf_range(-0.8, 0.8), 0.02, srng2.randf_range(2.0, 3.0))
+		bed.append([B.cyl_mesh(0.011, 0.011, srng2.randf_range(0.1, 0.22), 3), B.xf(bp, Vector3(PI / 2.0 + srng2.randf_range(-0.3, 0.3), srng2.randf() * TAU, 0)), Color(0.66, 0.52, 0.26).darkened(srng2.randf() * 0.3)])
+	bed.append([B.box_mesh(Vector3(4.5, 0.05, 3.7)), B.xf(Vector3(0, 0.025, 0)), Color(0.55, 0.43, 0.22)])
+	var bed_m := StandardMaterial3D.new()
+	bed_m.vertex_color_use_as_albedo = true
+	bed_m.vertex_color_is_srgb = true
+	bed_m.roughness = 0.95
+	B.mesh_inst(hut, B.merge(bed), Vector3.ZERO, bed_m, Vector3.ZERO, false)
+	# galvanised water trough by the fence
+	var tp := Vector3(rc.position.x + 2.5, 0, rc.end.y - 3.0)
+	var galv := B.tmat("metal", "9aa2a6", 0.3, 0.45, 0.6, 0.6)
+	B.box(self, Vector3(1.6, 0.4, 0.06), tp + Vector3(0, 0.22, 0.32), galv)
+	B.box(self, Vector3(1.6, 0.4, 0.06), tp + Vector3(0, 0.22, -0.32), galv)
+	for ex in [-0.79, 0.79]:
+		B.box(self, Vector3(0.06, 0.4, 0.7), tp + Vector3(ex, 0.22, 0), galv)
+	B.box(self, Vector3(1.6, 0.04, 0.7), tp + Vector3(0, 0.04, 0), galv)
+	var wtr := StandardMaterial3D.new()
+	wtr.albedo_color = Color("3b5a5c")
+	wtr.roughness = 0.05
+	wtr.metallic_specular = 0.8
+	B.box(self, Vector3(1.52, 0.02, 0.6), tp + Vector3(0, 0.34, 0), wtr)
+	B.box(self, Vector3(1.66, 0.04, 0.04), tp + Vector3(0, 0.42, 0.33), galv)
+	B.box(self, Vector3(1.66, 0.04, 0.04), tp + Vector3(0, 0.42, -0.33), galv)
+	# mud wallow: a ragged-edged patch of wet earth with glossy puddles and hoof prints
+	var mud := PlaneMesh.new()
+	mud.size = Vector2(8.0, 8.0)
+	var msh := Shader.new()
+	msh.code = MUD_CODE
+	var mm := ShaderMaterial.new()
+	mm.shader = msh
+	var mnz := NoiseTexture2D.new()
+	mnz.seamless = true
+	mnz.width = 256
+	mnz.height = 256
+	var mfn := FastNoiseLite.new()
+	mfn.frequency = 0.012
+	mfn.seed = 41
+	mnz.noise = mfn
+	mm.set_shader_parameter("noise", mnz)
+	B.mesh_inst(self, mud, Vector3(rc.end.x - 6, 0.025, rc.end.y - 7), mm, Vector3.ZERO, false)
+	# a few dried clods flung around the edge
+	var crng := RandomNumberGenerator.new()
+	crng.seed = 77
+	var clods := []
+	for i in range(26):
+		var a := crng.randf() * TAU
+		var r := crng.randf_range(3.0, 4.2)
+		var s := crng.randf_range(0.05, 0.12)
+		clods.append([B.sph_mesh(1.0, 1.0, 6), B.xf(Vector3(rc.end.x - 6 + cos(a) * r, s * 0.2, rc.end.y - 7 + sin(a) * r), Vector3(crng.randf(), crng.randf() * 3.0, 0), Vector3(s, s * 0.45, s * 1.2)), Color("5e4430").lerp(Color("7a6046"), crng.randf())])
+	var clod_m := StandardMaterial3D.new()
+	clod_m.vertex_color_use_as_albedo = true
+	clod_m.roughness = 0.95
+	clod_m.vertex_color_is_srgb = true
+	B.mesh_inst(self, B.merge(clods), Vector3.ZERO, clod_m, Vector3.ZERO, false)
 	B.box(self, Vector3(2.6, 0.45, 0.8), Vector3(rc.end.x - 3.5, 0.22, rc.position.y + 3), B.tmat("planks", "7a5636", 0.8, 0.85))
 	B.box(self, Vector3(2.4, 0.06, 0.6), Vector3(rc.end.x - 3.5, 0.44, rc.position.y + 3), B.mat("8a7350", 0.9))
 
@@ -1204,9 +2170,48 @@ func _build_sheep_shed() -> void:
 		B.box(shed, Vector3(0.22, 2.6, 0.22), Vector3(sx, 1.3, 2.5), wood)
 	B.roof(shed, 8.4, 5.6, 1.2, 2.6, wood, roof_m, 0.4)
 	B.solid(self, Vector3(8.0, 3.6, 0.6), shed.position + Vector3(0, 1.8, -2.6))
-	B.box(self, Vector3(2.4, 1.1, 1.4), Vector3(rc.position.x + 5, 0.55, rc.position.y + 6), B.mat("d8c06a", 0.95))
-	B.box(self, Vector3(2.6, 0.5, 0.8), Vector3(rc.position.x + 9, 0.25, rc.end.y - 5), B.mat("8a8f96", 0.4, 0.6))
-	B.box(self, Vector3(2.4, 0.05, 0.6), Vector3(rc.position.x + 9, 0.48, rc.end.y - 5), B.mat("6f9fb8", 0.1))
+	_hay_rack(Vector3(rc.position.x + 5, 0, rc.position.y + 6))
+	# galvanised water trough
+	var tp := Vector3(rc.position.x + 9, 0, rc.end.y - 5)
+	var galv := B.tmat("metal", "9aa2a6", 0.3, 0.45, 0.6, 0.6)
+	for dz in [-0.37, 0.37]:
+		B.box(self, Vector3(2.6, 0.5, 0.06), tp + Vector3(0, 0.27, dz), galv)
+		B.box(self, Vector3(2.66, 0.04, 0.05), tp + Vector3(0, 0.52, dz), galv)
+	for ex in [-1.28, 1.28]:
+		B.box(self, Vector3(0.06, 0.5, 0.8), tp + Vector3(ex, 0.27, 0), galv)
+	B.box(self, Vector3(2.6, 0.04, 0.8), tp + Vector3(0, 0.04, 0), galv)
+	var wtr := StandardMaterial3D.new()
+	wtr.albedo_color = Color("3b5a5c")
+	wtr.roughness = 0.05
+	B.box(self, Vector3(2.5, 0.02, 0.7), tp + Vector3(0, 0.44, 0), wtr)
+
+## A slatted wooden hay rack on legs, heaped with loose hay.
+func _hay_rack(p: Vector3) -> void:
+	var post := B.tmat("planks", "8a6a48", 0.8, 0.85)
+	for sx in [-1.2, 1.2]:
+		for sz in [-0.55, 0.55]:
+			B.box(self, Vector3(0.12, 1.3, 0.12), p + Vector3(sx, 0.65, sz), post)
+	B.box(self, Vector3(2.5, 0.08, 1.2), p + Vector3(0, 0.45, 0), post)
+	for sz in [-1.0, 1.0]:
+		B.box(self, Vector3(2.5, 0.08, 0.08), p + Vector3(0, 1.3, sz * 0.62), post)
+		for k in range(9):
+			var x := -1.1 + k * 0.275
+			B.box(self, Vector3(0.05, 0.9, 0.05), p + Vector3(x, 0.92, sz * 0.48), post, Vector3(sz * 0.3, 0, 0))
+	var hrng := RandomNumberGenerator.new()
+	hrng.seed = 303
+	var hay := []
+	for k in range(5):
+		hay.append([B.sph_mesh(1.0, 2.0, 10), B.xf(Vector3(-0.9 + k * 0.45, 0.85, 0), Vector3(0, hrng.randf() * 3.0, 0), Vector3(0.42, 0.42, 0.42)), Color(0.84, 0.72, 0.38)])
+	for k in range(160):
+		var hp := Vector3(hrng.randf_range(-1.2, 1.2), hrng.randf_range(0.6, 1.25), hrng.randf_range(-0.45, 0.45))
+		if k > 130:
+			hp = Vector3(hrng.randf_range(-1.4, 1.4), 0.02, hrng.randf_range(-1.0, 1.0))
+		hay.append([B.cyl_mesh(0.01, 0.01, hrng.randf_range(0.15, 0.3), 3), B.xf(hp, Vector3(hrng.randf_range(0, TAU), hrng.randf() * TAU, 0)), Color(0.82, 0.7, 0.36).darkened(hrng.randf() * 0.25)])
+	var hm := StandardMaterial3D.new()
+	hm.vertex_color_use_as_albedo = true
+	hm.vertex_color_is_srgb = true
+	hm.roughness = 0.95
+	B.mesh_inst(self, B.merge(hay, 0.05, 6.0), p, hm, Vector3.ZERO, true)
 
 func _build_pond() -> void:
 	var sand := CylinderMesh.new()
@@ -1214,7 +2219,7 @@ func _build_pond() -> void:
 	sand.bottom_radius = POND_R + 1.6
 	sand.height = 0.04
 	sand.radial_segments = 48
-	B.mesh_inst(self, sand, POND + Vector3(0, 0.01, 0), B.tmat("soil", "f0dcb0", 0.6, 1.0), Vector3.ZERO, false)
+	B.mesh_inst(self, sand, POND + Vector3(0, 0.01, 0), B.tmat("soil", "9a9a78", 0.6, 1.0), Vector3.ZERO, false)
 	var wm := ShaderMaterial.new()
 	var wsh := Shader.new()
 	wsh.code = WATER_CODE
@@ -1242,29 +2247,139 @@ func _build_pond() -> void:
 	B.solid_cyl(self, POND_R - 0.8, 3, POND + Vector3(0, 1.5, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	for k in range(60):
-		var a := rng.randf() * TAU
-		if absf(wrapf(a - 3.6, -PI, PI)) < 0.35:
-			continue
-		var rr := POND_R + rng.randf_range(-0.6, 0.8)
-		var hgt := rng.randf_range(0.8, 1.7)
-		B.cyl(self, 0.02, 0.04, hgt, POND + Vector3(cos(a) * rr, hgt / 2.0, sin(a) * rr), B.mat("6f8a3a", 0.9), Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(-0.15, 0.15)), 4)
-	for k in range(6):
-		var a := rng.randf() * TAU
-		var pad := CylinderMesh.new()
-		pad.top_radius = 0.5
-		pad.bottom_radius = 0.5
-		pad.height = 0.02
-		pad.radial_segments = 12
-		B.mesh_inst(self, pad, POND + Vector3(cos(a), 0.07, sin(a)) * Vector3(rng.randf_range(3, 8), 1, rng.randf_range(3, 8)), B.mat("4f8a3c", 0.8), Vector3.ZERO, false)
+	_pond_plants(rng)
 	# small dock on the west side
 	var dock := Node3D.new()
 	dock.position = POND + Vector3(-POND_R + 1.0, 0, -4.0)
 	dock.rotation.y = -0.4
 	add_child(dock)
-	B.box(dock, Vector3(1.6, 0.15, 4.0), Vector3(0, 0.35, 1.0), B.tmat("planks", "a8845a", 0.8, 0.85), Vector3(0, PI / 2.0, 0))
-	for p in [Vector3(-1.5, 0.2, 0.5), Vector3(1.5, 0.2, 0.5), Vector3(-1.5, 0.2, 1.5), Vector3(1.5, 0.2, 1.5)]:
-		B.box(dock, Vector3(0.15, 0.6, 0.15), p, B.mat("5a4030"))
+	# weathered deck boards laid across two stringers, on round piles
+	var drng := RandomNumberGenerator.new()
+	drng.seed = 88
+	var boards := []
+	for k in range(20):
+		var bx := -1.9 + k * 0.2
+		var tone := Color("a8845a").lerp(Color("8a7458"), drng.randf()).darkened(drng.randf() * 0.12)
+		boards.append([B.box_mesh(Vector3(0.18, 0.05, 1.6 + drng.randf_range(-0.04, 0.04))), B.xf(Vector3(bx, 0.4, 1.0 + drng.randf_range(-0.03, 0.03)), Vector3(0, drng.randf_range(-0.015, 0.015), drng.randf_range(-0.01, 0.01))), tone])
+	for sz in [0.35, 1.65]:
+		boards.append([B.box_mesh(Vector3(4.0, 0.12, 0.1)), B.xf(Vector3(0, 0.31, sz)), Color("6a5038")])
+	var dm := StandardMaterial3D.new()
+	dm.vertex_color_use_as_albedo = true
+	dm.vertex_color_is_srgb = true
+	dm.roughness = 0.85
+	B.mesh_inst(dock, B.merge(boards), Vector3.ZERO, dm)
+	var pile := B.tmat("bark", "6a5442", 1.2, 0.95)
+	for p in [Vector3(-1.9, 0.15, 0.25), Vector3(1.9, 0.05, 0.25), Vector3(-1.9, 0.15, 1.75), Vector3(1.9, 0.05, 1.75), Vector3(0.0, 0.1, 0.25), Vector3(0.0, 0.1, 1.75)]:
+		B.cyl(dock, 0.08, 0.09, 0.8, p, pile, Vector3.ZERO, 10)
+	# a taller mooring post at the end, with a coil of rope on the boards
+	B.cyl(dock, 0.09, 0.1, 1.4, Vector3(1.95, 0.55, 1.75), pile, Vector3.ZERO, 10)
+	B.cyl(dock, 0.1, 0.1, 0.03, Vector3(1.95, 1.25, 1.75), B.mat("5a4636", 0.9), Vector3.ZERO, 10)
+	var rope := B.mat("c9b48a", 0.95)
+	for k in range(3):
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.13 - k * 0.025
+		tor.outer_radius = 0.16 - k * 0.025
+		tor.rings = 16
+		tor.ring_segments = 6
+		B.mesh_inst(dock, tor, Vector3(1.45, 0.44 + k * 0.025, 0.55), rope)
+	var wrap := TorusMesh.new()
+	wrap.inner_radius = 0.095
+	wrap.outer_radius = 0.125
+	wrap.rings = 14
+	wrap.ring_segments = 6
+	B.mesh_inst(dock, wrap, Vector3(1.95, 0.95, 1.75), rope)
+
+## Cattail clumps round the bank, notched lily pads with flowers, and stones at the waterline.
+func _pond_plants(rng: RandomNumberGenerator) -> void:
+	# --- one cattail clump: arching blades plus a few stems with brown seed heads ---
+	var blade := _diamond(1.0, 0.07)
+	var cparts := []
+	for k in range(9):
+		var yaw := k * TAU / 9.0 + rng.randf_range(-0.3, 0.3)
+		var lean := rng.randf_range(0.08, 0.38)
+		var ln := rng.randf_range(0.9, 1.5)
+		var g := Color(0.42, 0.56, 0.24).lerp(Color(0.56, 0.62, 0.3), rng.randf())
+		cparts.append([blade, B.xf(Vector3(rng.randf_range(-0.08, 0.08), 0, rng.randf_range(-0.08, 0.08)), Vector3(0, yaw, PI / 2.0 - lean), Vector3(ln, 1, 1)), g])
+	for k in range(3):
+		var hgt := rng.randf_range(1.3, 1.8)
+		var off := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12))
+		cparts.append([B.cyl_mesh(0.008, 0.014, hgt, 4), B.xf(off + Vector3(0, hgt / 2.0, 0)), Color(0.45, 0.55, 0.28)])
+		cparts.append([B.cyl_mesh(0.032, 0.032, 0.22, 6), B.xf(off + Vector3(0, hgt - 0.18, 0)), Color(0.36, 0.22, 0.12)])
+		cparts.append([B.cyl_mesh(0.0, 0.006, 0.12, 3), B.xf(off + Vector3(0, hgt - 0.01, 0)), Color(0.55, 0.5, 0.35)])
+	var cmesh := B.merge(cparts)
+	var cpts := []
+	var a := 0.0
+	while a < TAU:
+		a += rng.randf_range(0.08, 0.2)
+		# keep the dock and a few open spots clear so the water can be reached and seen
+		if absf(wrapf(a - 3.6, -PI, PI)) < 0.4 or sin(a * 3.0 + 1.0) > 0.55:
+			continue
+		for n in range(rng.randi_range(1, 2)):
+			var rr := POND_R + rng.randf_range(-0.7, 0.6)
+			var aa := a + rng.randf_range(-0.05, 0.05)
+			cpts.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.75, 1.2)), POND + Vector3(cos(aa) * rr, 0.02, sin(aa) * rr)))
+	var cmm := MultiMesh.new()
+	cmm.transform_format = MultiMesh.TRANSFORM_3D
+	cmm.use_colors = true
+	cmm.mesh = cmesh
+	cmm.instance_count = cpts.size()
+	for i in range(cpts.size()):
+		cmm.set_instance_transform(i, cpts[i])
+		cmm.set_instance_color(i, Color(1, 1, 1).darkened(rng.randf() * 0.15))
+	var ci := MultiMeshInstance3D.new()
+	ci.multimesh = cmm
+	ci.material_override = B.new_plant_mat(0.035, 0.45, 1.5)
+	add_child(ci)
+	# --- lily pads: a disc with a notch cut out, and some open flowers ---
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var segs := 16
+	for s in range(segs):
+		var a0 := 0.45 + (TAU - 0.5) * s / segs
+		var a1 := 0.45 + (TAU - 0.5) * (s + 1) / segs
+		st.set_color(Color(0.3, 0.5, 0.2))
+		st.add_vertex(Vector3(0, 0.012, 0))
+		st.set_color(Color(0.36, 0.56, 0.24))
+		st.add_vertex(Vector3(cos(a1), 0, sin(a1)))
+		st.add_vertex(Vector3(cos(a0), 0, sin(a0)))
+	var pad_mesh := st.commit()
+	var petal := _diamond(0.16, 0.08)
+	var lparts := []
+	for k in range(8):
+		lparts.append([petal, B.xf(Vector3(0, 0.03, 0), Vector3(0, k * TAU / 8.0, 0.35)), Color(0.98, 0.9, 0.93)])
+	for k in range(6):
+		lparts.append([petal, B.xf(Vector3(0, 0.04, 0), Vector3(0, k * TAU / 6.0 + 0.3, 0.85), Vector3(0.7, 1, 0.8)), Color(0.96, 0.72, 0.82)])
+	lparts.append([B.cyl_mesh(0.03, 0.035, 0.04, 8), B.xf(Vector3(0, 0.05, 0)), Color(0.95, 0.78, 0.25)])
+	var lily_mesh := B.merge(lparts)
+	var pad_m := StandardMaterial3D.new()
+	pad_m.vertex_color_use_as_albedo = true
+	pad_m.albedo_color = Color(1.05, 1.1, 1.0)
+	pad_m.roughness = 0.45
+	pad_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for k in range(14):
+		var pa := rng.randf() * TAU
+		var pr := rng.randf_range(2.5, POND_R - 1.2)
+		var p := POND + Vector3(cos(pa) * pr, 0.065, sin(pa) * pr)
+		var sz := rng.randf_range(0.28, 0.55)
+		var pm := B.mesh_inst(self, pad_mesh, p, pad_m, Vector3(0, rng.randf() * TAU, 0), false)
+		pm.scale = Vector3(sz, 1, sz)
+		# little satellite pads beside the bigger ones
+		if rng.randf() < 0.6:
+			var q := B.mesh_inst(self, pad_mesh, p + Vector3(rng.randf_range(-0.7, 0.7), 0.002, rng.randf_range(-0.7, 0.7)), pad_m, Vector3(0, rng.randf() * TAU, 0), false)
+			q.scale = Vector3(sz * 0.55, 1, sz * 0.55)
+		if k % 3 == 0:
+			B.mesh_inst(self, lily_mesh, p + Vector3(sz * 0.3, 0.01, 0), B.plant_mat(0.0, 0.0, 1.0), Vector3(0, rng.randf() * TAU, 0), false)
+	# --- stones half sunk along the waterline ---
+	var stone_m := B.tmat("stone", "77756a", 1.2, 0.9)
+	for k in range(26):
+		var sa := rng.randf() * TAU
+		if absf(wrapf(sa - 3.6, -PI, PI)) < 0.3:
+			continue
+		var sr := POND_R + rng.randf_range(0.0, 1.3)
+		var rr := rng.randf_range(0.16, 0.42)
+		var r := B.mesh_inst(self, B.rock_mesh(rr, k + 3), POND + Vector3(cos(sa) * sr, -0.02, sin(sa) * sr), stone_m, Vector3(0, rng.randf() * TAU, 0))
+		r.scale = Vector3(rr, rr * rng.randf_range(0.7, 1.0), rr * rng.randf_range(0.8, 1.3))
 
 # =====================================================================
 # Characters, camera, weather, highlight
@@ -1290,7 +2405,7 @@ func _build_people() -> void:
 	dr.visible = false
 	var rn := Node3D.new()
 	add_child(rn)
-	rn.position = MARKET + Vector3(0, 0, -1.6)
+	rn.position = MARKET + Vector3(0, 0.5, -1.6)
 	rosa = B.person(rn, "b5523b", "4a3a5a", "3a2418", "c98f6a", false, "f3ead6", "3a6a4a")
 	rosa["node"] = rn
 	dog = Node3D.new()
@@ -1346,7 +2461,7 @@ func _build_camera() -> void:
 	arm.spring_length = dist
 	pitch_node.add_child(arm)
 	cam = Camera3D.new()
-	cam.fov = 58.0
+	cam.fov = 72.0
 	cam.far = 1200.0
 	cam.near = 0.1
 	cam_attr = CameraAttributesPractical.new()
@@ -1355,7 +2470,33 @@ func _build_camera() -> void:
 	cam_attr.dof_blur_amount = 0.05
 	cam.attributes = cam_attr
 	arm.add_child(cam)
-	rig.global_position = G.player_pos + Vector3(0, 1.5, 0)
+	rig.global_position = G.player_pos + Vector3(0, EYE, 0)
+	player.build_viewmodel(cam)
+	player.set_first_person(true)
+
+## On foot (first person) the head turns and looks up or down. In the tractor the
+## camera orbits behind it (third person) and drifts back behind the tractor.
+func _look(dyaw: float, dpitch: float) -> void:
+	if driving:
+		look_off = wrapf(look_off + dyaw, -PI, PI)
+		pitch = clampf(pitch + dpitch, 0.05, 1.3)
+	else:
+		yaw += dyaw
+		pitch = clampf(pitch + dpitch, -1.3, 1.4)
+	last_drag = Time.get_ticks_msec() / 1000.0
+
+## The ground point you're looking at, kept within arm's reach: tools work here.
+func aim_point() -> Vector3:
+	var pp := player.global_position
+	var fwd := -cam.global_transform.basis.z
+	var flat := Vector3(fwd.x, 0, fwd.z)
+	if flat.length() < 0.05:
+		flat = Vector3(-sin(yaw), 0, -cos(yaw))
+	flat = flat.normalized()
+	var h := REACH
+	if fwd.y < -0.05:
+		h = cam.global_position.y / -fwd.y * Vector2(fwd.x, fwd.z).length()
+	return pp + flat * clampf(h, 0.9, REACH)
 
 func _make_precip(is_snow: bool) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
@@ -1420,35 +2561,60 @@ func _register_interactables() -> void:
 		{"pos": COOP + Vector3(-1.4, 0, 3.6), "r": 3.0, "label": "Chicken coop", "act": func(): hud.open("coop")},
 		{"pos": BARN + Vector3(0, 0, 7.5), "r": 3.8, "label": "Dairy barn", "act": func(): hud.open("barn")},
 		{"pos": SILO + Vector3(0, 0, 5.5), "r": 3.0, "label": "Silo storage", "act": func(): hud.open("silo")},
+		{"pos": MARKET + BOARD_LOCAL + Vector3(0.4, 0, 1.6), "r": 2.4, "label": "Order board", "act": func(): hud.open("orders")},
+		{"pos": MAILBOX + Vector3(0, 0, 0.6), "r": 2.0, "label": "Check the mailbox", "act": func(): hud.open("mail")},
 		{"pos": Vector3(PIG_PEN.get_center().x, 0, PIG_PEN.end.y + 1.2), "r": 3.0, "label": "Pig sty", "act": func(): hud.open("sty")},
 		{"pos": Vector3(SHEEP_PEN.get_center().x, 0, SHEEP_PEN.end.y + 1.2), "r": 3.2, "label": "Sheep meadow", "act": func(): hud.open("fold")},
 	]
 
+## The mouse is locked to the window for looking around while you play, and
+## released whenever a menu, the wheel or the title screen is up.
+func _mouse_capture(paused: bool) -> void:
+	var want := started and not paused and DisplayServer.window_is_focused()
+	if want and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif not want and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+## How far off where you're looking a point is (radians, ignoring height).
+func _look_angle(p: Vector3) -> float:
+	var to := Vector2(p.x - player.global_position.x, p.z - player.global_position.z)
+	if to.length() < 0.01:
+		return 0.0
+	return absf(wrapf(atan2(-to.x, -to.y) - yaw, -PI, PI))
+
+## What you can interact with: near you and roughly in front of you. Things
+## right next to you count even when slightly to the side.
 func _find_interact() -> Dictionary:
 	if driving:
 		return {}
 	var pp := player.global_position
-	var best := {}
-	var bd := 1e9
+	var cands := []
 	for it in interactables:
-		var d: float = pp.distance_to(it["pos"])
-		if d < float(it["r"]) and d < bd:
-			bd = d
-			best = it
-	var td := pp.distance_to(tractor.global_position)
-	if td < 4.0 and td < bd:
-		best = {"label": "Drive the tractor", "act": _enter_tractor}
-		bd = td
-	var dd := pp.distance_to(dog.global_position)
-	if dd < 2.4 and dd < bd:
-		best = {"label": "Pet Biscuit", "act": _pet_dog}
-		bd = dd
-	if G.decor.get("bench", false) and pp.distance_to(decor_nodes["bench"].global_position) < 2.2:
-		best = {"label": "Sit on the bench", "act": _sit_bench}
-	if G.decor.get("swing", false) and pp.distance_to(HOUSE + Vector3(-3.8, 0, 6.4)) < 2.0:
-		best = {"label": "Relax on the porch swing", "act": _use_swing}
+		if it.has("cond") and not it["cond"].call():
+			continue
+		cands.append([it["pos"], float(it["r"]), it])
+	cands.append([tractor.global_position, 4.0, {"label": "Drive the tractor", "act": _enter_tractor}])
+	cands.append([dog.global_position, 2.4, {"label": "Pet Biscuit", "act": _pet_dog}])
+	if G.decor.get("bench", false):
+		cands.append([decor_nodes["bench"].global_position, 2.2, {"label": "Sit on the bench", "act": _sit_bench}])
+	if G.decor.get("swing", false):
+		cands.append([HOUSE + Vector3(-3.8, 0, 6.4), 2.0, {"label": "Relax on the porch swing", "act": _use_swing}])
+	var best := {}
+	var bs := 1e9
+	for c in cands:
+		var d: float = Vector2(pp.x - c[0].x, pp.z - c[0].z).length()
+		if d >= c[1]:
+			continue
+		var ang := _look_angle(c[0])
+		if ang > 1.0 and d > 1.4:
+			continue
+		var score := d * (1.0 + ang)
+		if score < bs:
+			bs = score
+			best = c[2]
 	var pd := Vector2(pp.x - POND.x, pp.z - POND.z).length()
-	if pd > POND_R - 1.5 and pd < POND_R + 2.6 and best.is_empty():
+	if pd > POND_R - 1.5 and pd < POND_R + 2.6 and best.is_empty() and _look_angle(POND) < 1.2:
 		best = {"label": "Fish in the pond", "act": _start_fishing}
 	return best
 
@@ -1487,6 +2653,9 @@ func _enter_tractor() -> void:
 	player.collision_mask = 0
 	driver["root"].visible = true
 	last_drag = -10.0
+	look_off = 0.0
+	pitch = 0.38
+	arm.spring_length = 2.0   # swing out from the farmer's head to behind the tractor
 	if not G.imps.get(tractor.imp, false):
 		tractor.set_imp("plow")
 
@@ -1499,6 +2668,9 @@ func _exit_tractor() -> void:
 	tractor.speed = 0.0
 	var out := tractor.global_transform * Vector3(-2.3, 0, -0.8)
 	player.global_position = Vector3(out.x, 0, out.z)
+	yaw = tractor.heading + PI + look_off
+	look_off = 0.0
+	pitch = 0.12
 	player.visible = true
 	player.collision_layer = 1
 	player.collision_mask = B.LAYER_SOLID | 4
@@ -1511,6 +2683,8 @@ func _start_fishing() -> void:
 	to.y = 0
 	player.face = atan2(to.x, to.z)
 	player.rotation.y = player.face
+	yaw = player.face + PI
+	pitch = 0.32
 	player.do_swing()
 	bobber.global_position = player.global_position + to.normalized() * 4.5 + Vector3(0, 0.08, 0)
 	bobber.visible = true
@@ -1519,15 +2693,15 @@ func _start_fishing() -> void:
 func _reel() -> void:
 	hud.drop_toast("Something's biting")
 	if fishing.get("state", "") == "bite":
-		var r := randf()
-		var dusk := G.time > 1080 or G.time < 420
-		var catfish_p := (0.2 if dusk else 0.08) * (1.6 if G.has_skill("angler") else 1.0)
-		var k := "catfish" if r < catfish_p else ("trout" if r < catfish_p + 0.32 else "perch")
-		G.inv[k] = int(G.inv[k]) + 1
+		var k := G.roll_fish()
+		G.inv[k] = int(G.inv.get(k, 0)) + 1
 		G.stats["fish"] = int(G.stats["fish"]) + 1
-		G.gain_xp(8)
-		G.fun = minf(100, G.fun + 6)
-		G.say("You caught a %s! Fun +6" % G.ITEMS[k]["name"].to_lower())
+		G.gain_xp(40 if k == "golden_carp" else 8)
+		G.fun = minf(100, G.fun + (20 if k == "golden_carp" else 6))
+		if k == "golden_carp":
+			G.say("A golden carp! The rarest fish in the pond flashes in the sun. Fun +20")
+		else:
+			G.say("You caught a %s! Fun +6" % G.ITEMS[k]["name"].to_lower())
 	else:
 		G.say("You reeled in too early.")
 	fishing = {}
@@ -1557,6 +2731,8 @@ func _update_fishing(delta: float) -> void:
 # =====================================================================
 func _cell_at(p: Vector3) -> Dictionary:
 	for f in fields:
+		if not f.visible:
+			continue
 		var i: int = f.index_at(p)
 		if i >= 0:
 			return {"f": f, "i": i}
@@ -1593,10 +2769,10 @@ func _use_tool() -> void:
 		return
 	tool_cd = 0.32
 	player.do_swing()
-	var hit := _cell_at(player.front_point())
+	var hit := _cell_at(aim_point())
 	if hit.is_empty():
 		if tool != 0:
-			_toast_once("nofield", "Face a field plot to use this tool.", 3.0)
+			_toast_once("nofield", "Look at a field plot to use this tool.", 3.0)
 		return
 	var f: Node3D = hit["f"]
 	var i: int = hit["i"]
@@ -1623,7 +2799,8 @@ func _use_tool() -> void:
 			r = f.act(i, "seed")
 			if r == "ok":
 				G.use_energy(0.5)
-				_frost_check()
+				if not f.def.get("greenhouse", false):
+					_frost_check()
 		3:
 			r = f.act(i, "water")
 			if r == "ok":
@@ -1751,6 +2928,8 @@ func _new_day(passed_out: bool) -> void:
 	bobber.visible = false
 	player.global_position = HOUSE + Vector3(0, 0, 9.5)
 	player.face = 0.0
+	yaw = PI
+	pitch = 0.12
 	store_positions()
 	var rep: Array = G.new_day(passed_out)
 	_apply_all()
@@ -1758,6 +2937,9 @@ func _new_day(passed_out: bool) -> void:
 	hud.open("report")
 
 func _apply_all() -> void:
+	_update_board()
+	woodwork.refresh_builds()
+	life.refresh_forage()
 	_apply_season()
 	_apply_decor()
 	_sync_animals()
@@ -1766,6 +2948,9 @@ func _apply_all() -> void:
 	_update_sky()
 
 func _on_world_changed() -> void:
+	_update_board()
+	woodwork.refresh_builds()
+	life.refresh_forage()
 	_apply_decor()
 	_sync_animals()
 	for f in fields:
@@ -1785,10 +2970,10 @@ func start_game(load_save: bool) -> void:
 	tractor.heading = G.tractor_heading
 	tractor.rotation.y = G.tractor_heading
 	dog.position = G.player_pos + Vector3(2, 0, 1)
-	rig.global_position = G.player_pos + Vector3(0, 1.5, 0)
+	rig.global_position = G.player_pos + Vector3(0, EYE, 0)
 	yaw = 0.0
-	pitch = 0.42
-	dist = 11.0
+	pitch = 0.12
+	look_off = 0.0
 	for h in hens:
 		h.queue_free()
 	for c in cows + pigs + flock:
@@ -1958,7 +3143,7 @@ func _go_back() -> void:
 	ev.pressed = true
 	_pad_button(ev)
 
-## Per-frame controller work: camera, zoom, wheel aiming, journal stick navigation.
+## Per-frame controller work: looking around, wheel aiming, journal stick navigation.
 func _pad_frame(delta: float, paused: bool) -> void:
 	if not G.pad:
 		return
@@ -1986,13 +3171,7 @@ func _pad_frame(delta: float, paused: bool) -> void:
 	if paused or showcase:
 		return
 	if rs != Vector2.ZERO:
-		yaw -= rs.x * 2.6 * delta
-		pitch = clampf(pitch + rs.y * 1.6 * delta, 0.05, 1.35)
-		last_drag = Time.get_ticks_msec() / 1000.0
-	if pad_held.get(JOY_BUTTON_DPAD_UP, false):
-		dist = clampf(dist - 9.0 * delta, 4.0, 30.0)
-	if pad_held.get(JOY_BUTTON_DPAD_DOWN, false):
-		dist = clampf(dist + 9.0 * delta, 4.0, 30.0)
+		_look(-rs.x * 2.6 * delta, rs.y * 1.8 * delta)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton:
@@ -2003,20 +3182,19 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseButton:
 		var mb: InputEventMouseButton = e
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			dragging = mb.pressed and started and not hud.is_open()
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if dragging else Input.MOUSE_MODE_VISIBLE
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			dist = clampf(dist - 1.0, 4.0, 30.0)
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			dist = clampf(dist + 1.0, 4.0, 30.0)
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and started and not hud.is_open():
+		var playing: bool = started and not hud.is_open()
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and playing:
+			_interact()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP and playing:
+			_cycle_slot(-1)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and playing:
+			_cycle_slot(1)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and playing:
 			_primary()
-	elif e is InputEventMouseMotion and dragging:
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and started and not hud.is_open():
 		var mm: InputEventMouseMotion = e
-		yaw -= mm.relative.x * 0.005
-		pitch = clampf(pitch + mm.relative.y * 0.004, 0.05, 1.35)
-		last_drag = Time.get_ticks_msec() / 1000.0
+		var sens := 0.0022 * G.look_sens
+		_look(-mm.relative.x * sens, mm.relative.y * sens)
 	elif e is InputEventKey and not e.pressed and e.physical_keycode == KEY_TAB:
 		if hud.wheel.visible:
 			_apply_wheel(hud.wheel.close_wheel())
@@ -2159,6 +3337,7 @@ func toggle_journal(start_tab: String = "") -> void:
 			yaw = saved_cam[0]
 			pitch = saved_cam[1]
 			dist = saved_cam[2]
+			player.set_first_person(true)
 		showcase = false
 		return
 	if not driving:
@@ -2167,6 +3346,7 @@ func toggle_journal(start_tab: String = "") -> void:
 		yaw = player.face
 		pitch = 0.1
 		dist = 5.8
+		player.set_first_person(false)
 		fishing = {}
 		bobber.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -2183,6 +3363,9 @@ func _primary() -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	if mail_flag:
+		var up := PI / 2.0 if started and G.unread_mail() > 0 else 0.0
+		mail_flag.rotation.x = move_toward(mail_flag.rotation.x, up, delta * 4.0)
 	if started and G.autosave_min > 0 and not hud.is_open():
 		autosave_t += delta
 		if autosave_t >= G.autosave_min * 60.0:
@@ -2203,6 +3386,7 @@ func _process(delta: float) -> void:
 		sfx.update(delta, false, 0.0, day_f, G.weather, true)
 		return
 	var paused: bool = hud.is_open()
+	_mouse_capture(paused)
 	if not paused:
 		G.time += delta * G.MIN_PER_SEC
 		G.tick_needs(delta * G.MIN_PER_SEC, driving and tractor.lowered)
@@ -2237,7 +3421,8 @@ func _process(delta: float) -> void:
 		_tractor_work()
 		_tractor_services(delta)
 		if now - last_drag > 1.2:
-			yaw = lerp_angle(yaw, tractor.heading + PI, clampf(delta * 1.8, 0, 1))
+			look_off = lerpf(look_off, 0.0, clampf(delta * 1.8, 0, 1))
+		yaw = tractor.heading + PI + look_off
 		highlight.visible = false
 	else:
 		var dir := Vector3.ZERO
@@ -2252,9 +3437,12 @@ func _process(delta: float) -> void:
 				bobber.visible = false
 		var run := Input.is_physical_key_pressed(KEY_SHIFT) or pad_jog
 		player.walk(dir, run, delta)
+		player.face = yaw + PI
+		player.rotation.y = player.face
+		player.update_viewmodel(dir.length() > 0.05, pitch)
 		var pp := player.global_position
 		player.global_position = Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
-		var hit := _cell_at(player.front_point())
+		var hit := _cell_at(aim_point())
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
 		if highlight.visible:
 			highlight.global_position = hit["f"].cell_center(hit["i"])
@@ -2281,14 +3469,21 @@ func _process(delta: float) -> void:
 	sfx.update(delta, driving, tractor.speed, day_f, G.weather, true)
 
 func _cam_apply(delta: float) -> void:
+	var third := not started or showcase or driving
 	if started:
-		var target: Vector3 = (tractor.global_position + Vector3(0, 2.4, 0)) if driving else (player.global_position + Vector3(0, 1.5, 0))
 		if showcase:
-			target = player.global_position + Vector3(0, 1.2, 0)
-		rig.global_position = rig.global_position.lerp(target, clampf(delta * 10.0, 0, 1))
+			# the journal shows your farmer as a portrait behind the pages
+			rig.global_position = rig.global_position.lerp(player.global_position + Vector3(0, 1.2, 0), clampf(delta * 10.0, 0, 1))
+		elif driving:
+			rig.global_position = rig.global_position.lerp(tractor.global_position + Vector3(0, 2.4, 0), clampf(delta * 10.0, 0, 1))
+		else:
+			var bob := absf(sin(player.walk_t)) * 0.045
+			rig.global_position = player.global_position + Vector3(0, EYE + bob, 0)
 	rig.rotation.y = yaw
 	pitch_node.rotation.x = -pitch
-	arm.spring_length = lerpf(arm.spring_length, dist + (5.0 if driving else 0.0), clampf(delta * 6.0, 0, 1))
+	var want_len := DRIVE_DIST if driving and not showcase else dist
+	arm.spring_length = lerpf(arm.spring_length, want_len, clampf(delta * 6.0, 0, 1)) if third else 0.0
+	player.vm["holder"].visible = started and not third and not driving
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and started:

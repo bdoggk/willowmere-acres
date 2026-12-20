@@ -71,7 +71,7 @@ static func tmat(kind: String, hex: String, scale: float = 0.5, rough: float = 0
 		m.metallic = 0.0
 		m.roughness = lerpf(0.3, 0.62, rough)
 		m.metallic_specular = 0.45
-		if kind != "fabric":
+		if not (kind in ["fabric", "bark", "barkv", "stone", "straw"]):
 			m.clearcoat_enabled = true
 			m.clearcoat = 0.35
 			m.clearcoat_roughness = 0.35
@@ -93,6 +93,44 @@ static func tmat(kind: String, hex: String, scale: float = 0.5, rough: float = 0
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_tmats[key] = m
 	return m
+
+static var _font_files := {}
+static var _fonts := {}
+
+## The game's bundled fonts (fonts/*.ttf, SIL Open Font License), so text looks the
+## same on every machine. msdf=true gives a distance-field copy that stays crisp on
+## 3D signs at any distance or angle.
+static func _font_file(fname: String, msdf: bool) -> FontFile:
+	var key := "%s|%s" % [fname, msdf]
+	if _font_files.has(key):
+		return _font_files[key]
+	var ff: FontFile = load("res://fonts/%s.ttf" % fname)
+	if msdf:
+		ff = ff.duplicate()
+		ff.multichannel_signed_distance_field = true
+		ff.msdf_pixel_range = 32
+		ff.msdf_size = 64
+		ff.generate_mipmaps = true
+	else:
+		ff.hinting = TextServer.HINTING_LIGHT
+		ff.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	# anything the font lacks (symbols, accents) falls back to a system font
+	var sys := SystemFont.new()
+	sys.font_names = PackedStringArray(["Segoe UI Symbol", "Segoe UI", "Noto Sans", "Noto Sans Symbols 2", "DejaVu Sans", "Sans-Serif"])
+	ff.fallbacks = [sys]
+	_font_files[key] = ff
+	return ff
+
+static func font(fname: String, weight: int = 500, spacing: int = 0, msdf: bool = false) -> FontVariation:
+	var key := "%s|%d|%d|%s" % [fname, weight, spacing, msdf]
+	if _fonts.has(key):
+		return _fonts[key]
+	var fv := FontVariation.new()
+	fv.base_font = _font_file(fname, msdf)
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	fv.spacing_glyph = spacing
+	_fonts[key] = fv
+	return fv
 
 static var _wshader: Shader
 static var _wnoise: NoiseTexture2D
@@ -439,6 +477,10 @@ static func roof(parent: Node3D, w: float, d: float, h: float, y: float, wall_m:
 		var nrm := Vector3(sgn * sin(ang), cos(ang), 0) * 0.14
 		var p := Vector3(sgn * w / 4.0, y + h / 2.0, 0) + nrm + Vector3(sgn * over * 0.5 * cos(ang), -over * 0.5 * sin(ang), 0)
 		box(parent, Vector3(slab_w, 0.22, d + 1.2), p, roof_m, Vector3(0, 0, -sgn * ang))
+		# a blanket of snow on top, shown only in winter (main toggles the "snowcap" group)
+		var sn := box(parent, Vector3(slab_w - 0.1, 0.1, d + 1.1), p + nrm / 0.14 * 0.16, mat("eef2f6", 0.75), Vector3(0, 0, -sgn * ang))
+		sn.visible = false
+		sn.add_to_group("snowcap")
 
 ## Merge primitive meshes into one ArrayMesh with per-part vertex colours.
 static func merge(parts: Array, lump: float = 0.0, lump_freq: float = 1.0, shade_y: Vector2 = Vector2.ZERO) -> ArrayMesh:
@@ -504,6 +546,90 @@ static func box_mesh(size: Vector3) -> BoxMesh:
 	return b
 
 # ---------------- crops ----------------
+## A soft, pointed leaf lying along +z with a raised midrib: base at the origin.
+static var _leaf_cache := {}
+static func leaf_mesh(l: float, w: float, fold: float = 0.25) -> ArrayMesh:
+	var key := "%.3f|%.3f|%.2f" % [l, w, fold]
+	if _leaf_cache.has(key):
+		return _leaf_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 6
+	var mid := []
+	var left := []
+	var right := []
+	for i in range(n + 1):
+		var t := float(i) / n
+		var hw := w * 0.5 * pow(sin(PI * clampf(t * 0.92 + 0.04, 0.0, 1.0)), 0.75)
+		var z := t * l
+		var droop := -0.18 * l * t * t
+		mid.append(Vector3(0, droop, z))
+		left.append(Vector3(-hw, droop - hw * fold, z))
+		right.append(Vector3(hw, droop - hw * fold, z))
+	for i in range(n):
+		for side in [left, right]:
+			var q0: Vector3 = mid[i]
+			var q1: Vector3 = side[i]
+			var q3: Vector3 = mid[i + 1]
+			var q := [q0, q1, side[i + 1], q3]
+			var nrm: Vector3 = (q1 - q0).cross(q3 - q0).normalized()
+			if nrm.y < 0.0:
+				nrm = -nrm
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(nrm)
+				st.add_vertex(q[k])
+	var m := st.commit()
+	_leaf_cache[key] = m
+	return m
+
+## A clump of fern fronds: each frond an arching stalk lined with paired, tapering leaflets.
+static func fern_mesh(fronds: int, length: float, seed_v: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f in range(fronds):
+		var ang := f * TAU / fronds + rng.randf_range(-0.25, 0.25)
+		var fl := length * rng.randf_range(0.75, 1.1)
+		var lift := rng.randf_range(0.9, 1.25)
+		var dir := Vector3(sin(ang), 0, cos(ang))
+		var side := Vector3(cos(ang), 0, -sin(ang))
+		var steps := 12
+		var prev := Vector3.ZERO
+		for i in range(1, steps + 1):
+			var t := float(i) / steps
+			# rises steeply, then arches over and droops toward the tip
+			var p := dir * fl * t * 0.85 + Vector3.UP * fl * lift * (0.95 * t - 0.75 * t * t)
+			var tan := (p - prev).normalized()
+			var nrm := tan.cross(side).normalized()
+			if nrm.y < 0.0:
+				nrm = -nrm
+			var green := Color("4f7a2c").lerp(Color("86a84a"), t * 0.8 + rng.randf() * 0.15)
+			# the stalk
+			var sw := side * 0.012
+			for v in [prev - sw, prev + sw, p + sw, prev - sw, p + sw, p - sw]:
+				st.set_color(Color("5a6a30"))
+				st.set_normal(nrm)
+				st.add_vertex(v)
+			# a pair of leaflets, longest a third of the way up, angled forward
+			if i >= 2:
+				var pl := fl * 0.2 * sin(PI * clampf(t * 0.95, 0.05, 1.0)) * (1.15 - t * 0.4)
+				var pw := pl * 0.28
+				for sg in [-1.0, 1.0]:
+					var out: Vector3 = (side * sg + tan * 0.45).normalized()
+					var tip: Vector3 = p + out * pl - Vector3.UP * pl * 0.22
+					var a := p - tan * pw * 0.5
+					var b := p + tan * pw * 0.5
+					var m1: Vector3 = p + out * pl * 0.5 - tan * pw * 0.45 - Vector3.UP * pl * 0.06
+					var m2: Vector3 = p + out * pl * 0.5 + tan * pw * 0.45 - Vector3.UP * pl * 0.06
+					var gc := green * (0.92 + 0.12 * rng.randf())
+					for v in [a, m1, b, b, m1, m2, m1, tip, m2]:
+						st.set_color(gc)
+						st.set_normal(nrm)
+						st.add_vertex(v)
+			prev = p
+	return st.commit()
+
 static func crop_mesh(kind: String) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
@@ -512,59 +638,106 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 	var green := Color(0.36, 0.6, 0.24)
 	match kind:
 		"wheat":
-			for i in range(8):
+			# slim stems, a few arching leaves, and nodding spindle heads with whiskers
+			var head_lo := cyl_mesh(0.03, 0.014, 0.07, 5)
+			var head_hi := cyl_mesh(0.01, 0.03, 0.13, 5)
+			var awn := cyl_mesh(0.0, 0.003, 0.13, 3)
+			for i in range(10):
 				var o := Vector3(rng.randf_range(-0.22, 0.22), 0, rng.randf_range(-0.22, 0.22))
-				var tilt := Vector3(rng.randf_range(-0.22, 0.22), 0, rng.randf_range(-0.22, 0.22))
+				var tilt := Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.2, 0.2))
 				var hgt := rng.randf_range(0.85, 1.15)
 				var b := Basis.from_euler(tilt)
-				parts.append([cyl_mesh(0.008, 0.03, hgt, 3), Transform3D(b, o + b * Vector3(0, hgt / 2.0, 0)), white])
-				if i < 6:
-					parts.append([cyl_mesh(0.035, 0.03, 0.2, 4), Transform3D(b, o + b * Vector3(0, hgt + 0.06, 0)), Color(1.05, 1.0, 0.85)])
+				parts.append([cyl_mesh(0.006, 0.016, hgt, 3), Transform3D(b, o + b * Vector3(0, hgt / 2.0, 0)), white])
+				if i < 4:
+					var lb := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(0.5, 0.9))
+					parts.append([box_mesh(Vector3(0.028, 0.004, 0.38)), Transform3D(lb, o + Vector3(0, 0.2, 0) + lb * Vector3(0, 0, 0.17)), Color(0.88, 0.95, 0.75)])
+				if i < 8:
+					var top := o + b * Vector3(0, hgt, 0)
+					var hb := b * Basis(Vector3.RIGHT, rng.randf_range(0.15, 0.45)) * Basis(Vector3.UP, rng.randf() * TAU)
+					parts.append([head_lo, Transform3D(hb, top + hb * Vector3(0, 0.035, 0)), Color(1.05, 1.0, 0.85)])
+					parts.append([head_hi, Transform3D(hb, top + hb * Vector3(0, 0.135, 0)), Color(1.05, 1.0, 0.85)])
+					for k in range(3):
+						var ab := hb * Basis(Vector3.UP, k * TAU / 3.0) * Basis(Vector3.RIGHT, 0.25)
+						parts.append([awn, Transform3D(ab, top + hb * Vector3(0, 0.16, 0) + ab * Vector3(0, 0.065, 0)), Color(1.1, 1.05, 0.9)])
 		"corn":
 			parts.append([cyl_mesh(0.035, 0.06, 2.3, 5), xf(Vector3(0, 1.15, 0)), green])
-			for i in range(6):
+			# long ribbon leaves that rise from the stalk and arch over
+			var cleaf := leaf_mesh(1.0, 0.13, 0.35)
+			for i in range(7):
 				var a := i * 2.4
-				var y := 0.5 + i * 0.28
-				var b := Basis.from_euler(Vector3(0, a, 0)) * Basis.from_euler(Vector3(-0.9, 0, 0))
-				parts.append([box_mesh(Vector3(0.14, 0.015, 0.95)), Transform3D(b, Vector3(0, y, 0) + b * Vector3(0, 0, 0.45)), Color(0.32, 0.58, 0.22)])
+				var y := 0.35 + i * 0.26
+				var b := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -0.8 + i * 0.03)
+				parts.append([cleaf, Transform3D(b, Vector3(0, y, 0)), Color(0.32, 0.58, 0.22).lerp(Color(0.4, 0.64, 0.26), rng.randf())])
 			parts.append([cyl_mesh(0.07, 0.08, 0.38, 6), xf(Vector3(0.1, 1.3, 0.02), Vector3(0, 0, -0.35)), Color(0.96, 0.82, 0.35)])
 			parts.append([cyl_mesh(0.0, 0.05, 0.4, 4), xf(Vector3(0, 2.5, 0)), Color(0.85, 0.75, 0.45)])
 		"potato":
-			for i in range(4):
-				var o := Vector3(rng.randf_range(-0.25, 0.25), 0.22, rng.randf_range(-0.25, 0.25))
-				parts.append([sph_mesh(0.32, 0.42, 8), xf(o), Color(0.3, 0.55, 0.22).lerp(Color(0.42, 0.62, 0.26), rng.randf())])
+			# a leafy mound: layered leaves fanning out from the centre
+			var pl := leaf_mesh(0.3, 0.17, 0.3)
+			for i in range(16):
+				var yaw := i * 2.39996
+				var y := 0.04 + (i % 4) * 0.08
+				var lb := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.75 + (i % 4) * 0.22)
+				parts.append([pl, Transform3D(lb, Vector3(0, y, 0)), Color(0.3, 0.55, 0.22).lerp(Color(0.42, 0.62, 0.26), rng.randf())])
+			parts.append([sph_mesh(0.12, 0.14, 8), xf(Vector3(0, 0.3, 0)), Color(0.32, 0.56, 0.23)])
 			for i in range(3):
 				var o := Vector3(rng.randf_range(-0.2, 0.2), 0.48, rng.randf_range(-0.2, 0.2))
 				parts.append([sph_mesh(0.06, 0.1, 6), xf(o), Color(0.95, 0.92, 1.0)])
 		"sunflower":
-			parts.append([cyl_mesh(0.03, 0.05, 1.9, 5), xf(Vector3(0, 0.95, 0)), green])
-			for i in range(3):
-				var b := Basis.from_euler(Vector3(0, i * 2.1, 0)) * Basis.from_euler(Vector3(-1.1, 0, 0))
-				parts.append([sph_mesh(0.18, 0.04, 6), Transform3D(b.scaled(Vector3(1, 1, 1.8)), Vector3(0, 0.6 + i * 0.35, 0) + b * Vector3(0, 0, 0.2)), Color(0.33, 0.58, 0.22)])
+			parts.append([cyl_mesh(0.025, 0.045, 1.9, 8), xf(Vector3(0, 0.95, 0)), green])
+			# broad heart-shaped leaves on short stalks, alternating up the stem
+			var sl := leaf_mesh(0.42, 0.34, 0.22)
+			for i in range(6):
+				var lb := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, -0.35 + i * 0.04)
+				var ly := 0.35 + i * 0.24
+				parts.append([cyl_mesh(0.008, 0.01, 0.12, 3), Transform3D(lb * Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, ly, 0) + lb * Vector3(0, 0, 0.05)), green])
+				parts.append([sl, Transform3D(lb, Vector3(0, ly, 0) + lb * Vector3(0, 0, 0.1)), Color(0.3, 0.55, 0.2).lerp(Color(0.38, 0.6, 0.24), rng.randf())])
+			# the flower head: green calyx behind, two rings of petals, a domed seed disc
 			var face := Basis.from_euler(Vector3(PI / 2.0 - 0.3, 0, 0))
-			parts.append([cyl_mesh(0.36, 0.36, 0.05, 14), Transform3D(face, Vector3(0, 1.95, 0.05)), Color(1.0, 0.78, 0.1)])
-			parts.append([cyl_mesh(0.2, 0.2, 0.08, 12), Transform3D(face, Vector3(0, 1.96, 0.08)), Color(0.32, 0.2, 0.1)])
+			var hc := Vector3(0, 1.95, 0.05)
+			parts.append([cyl_mesh(0.2, 0.12, 0.08, 14), Transform3D(face, hc - face * Vector3(0, 0.05, 0)), Color(0.3, 0.5, 0.2)])
+			var petal := leaf_mesh(0.2, 0.085, 0.1)
+			for k in range(22):
+				var pa := k * TAU / 22.0 + (0.14 if k % 2 == 1 else 0.0)
+				var pb := face * Basis(Vector3.UP, pa) * Basis(Vector3.RIGHT, -0.12 if k % 2 == 0 else -0.25)
+				parts.append([petal, Transform3D(pb, hc + face * Vector3(0, -0.01 if k % 2 == 0 else -0.02, 0) + pb * Vector3(0, 0, 0.15)), Color(1.0, 0.78, 0.1).lerp(Color(1.0, 0.68, 0.06), float(k % 3) / 2.0)])
+			parts.append([sph_mesh(0.17, 0.34, 14), Transform3D(face * Basis.from_scale(Vector3(1, 0.22, 1)), hc + face * Vector3(0, 0.01, 0)), Color(0.3, 0.19, 0.09)])
+			parts.append([sph_mesh(0.09, 0.18, 10), Transform3D(face * Basis.from_scale(Vector3(1, 0.3, 1)), hc + face * Vector3(0, 0.035, 0)), Color(0.4, 0.28, 0.12)])
 		"carrot":
 			for i in range(7):
 				var b := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), i * 0.9, rng.randf_range(-0.5, 0.5)))
 				var hgt := rng.randf_range(0.32, 0.45)
 				parts.append([cyl_mesh(0.006, 0.012, hgt, 3), Transform3D(b, b * Vector3(0, hgt / 2.0, 0)), green])
-				parts.append([box_mesh(Vector3(0.09, 0.01, 0.16)), Transform3D(b, b * Vector3(0, hgt * 0.8, 0.05)), Color(0.34, 0.62, 0.24)])
+				# feathery fronds: small leaflets up each stalk
+				for j in range(3):
+					var fb := b * Basis(Vector3.UP, j * 2.1) * Basis(Vector3.RIGHT, -0.2)
+					parts.append([leaf_mesh(0.09, 0.05, 0.2), Transform3D(fb, b * Vector3(0, hgt * (0.55 + j * 0.15), 0)), Color(0.34, 0.62, 0.24)])
 			parts.append([cyl_mesh(0.045, 0.03, 0.06, 8), xf(Vector3(0, 0.02, 0)), Color(0.95, 0.5, 0.14)])
 		"tomato":
 			parts.append([cyl_mesh(0.015, 0.018, 1.25, 4), xf(Vector3(0.06, 0.62, 0)), Color(0.55, 0.42, 0.28)])
-			for i in range(7):
-				var o := Vector3(rng.randf_range(-0.16, 0.16), 0.2 + i * 0.14, rng.randf_range(-0.16, 0.16))
-				parts.append([sph_mesh(rng.randf_range(0.12, 0.16), 0.2, 7), xf(o), Color(0.3, 0.55, 0.22).lerp(Color(0.4, 0.62, 0.26), rng.randf())])
+			# leaves climbing the stake, a soft clump of foliage at the top
+			var tl := leaf_mesh(0.26, 0.15, 0.3)
+			for i in range(12):
+				var yaw := i * 2.39996
+				var y := 0.15 + i * 0.085
+				var lb := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.35)
+				parts.append([tl, Transform3D(lb, Vector3(0.03, y, 0)), Color(0.3, 0.55, 0.22).lerp(Color(0.4, 0.62, 0.26), rng.randf())])
+			for i in range(3):
+				var o := Vector3(rng.randf_range(-0.08, 0.08), 0.95 + i * 0.08, rng.randf_range(-0.08, 0.08))
+				parts.append([sph_mesh(0.1, 0.14, 7), xf(o), Color(0.32, 0.57, 0.23)])
 			for i in range(6):
 				var o := Vector3(rng.randf_range(-0.18, 0.18), rng.randf_range(0.3, 0.95), rng.randf_range(-0.18, 0.18))
 				o += o.normalized() * 0.05
 				parts.append([sph_mesh(0.055, 0.1, 8), xf(o), Color(0.9, 0.18, 0.12)])
 		"strawberry":
-			for i in range(7):
-				var o := Vector3(rng.randf_range(-0.2, 0.2), 0.1, rng.randf_range(-0.2, 0.2))
-				var bb := Basis.from_euler(Vector3(-0.5, i * 0.9, 0))
-				parts.append([sph_mesh(0.15, 0.045, 7), Transform3D(bb.scaled(Vector3(1, 1, 1.2)), o + Vector3(0, 0.06, 0)), Color(0.28, 0.55, 0.22)])
+			# trifoliate leaves on short stalks, arching out from the crown
+			var sleaf := leaf_mesh(0.13, 0.1, 0.2)
+			for i in range(6):
+				var yaw := i * TAU / 6.0 + rng.randf_range(-0.2, 0.2)
+				var stalk_end := Basis(Vector3.UP, yaw) * Vector3(0, 0.12, 0.12)
+				parts.append([cyl_mesh(0.006, 0.008, 0.17, 3), Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.78), Basis(Vector3.UP, yaw) * Vector3(0, 0.06, 0.06)), Color(0.32, 0.5, 0.22)])
+				for j in range(3):
+					var lb := Basis(Vector3.UP, yaw + (j - 1) * 0.75) * Basis(Vector3.RIGHT, -0.25)
+					parts.append([sleaf, Transform3D(lb, stalk_end), Color(0.28, 0.55, 0.22).lerp(Color(0.34, 0.6, 0.26), rng.randf())])
 			for i in range(6):
 				var a := i * TAU / 6 + 0.4
 				var rr := 0.2 + (i % 2) * 0.07
@@ -572,10 +745,12 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 			for i in range(3):
 				parts.append([sph_mesh(0.03, 0.02, 6), xf(Vector3(rng.randf_range(-0.12, 0.12), 0.22, rng.randf_range(-0.12, 0.12))), Color(1, 1, 0.95)])
 		"pumpkin":
+			# broad leaves sprawling on stems around the fruit
+			var pleaf := leaf_mesh(0.5, 0.48, 0.18)
 			for i in range(6):
 				var yb := Basis(Vector3.UP, i * 1.05 + 0.5)
-				var bb := yb * Basis(Vector3.RIGHT, 0.12)
-				parts.append([sph_mesh(0.26, 0.03, 6), Transform3D(bb.scaled(Vector3(1, 1, 1.3)), yb * Vector3(0, 0, 0.6) + Vector3(0, 0.04, 0)), Color(0.3, 0.55, 0.22)])
+				parts.append([cyl_mesh(0.012, 0.016, 0.45, 4), Transform3D(yb * Basis(Vector3.RIGHT, 1.35), yb * Vector3(0, 0.07, 0.3)), Color(0.38, 0.55, 0.24)])
+				parts.append([pleaf, Transform3D(yb * Basis(Vector3.RIGHT, -0.12), yb * Vector3(0, 0.12, 0.42)), Color(0.3, 0.55, 0.22).lerp(Color(0.36, 0.6, 0.26), rng.randf())])
 			for i in range(8):
 				var a := i * TAU / 8
 				parts.append([sph_mesh(0.27, 0.56, 10), xf(Vector3(cos(a) * 0.23, 0.27, sin(a) * 0.23), Vector3(0, -a, 0), Vector3(0.7, 1, 1)), Color(0.85, 0.24, 0.02)])
@@ -587,7 +762,11 @@ static func crop_mesh(kind: String) -> ArrayMesh:
 				var o := Vector3(rng.randf_range(-0.08, 0.08), 0, rng.randf_range(-0.08, 0.08))
 				parts.append([cyl_mesh(0.006, 0.01, hgt, 3), Transform3D(b, o + b * Vector3(0, hgt / 2.0, 0)), Color(0.45, 0.6, 0.4)])
 				parts.append([cyl_mesh(0.012, 0.025, 0.16, 5), Transform3D(b, o + b * Vector3(0, hgt + 0.05, 0)), Color(0.6, 0.45, 0.85)])
-			parts.append([sph_mesh(0.18, 0.18, 8), xf(Vector3(0, 0.08, 0)), Color(0.42, 0.56, 0.38)])
+			# a low cushion of narrow silvery leaves
+			var lv := leaf_mesh(0.2, 0.045, 0.2)
+			for i in range(14):
+				var lb := Basis(Vector3.UP, i * 2.39996) * Basis(Vector3.RIGHT, -0.5 - (i % 3) * 0.2)
+				parts.append([lv, Transform3D(lb, Vector3(0, 0.02 + (i % 3) * 0.03, 0)), Color(0.45, 0.58, 0.42)])
 	return merge(parts)
 
 # ---------------- people & animals ----------------
@@ -864,13 +1043,19 @@ static func dog(parent: Node3D) -> Dictionary:
 	var head := Node3D.new()
 	head.position = Vector3(0, 0.82, 0.44)
 	g.add_child(head)
-	head.scale = Vector3.ONE * 1.35
+	head.scale = Vector3.ONE * 1.22
 	loft_inst(head, [Vector4(-0.15, 0.06, 0.06, 0.0), Vector4(-0.12, 0.14, 0.14, 0.0), Vector4(0.0, 0.17, 0.17, 0.0), Vector4(0.1, 0.15, 0.15, -0.01), Vector4(0.15, 0.06, 0.06, -0.01)], Vector3.ZERO, fur, Vector3.ZERO, 2.6)
-	capsule(head, 0.085, 0.26, Vector3(0, -0.05, 0.16), lite, Vector3(PI / 2.0, 0, 0))
-	sphere(head, 0.04, Vector3(0, -0.02, 0.29), mat("1d1612", 0.25), Vector3.ONE, 8)
+	# a proper muzzle: tapered snout, black nose, a hint of a mouth line
+	capsule(head, 0.08, 0.3, Vector3(0, -0.05, 0.19), fur, Vector3(PI / 2.0 + 0.08, 0, 0), Vector3(1.0, 0.9, 1.0))
+	capsule(head, 0.06, 0.22, Vector3(0, -0.085, 0.19), lite, Vector3(PI / 2.0 + 0.1, 0, 0), Vector3(1.1, 0.8, 1.0))
+	sphere(head, 0.042, Vector3(0, -0.03, 0.34), mat("1d1612", 0.25), Vector3(1.15, 0.85, 0.9), 10)
+	box(head, Vector3(0.09, 0.008, 0.008), Vector3(0, -0.125, 0.27), mat("3a2a22", 0.6))
+	var ear_m: StandardMaterial3D = mat("8a5a30", 0.9).duplicate()
+	ear_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for sx in [-0.13, 0.13]:
-		capsule(head, 0.05, 0.22, Vector3(sx, 0.02, -0.04), mat("8a5a30", 0.9), Vector3(0, 0, sx * 2.5), Vector3(1, 1, 0.5))
-		eye(head, Vector3(sx * 0.5, 0.05, 0.13), 0.034, "6a4422")
+		# soft ears folded down against the sides of the head
+		mesh_inst(head, leaf_mesh(0.22, 0.13, 0.25), Vector3(sx * 1.4, 0.12, -0.02), ear_m, Vector3(1.3, sx * 1.6, PI / 2.0), false)
+		eye(head, Vector3(sx * 0.55, 0.055, 0.135), 0.04, "6a4422")
 	var legs := []
 	for p in [Vector3(-0.12, 0.38, 0.28), Vector3(0.12, 0.38, 0.28), Vector3(-0.12, 0.38, -0.3), Vector3(0.12, 0.38, -0.3)]:
 		var pivot := Node3D.new()
@@ -883,9 +1068,9 @@ static func dog(parent: Node3D) -> Dictionary:
 	loft_inst(g, [Vector4(-0.025, 0.115, 0.115, 0.0), Vector4(0.025, 0.115, 0.115, 0.0)], Vector3(0, 0.74, 0.36), mat("c8423a", 0.45), Vector3(0.85, 0, 0), 2.2, 24)
 	sphere(g, 0.03, Vector3(0, 0.63, 0.45), mat("d8b45a", 0.3, 0.8), Vector3(1, 1, 0.35), 10)
 	var tail := Node3D.new()
-	tail.position = Vector3(0, 0.66, -0.45)
+	tail.position = Vector3(0, 0.64, -0.42)
 	g.add_child(tail)
-	capsule(tail, 0.04, 0.34, Vector3(0, 0.1, -0.12), fur, Vector3(0.7, 0, 0))
+	capsule(tail, 0.042, 0.34, Vector3(0, 0.08, -0.1), fur, Vector3(0.75, 0, 0))
 	no_gi(g)
 	return {"root": g, "tail": tail, "legs": legs, "head": head}
 
@@ -944,20 +1129,22 @@ static func cow(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 	var spot := tmat("fabric", st[1], 4.0, 0.9, 0.0, 0.5)
 	loft_inst(g, [Vector4(-1.12, 0.2, 0.2, 0.0), Vector4(-1.05, 0.45, 0.48, 0.0), Vector4(-0.7, 0.52, 0.55, 0.0), Vector4(0.2, 0.53, 0.55, 0.0),
 		Vector4(0.75, 0.49, 0.52, -0.03), Vector4(1.05, 0.36, 0.38, -0.06), Vector4(1.14, 0.15, 0.15, -0.06)], Vector3(0, 1.28, -0.05), hide, Vector3(PI / 2.0, 0, 0), 3.0, 32)
-	for i in range(4):
-		var side := -1.0 if rng.randf() < 0.5 else 1.0
-		sphere(g, rng.randf_range(0.28, 0.4), Vector3(side * 0.4, rng.randf_range(1.1, 1.5), rng.randf_range(-0.8, 0.7)), spot, Vector3(0.5, 1.0, 1.25), 12)
+	for i in range(6):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		sphere(g, rng.randf_range(0.28, 0.4), Vector3(side * 0.33, rng.randf_range(1.15, 1.45), rng.randf_range(-0.75, 0.65)), spot, Vector3(0.55, 1.0, 1.25), 12)
 	var head := Node3D.new()
 	head.position = Vector3(0, 1.55, 1.12)
 	g.add_child(head)
 	head.scale = Vector3.ONE * 1.2
-	capsule(head, 0.25, 0.75, Vector3(0, -0.05, 0.2), hide, Vector3(1.2, 0, 0))
-	sphere(head, 0.22, Vector3(0, -0.28, 0.45), mat("d89a8a", 0.6), Vector3(1.05, 0.8, 0.8), 14)
-	for sx in [-0.09, 0.09]:
-		sphere(head, 0.03, Vector3(sx, -0.3, 0.62), mat("5a3030", 0.5), Vector3.ONE, 6)
+	# long face angled down to a broad, moist muzzle
+	capsule(head, 0.22, 0.78, Vector3(0, -0.06, 0.2), hide, Vector3(2.05, 0, 0), Vector3(0.95, 1.0, 1.0))
+	sphere(head, 0.19, Vector3(0, -0.29, 0.5), mat("c98e82", 0.35), Vector3(1.15, 0.8, 0.95), 14)
+	box(head, Vector3(0.18, 0.012, 0.02), Vector3(0, -0.39, 0.6), mat("6a3a34", 0.6))
+	for sx in [-0.07, 0.07]:
+		sphere(head, 0.032, Vector3(sx, -0.27, 0.66), mat("4a2626", 0.4), Vector3(1.0, 0.7, 0.6), 8)
 		var cep := Node3D.new()
-		cep.position = Vector3(sx * 2.0, 0.05, 0.32)
-		cep.rotation.y = signf(sx) * 0.5
+		cep.position = Vector3(sx * 2.6, 0.04, 0.2)
+		cep.rotation.y = signf(sx) * 1.0
 		head.add_child(cep)
 		eye(cep, Vector3.ZERO, 0.045, "3a2618")
 	for sx in [-0.2, 0.2]:
@@ -980,7 +1167,7 @@ static func cow(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 static func pig(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 	var g := Node3D.new()
 	parent.add_child(g)
-	var tone: String = ["f0b3a8", "eaa596", "e3bfae"][rng.randi() % 3]
+	var tone: String = ["e9a497", "e2978a", "dcae9c"][rng.randi() % 3]
 	var skin := tmat("fabric", tone, 3.0, 0.75, 0.0, 0.3)
 	var dark := mat("5a3a34", 0.5)
 	loft_inst(g, [Vector4(-0.64, 0.08, 0.08, 0.0), Vector4(-0.56, 0.29, 0.31, 0.0), Vector4(-0.3, 0.36, 0.37, 0.0), Vector4(0.15, 0.37, 0.38, 0.0),
@@ -995,9 +1182,13 @@ static func pig(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 	cyl(head, 0.105, 0.11, 0.07, Vector3(0, -0.03, 0.31), mat("e48f86", 0.6), Vector3(PI / 2.0, 0, 0), 20)
 	for sx in [-0.04, 0.04]:
 		sphere(head, 0.018, Vector3(sx, -0.03, 0.345), dark, Vector3(1, 1.3, 0.5), 6)
+	var ear_m: StandardMaterial3D = skin.duplicate()
+	ear_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for sx in [-0.1, 0.1]:
 		eye(head, Vector3(sx, 0.08, 0.19), 0.03, "4a3020")
-		box(head, Vector3(0.13, 0.02, 0.15), Vector3(sx * 1.35, 0.19, 0.06), skin, Vector3(-0.7, 0, sx * 4.0))
+		# soft floppy ears that tip forward over the eyes, and round cheeks
+		mesh_inst(head, leaf_mesh(0.2, 0.15, -0.3), Vector3(sx * 1.25, 0.2, -0.03), ear_m, Vector3(-0.55, sx * 5.0, 0.0), false)
+		sphere(head, 0.09, Vector3(sx * 1.05, -0.06, 0.12), skin, Vector3(0.8, 0.8, 1.0), 10)
 	var legs := []
 	for pp in [Vector3(-0.19, 0.36, 0.34), Vector3(0.19, 0.36, 0.34), Vector3(-0.19, 0.36, -0.36), Vector3(0.19, 0.36, -0.36)]:
 		var pivot := Node3D.new()
@@ -1029,6 +1220,18 @@ static func sheep(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 		Vector4(0.45, 0.36, 0.38, -0.02), Vector4(0.57, 0.14, 0.16, -0.03)], 32, 2.2)
 	var lumpy := merge([[body, Transform3D.IDENTITY, Color.WHITE]], 0.07, 7.0)
 	mesh_inst(fleece, lumpy, Vector3.ZERO, wool, Vector3(PI / 2.0, 0, 0))
+	# tight curls of wool bunched over the back and sides
+	var curls := []
+	for i in range(46):
+		var th := rng.randf() * TAU
+		var ph := rng.randf_range(-0.35, 1.0)
+		var dir := Vector3(cos(th) * cos(ph * 1.2), sin(ph * 1.2), sin(th) * cos(ph * 1.2))
+		var cp := Vector3(dir.x * 0.4, dir.y * 0.38, dir.z * 0.55)
+		if absf(cp.z) > 0.5:
+			continue
+		var cr := rng.randf_range(0.08, 0.12)
+		curls.append([sph_mesh(1.0, 2.0, 8), xf(cp, Vector3(rng.randf(), rng.randf() * 3.0, 0), Vector3(cr, cr * 0.75, cr)), Color.WHITE])
+	mesh_inst(fleece, merge(curls, 0.0), Vector3.ZERO, wool)
 	var head := Node3D.new()
 	head.position = Vector3(0, 0.98, 0.58)
 	g.add_child(head)
@@ -1038,7 +1241,11 @@ static func sheep(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 	for sx in [-0.17, 0.17]:
 		box(head, Vector3(0.15, 0.035, 0.07), Vector3(sx, 0.03, -0.02), face, Vector3(0, 0, -signf(sx) * 0.35))
 	for sx in [-0.075, 0.075]:
-		eye(head, Vector3(sx, 0.025, 0.12), 0.026, "b88a3a")
+		var sep := Node3D.new()
+		sep.position = Vector3(sx * 1.75, 0.04, 0.05)
+		sep.rotation.y = signf(sx) * 0.95
+		head.add_child(sep)
+		eye(sep, Vector3.ZERO, 0.034, "d8a848")
 	var legs := []
 	for pp in [Vector3(-0.2, 0.52, 0.32), Vector3(0.2, 0.52, 0.32), Vector3(-0.2, 0.52, -0.32), Vector3(0.2, 0.52, -0.32)]:
 		var pivot := Node3D.new()

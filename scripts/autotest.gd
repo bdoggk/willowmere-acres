@@ -131,14 +131,48 @@ func _run() -> void:
 	await _wait(0.1)
 	print("decor ", G.decor.size(), " cows ", m.cows.size(), " hens ", m.hens.size(), " field B owned ", G.owned.get("B", false))
 	print("rosa: ", G.talk_rosa().substr(0, 40))
+	# order board: fill, deliver, reputation, save/load round trip
+	G.orders = []
+	G.fill_orders(true)
+	var whos := G.orders.map(func(o): return o["who"])
+	var o0: Dictionary = G.orders[0]
+	for it in o0["items"]:
+		G.inv[it] = int(o0["items"][it]) + 1
+	var m0 := G.money
+	var r0 := G.reputation
+	var n0 := G.orders.size()
+	G.deliver_order(0)
+	print("ORDERS board ", n0, " from ", whos, " (all different: ", whos.size() == whos.duplicate().reduce(func(acc, w): return acc if w in acc else acc + [w], []).size(), ") | delivered '", G.order_text(o0), "' +$", G.money - m0, " (reward ", o0["reward"], ") rep ", r0, " -> ", G.reputation, " left ", G.orders.size())
+	var o1: Dictionary = G.orders[0]
+	var it1: String = o1["items"].keys()[0]
+	G.inv[it1] = int(o1["items"][it1]) + 5
+	G.sell_everything()
+	print("ORDERS sell everything keeps ", G.inv[it1], " ", it1, " for the order (needs ", G.order_reserve()[it1], ")")
+	G.save_game()
+	var saved_orders := JSON.stringify(G.orders)
+	G.orders = []
+	G.load_game()
+	print("ORDERS survive save/load: ", JSON.stringify(G.orders) == saved_orders, " | board notes ", m.board_notes.get_child_count() > 0)
+	m.hud.open("orders")
+	await _wait(0.1)
+	print("ORDERS menu rows: ", m.hud.content.get_child_count())
+	m.hud.close_modal()
 	# hand tools
 	m.player.global_position = Vector3(-50, 0, -14)
-	m.player.face = 0.0
+	m.yaw = PI          # look along +z, into the field
+	m.pitch = 0.75      # and down at the plot in front
+	await _wait(0.1)
+	var ap: Vector3 = m.aim_point()
+	var aimed: Dictionary = m._cell_at(ap)
+	print("FP aim point ", snappedf(Vector2(ap.x + 50, ap.z + 14).length(), 0.1), " m ahead, plot under the dot: ", not aimed.is_empty())
+	var states := []
 	for tl in [1, 2, 3, 4, 0]:
 		m.tool = tl
 		m.tool_cd = 0
 		m._use_tool()
-	print("hand tools ok, cell: ", G.cells["A"][0])
+		var c: Dictionary = G.cells[aimed["f"].fid][aimed["i"]]
+		states.append("%d%s%s" % [c["s"], "w" if c["w"] else "", "f" if c["f"] != "" else ""])
+	print("hand tools on the aimed plot (state after hoe, seeds, can, fertilizer, hands): ", states)
 	m._start_fishing()
 	m.fishing = {"state": "bite", "t": 1.0}
 	G.say("Something's biting! Press A!")
@@ -230,6 +264,12 @@ func _run() -> void:
 	G.save_game()
 	var ok := G.load_game()
 	print("save/load ", ok, " day ", G.day, " money ", G.money, " skills ", G.skills, " xp ", int(G.xp))
+	await _woodwork_tests()
+	await _life_tests()
+	await _mail_tests()
+	await _fair_tests()
+	_goal_tests()
+	_fish_tests()
 	print("AUTOTEST done")
 	get_tree().quit()
 
@@ -278,17 +318,15 @@ func _pad_tests() -> void:
 	await _wait(0.3)
 	await _axis(JOY_AXIS_RIGHT_X, 0.0)
 	print("PAD look: yaw changed ", snappedf(y0 - m.yaw, 0.01))
-	# zoom with the d-pad (held)
-	var d0: float = m.dist
-	var ev := InputEventJoypadButton.new()
-	ev.button_index = JOY_BUTTON_DPAD_UP
-	ev.pressed = true
-	Input.parse_input_event(ev)
-	await _wait(0.3)
-	ev = ev.duplicate()
-	ev.pressed = false
-	Input.parse_input_event(ev)
-	print("PAD zoom: dist ", snappedf(d0, 0.1), " -> ", snappedf(m.dist, 0.1))
+	# look up and down: pitch is limited so you can't flip over
+	await _axis(JOY_AXIS_RIGHT_Y, -1.0)
+	await _wait(2.0)
+	await _axis(JOY_AXIS_RIGHT_Y, 0.0)
+	var p_up: float = m.pitch
+	await _axis(JOY_AXIS_RIGHT_Y, 1.0)
+	await _wait(2.5)
+	await _axis(JOY_AXIS_RIGHT_Y, 0.0)
+	print("PAD look up/down: pitch ", snappedf(p_up, 0.01), " .. ", snappedf(m.pitch, 0.01), " | camera at eye height: ", snappedf(m.cam.global_position.y, 0.1), " hands shown: ", m.player.vm["holder"].visible)
 	# LB / RB tools
 	m._pick_slot(0)
 	await _btn(JOY_BUTTON_RIGHT_SHOULDER)
@@ -356,6 +394,7 @@ func _pad_tests() -> void:
 	print("PAD journal closed: ", not m.hud.journal.visible)
 	# X gets into the tractor when standing next to it, A lowers the implement, X gets out
 	m.player.global_position = m.tractor.global_position + Vector3(2.2, 0, 0)
+	m.yaw = PI / 2   # looking at the tractor (it's to the -x side)
 	await _wait(0.2)
 	await _btn(JOY_BUTTON_X)
 	var in_t: bool = m.driving
@@ -366,7 +405,7 @@ func _pad_tests() -> void:
 	await _axis(JOY_AXIS_LEFT_Y, -1.0)
 	await _wait(0.8)
 	await _axis(JOY_AXIS_LEFT_Y, 0.0)
-	print("PAD drive moved ", snappedf(tp0.distance_to(m.tractor.global_position), 0.1), " m")
+	print("PAD drive moved ", snappedf(tp0.distance_to(m.tractor.global_position), 0.1), " m | third-person camera ", snappedf(m.cam.global_position.distance_to(m.tractor.global_position), 0.1), " m from the tractor, hands hidden: ", not m.player.vm["holder"].visible)
 	await _wait(1.5)
 	await _btn(JOY_BUTTON_X)
 	print("PAD got out: ", not m.driving)
@@ -378,3 +417,286 @@ func _pad_tests() -> void:
 	await get_tree().process_frame
 	print("PAD key press -> pad mode ", G.pad, " prompt key ", G.k("E"))
 
+
+## Woodcutting, the workbench projects and the greenhouse.
+func _woodwork_tests() -> void:
+	var ww: Node3D = m.woodwork
+	m.hud.close_modal()
+	G.energy = 100.0
+	# walk up to a woodlot tree and look at it: the prompt should offer to chop it
+	var tp: Vector3 = ww.pts[0][0]
+	m.player.global_position = Vector3(tp.x, 0, tp.z + 1.7)
+	m.yaw = 0.0
+	m.pitch = 0.1
+	await _wait(0.15)
+	var lbl: String = m.cur_inter.get("label", "")
+	var w0 := G.wood
+	for k in range(3):
+		ww.chop_cd = 0.0
+		m.cur_inter["act"].call()
+		await _wait(0.05)
+	print("WOOD prompt '", lbl, "' | after 3 swings: tree growth ", G.trees[0], " lumber ", w0, " -> ", G.wood, " | axe in hand ", m.player.vm_kind == 5)
+	await _wait(0.3)
+	var lbl2: String = m.cur_inter.get("label", "")
+	print("WOOD felled tree no longer offers a chop: ", lbl2 != "Chop down the tree", " ('", lbl2, "')")
+	for k in range(int(G.chop_cfg("regrow_days"))):
+		G._new_day_woodwork([], 0, false)
+	print("WOOD regrown after ", int(G.chop_cfg("regrow_days")), " nights: ", G.trees[0])
+	# workbench menu and building everything
+	m.hud.open("build")
+	await _wait(0.1)
+	print("WOOD workbench rows: ", m.hud.content.get_child_count())
+	m.hud.close_modal()
+	G.wood = 200
+	G.money = 20000.0
+	var c0 := G.comfort()
+	for pr in G.PROJECTS:
+		G.build(pr["id"])
+	await _wait(0.1)
+	print("WOOD built ", G.built.keys(), " lumber left ", G.wood, " comfort ", c0, " -> ", G.comfort(), " | models ", ww.nodes.keys(), " | greenhouse beds shown ", m.fields[3].visible, " site hidden ", not ww.site.visible)
+	# the greenhouse: sow out of season, and the frost can't reach it
+	G.day = 21
+	G.sel_seed = "wheat"
+	G.seeds["wheat"] = 50
+	var gh: Node3D = m.fields[3]
+	var fa: Node3D = m.fields[0]
+	G.cells["A"][0] = {"s": 1, "c": "", "g": 0.0, "w": false, "f": "", "d": false}
+	var r_a: String = fa.act(0, "seed")
+	var r_gh: String = gh.act(0, "seed")
+	G.new_day(false)
+	print("WOOD frost night: sowed field '", r_a, "' greenhouse '", r_gh, "' | now ", G.season_name(), ": field crop dead ", G.cells["A"][0]["d"], ", greenhouse crop dead ", G.cells["G"][0]["d"])
+	G.cells["A"][1] = {"s": 1, "c": "", "g": 0.0, "w": false, "f": "", "d": false}
+	G.sel_seed = "potato"
+	G.seeds["potato"] = 5
+	print("WOOD sowing potatoes in winter: field '", fa.act(1, "seed"), "' greenhouse '", gh.act(1, "seed"), "'")
+	# honey, compost and the picnic
+	G.honey_wait = 4
+	var h0 := int(G.inv["honey"])
+	G.collect_honey()
+	G.compost_wait = 2
+	var f0 := int(G.ferts["basic"])
+	G.collect_compost()
+	G.fun = 50.0
+	G.picnic()
+	print("WOOD honey +", int(G.inv["honey"]) - h0, " compost +", int(G.ferts["basic"]) - f0, " picnic fun ", G.fun)
+	# save and load
+	G.trees[2] = 0.5
+	G.save_game()
+	var keep := JSON.stringify([G.wood, G.trees, G.built])
+	G.wood = 0
+	G.built = {}
+	G.load_game()
+	m._apply_all()
+	print("WOOD survives save/load: ", JSON.stringify([G.wood, G.trees, G.built]) == keep)
+
+## Foraging, villagers and wildlife.
+func _life_tests() -> void:
+	var lf: Node3D = m.life
+	G.day = 3
+	G.weather = "sun"
+	G.time = 10 * 60
+	G.spawn_forage()
+	m._apply_all()
+	var kinds := G.forage.map(func(f): return f["k"])
+	print("LIFE forage spots ", G.forage_spots.size(), " | today ", G.forage.size(), " finds: ", kinds)
+	# walk up to a find, look down at it and pick it
+	var f0: Dictionary = G.forage[0]
+	var fp := Vector3(float(f0["x"]), 0, float(f0["z"]))
+	m.player.global_position = fp + Vector3(0, 0, 1.3)
+	m.yaw = 0.0
+	m.pitch = 0.9
+	await _wait(0.15)
+	var lbl: String = m.cur_inter.get("label", "")
+	var k0: String = f0["k"]
+	var before: int = G.wood if k0 == "branch" else int(G.inv[k0])
+	var n0 := G.forage.size()
+	if not m.cur_inter.is_empty():
+		m.cur_inter["act"].call()
+	await _wait(0.1)
+	var after: int = G.wood if k0 == "branch" else int(G.inv[k0])
+	print("LIFE forage prompt '", lbl, "' picked ", k0, " ", before, " -> ", after, " | finds left ", n0, " -> ", G.forage.size(), " | model hidden ", not lf.forage_nodes[G.forage.size()].visible)
+	# a villager at the stand mid-visit
+	var v: Dictionary = lf.villagers[0]
+	var path: Array = v["path"]
+	G.time = float(v["t0"]) + lf._path_len(path) / lf.WALK + 10.0
+	await _wait(0.1)
+	var node: Node3D = v["node"]
+	var at_stand: bool = node.visible and node.position.distance_to(path[-1]) < 0.1
+	m.player.global_position = node.position + Vector3(0, 0, 1.5)
+	m.yaw = 0.0
+	m.pitch = 0.2
+	await _wait(0.15)
+	var vl: String = m.cur_inter.get("label", "")
+	var fun0 := G.fun
+	if not m.cur_inter.is_empty():
+		m.cur_inter["act"].call()
+	var menu: String = m.hud.cur_kind
+	G.chat_villager(v["id"])
+	print("LIFE villager ", v["id"], " at the stand ", at_stand, " | prompt '", vl, "' opens '", menu, "' | chat fun ", snappedf(fun0, 0.1), " -> ", snappedf(G.fun, 0.1), " friendship ", G.vfriend.get(v["id"], 0))
+	# a gift they love
+	var like: String = G.CUSTOMERS[v["id"]]["likes"][0]
+	G.inv[like] = int(G.inv[like]) + 2
+	m.hud.refresh()
+	var rows: int = m.hud.content.get_child_count()
+	G.give_gift(v["id"], like)
+	var after_one := int(G.inv[like])
+	G.give_gift(v["id"], like)
+	print("LIFE gift ", like, " friendship ", G.vfriend.get(v["id"], 0), " (", G.friend_name(v["id"]), ") | second gift same day refused ", int(G.inv[like]) == after_one, " | menu rows ", rows)
+	m.hud.close_modal()
+	G.vfriend[v["id"]] = 30
+	G.mail_sent = G.mail_sent.filter(func(k): return not String(k).begins_with("friend_"))
+	var mn := G.mail.size()
+	var keep_t := G.time
+	G.new_day(false)
+	G.time = keep_t
+	G.weather = "sun"
+	print("LIFE friend letter at 30: ", G.mail.slice(mn).map(func(l): return l["key"]).filter(func(k): return String(k).begins_with("friend_")))
+	G.time = float(v["t0"]) - 30.0
+	await _wait(0.1)
+	print("LIFE villager hidden before the visit: ", not node.visible)
+	# wildlife by day, fireflies at night
+	G.time = 11 * 60
+	await _wait(0.1)
+	print("LIFE day: ducks ", lf.ducks[0].visible, " butterflies ", lf.butterflies[0]["node"].visible, " fireflies ", lf.fly_inst.visible)
+	G.time = 22 * 60
+	await _wait(0.1)
+	print("LIFE night: butterflies ", lf.butterflies[0]["node"].visible, " fireflies ", lf.fly_inst.visible, " villagers out ", lf.villagers.filter(func(x): return x["node"].visible).size())
+	G.save_game()
+	var keep := JSON.stringify(G.forage)
+	G.forage = []
+	G.load_game()
+	print("LIFE forage survives save/load: ", JSON.stringify(G.forage) == keep)
+
+func _mail_tests() -> void:
+	G.vfriend = {}
+	G.mail = []
+	G.mail_sent = []
+	G.thanks_due = []
+	G.next_chatter = 99
+	G.day = 1
+	G.time = 22 * 60
+	var rep: Array = G.new_day(false)
+	var wl: Array = rep.filter(func(r): return String(r).contains("mailbox"))
+	print("MAIL day 2 letters ", G.mail.size(), " unread ", G.unread_mail(), " | report: ", wl)
+	await _wait(0.6)
+	print("MAIL flag raised ", m.mail_flag.rotation.x > 1.0)
+	# walk up to the mailbox and open it
+	m.player.global_position = m.MAILBOX + Vector3(0, 0, 1.4)
+	m.yaw = 0.0
+	m.pitch = 0.5
+	await _wait(0.15)
+	var lbl: String = m.cur_inter.get("label", "")
+	var c0 := int(G.seeds.get("potato", 0))
+	if not m.cur_inter.is_empty():
+		m.cur_inter["act"].call()
+	await _wait(0.1)
+	print("MAIL prompt '", lbl, "' menu ", m.hud.cur_kind, " | read ", G.mail[0]["read"], " | potato seeds ", c0, " -> ", int(G.seeds.get("potato", 0)), " | rows ", m.hud.content.get_child_count())
+	m.hud.close_modal()
+	await _wait(0.6)
+	print("MAIL flag lowered ", m.mail_flag.rotation.x < 0.1)
+	# reopening never pays twice
+	G.read_letter(0)
+	print("MAIL gift once: ", int(G.seeds.get("potato", 0)) == c0 + 12)
+	# a filled order brings a thank-you the next morning; a new season brings a season letter
+	G.thanks_due = ["bakery"]
+	G.day = 7
+	var m0 := G.mail.size()
+	G.new_day(false)
+	var keys := G.mail.slice(m0).map(func(l): return l["key"])
+	print("MAIL day 8 (summer) new letters ", keys)
+	G.next_chatter = G.day
+	m0 = G.mail.size()
+	G.new_day(false)
+	print("MAIL chatter ", G.mail.slice(m0).map(func(l): return l["key"]), " next due in ", G.next_chatter - G.day, " days")
+	G.save_game()
+	var keep := JSON.stringify(G.mail)
+	G.mail = []
+	G.load_game()
+	print("MAIL survives save/load: ", JSON.stringify(G.mail) == keep, " (", G.mail.size(), " letters)")
+
+func _fair_tests() -> void:
+	var fr: Node3D = m.fair
+	G.mail = []
+	G.day = 4
+	G.time = 22 * 60
+	G.new_day(false)
+	print("FAIR letter two days ahead: ", G.mail.map(func(l): return l["title"]))
+	G.day = 7
+	G.time = 10 * 60
+	G.fair_entered = 0
+	await _wait(0.2)
+	print("FAIR day 7 is fair day ", G.is_fair_day(), " open ", G.fair_open(), " | day 6 ", G.is_fair_day(6), " day 14 ", G.is_fair_day(14), " | model shown ", fr.root.visible, " banner '", fr.banner.text, "'")
+	var out := 0
+	for v in m.life.villagers:
+		if (v["node"] as Node3D).visible:
+			out += 1
+	print("FAIR villagers at the market at 10am: ", out, " of ", m.life.villagers.size())
+	for k in G.ITEMS:
+		G.inv[k] = 0
+	G.inv["wheat"] = 5
+	G.inv["egg"] = 2
+	m.player.global_position = fr.SPOT + Vector3(0, 0, 2.2)
+	m.yaw = 0.0
+	m.pitch = 0.45
+	await _wait(0.15)
+	var lbl: String = m.cur_inter.get("label", "")
+	G.enter_fair()
+	print("FAIR prompt '", lbl, "' | 2 kinds refused: entered ", G.fair_entered == G.day)
+	for k in ["potato", "honey", "mushroom", "trout"]:
+		G.inv[k] = 1
+	if not m.cur_inter.is_empty():
+		m.cur_inter["act"].call()
+	await _wait(0.1)
+	var rows: int = m.hud.content.get_child_count()
+	var cash := G.money
+	G.enter_fair()
+	print("FAIR menu '", m.hud.cur_kind, "' rows ", rows, " | 6 kinds won ", G.money - cash, " ribbons ", G.stats.get("ribbons", []), " | wheat left ", G.inv["wheat"], " honey left ", G.inv["honey"])
+	m.hud.close_modal()
+	cash = G.money
+	G.enter_fair()
+	print("FAIR second entry refused: ", G.money == cash)
+	G.time = 21 * 60
+	await _wait(0.2)
+	print("FAIR closed at 9pm: model hidden ", not fr.root.visible, " prompt gone ", m.cur_inter.get("label", "") != "Fair judging table")
+	G.day = 8
+	G.time = 10 * 60
+	await _wait(0.2)
+	print("FAIR not on day 8: ", not fr.root.visible)
+	G.save_game()
+	G.fair_entered = 0
+	G.load_game()
+	print("FAIR survives save/load: ", G.fair_entered == 7, " ribbons ", G.stats.get("ribbons", []).size())
+
+func _goal_tests() -> void:
+	G.goals_done = []
+	G.stats["harvested"] = 25
+	G.stats["fish"] = 3
+	var cash := G.money
+	var rep: Array = G.new_day(false)
+	var lines := rep.filter(func(r): return String(r).begins_with("Valley goal"))
+	print("GOALS reached overnight: ", lines, " | paid ", G.money - cash >= 100.0, " | done ", G.goals_done)
+	cash = G.money
+	rep = G.new_day(false)
+	print("GOALS pay once: ", rep.filter(func(r): return String(r).contains("First harvest")).is_empty())
+	print("GOALS angler progress ", G.goal_value("fish"), " / 15 | gold ribbons ", G.goal_value("gold_ribbons"), " | fields ", G.goal_value("fields"))
+	m.toggle_journal("stats")
+	print("GOALS journal open on stats: ", m.hud.journal.visible)
+	m.toggle_journal()
+	G.save_game()
+	var keep := G.goals_done.duplicate()
+	G.goals_done = []
+	G.load_game()
+	print("GOALS survive save/load: ", G.goals_done == keep)
+
+func _fish_tests() -> void:
+	G.time = 12 * 60
+	for d in [3, 17]:
+		G.day = d
+		var n := {}
+		for i in range(4000):
+			var k := G.roll_fish()
+			n[k] = int(n.get(k, 0)) + 1
+		print("FISH ", G.season_name(), " 4000 casts: ", n)
+	G.day = 17
+	G.stats["fish"] = 6
+	print("FISH autumn order pool has pike: ", "pike" in G.order_pool(), " | golden carp sells for ", G.ITEMS["golden_carp"]["price"])

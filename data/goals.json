@@ -1,0 +1,117 @@
+{
+ "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills) up to 'target', and pays 'reward' the next morning after you reach it.",
+ "goals": [
+  {
+   "id": "first_harvest",
+   "title": "First harvest",
+   "desc": "Harvest 20 crops.",
+   "kind": "harvested",
+   "target": 20,
+   "reward": 100
+  },
+  {
+   "id": "angler",
+   "title": "Angler",
+   "desc": "Catch 15 fish in the pond.",
+   "kind": "fish",
+   "target": 15,
+   "reward": 150
+  },
+  {
+   "id": "forager",
+   "title": "Forager",
+   "desc": "Gather wild things 20 times.",
+   "kind": "foraged",
+   "target": 20,
+   "reward": 150
+  },
+  {
+   "id": "supplier",
+   "title": "Valley supplier",
+   "desc": "Fill 5 orders from the board.",
+   "kind": "orders",
+   "target": 5,
+   "reward": 250
+  },
+  {
+   "id": "woodsman",
+   "title": "Woodsman",
+   "desc": "Chop 60 lumber in the woodlot.",
+   "kind": "wood",
+   "target": 60,
+   "reward": 200
+  },
+  {
+   "id": "barnyard",
+   "title": "Full barnyard",
+   "desc": "Keep 12 animals at once.",
+   "kind": "animals",
+   "target": 12,
+   "reward": 300
+  },
+  {
+   "id": "ribbon",
+   "title": "A ribbon to frame",
+   "desc": "Win a ribbon at a seasonal fair.",
+   "kind": "ribbons",
+   "target": 1,
+   "reward": 100
+  },
+  {
+   "id": "neighbour",
+   "title": "Good neighbour",
+   "desc": "Become good friends with 3 villagers.",
+   "kind": "friends",
+   "target": 3,
+   "reward": 400
+  },
+  {
+   "id": "landowner",
+   "title": "Landowner",
+   "desc": "Own all three fields.",
+   "kind": "fields",
+   "target": 3,
+   "reward": 500
+  },
+  {
+   "id": "builder",
+   "title": "Builder",
+   "desc": "Build all five workbench projects.",
+   "kind": "built",
+   "target": 5,
+   "reward": 800
+  },
+  {
+   "id": "gold",
+   "title": "Best in show",
+   "desc": "Win a gold ribbon or better at a fair.",
+   "kind": "gold_ribbons",
+   "target": 1,
+   "reward": 400
+  },
+  {
+   "id": "green_fingers",
+   "title": "Green fingers",
+   "desc": "Harvest 400 crops.",
+   "kind": "harvested",
+   "target": 400,
+   "reward": 600
+  },
+  {
+   "id": "everyone",
+   "title": "Everyone's farmer",
+   "desc": "Fill 25 orders from the board.",
+   "kind": "orders",
+   "target": 25,
+   "reward": 1000
+  },
+  {
+   "id": "fortune",
+   "title": "A small fortune",
+   "desc": "Earn $15,000 in total.",
+   "kind": "earned",
+   "target": 15000,
+   "reward": 1000
+  }
+ ]
+}

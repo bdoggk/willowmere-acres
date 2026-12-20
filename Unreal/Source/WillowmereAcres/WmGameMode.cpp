@@ -68,7 +68,11 @@ AWmGameMode::AWmGameMode()
 FString AWmGameMode::DataDir()
 {
 	// Packaged games carry Data/ next to the content; in the editor we read the repo's shared data/ folder.
+	// It comes first there: packaging leaves a copy in Content/Data that goes out of date.
 	const TArray<FString> Candidates = {
+#if WITH_EDITOR
+		FPaths::ProjectDir() / TEXT("../data"),
+#endif
 		FPaths::ProjectContentDir() / TEXT("Data"),
 		FPaths::ProjectDir() / TEXT("Data"),
 		FPaths::ProjectDir() / TEXT("../data"),
@@ -151,7 +155,9 @@ void AWmGameMode::LoadData()
 			ItemNames.Add(FString(Pair.Key), O->GetStringField(TEXT("name")));
 			BasePrice.Add(FString(Pair.Key), O->GetNumberField(TEXT("price")));
 			bool bFish = false;
-			if (O->TryGetBoolField(TEXT("fish"), bFish) && bFish)
+			// only fish this pond has (FishFor): the shared file also lists the Godot version's seasonal fish
+			const bool bInPond = Pair.Key == TEXT("perch") || Pair.Key == TEXT("trout") || Pair.Key == TEXT("catfish");
+			if (bInPond && O->TryGetBoolField(TEXT("fish"), bFish) && bFish)
 			{
 				FishKeys.AddUnique(FString(Pair.Key));
 			}
@@ -2441,7 +2447,7 @@ void AWmGameMode::RunAutoTest(float DeltaSeconds)
 	// ---- fishing
 	{
 		NewGame();
-		Check(FishKeys.Num() == 3 && SellOrder().Contains(TEXT("catfish")), TEXT("items.json has three fish, and Rosa buys them"));
+		Check(FishKeys.Num() == 3 && SellOrder().Contains(TEXT("catfish")) && !SellOrder().Contains(TEXT("pike")), TEXT("the pond's three fish are loaded, and Rosa buys them"));
 		Check(Pond != nullptr, TEXT("the pond is built"));
 		Check(FishFor(0.05f, false) == TEXT("catfish") && FishFor(0.1f, false) == TEXT("trout") && FishFor(0.5f, false) == TEXT("perch")
 			&& FishFor(0.15f, true) == TEXT("catfish") && FishFor(0.15f, false) == TEXT("trout"), TEXT("catfish are rare, and commoner at dusk"));

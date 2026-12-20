@@ -151,6 +151,39 @@ func _move(d: Vector3) -> void:
 	var v := Vector2(d.dot(right), -d.dot(fwd))
 	_lstick(v.limit_length(1.0))
 
+## First person: turn the view (right stick, like a player) until it looks at p.
+## With ground=true, also tilt down so the aiming dot lands on p.
+func _face(p: Vector3, ground: bool = false) -> void:
+	for k in range(120):
+		var pp: Vector3 = m.player.global_position
+		var to := Vector2(p.x - pp.x, p.z - pp.z)
+		var err := wrapf(atan2(-to.x, -to.y) - float(m.yaw), -PI, PI)
+		var perr := 0.0
+		if ground:
+			perr = atan2(m.EYE, maxf(0.5, to.length())) - float(m.pitch)
+		if absf(err) < 0.05 and absf(perr) < 0.05:
+			break
+		var rx := clampf(-err * 3.0, -1.0, 1.0)
+		var ry := clampf(perr * 3.0, -1.0, 1.0)
+		# the stick has a dead zone: small corrections still need a firm nudge
+		if absf(err) >= 0.05:
+			rx = signf(rx) * maxf(absf(rx), 0.3)
+		else:
+			rx = 0.0
+		if absf(perr) >= 0.05:
+			ry = signf(ry) * maxf(absf(ry), 0.3)
+		else:
+			ry = 0.0
+		_rstick(Vector2(rx, ry))
+		await get_tree().process_frame
+	_rstick(Vector2.ZERO)
+	await _frames(2)
+
+## While walking, turn the view towards where you're going (people look ahead).
+func _look_along(d: Vector3) -> void:
+	var err := wrapf(atan2(-d.x, -d.z) - float(m.yaw), -PI, PI)
+	_rstick(Vector2(clampf(-err * 2.0, -1.0, 1.0) if absf(err) > 0.2 else 0.0, 0.0))
+
 # ================================================================= navigation grids
 func _build_grids() -> void:
 	await get_tree().physics_frame
@@ -235,6 +268,7 @@ func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 			d = d.rotated(Vector3.UP, detour)
 			detour_t -= dt
 		_move(d)
+		_look_along(d)
 		await get_tree().process_frame
 		t += dt
 		check_t += dt
@@ -259,6 +293,7 @@ func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 					i = 0
 				stuck = maxi(0, stuck - 1)
 	_lstick(Vector2.ZERO)
+	_rstick(Vector2.ZERO)
 	await _frames(3)
 	var ok := _flat(m.player.global_position).distance_to(_flat(target)) < tol + 0.6
 	if not ok:
@@ -341,6 +376,7 @@ func _get_in() -> bool:
 	var fwd := Vector3(sin(hd), 0, cos(hd))
 	for spot in [tp + side * 2.8, tp - side * 2.8, tp - fwd * 3.6, tp + fwd * 3.6]:
 		await _walk_to(spot, 1.2, 45.0)
+		await _face(m.tractor.global_position)
 		await _frames(3)
 		if not m.cur_inter.is_empty() and m.cur_inter["label"] == "Drive the tractor":
 			break
@@ -430,10 +466,12 @@ func _interact_at(label: String) -> bool:
 	if pos == Vector3.ZERO:
 		return false
 	await _walk_to(pos, maxf(1.0, r - 1.2), 120.0)
+	await _face(pos)
 	await _frames(3)
 	if m.cur_inter.is_empty() or m.cur_inter["label"] != label:
 		# step in a little closer
 		await _walk_to(pos, 0.6, 15.0)
+		await _face(pos)
 		await _frames(3)
 	if m.cur_inter.is_empty() or m.cur_inter["label"] != label:
 		_issue("no_prompt", "possible", "Standing at '%s' but the prompt says '%s'" % [label, m.hud.prompt_lbl.text])
@@ -677,7 +715,31 @@ func _sleep() -> void:
 		await _shot("morning_report", "Morning report on day %d" % G.day)
 		await _close_all()
 
+## Fills any order on the board the bot already has the goods for (before selling them off).
+func _deliver_orders() -> void:
+	var ready := G.orders.filter(func(o): return G.can_deliver(o))
+	if ready.is_empty():
+		return
+	cur_task = "delivering orders"
+	if not await _interact_at("Order board"):
+		return
+	for o in ready:
+		var m0 := G.money
+		var r0 := G.reputation
+		var n0 := G.orders.size()
+		if not await _menu_press(G.order_text(o), "Deliver"):
+			_issue("deliver", "bug", "Had the goods for '%s' but the Deliver button wasn't usable" % G.order_text(o))
+			continue
+		await _frames(3)
+		if G.orders.size() != n0 - 1 or G.money <= m0 or G.reputation <= r0:
+			_issue("deliver", "bug", "Delivering '%s' didn't pay or count (money %s -> %s, rep %d -> %d)" % [G.order_text(o), G.money_text(m0), G.money_text(G.money), r0, G.reputation])
+		else:
+			counters["orders"] = int(counters.get("orders", 0)) + 1
+			_log("delivered '%s' to %s: +%s, reputation %d" % [G.order_text(o), o["who"], G.money_text(G.money - m0), G.reputation])
+	await _close_all()
+
 func _sell_all() -> void:
+	await _deliver_orders()
 	cur_task = "selling at Rosa's"
 	if await _interact_at("Rosa's market stand"):
 		await _tab("Sell")
@@ -967,12 +1029,9 @@ func _use_on_plot(f: Node, i: int) -> bool:
 	var stand := cc + Vector3(0, 0, 1.6)
 	if not await _walk_to(stand, 0.5, 40.0):
 		return false
-	# face the plot: a short nudge towards it
-	_move((cc - stand).normalized() * 0.35)
-	await _frames(6)
-	_lstick(Vector2.ZERO)
-	await _frames(3)
-	var hit: Dictionary = m._cell_at(m.player.front_point())
+	# look down at the plot so the aiming dot is on it
+	await _face(cc, true)
+	var hit: Dictionary = m._cell_at(m.aim_point())
 	if hit.is_empty() or hit["f"] != f or int(hit["i"]) != i:
 		return false
 	var before := JSON.stringify(G.cells[f.fid][i])
@@ -983,6 +1042,8 @@ func _use_on_plot(f: Node, i: int) -> bool:
 # ---------------------------------------------------------------- rancher
 func _day_rancher() -> void:
 	await _eat_if_hungry()
+	await _check_mail()
+	await _visit_fair()
 	# buy animals while there's money
 	if G.money > 300:
 		cur_task = "buying animals"
@@ -1048,6 +1109,7 @@ func _pet_dog() -> void:
 	cur_task = "petting Biscuit"
 	var f0 := G.fun
 	await _walk_to(m.dog.global_position, 1.8, 40.0)
+	await _face(m.dog.global_position)
 	await _frames(3)
 	if not m.cur_inter.is_empty() and m.cur_inter["label"] == "Pet Biscuit":
 		await _press(JOY_BUTTON_X)
@@ -1061,9 +1123,7 @@ func _fish(tries: int) -> void:
 	var dir := (_flat(m.HOUSE) - _flat(m.POND)).normalized()
 	var spot: Vector3 = m.POND + dir * (m.POND_R + 1.2)
 	await _walk_to(spot, 1.0, 150.0)
-	_move(-dir * 0.3)
-	await _frames(5)
-	_lstick(Vector2.ZERO)
+	await _face(m.POND)
 	for k in range(tries):
 		if m.cur_inter.is_empty() or m.cur_inter["label"] != "Fish in the pond":
 			_issue("fish_prompt", "possible", "At the pond edge but no fishing prompt")
@@ -1152,6 +1212,12 @@ func _day_life() -> void:
 	if G.season() != 3:
 		await _hand_plant("A", 4)
 	await _fish(3)
+	await _woodcut(3)
+	await _build_project()
+	await _forage(3)
+	await _visit_fair()
+	await _check_mail()
+	await _chat_villagers()
 	cur_task = "chatting with Rosa"
 	if await _interact_at("Rosa's market stand"):
 		await _tab("Rosa")
@@ -1180,6 +1246,179 @@ func _day_life() -> void:
 				break
 		await _close_all()
 	await _wait_until(19 * 60)
+
+## Walks to the woodlot and fells up to n grown trees, like a player with the axe.
+func _woodcut(n: int) -> void:
+	cur_task = "chopping wood"
+	var ww: Node3D = m.woodwork
+	var felled := 0
+	for i in range(ww.pts.size()):
+		if felled >= n or G.energy < 30:
+			break
+		if float(G.trees[i]) < 1.0:
+			continue
+		var p: Vector3 = ww.pts[i][0]
+		p.y = 0
+		await _walk_to(p, 1.6, 150.0)
+		await _face(p)
+		await _frames(3)
+		if m.cur_inter.get("label", "") != "Chop down the tree":
+			_issue("no_prompt", "possible", "Standing at a grown tree but the prompt says '%s'" % m.hud.prompt_lbl.text)
+			continue
+		var w0 := G.wood
+		for k in range(int(G.chop_cfg("swings"))):
+			await _press(JOY_BUTTON_X)
+			await _wait(0.6)
+		if G.wood <= w0 or float(G.trees[i]) >= 1.0:
+			_issue("chop", "bug", "Swung the axe %d times at a tree but it didn't come down (lumber %d -> %d)" % [int(G.chop_cfg("swings")), w0, G.wood])
+		else:
+			felled += 1
+			counters["trees"] = int(counters.get("trees", 0)) + 1
+			_log("felled a tree: lumber %d -> %d" % [w0, G.wood])
+			if felled == 1:
+				await _shot("timber", "Felling a tree in the woodlot")
+
+## Picks up to n of today's wild finds, nearest first.
+func _forage(n: int) -> void:
+	cur_task = "foraging"
+	for k in range(n):
+		if G.forage.is_empty():
+			return
+		var pp: Vector3 = m.player.global_position
+		var best := -1
+		var bd := 1e9
+		for i in range(G.forage.size()):
+			var d := Vector2(float(G.forage[i]["x"]) - pp.x, float(G.forage[i]["z"]) - pp.z).length()
+			if d < bd:
+				bd = d
+				best = i
+		var f: Dictionary = G.forage[best]
+		var p := Vector3(float(f["x"]), 0, float(f["z"]))
+		await _walk_to(p, 1.0, 150.0)
+		await _face(p, true)
+		await _frames(3)
+		var want: String = m.life._find_label(String(f["k"]))
+		if m.cur_inter.get("label", "") != want:
+			_issue("no_prompt", "possible", "Standing at %s but the prompt says '%s'" % [G.forage_name(String(f["k"])), m.hud.prompt_lbl.text])
+			return
+		var n0 := G.forage.size()
+		await _press(JOY_BUTTON_X)
+		await _frames(3)
+		if G.forage.size() != n0 - 1:
+			_issue("forage", "bug", "Pressed interact on %s but it wasn't picked" % G.forage_name(String(f["k"])))
+			return
+		counters["foraged"] = int(counters.get("foraged", 0)) + 1
+		_log("foraged %s" % G.forage_name(String(f["k"])))
+
+## Says hello to any villager visiting the market right now.
+func _chat_villagers() -> void:
+	for v in m.life.villagers:
+		var node: Node3D = v["node"]
+		if not node.visible:
+			continue
+		var label := "Talk to %s" % G.CUSTOMERS[v["id"]]["name"]
+		cur_task = "chatting with a villager"
+		await _walk_to(node.position, 1.5, 60.0)
+		await _face(node.position)
+		await _frames(3)
+		if m.cur_inter.get("label", "") == label:
+			var id: String = v["id"]
+			var day0 := int(G.chatted.get(id, 0))
+			var f0 := int(G.vfriend.get(id, 0))
+			await _press(JOY_BUTTON_X)
+			await _frames(3)
+			if m.hud.cur_kind != "villager":
+				_issue("chat", "bug", "Talking to %s didn't open their menu" % G.CUSTOMERS[id]["name"])
+				continue
+			if day0 != G.day:
+				await _menu_press("Have a chat", "Chat")
+			if int(G.chatted.get(id, 0)) != G.day:
+				_issue("chat", "bug", "Chatted with %s but it didn't count" % G.CUSTOMERS[id]["name"])
+			else:
+				counters["chats"] = int(counters.get("chats", 0)) + 1
+				_log("chatted with %s" % G.CUSTOMERS[id]["name"])
+			var opts := G.gift_options(id)
+			if G.can_gift(id) and not opts.is_empty():
+				var it: String = opts[0]
+				var n0 := int(G.inv[it])
+				await _menu_press("Give %s" % String(G.ITEMS[it]["name"]).to_lower(), "Give")
+				if int(G.inv[it]) != n0 - 1 or G.can_gift(id):
+					_issue("gift", "bug", "Giving %s to %s didn't work" % [it, G.CUSTOMERS[id]["name"]])
+				else:
+					counters["gifts"] = int(counters.get("gifts", 0)) + 1
+					_log("gave %s to %s (friendship %d -> %d, %s)" % [it, G.CUSTOMERS[id]["name"], f0, int(G.vfriend.get(id, 0)), G.friend_name(id)])
+					await _shot("villager", "Giving a gift to %s" % G.CUSTOMERS[id]["name"])
+			await _close_all()
+
+## On fair days, takes a harvest basket to the judging table.
+func _visit_fair() -> void:
+	if not G.fair_open() or G.fair_entered == G.day:
+		return
+	cur_task = "entering the fair"
+	var kinds := G.fair_basket().size()
+	var cash0 := G.money
+	if await _interact_at("Fair judging table"):
+		await _frames(3)
+		if m.hud.cur_kind != "fair":
+			_issue("fair", "bug", "The judging table didn't open the fair menu")
+			return
+		await _shot("fair", "The %s" % G.fair()["name"])
+		if G.fair_tier(kinds).is_empty():
+			_log("too few kinds for a ribbon (%d)" % kinds)
+		else:
+			await _menu_press("Enter your basket", "Enter")
+			if G.fair_entered != G.day or G.money <= cash0:
+				_issue("fair", "bug", "Entering a basket of %d goods didn't win anything" % kinds)
+			else:
+				counters["ribbons"] = int(counters.get("ribbons", 0)) + 1
+				_log("won a ribbon at the %s: %s" % [G.fair()["name"], G.stats["ribbons"][-1]])
+		await _close_all()
+	else:
+		_issue("fair", "bug", "Couldn't reach the fair judging table on fair day")
+
+## Reads the newest letter when the mailbox flag is up, and checks its gift arrived.
+func _check_mail() -> void:
+	if G.unread_mail() == 0:
+		return
+	cur_task = "checking the mailbox"
+	var u0 := G.unread_mail()
+	var cash0 := G.money
+	if await _interact_at("Check the mailbox"):
+		await _frames(3)
+		if m.hud.cur_kind != "mail":
+			_issue("mail", "bug", "The mailbox prompt didn't open the letters")
+		elif G.unread_mail() != u0 - 1:
+			_issue("mail", "bug", "Opening the mailbox didn't mark the newest letter read (%d -> %d unread)" % [u0, G.unread_mail()])
+		else:
+			counters["letters"] = int(counters.get("letters", 0)) + 1
+			var l: Dictionary = G.mail[m.hud.mail_open]
+			_log("read a letter from %s: %s%s" % [G.letter_from(l), l["title"], (" (with %s)" % G.gift_text(l["gift"])) if not l["gift"].is_empty() else ""])
+			if l["gift"].has("money") and G.money < cash0 + float(l["gift"]["money"]) - 0.01:
+				_issue("mail", "bug", "A letter's money gift didn't arrive")
+			if u0 > 1:
+				await _shot("mail", "Reading the mail")
+		await _close_all()
+
+## Builds the first workbench project the bot can afford.
+func _build_project() -> void:
+	var pick := {}
+	for pr in G.PROJECTS:
+		if G.can_build(pr["id"]) and G.money >= float(pr["price"]) + 300:
+			pick = pr
+			break
+	if pick.is_empty():
+		return
+	cur_task = "building at the workbench"
+	if await _interact_at("Workbench"):
+		var n0 := G.built.size()
+		if await _menu_press(String(pick["name"]), "Build"):
+			if G.built.size() != n0 + 1 or not G.built.get(pick["id"], false):
+				_issue("build", "bug", "Pressed Build on '%s' but it wasn't built" % pick["name"])
+			else:
+				counters["built"] = int(counters.get("built", 0)) + 1
+				_log("built the %s (lumber left %d)" % [pick["name"], G.wood])
+				await _shot("built_" + String(pick["id"]), "Building the %s at the workbench" % String(pick["name"]).to_lower())
+		await _close_all()
 
 # ---------------------------------------------------------------- chaos
 const CHAOS_BUTTONS := [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER,
