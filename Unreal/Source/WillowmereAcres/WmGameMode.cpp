@@ -5,6 +5,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
 #include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -2020,6 +2021,29 @@ void AWmGameMode::RunAutoTest(float DeltaSeconds)
 	Check(Cells.Num() == 120, TEXT("home field has 12 x 10 cells"));
 	Check(Field && Field->IndexAt(Field->CellCenter(37)) == 37, TEXT("cell lookup round trip"));
 	Check(Player() != nullptr, TEXT("player spawned"));
+
+	// ---- right stick: pushed up (+1, as on every platform) looks up
+	if (APlayerController* PC = Player() ? Player()->GetController<APlayerController>() : nullptr)
+	{
+		const FRotator Was = PC->GetControlRotation();
+		auto Push = [&](const FKey& Axis, float V) {
+			PC->SetControlRotation(FRotator::ZeroRotator);
+			for (int32 n = 0; n < 3; ++n)
+			{
+				PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Axis, V, 0.1f, 1, 0));
+				PC->PlayerTick(0.1f);
+				Player()->Tick(0.1f);
+			}
+			const FRotator R = PC->GetControlRotation().GetNormalized();
+			PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Axis, 0.f, 0.1f, 1, 0));
+			PC->PlayerTick(0.1f);
+			UE_LOG(LogWillowmere, Display, TEXT("WMTEST look: %s %+.0f gives pitch %.1f, yaw %.1f"), *Axis.ToString(), V, R.Pitch, R.Yaw);
+			return R;
+		};
+		Check(Push(EKeys::Gamepad_RightY, 1.f).Pitch > 5.f && Push(EKeys::Gamepad_RightY, -1.f).Pitch < -5.f, TEXT("right stick up looks up, down looks down"));
+		Check(Push(EKeys::Gamepad_RightX, 1.f).Yaw > 5.f, TEXT("right stick right looks right"));
+		PC->SetControlRotation(Was);
+	}
 
 	Check(!Act(0, EWmTool::Seeds).IsEmpty() && Cells[0].S == 0, TEXT("can't sow on meadow"));
 	Act(0, EWmTool::Hoe);

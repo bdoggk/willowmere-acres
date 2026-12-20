@@ -292,6 +292,9 @@ void AWmCharacter::OnLook(const FInputActionValue& V)
 void AWmCharacter::OnLookPad(const FInputActionValue& V)
 {
 	PadLook = V.Get<FVector2D>();
+#if PLATFORM_ANDROID
+	PadLook.Y = -PadLook.Y;   // measured on the AYN Thor: stick up arrives as -1 there (+1 on the PC)
+#endif
 	if (!PadLook.IsNearlyZero())
 	{
 		bPad = true;
