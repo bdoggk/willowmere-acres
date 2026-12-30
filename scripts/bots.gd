@@ -780,7 +780,7 @@ func _run() -> void:
 	var f: Control = get_viewport().gui_get_focus_owner()
 	if f == null:
 		_issue("title_focus", "bug", "Title screen has nothing selected with a controller")
-	elif not (f is Button and String(f.text).begins_with("START")):
+	elif not (f is Button and String(f.text).to_lower().begins_with("start")):
 		_issue("title_focus", "possible", "Title screen starts on '%s', not Start a new farm" % (f.text if f is Button else f.get_class()))
 	await _press(JOY_BUTTON_A)
 	await _frames(10)
