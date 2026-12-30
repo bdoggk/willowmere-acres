@@ -100,7 +100,6 @@ void fragment() {
 	float r = length(c) * 2.0;
 	float ang = atan(c.y, c.x);
 	float edge = 0.72 + 0.22 * texture(noise, vec2(ang / 6.2832, 0.13)).r + 0.05 * sin(ang * 7.0);
-	if (r > edge) { discard; }
 	float t = clamp(r / edge, 0.0, 1.0);
 	float n1 = texture(noise, UV * 1.6).r;
 	float n2 = texture(noise, UV * 5.0 + 0.37).r;
@@ -127,6 +126,8 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.35, 0.4, pud);
+	// a soft rim (discarding the outside instead crashes some drivers on the phone renderer)
+	ALPHA = 1.0 - smoothstep(edge - 0.07, edge, r);
 }
 """
 
@@ -205,8 +206,7 @@ void fragment() {
 	BACKLIGHT = vec3(0.08, 0.06, 0.02);
 }
 """
-## Galvanised corrugated steel for the silo and grain bin: sheet seams and bolt rows,
-## corrugation in the normal, grime run-off under each seam, and rust low down.
+## Painted cladding for the silo and grain bin.
 const SILO_CODE := """
 shader_type spatial;
 // smooth painted cladding: soft upright ribs and wide, rounded courses
