@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxin3px2pblfj"
-path.s3tc="res://.godot/imported/needles_a.png-575f9187a02f65aeee2b6afa8a562a24.s3tc.ctex"
-path.etc2="res://.godot/imported/needles_a.png-575f9187a02f65aeee2b6afa8a562a24.etc2.ctex"
+uid="uid://c1ffle7sxhj6v"
+path.s3tc="res://.godot/imported/puffneedle_a.png-a12ad6e99d3bd8305188615d5bb7fe98.s3tc.ctex"
+path.etc2="res://.godot/imported/puffneedle_a.png-a12ad6e99d3bd8305188615d5bb7fe98.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/needles_a.png"
-dest_files=["res://.godot/imported/needles_a.png-575f9187a02f65aeee2b6afa8a562a24.s3tc.ctex", "res://.godot/imported/needles_a.png-575f9187a02f65aeee2b6afa8a562a24.etc2.ctex"]
+source_file="res://textures/puffneedle_a.png"
+dest_files=["res://.godot/imported/puffneedle_a.png-a12ad6e99d3bd8305188615d5bb7fe98.s3tc.ctex", "res://.godot/imported/puffneedle_a.png-a12ad6e99d3bd8305188615d5bb7fe98.etc2.ctex"]
 
 [params]
 

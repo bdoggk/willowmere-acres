@@ -53,7 +53,9 @@ func _run() -> void:
 		root.add_child(h)
 		h.position.x = (i - (who.size() - 1) * 0.5) * gap
 		h.rotation.y = yaw
-		if Folk.looks().has(who[i]):
+		if who[i].begins_with("plant_"):
+			_plant(h, who[i].substr(6))
+		elif Folk.looks().has(who[i]):
 			var p := Folk.make(h, who[i])
 			for k in range(20):
 				Folk.animate(p, 0.05, 0.9 + i * 0.8, pose == "walk")
@@ -97,3 +99,25 @@ func _run() -> void:
 		await process_frame
 	root.get_texture().get_image().save_png(a[0])
 	quit()
+
+func _plant(h: Node3D, k: String) -> void:
+	match k:
+		"bush":
+			var m := Nature.puff_mat("puffleaf_a", 0.0, 1.5)
+			m.set_shader_parameter("tint", Color("6bb243"))
+			m.set_shader_parameter("blossom", 0.16)
+			B.mesh_inst(h, Nature.bush_mesh(), Vector3.ZERO, m)
+		"tree":
+			var m := Nature.puff_mat("puffleaf_a", 0.0, 7.4)
+			m.set_shader_parameter("tint", Color("74bb48"))
+			B.mesh_inst(h, Nature.tree_mesh(), Vector3.ZERO, m)
+			B.cyl(h, 0.26, 0.4, 3.4, Vector3(0, 1.7, 0), B.mat("a07a56"))
+		"pine":
+			var m := Nature.puff_mat("puffneedle_a", 0.0, 9.0)
+			m.set_shader_parameter("tint", Color("4c9458"))
+			B.mesh_inst(h, Nature.pine(), Vector3.ZERO, m)
+			B.cyl(h, 0.2, 0.3, 2.0, Vector3(0, 1.0, 0), B.mat("a07a56"))
+		"rock":
+			B.mesh_inst(h, Nature.pebble(3), Vector3.ZERO, B.mat("a19c90", 0.95))
+		_:
+			B.mesh_inst(h, Nature.flower(k, 0.8, 0.2), Vector3.ZERO, B.plant_mat(0.0))

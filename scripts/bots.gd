@@ -229,6 +229,24 @@ func _path(g: AStarGrid2D, from: Vector3, to: Vector3) -> Array:
 	pts.append(Vector3(to.x, 0, to.z))
 	return pts
 
+## A walking route that goes round the parked tractor, wherever it stands right now.
+func _walk_path(target: Vector3) -> Array:
+	var inv: Transform3D = m.tractor.global_transform.affine_inverse()
+	var c := _flat(m.tractor.global_position)
+	var added := []
+	for x in range(roundi(c.x) - 5, roundi(c.x) + 6):
+		for z in range(roundi(c.z) - 5, roundi(c.z) + 6):
+			var n := Vector2i(x, z)
+			var l := inv * Vector3(x, 0, z)
+			if absf(l.x) < m.tractor.HALF.x + 0.5 and absf(l.z - m.tractor.MID_Z) < m.tractor.HALF.y + 0.5 and walk_grid.is_in_boundsv(n) and not walk_grid.is_point_solid(n):
+				walk_grid.set_point_solid(n, true)
+				added.append(n)
+	var p := _path(walk_grid, m.player.global_position, target)
+	for n in added:
+		walk_grid.set_point_solid(n, false)
+	# hemmed in by it: take the plain route and rely on slipping past
+	return p if p.size() > 1 else _path(walk_grid, m.player.global_position, target)
+
 func _flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0, v.z)
 
@@ -238,7 +256,7 @@ func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 		await _get_out()
 	counters["walks"] += 1
 	var day0 := G.day
-	var path := _path(walk_grid, m.player.global_position, target)
+	var path := _walk_path(target)
 	if path.size() <= 1 and _flat(m.player.global_position).distance_to(_flat(target)) > 3.0:
 		_issue("no_path", "bot", "No walking route to (%d, %d)" % [int(target.x), int(target.z)])
 	var i := 0
@@ -282,14 +300,14 @@ func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 				detour_t = 0.9
 				if stuck == 4:
 					if p.distance_to(_flat(m.tractor.global_position)) < 4.5:
-						_issue("stuck_tractor", "bot", "Walked into the parked tractor near (%d, %d) (the bot's map ignores the tractor)" % [int(p.x), int(p.z)])
+						_issue("stuck_tractor", "bot", "Walked into the parked tractor near (%d, %d), tractor at %s heading %.2f, going to %s from %s, path %d" % [int(p.x), int(p.z), m.tractor.global_position, m.tractor.heading, target, p, path.size()])
 					else:
 						_issue("stuck", "possible", "Player got stuck walking near (%d, %d) on the way to (%d, %d)" % [int(p.x), int(p.z), int(target.x), int(target.z)])
 				if stuck >= 7:
 					break
 			else:
 				if stuck > 0 and detour_t <= 0.0:
-					path = _path(walk_grid, m.player.global_position, target)
+					path = _walk_path(target)
 					i = 0
 				stuck = maxi(0, stuck - 1)
 	_lstick(Vector2.ZERO)
@@ -476,7 +494,7 @@ func _interact_at(label: String) -> bool:
 	if m.cur_inter.is_empty() or m.cur_inter["label"] != label:
 		_issue("no_prompt", "possible", "Standing at '%s' but the prompt says '%s'" % [label, m.hud.prompt_lbl.text])
 		return false
-	var shown: String = m.hud.prompt_lbl.text
+	var shown: String = (m.hud.prompt_key.get_child(0) as Label).text if m.hud.prompt_key.visible else m.hud.prompt_lbl.text
 	if not shown.begins_with("X"):
 		_issue("prompt_key", "bug", "Controller in use but the prompt reads '%s'" % shown)
 	await _press(JOY_BUTTON_X)
@@ -492,7 +510,7 @@ func _row_button(row_prefix: String, text: String) -> Button:
 		if labels.is_empty() or not String(labels[0].text).begins_with(row_prefix):
 			continue
 		for b in row.find_children("*", "Button", true, false):
-			if String(b.text).begins_with(text.to_upper()):
+			if String(b.text).to_upper().begins_with(text.to_upper()):
 				found = b
 	return found
 
@@ -780,7 +798,7 @@ func _run() -> void:
 	var f: Control = get_viewport().gui_get_focus_owner()
 	if f == null:
 		_issue("title_focus", "bug", "Title screen has nothing selected with a controller")
-	elif not (f is Button and String(f.text).begins_with("START")):
+	elif not (f is Button and String(f.text).to_lower().begins_with("start")):
 		_issue("title_focus", "possible", "Title screen starts on '%s', not Start a new farm" % (f.text if f is Button else f.get_class()))
 	await _press(JOY_BUTTON_A)
 	await _frames(10)
@@ -952,7 +970,7 @@ func _buy_seeds() -> void:
 	if await _interact_at("Rosa's market stand"):
 		await _tab("Buy")
 		var s0 := int(G.seeds[want])
-		await _menu_press("%s seeds" % G.CROPS[want]["name"], "+50")
+		await _menu_press("%s seeds" % m.hud.SEED_NAME[want], "+50")
 		_log("bought %s seeds: %d -> %d" % [want, s0, int(G.seeds[want])])
 		if G.season() == 3:
 			pass

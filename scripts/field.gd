@@ -172,7 +172,7 @@ func _build_fringe(mat: Material) -> void:
 		var sc := 0.75 + _hash(i, 41) * 0.55
 		var bas := Basis(Vector3.UP, _hash(i, 43) * TAU) * Basis.from_scale(Vector3(sc, sc * (0.9 + _hash(i, 47) * 0.6), sc))
 		mm.set_instance_transform(i, Transform3D(bas, p + Vector3(0, 0.02, 0)))
-		mm.set_instance_color(i, Color(0.38, 0.6, 0.2).lerp(Color(0.52, 0.68, 0.24), _hash(i, 53)).darkened(_hash(i, 59) * 0.2))
+		mm.set_instance_color(i, Color(0.17, 0.4, 0.08).lerp(Color(0.29, 0.54, 0.12), _hash(i, 53)))
 	fringe_mmi = MultiMeshInstance3D.new()
 	fringe_mmi.multimesh = mm
 	fringe_mmi.material_override = mat
@@ -203,7 +203,7 @@ func _rebuild_grass() -> void:
 			var bas := Basis(Vector3.UP, _hash(t, i + 5) * TAU) * Basis.from_scale(Vector3(sc, sc * (0.8 + _hash(i, t + 21) * 0.4), sc))
 			mm.set_instance_transform(n, Transform3D(bas, cc + Vector3(px, 0.02, pz)))
 			var hv := _hash(i * 3 + t, 29)
-			mm.set_instance_color(n, Color(0.38, 0.6, 0.2).lerp(Color(0.52, 0.68, 0.24), hv).darkened(_hash(t + 3, i) * 0.18))
+			mm.set_instance_color(n, Color(0.17, 0.4, 0.08).lerp(Color(0.29, 0.54, 0.12), hv))
 			n += 1
 	mm.visible_instance_count = n
 
@@ -481,7 +481,7 @@ func act(i: int, action: String) -> String:
 				c["g"] = 0.0
 				c["d"] = false
 				c["f"] = ""
-				c["w"] = G.weather == "rain"
+				c["w"] = G.weather == "rain" and not def.get("greenhouse", false)
 				mark(i)
 				return "ok"
 		"water":

@@ -153,9 +153,18 @@ func walk(dir: Vector3, run: bool, delta: float) -> void:
 	var spd := 6.5 if run else 4.2
 	if G.energy < 15:
 		spd *= 0.7
-	velocity = dir * spd
+	var around := _around_tractor(dir, delta)
+	velocity = around * spd
+	var from := position
 	move_and_slide()
 	position.y = 0
+	# something else in the way on that side of the tractor? go round the other side
+	if around != dir and side_hold <= 0.0 and from.distance_to(position) < around.length() * spd * delta * 0.25:
+		side_t += delta
+		if side_t > 0.15:
+			side = -side
+			side_hold = 1.5 / clampf(dir.length(), 0.15, 1.0)   # long enough to clear it at a stroll too
+			side_t = 0.0
 	var moving := dir.length() > 0.05
 	if moving:
 		face = lerp_angle(face, atan2(dir.x, dir.z), clampf(delta * 12.0, 0, 1))
@@ -169,6 +178,47 @@ func walk(dir: Vector3, run: bool, delta: float) -> void:
 		swing = maxf(0, swing - delta * 3.0)
 		parts["arm_r"].rotation.x = -sin(swing * PI) * 1.6
 		Folk.set_bend(parts, "arm_r", -0.25 - sin(swing * PI) * 0.5)
+
+var tractor: Node3D        # the parked tractor, so walking into it steers you round
+var push_t := 0.0          # how long you've been pushing against it
+var side := 0.0            # which way round you're going (-1 or 1)
+var side_hold := 0.0       # keep to that side for a while after switching
+var side_t := 0.0
+
+## Walking into the parked tractor would stop you dead against its flat sides.
+## After a moment of pushing, this turns the push into a sidestep towards the
+## nearest corner, so you slip round it. Returns the direction to really walk.
+func _around_tractor(dir: Vector3, delta: float) -> Vector3:
+	side_hold = maxf(0.0, side_hold - delta)
+	if tractor == null or dir.length() < 0.05:
+		push_t = 0.0
+		side_hold = 0.0
+		return dir
+	var basis_t := tractor.global_basis
+	var p := basis_t.inverse() * (global_position - tractor.global_position)
+	var d := basis_t.inverse() * dir
+	var half: Vector2 = tractor.HALF + Vector2.ONE * 0.5   # its body plus the width of a farmer
+	p.z -= tractor.MID_Z
+	var over := Vector2(half.x - absf(p.x), half.y - absf(p.z))
+	if over.x <= 0.0 or over.y <= 0.0:
+		push_t = 0.0
+		return dir
+	var on_side := over.x < over.y   # against a long side, else the nose or the back
+	var into := -d.x * signf(p.x) if on_side else -d.z * signf(p.z)
+	var along := d.z if on_side else d.x
+	if into <= 0.05:
+		push_t = 0.0
+		return dir
+	push_t += delta
+	if push_t < 0.2:
+		return dir
+	if side_hold <= 0.0:
+		if absf(along) > dir.length() * 0.15:
+			side = signf(along)
+		elif push_t - delta < 0.2 or side == 0.0:
+			side = 1.0 if (p.z if on_side else p.x) >= 0.0 else -1.0
+	var out := Vector3(0, 0, side) if on_side else Vector3(side, 0, 0)
+	return basis_t * out * dir.length() * 0.85
 
 func do_swing() -> void:
 	swing = 1.0

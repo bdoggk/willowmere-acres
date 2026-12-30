@@ -134,9 +134,11 @@ All of the game is in `scripts/`:
 - `props.gd`: roadside dressing: signpost, lamp posts, scarecrows, wheelbarrow, the power line to the farmhouse, and the neighbouring farms and chapel on the hills
 - `field.gd`: fields and crops
 - `crops.gd`: the crop models
+- `nature.gd`: trees, bushes, pines, flowers and pebbles
 - `roofs.gd`: the curved, tiled roofs
 - `tractor.gd`, `player.gd`, `animal.gd`: vehicles and characters
 - `hud.gd`: interface and menus
+- `ui.gd`: the menu style: colours, cards, buttons and icon colours
 - `b.gd`: 3D model helpers and materials
 - `folk.gd`: the people and animals: materials, faces (blinking, looking, talking) and walking.
   Their outfits' colours and faces are in `data/folk.json`; the models are in `models/`

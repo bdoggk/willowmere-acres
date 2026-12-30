@@ -2,10 +2,6 @@ extends Control
 ## Radial item wheel: hold Tab (or LT), point the mouse (or a stick) at a slice, release to put it in your hand.
 ## Entries: {"id", "icon", "name", "sub", "ok" (selectable), "count" (or -1)}.
 
-const ACCENT := Color("c8423a")
-const ACCENT_HI := Color("ff6a5a")
-const TEXT := Color(0.93, 0.91, 0.88)
-const DIM := Color(0.93, 0.91, 0.88, 0.55)
 const R_IN := 96.0
 const R_OUT := 250.0
 
@@ -13,17 +9,15 @@ var entries: Array = []
 var hover := -1
 var icons := {}
 var serif: FontVariation
-var serif_wide: FontVariation
 var sans: Font
-var title := "IN HAND"
+var title := "In hand"
 var _moved := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	serif = B.font("Cinzel", 600, 1)
-	serif_wide = B.font("Cinzel", 600, 4)
-	sans = B.font("Nunito", 500)
+	serif = UI.round_font()
+	sans = B.font("Nunito", 700)
 	visible = false
 
 func _icon(name: String) -> Texture2D:
@@ -95,57 +89,55 @@ func _draw() -> void:
 	if entries.is_empty():
 		return
 	var c := size / 2.0
-	# soft dark disc behind the wheel
-	draw_circle(c, R_OUT + 22, Color(0.01, 0.01, 0.015, 0.3))
+	# a big paper plate with a tan rim and a soft shadow
+	for k in range(6):
+		draw_circle(c + Vector2(0, 5), R_OUT + 20 + k * 3, Color(0.25, 0.15, 0.08, 0.05))
+	draw_circle(c, R_OUT + 20, UI.CREAM)
+	draw_arc(c, R_OUT + 20, 0, TAU, 96, UI.EDGE, 4.0, true)
 	var n := entries.size()
 	var half := TAU / n / 2.0
-	var gap := 0.012
+	var gap := 0.018
 	for i in range(n):
 		var e: Dictionary = entries[i]
 		var mid := _slice_angle(i)
 		var on := i == hover
-		var r_out := R_OUT + (14.0 if on else 0.0)
-		var outer := _arc_pts(c, r_out, mid - half + gap, mid + half - gap, 12)
-		var inner := _arc_pts(c, R_IN, mid + half - gap, mid - half + gap, 8)
+		var r_out := R_OUT + (8.0 if on else 0.0)
+		var outer := _arc_pts(c, r_out, mid - half + gap, mid + half - gap, 14)
+		var inner := _arc_pts(c, R_IN + 6, mid + half - gap, mid - half + gap, 10)
 		var poly := outer.duplicate()
 		poly.append_array(inner)
-		var fill := Color(ACCENT, 0.42) if on else Color(0.02, 0.02, 0.025, 0.72 if e["ok"] else 0.45)
-		draw_colored_polygon(poly, fill)
+		draw_colored_polygon(poly, UI.BUTTER if on else (UI.PAPER if e["ok"] else Color("f1e4c6")))
 		var closed := poly.duplicate()
 		closed.append(poly[0])
-		draw_polyline(closed, ACCENT_HI if on else Color(1, 1, 1, 0.16), 2.0 if on else 1.0, true)
+		draw_polyline(closed, UI.CORAL if on else UI.EDGE, 4.0 if on else 2.0, true)
 		# icon + count
 		var rr := (R_IN + r_out) / 2.0
 		var p := c + Vector2(cos(mid), sin(mid)) * rr
-		var isz := clampf(rr * TAU / n * 0.42, 26.0, 44.0)
+		var isz := clampf(rr * TAU / n * 0.48, 28.0, 54.0)
 		var tex := _icon(e["icon"])
 		if tex:
-			var col: Color = Color.WHITE if on else (TEXT if e["ok"] else Color(1, 1, 1, 0.25))
-			if e.has("tint"):
-				col = e["tint"] if e["ok"] else Color(e["tint"], 0.3)
+			var col: Color = e.get("tint", UI.icon_col(e["icon"]))
+			if not e["ok"]:
+				col = Color(UI.FADED, 0.5)
 			draw_texture_rect(tex, Rect2(p - Vector2(isz, isz) / 2.0 - Vector2(0, 6), Vector2(isz, isz)), false, col)
 		if int(e.get("count", -1)) >= 0:
 			var t := str(int(e["count"]))
-			var fs := 13
-			var tw := sans.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			draw_string(sans, p + Vector2(-tw / 2.0, isz / 2.0 + 10), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, TEXT if e["ok"] else DIM)
+			var tw := sans.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			draw_string(sans, p + Vector2(-tw / 2.0, isz / 2.0 + 10), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UI.INK if e["ok"] else UI.FADED)
 	# centre: name of the hovered item
-	draw_circle(c, R_IN - 8, Color(0.02, 0.02, 0.025, 0.88))
-	draw_arc(c, R_IN - 8, 0, TAU, 64, Color(1, 1, 1, 0.2), 1.0, true)
-	draw_arc(c, R_IN - 14, 0, TAU, 64, Color(ACCENT, 0.6), 1.0, true)
-	_center_text(c + Vector2(0, -46), title, 10, DIM, serif_wide)
+	draw_circle(c, R_IN - 4, Color.WHITE)
+	draw_arc(c, R_IN - 4, 0, TAU, 64, UI.BUTTER_DK, 4.0, true)
+	_center_text(c + Vector2(0, -44), title, 13, UI.CORAL_DK, serif)
 	if hover >= 0 and hover < entries.size():
 		var e: Dictionary = entries[hover]
-		var nm := String(e["name"]).to_upper()
-		var fs := 17 if nm.length() <= 12 else 13
-		_center_text(c + Vector2(0, -8), nm, fs, Color.WHITE, serif)
-		_center_text(c + Vector2(0, 16), String(e["sub"]), 12, DIM, sans)
-	_center_text(c + Vector2(0, 48), "RELEASE TAB", 9, DIM, serif_wide)
+		_center_text(c + Vector2(0, -6), String(e["name"]), 21, UI.INK, serif)
+		_center_text(c + Vector2(0, 16), String(e["sub"]), 13, UI.SOFT, sans)
+	_center_text(c + Vector2(0, 50), "Let go to pick", 12, UI.SOFT, serif)
 
+## Centred text, shrunk to fit inside the middle circle.
 func _center_text(p: Vector2, t: String, fs: int, col: Color, f: Font) -> void:
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	if w > (R_IN - 14) * 2.0 - 10:
 		fs = int(fs * ((R_IN - 14) * 2.0 - 10) / w)
 		w = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(f, p + Vector2(-w / 2.0 + 1, 2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6))
 	draw_string(f, p - Vector2(w / 2.0, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
