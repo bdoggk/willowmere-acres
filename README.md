@@ -116,7 +116,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   trees grow up in about 12 days, rest in winter and blossom in spring.
 - **Sprinklers:** each field has a valve at its north-west corner. Press E twice there to put in sprinklers
   (15 lumber + $650); they water every planted plot at dawn from spring to autumn.
-- **Birthdays:** every villager and Rosa has a birthday on the valley calendar by the mailbox. A gift on the
+- **Birthdays:** every villager and Rosa has a birthday on the valley calendar outside the front gate. A gift on the
   day counts three times over, and Rosa shares her cake if you stop by for a chat.
 - **Mail:** the red flag on the mailbox by the front gate goes up when a letter comes. Neighbours write when a
   season turns, after you fill their orders and now and then just to chat, often with seeds, a little money or

@@ -10,7 +10,7 @@ const STATION_Z := [-3.0, -1.0, 1.0, 3.0]     # where each machine stands along 
 const ORCHARD := Rect2(70, -2, 20, 20)        # the orchard, east of the East field
 const ORCH_X := [74.0, 80.0, 86.0]            # tree spots in each row
 const ORCH_Z := [2.0, 8.0, 14.0]              # one row per tree kind (apple, pear, cherry)
-const CAL := Vector3(8.2, 0, -19.6)           # the valley calendar, outside the front fence by the mailbox
+const CAL := Vector3(-6.6, 0, -19.6)          # the valley calendar, outside the front fence west of the gate
 const VALVE := Vector3(-1.3, 0, 1.5)          # a field's sprinkler valve, from its north-west corner
 const CONFIRM_MS := 6000                      # how long a "press again to confirm" stays open
 
@@ -359,7 +359,7 @@ func _build_orchard() -> void:
 		var fruit := []
 		var kind: Dictionary = G.orchard_kind(i)
 		var fcol: String = {"apple": "c8342b", "pear": "c9c24a", "cherry": "8a1424"}.get(String(kind["fruit"]), "c8342b")
-		var fr := 0.09 if kind["fruit"] != "cherry" else 0.05
+		var fr := 0.12 if kind["fruit"] != "cherry" else 0.07
 		var fm := B.mat(fcol, 0.45)
 		for k in range(int(kind["cap"])):
 			var d := Vector3(rng.randfn(), rng.randf_range(-0.6, 0.3), rng.randfn()).normalized()
@@ -398,7 +398,7 @@ func _refresh_orchard() -> void:
 			1:
 				c = Color("3f7a2a")
 			2:
-				c = Color("c98a2e") if String(kind["id"]) == "cherry" else Color("8a8a30")
+				c = Color("c98a2e") if String(kind["id"]) == "cherry" else Color("6f8a34")
 			_:
 				c = Color("4f8f30")
 		(t["mat"] as ShaderMaterial).set_shader_parameter("tint", c)
@@ -447,30 +447,32 @@ func _refresh_sprinklers() -> void:
 			var z := 6.0
 			while z < h - 0.5:
 				var p := Vector3(x0 + x, 0, z0 + z)
-				B.cyl(root, 0.025, 0.025, 0.35, p + Vector3(0, 0.17, 0), pipe, Vector3.ZERO, 6)
-				B.cyl(root, 0.05, 0.04, 0.07, p + Vector3(0, 0.38, 0), brass, Vector3.ZERO, 8)
-				heads.append(p + Vector3(0, 0.42, 0))
+				# risers lift the heads clear of a grown crop
+				B.cyl(root, 0.025, 0.025, 1.3, p + Vector3(0, 0.65, 0), pipe, Vector3.ZERO, 6)
+				B.cyl(root, 0.05, 0.04, 0.08, p + Vector3(0, 1.33, 0), brass, Vector3.ZERO, 8)
+				B.box(root, Vector3(0.18, 0.025, 0.03), p + Vector3(0.05, 1.39, 0), brass)
+				heads.append(p + Vector3(0, 1.4, 0))
 				z += 6.0
 			x += 6.0
 		var spray := CPUParticles3D.new()
 		spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 		spray.emission_points = heads
-		spray.amount = 220 if G.gfx <= 1 else 520
-		spray.lifetime = 0.9
+		spray.amount = 400 if G.gfx <= 1 else 900
+		spray.lifetime = 1.1
 		spray.direction = Vector3.UP
-		spray.spread = 55.0
-		spray.initial_velocity_min = 2.4
-		spray.initial_velocity_max = 3.6
+		spray.spread = 70.0
+		spray.initial_velocity_min = 3.0
+		spray.initial_velocity_max = 4.4
 		spray.gravity = Vector3(0, -9.8, 0)
 		spray.scale_amount_min = 0.6
 		spray.scale_amount_max = 1.3
 		var drop := SphereMesh.new()
-		drop.radius = 0.025
-		drop.height = 0.05
+		drop.radius = 0.045
+		drop.height = 0.09
 		drop.radial_segments = 6
 		drop.rings = 3
 		var dm := StandardMaterial3D.new()
-		dm.albedo_color = Color(0.82, 0.92, 1.0, 0.55)
+		dm.albedo_color = Color(0.86, 0.94, 1.0, 0.75)
 		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		drop.material = dm
@@ -504,9 +506,8 @@ func _build_calendar() -> void:
 	cal_label.modulate = Color("3a2a1e")
 	cal_label.outline_size = 0
 	cal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	cal_label.width = 440.0
 	cal_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	cal_label.position = Vector3(0, 1.3, 0.07)
+	cal_label.position = Vector3(-0.72, 1.3, 0.07)
 	n.add_child(cal_label)
 
 func _refresh_calendar() -> void:

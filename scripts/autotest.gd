@@ -756,18 +756,22 @@ func _extras_tests() -> void:
 	G.day = 1   # spring
 	var cash := G.money
 	ex._plant(0)
-	var after_one := G.orchard[0].is_empty()
+	var after_one: bool = G.orchard[0].is_empty()
 	ex._plant(0)
 	print("EXTRAS first press only asks: ", after_one, " | planted ", not G.orchard[0].is_empty(), " | paid ", cash - G.money)
-	G.day = 15  # autumn: apples
-	for k in range(int(G.ORCHARD["grow_days"]) + 1):
+	for k in range(int(G.ORCHARD["grow_days"])):
 		G.new_day(false)
-	print("EXTRAS apple tree grown ", G.tree_grown(0), " | fruit ", G.orchard[0]["fruit"], " | shown ", (ex.trees[0]["tree"] as Node3D).visible)
+	var grown_by := G.day
+	G.day = 15  # autumn: apples
+	G.new_day(false)
+	ex.refresh()
+	print("EXTRAS apple tree grown ", G.tree_grown(0), " by day ", grown_by, " | fruit ", G.orchard[0]["fruit"], " | shown ", (ex.trees[0]["tree"] as Node3D).visible, " | apples on the tree ", (ex.trees[0]["fruit"] as Array).filter(func(f): return (f as Node3D).visible).size())
 	var apples := int(G.inv["apple"])
 	G.pick_fruit(0)
 	print("EXTRAS picked apples ", int(G.inv["apple"]) - apples, " | tree empty ", G.orchard[0]["fruit"] == 0, " | in order pool ", "apple" in G.order_pool())
 	G.day = 21
 	G.new_day(false)
+	ex.refresh()
 	print("EXTRAS winter: fruit dropped ", G.orchard[0]["fruit"] == 0, " | canopy hidden ", not (ex.trees[0]["canopy"] as Node3D).visible)
 	G.day = 7
 	G.new_day(false)

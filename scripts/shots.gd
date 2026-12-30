@@ -580,7 +580,7 @@ func _extras_shots() -> void:
 	await _fp_at("fp_calendar", ex.CAL + Vector3(0.4, 0, 2.6), ex.CAL + Vector3(0, 1.4, 0))
 	G.time = 6.4 * 60
 	await get_tree().create_timer(1.5).timeout
-	await _fp_at("fp_sprinklers", Vector3(-64, 0, -14), Vector3(-44, 0.4, 2))
+	await _fp_at("fp_sprinklers", Vector3(-61, 0, -11), Vector3(-50, 0.6, 0))
 	if _want(["fp_orchard_blossom"]):
 		G.day = 2
 		for i in range(G.orchard.size()):
