@@ -685,62 +685,6 @@ static func _card(st: SurfaceTool, c: Vector3, ax: Vector3, ay: Vector3, n: Vect
 		st.set_uv(uvs[k])
 		st.add_vertex(pts[k])
 
-## Leafy broadleaf canopy made of many leaf-cluster cards around a few lumps.
-static func leaf_canopy(lumps: Array, per_lump: int, card: float, seed_v: int) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var centre := Vector3.ZERO
-	for l in lumps:
-		centre += l[0]
-	centre /= lumps.size()
-	for l in lumps:
-		var c: Vector3 = l[0]
-		var r: float = l[1]
-		for i in range(per_lump):
-			var d := Vector3(rng.randfn(), rng.randfn() * 0.8 + 0.25, rng.randfn()).normalized()
-			var depth := pow(rng.randf(), 0.45)
-			var pos := c + d * r * lerpf(0.35, 1.0, depth)
-			var basis := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
-			var s := card * rng.randf_range(0.8, 1.25) * 0.5
-			var n := (d * 0.6 + (pos - centre).normalized() * 0.4 + Vector3.UP * 0.25).normalized()
-			var shade := lerpf(0.62, 1.0, depth) * lerpf(0.82, 1.06, clampf((pos.y - centre.y) / (r * 2.0) + 0.5, 0.0, 1.0))
-			_card(st, pos, basis.x * s, basis.y * s, n, Color(shade, shade, shade))
-	return st.commit()
-
-## Pine built from drooping layers of needle-branch cards.
-static func pine_canopy(levels: int, base_y: float, top_y: float, base_r: float, seed_v: int) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in range(levels):
-		var t := float(k) / (levels - 1)
-		var y := lerpf(base_y, top_y, t)
-		var r := lerpf(base_r, 0.35, pow(t, 0.9))
-		var nb := int(lerpf(9, 5, t))
-		var off := rng.randf() * TAU
-		for b in range(nb):
-			var a := off + b * TAU / nb + rng.randf_range(-0.2, 0.2)
-			var outv := Vector3(cos(a), 0, sin(a))
-			var dir := (outv - Vector3.UP * rng.randf_range(0.2, 0.45)).normalized()
-			var side := outv.cross(Vector3.UP).normalized()
-			var ln := r * rng.randf_range(0.9, 1.1)
-			var c := Vector3(0, y, 0) + dir * ln * 0.5
-			var n := (outv * 0.7 + Vector3.UP * 0.7).normalized()
-			var shade := lerpf(0.72, 1.0, t) * rng.randf_range(0.88, 1.0)
-			var col := Color(shade, shade, shade)
-			var w := ln * 0.42
-			_card(st, c, dir * ln * 0.5, side * w, n, col)
-			var tilt := (side * 0.35 + Vector3.UP).normalized()
-			_card(st, c + Vector3.UP * 0.05, dir * ln * 0.5, tilt * w * 0.8, n, col * 0.94)
-	# leader at the top
-	for a in [0.0, PI / 2.0]:
-		var side := Vector3(cos(a), 0, sin(a))
-		_card(st, Vector3(0, top_y + 0.5, 0), Vector3.UP * 0.7, side * 0.3, Vector3.UP, Color(1, 1, 1), Vector2(0, 1), Vector2(1, 0))
-	return st.commit()
-
 ## Grass tuft: three crossed textured quads.
 static func grass_tuft(w: float, h: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -750,39 +694,3 @@ static func grass_tuft(w: float, h: float) -> ArrayMesh:
 		var ax := Vector3(cos(a), 0, sin(a)) * w * 0.5
 		_card(st, Vector3(0, h * 0.5, 0), ax, Vector3.UP * h * 0.5, Vector3.UP, Color(1, 1, 1))
 	return st.commit()
-
-static var _rock_cache := {}
-
-## Smooth, lumpy boulder with recomputed normals.
-static func rock_mesh(r: float, seed_v: int) -> ArrayMesh:
-	var key := "%d" % (seed_v % 8)
-	if _rock_cache.has(key):
-		return _rock_cache[key]
-	var nz := FastNoiseLite.new()
-	nz.seed = seed_v % 8
-	nz.frequency = 1.3
-	nz.fractal_octaves = 4
-	var sm := SphereMesh.new()
-	sm.radius = 1.0
-	sm.height = 1.25
-	sm.radial_segments = 40
-	sm.rings = 20
-	var arr := sm.get_mesh_arrays()
-	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	for i in range(verts.size()):
-		var v := verts[i]
-		var d := v.normalized()
-		verts[i] = v * (1.0 + nz.get_noise_3dv(d * 1.5) * 0.35)
-		if verts[i].y < -0.15:
-			verts[i].y = -0.15 + (verts[i].y + 0.15) * 0.3
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = null
-	arr[Mesh.ARRAY_TANGENT] = null
-	var tmp := ArrayMesh.new()
-	tmp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var st := SurfaceTool.new()
-	st.create_from(tmp, 0)
-	st.generate_normals()
-	var mesh := st.commit()
-	_rock_cache[key] = mesh
-	return mesh

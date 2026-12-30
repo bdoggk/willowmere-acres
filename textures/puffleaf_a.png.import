@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cd1g7n4ilw38"
-path.s3tc="res://.godot/imported/leaves_a.png-3d7c077b7560332643fafd3cf40f218d.s3tc.ctex"
-path.etc2="res://.godot/imported/leaves_a.png-3d7c077b7560332643fafd3cf40f218d.etc2.ctex"
+uid="uid://bewnvqvp15lrw"
+path.s3tc="res://.godot/imported/puffleaf_a.png-1e6f11a492aa68cc38cb049b556e01d6.s3tc.ctex"
+path.etc2="res://.godot/imported/puffleaf_a.png-1e6f11a492aa68cc38cb049b556e01d6.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/leaves_a.png"
-dest_files=["res://.godot/imported/leaves_a.png-3d7c077b7560332643fafd3cf40f218d.s3tc.ctex", "res://.godot/imported/leaves_a.png-3d7c077b7560332643fafd3cf40f218d.etc2.ctex"]
+source_file="res://textures/puffleaf_a.png"
+dest_files=["res://.godot/imported/puffleaf_a.png-1e6f11a492aa68cc38cb049b556e01d6.s3tc.ctex", "res://.godot/imported/puffleaf_a.png-1e6f11a492aa68cc38cb049b556e01d6.etc2.ctex"]
 
 [params]
 

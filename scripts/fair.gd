@@ -142,10 +142,12 @@ func build() -> void:
 		pot.position = p
 		root.add_child(pot)
 		B.cyl(pot, 0.22, 0.17, 0.32, Vector3(0, 0.16, 0), B.mat("b8643a", 0.8), Vector3.ZERO, 12)
-		for j in range(6):
-			var an := j * TAU / 6.0
-			B.cyl(pot, 0.008, 0.008, 0.34, Vector3(cos(an) * 0.08, 0.48, sin(an) * 0.08), B.mat("4f7a34", 0.7), Vector3.ZERO, 4)
-			B.sphere(pot, 0.045, Vector3(cos(an) * 0.08, 0.67, sin(an) * 0.08), B.mat(["d9534a", "f2c14e", "e88ab0"][j % 3], 0.6), Vector3(1, 1.4, 1), 8)
+		var tulips := []
+		for j in range(7):
+			var an := j * 2.4
+			var rr := 0.0 if j == 0 else 0.1
+			tulips.append([Transform3D(Basis.from_euler(Vector3(sin(an) * 0.25, an, -cos(an) * 0.25)).scaled(Vector3.ONE * (1.0 - 0.04 * j)), Vector3(cos(an) * rr, 0.3, sin(an) * rr)), Color(["ff6f7d", "ffd84f", "ff9fc4"][j % 3]).srgb_to_linear()])
+		Nature.scatter(pot, Nature.flower("tulip", 0.5, 0.1), tulips, B.plant_mat(0.02), true)
 		by_season[0].append(pot)
 		# summer: a tub of sunflowers
 		var sun := Node3D.new()
@@ -154,21 +156,19 @@ func build() -> void:
 		B.cyl(sun, 0.25, 0.22, 0.35, Vector3(0, 0.17, 0), B.wmat("boards", "8a6a48", 0.4, 0.85), Vector3.ZERO, 12)
 		for j in range(3):
 			var off := Vector3((j - 1) * 0.12, 0, (j % 2) * 0.08)
-			B.cyl(sun, 0.015, 0.02, 1.3, off + Vector3(0, 0.95, 0), B.mat("5a8a34", 0.7), Vector3.ZERO, 5)
-			B.cyl(sun, 0.14, 0.14, 0.03, off + Vector3(0, 1.62, 0.03), B.mat("f2c14e", 0.6), Vector3(PI / 2.0 - 0.3, 0, 0), 12)
-			B.cyl(sun, 0.07, 0.07, 0.04, off + Vector3(0, 1.62, 0.05), B.mat("5a3a1e", 0.8), Vector3(PI / 2.0 - 0.3, 0, 0), 10)
+			var sf := B.mesh_inst(sun, Crops.mesh("sunflower"), off + Vector3(0, 0.3, 0), B.plant_mat(0.02), Vector3(0, PI + (j - 1) * 0.5, 0))
+			sf.scale = Vector3.ONE * (0.8 + 0.08 * (j % 2))
 		by_season[1].append(sun)
 		# autumn: pumpkins and a corn sheaf
 		var aut := Node3D.new()
 		aut.position = p
 		root.add_child(aut)
 		for j in range(3):
-			var pr := 0.2 - j * 0.04
-			B.sphere(aut, pr, Vector3(-0.25 + j * 0.25, pr * 0.8, j * 0.1), B.mat("e07b2a", 0.6), Vector3(1.0, 0.8, 1.0), 12)
-			B.cyl(aut, 0.015, 0.02, 0.08, Vector3(-0.25 + j * 0.25, pr * 1.6 + 0.02, j * 0.1), B.mat("5a4030"), Vector3.ZERO, 5)
-		for j in range(8):
-			var an := j * TAU / 8.0
-			B.cyl(aut, 0.012, 0.02, 1.3, Vector3(0.2 + cos(an) * 0.06, 0.65, -0.25 + sin(an) * 0.06), B.mat("c9a860", 0.85), Vector3(sin(an) * 0.08, 0, cos(an) * 0.08), 4)
+			var pk := B.mesh_inst(aut, Crops.mesh("pumpkin"), Vector3(-0.35 + j * 0.34, 0, 0.1 + (j % 2) * 0.28), B.plant_mat(0.0), Vector3(0, j * 2.1, 0))
+			pk.scale = Vector3.ONE * (0.8 - j * 0.14)
+		for j in range(4):
+			var an := j * TAU / 4.0
+			B.mesh_inst(aut, Crops.mesh("corn"), Vector3(0.1 + cos(an) * 0.1, 0, -0.35 + sin(an) * 0.1), B.plant_mat(0.02), Vector3(sin(an) * 0.08, an, -cos(an) * 0.08)).scale = Vector3.ONE * 0.6
 		by_season[2].append(aut)
 		# winter: a lantern on a stand and a little fir
 		var win := Node3D.new()
@@ -178,8 +178,9 @@ func build() -> void:
 		var lamp := B.box(win, Vector3(0.18, 0.24, 0.18), Vector3(0, 1.22, 0), bulb_mat)
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		B.box(win, Vector3(0.22, 0.04, 0.22), Vector3(0, 1.36, 0), B.mat("2e2a26", 0.5, 0.6))
-		B.cyl(win, 0.0, 0.32, 0.9, Vector3(0.45, 0.55, 0.1), B.mat("2f5a3a", 0.8), Vector3.ZERO, 8)
-		B.cyl(win, 0.0, 0.24, 0.6, Vector3(0.45, 1.0, 0.1), B.mat("356a42", 0.8), Vector3.ZERO, 8)
+		var fir_m := Nature.puff_mat("puffneedle_a", 0.0, 9.0)
+		fir_m.set_shader_parameter("tint", Color("5a9e68"))
+		B.mesh_inst(win, Nature.pine(), Vector3(0.55, -0.1, 0.1), fir_m).scale = Vector3.ONE * 0.17
 		by_season[3].append(win)
 	root.visible = false
 

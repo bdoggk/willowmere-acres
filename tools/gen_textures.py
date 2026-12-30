@@ -279,7 +279,7 @@ for r, x, y, ang in leaves:
     dark = tuple(int(c * 0.78 * 255) for c in base) + (255,)
     d.line([(x - np.cos(ang) * ln * 0.5, y - np.sin(ang) * ln * 0.5), (x + np.cos(ang) * ln * 0.45, y + np.sin(ang) * ln * 0.45)], fill=dark, width=3)
 img = img.resize((512, 512), Image.LANCZOS)
-save_rgba("leaves_a", img)
+# (drawn but no longer saved: puffleaf_a below replaced it; kept so later random numbers stay the same)
 
 # ---- pine branch: twig along u with needles, tapering to the tip ----
 W, H = 1024, 512
@@ -303,32 +303,128 @@ for i in range(1400):
     g = FR.uniform(0.6, 1.0)
     d.line([(x, y0), (ex, ey)], fill=(int(205 * g), int(235 * g), int(215 * g), 255), width=4)
 img = img.resize((512, 256), Image.LANCZOS)
-save_rgba("needles_a", img)
+# (no longer saved: puffneedle_a below replaced it)
 
-# ---- grass tuft: many thin curved blades from the bottom edge ----
-S5 = 1024
-img = Image.new("RGBA", (S5, S5), (0, 0, 0, 0))
-d = ImageDraw.Draw(img)
-for i in range(110):
-    bx = FR.uniform(0.08, 0.92) * S5
-    hgt = FR.uniform(0.45, 0.98) * S5
-    bend = FR.uniform(-0.35, 0.35) * S5
-    wid = FR.uniform(9, 18)
-    g = FR.uniform(0.62, 1.0)
-    pts_l, pts_r = [], []
-    for t in np.linspace(0, 1, 16):
-        x = bx + bend * t * t
-        y = S5 - t * hgt
-        w = wid * (1 - t) + 1
-        pts_l.append((x - w / 2, y))
-        pts_r.append((x + w / 2, y))
-    col = (int(225 * g), int(245 * g), int(205 * g), 255)
-    d.polygon(pts_l + pts_r[::-1], fill=col)
-arr = np.array(img).astype(np.float32)
-grad = np.linspace(0.55, 1.0, S5)[:, None][::-1]
-arr[..., :3] *= grad[..., None] if grad.ndim == 2 else grad
-img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA").resize((512, 512), Image.LANCZOS)
-save_rgba("grasstuft_a", img)
+# ---- grass tuft: a few plump, softly curved blades, dark at the root and sunny at the tip ----
+def grass_tuft_texture():
+    import random
+    from PIL import Image as _I, ImageDraw as _D
+    rnd = random.Random(8)
+    n = 1024
+    alpha = _I.new("L", (n, n), 0)
+    tone = _I.new("L", (n, n), 128)
+    da, dt = _D.Draw(alpha), _D.Draw(tone)
+    blades = []
+    for k in range(15):
+        u = (k + 0.5) / 15
+        blades.append((rnd.random(), u))
+    for _, u in sorted(blades):
+        x0 = 512 + (u - 0.5) * 620 + rnd.uniform(-22, 22)
+        lean = (u - 0.5) * 420 + rnd.uniform(-90, 90)
+        h = rnd.uniform(520, 960) * (1.0 - 0.5 * abs(u - 0.5))
+        w = rnd.uniform(34, 48)
+        left, right = [], []
+        for s_ in range(25):
+            t = s_ / 24
+            x = x0 + lean * t * t
+            y = n - h * t
+            ww = w * (0.72 + 0.5 * t - 1.22 * t ** 3.2)
+            left.append((x - ww, y)); right.append((x + ww, y))
+        poly = left + right[::-1]
+        da.polygon(poly, fill=255)
+        dt.polygon(poly, fill=int(rnd.uniform(108, 150)))
+        dt.polygon(left + [(a[0] * .55 + b[0] * .45, a[1]) for a, b in zip(left, right)][::-1], fill=int(rnd.uniform(135, 165)))
+    size = (512, 512)
+    a = np.asarray(alpha.resize(size, _I.LANCZOS)) / 255.0
+    t = np.asarray(tone.resize(size, _I.LANCZOS)) / 128.0
+    y = np.linspace(1, 0, 512)[:, None]
+    g = 0.62 + 0.38 * np.clip(y / 0.7, 0, 1) ** 0.8
+    rgb = np.stack([np.clip(g * t * c, 0, 1) for c in (0.88, 0.88, 0.84)], -1)
+    return np.dstack([rgb, a])
+_t = grass_tuft_texture()
+from PIL import Image as _PI
+_PI.fromarray((_t * 255).astype("uint8"), "RGBA").save(os.path.join(OUT, "grasstuft_a.png"))
+
+# ---- storybook leaf clusters: overlapping plump leaves (trees, bushes) and soft needles (pines) ----
+def leaf_cluster(name, count, length, width, spread, seed):
+    import random, math
+    from PIL import Image as _I, ImageDraw as _D
+    rnd = random.Random(seed)
+    n = 1024
+    alpha = _I.new("L", (n, n), 0)
+    tone = _I.new("L", (n, n), 150)
+    da, dt = _D.Draw(alpha), _D.Draw(tone)
+    leaves = []
+    for k in range(count):
+        a = k * 2.39996 + rnd.uniform(-.3, .3)
+        r = spread * math.sqrt((k + .5) / count)
+        leaves.append((r, a))
+    # outer leaves first, inner ones overlap them
+    for r, a in sorted(leaves, reverse=True):
+        cx, cy = 512 + r * math.cos(a), 512 + r * math.sin(a)
+        d = a + rnd.uniform(-.5, .5)
+        ln, w = length * rnd.uniform(.85, 1.15), width * rnd.uniform(.85, 1.15)
+        def blade(k0, k1, sc=1.0):
+            pts = []
+            for side in (1, -1):
+                rng = range(21) if side == 1 else range(20, -1, -1)
+                for i in rng:
+                    t = i / 20
+                    ww = w * sc * math.sin(math.pi * t ** .8) ** .75 if 0 < t < 1 else 0
+                    ww *= k0 if side == 1 else k1
+                    x, y = (t - .4) * ln * sc, side * ww
+                    pts.append((cx + x * math.cos(d) - y * math.sin(d), cy + x * math.sin(d) + y * math.cos(d)))
+            return pts
+        base = rnd.randint(176, 212) - int(26 * r / spread)
+        da.polygon(blade(1, 1), fill=255)
+        dt.polygon(blade(1, 1), fill=base - 34)            # soft darker rim
+        dt.polygon(blade(1, 1, .88), fill=base)
+        dt.polygon(blade(.88, 0, .88), fill=base + 20)     # lighter half
+    size = (512, 512)
+    a = np.asarray(alpha.resize(size, _I.LANCZOS)) / 255.0
+    t = np.asarray(tone.resize(size, _I.LANCZOS)) / 255.0
+    rgba = np.dstack([np.clip(t * c, 0, 1) for c in (1.0, 1.0, .94)] + [a])
+    _I.fromarray((rgba * 255).astype("uint8"), "RGBA").save(os.path.join(OUT, name + ".png"))
+
+leaf_cluster("puffleaf_a", 26, 250, 74, 370, 3)
+def pine_bough(name, seed):
+    """A drooping fringe: rows of plump needles pointing down, solid at the top."""
+    import random, math
+    from PIL import Image as _I, ImageDraw as _D
+    rnd = random.Random(seed)
+    n = 1024
+    alpha = _I.new("L", (n, n), 0)
+    tone = _I.new("L", (n, n), 150)
+    da, dt = _D.Draw(alpha), _D.Draw(tone)
+    rows = 6
+    for r in range(rows):                        # bottom row first, upper rows overlap it
+        k = rows - 1 - r
+        y0 = 20 + k * 118
+        half = 330 + 26 * k
+        cnt = 13 + k
+        for i in rnd.sample(range(cnt), cnt):
+            u = (i + .5) / cnt * 2 - 1
+            x0 = 512 + u * half + rnd.uniform(-14, 14)
+            ln = (330 + rnd.uniform(-40, 40)) * (1 - .3 * abs(u) ** 2)
+            ang = u * .5 + rnd.uniform(-.12, .12)
+            w = rnd.uniform(34, 44)
+            for sc, col in ((1.0, 128), (.86, 172 + rnd.randint(-10, 14))):
+                pts = []
+                for side in (1, -1):
+                    for j in (range(17) if side == 1 else range(16, -1, -1)):
+                        t = j / 16
+                        ww = side * w * sc * (math.sin(math.pi * min(1, .25 + t * .75)) ** .8 if t < 1 else 0)
+                        px, py = ww, t * ln * (.5 + sc * .5)
+                        pts.append((x0 + px * math.cos(ang) + py * math.sin(ang), y0 - px * math.sin(ang) + py * math.cos(ang)))
+                if sc == 1.0:
+                    da.polygon(pts, fill=255)
+                dt.polygon(pts, fill=col - 4 * k)
+    size = (512, 512)
+    a = np.asarray(alpha.resize(size, _I.LANCZOS)) / 255.0
+    t = np.asarray(tone.resize(size, _I.LANCZOS)) / 255.0
+    _I.fromarray((np.dstack([t, t, t * .96, a]) * 255).astype("uint8"), "RGBA").save(os.path.join(OUT, name + ".png"))
+
+pine_bough("puffneedle_a", 4)
 
 # ---- ground grass detail (tileable streaky blades) ----
 g1 = fbm(512, 1.4, 1.0, 1.0, seed=201)
@@ -367,7 +463,7 @@ process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=0
 """
-for f in ["leaves_a.png", "needles_a.png", "grasstuft_a.png", "grassground_a.png", "grassground_n.png"]:
+for f in ["puffleaf_a.png", "puffneedle_a.png", "grasstuft_a.png", "grassground_a.png", "grassground_n.png"]:
     with open(os.path.join(OUT, f + ".import"), "w") as fh:
         fh.write(FOL.format(name=f, normal=1 if f.endswith("_n.png") else 2))
 print("wrote foliage import files")

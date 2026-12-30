@@ -35,15 +35,12 @@ uniform float cloud_dark = 0.0;
 uniform float night = 0.0;
 uniform float time_off = 0.0;
 uniform sampler2D cloud_noise : repeat_enable, filter_linear_mipmap;
+uniform sampler2D billow_noise : repeat_enable, filter_linear_mipmap;
+// round billows: big soft balls with smaller ones sitting on them
 float fbm(vec2 p) {
-	float v = 0.0;
-	float a = 0.55;
-	for (int i = 0; i < 4; i++) {
-		v += a * texture(cloud_noise, p).r;
-		p = p * 2.03 + vec2(0.17, 0.31);
-		a *= 0.5;
-	}
-	return v;
+	float broad = texture(cloud_noise, p * 0.7).r;
+	float balls = texture(billow_noise, p * 1.1).r * 0.62 + texture(billow_noise, p * 2.7 + 0.3).r * 0.27 + texture(billow_noise, p * 6.1 + 0.7).r * 0.11;
+	return broad * 0.6 + balls * 0.44;
 }
 void sky() {
 	vec3 d = EYEDIR;
@@ -68,7 +65,7 @@ void sky() {
 		// a broad, slow mask gathers the cloud into separate heaps with clear sky between
 		float big = texture(cloud_noise, uv * 0.23 + vec2(0.41, 0.13)).r;
 		float dens = n + (big - 0.5) * 0.55;
-		float c = smoothstep(0.87 - cloud_cover, 1.01 - cloud_cover, dens);
+		float c = smoothstep(1.04 - cloud_cover, 1.09 - cloud_cover, dens);
 		// self-shadowing: where the cloud is thicker toward the sun, this side is in shade
 		vec2 sdir = vec2(0.6, 0.4);
 		if (LIGHT0_ENABLED) {
@@ -78,7 +75,7 @@ void sky() {
 		float shade = clamp((toward - n) * 5.0 + 0.35, 0.0, 1.0);
 		float under = smoothstep(0.55, 1.05, dens);
 		vec3 lit = mix(vec3(1.0), hor_col, 0.18) + sun_col * pow(sd, 6.0) * 0.5;
-		vec3 cc = mix(lit, lit * vec3(0.6, 0.64, 0.72), clamp(shade * 0.7 + under * 0.35, 0.0, 1.0));
+		vec3 cc = mix(lit, lit * vec3(0.74, 0.8, 0.9), clamp(shade * 0.7 + under * 0.35, 0.0, 1.0));
 		// thin edges facing the sun glow
 		cc += sun_col * pow(sd, 5.0) * (1.0 - c) * 0.8 * (1.0 - night);
 		cc *= mix(1.0, 0.55, cloud_dark);
@@ -134,8 +131,8 @@ void fragment() {
 const WATER_CODE := """
 shader_type spatial;
 render_mode specular_schlick_ggx;
-uniform vec3 deep : source_color = vec3(0.035, 0.12, 0.13);
-uniform vec3 shallow : source_color = vec3(0.16, 0.3, 0.24);
+uniform vec3 deep : source_color = vec3(0.07, 0.32, 0.40);
+uniform vec3 shallow : source_color = vec3(0.20, 0.50, 0.48);
 uniform sampler2D wave_n : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform vec3 center = vec3(0.0);
 uniform float radius = 10.0;
@@ -145,17 +142,25 @@ void fragment() {
 	vec2 uv1 = wp.xz * 0.05 + TIME * vec2(0.011, 0.006);
 	vec2 uv2 = wp.xz * 0.09 - TIME * vec2(0.008, 0.013);
 	NORMAL_MAP = (texture(wave_n, uv1).rgb + texture(wave_n, uv2).rgb) * 0.5;
-	NORMAL_MAP_DEPTH = 0.45;
+	NORMAL_MAP_DEPTH = 0.3;
 	float d = clamp(length(wp.xz - center.xz) / radius, 0.0, 1.0);
 	float depth = 1.0 - d * d;
 	vec3 c = mix(shallow, deep, smoothstep(0.0, 0.7, depth));
-	// a muddy, sunlit bed shows through near the bank
-	c = mix(c, vec3(0.075, 0.065, 0.035), smoothstep(0.82, 0.99, d) * 0.65);
-	float foam = smoothstep(0.965, 1.0, d) * (0.55 + 0.45 * sin(TIME * 1.4 + wp.x * 2.0 + wp.z * 1.7));
-	// looking down into the pond shows its colour; skimming across it shows the sky
+	// the sandy bed shows through at the very edge
+	c = mix(c, vec3(0.46, 0.52, 0.36), smoothstep(0.86, 1.0, d) * 0.55);
+	// a soft white line laps at the bank, and a fainter one follows it in
+	float ang = atan(wp.z - center.z, wp.x - center.x);
+	float wob = sin(ang * 9.0 + TIME * 0.7) * 0.006 + sin(ang * 23.0 - TIME * 1.1) * 0.004;
+	float lap = 0.982 + 0.006 * sin(TIME * 0.9) + wob;
+	float foam = 0.6 * smoothstep(lap, lap + 0.004, d) * (1.0 - 0.7 * smoothstep(lap + 0.006, lap + 0.014, d));
+	float ring = lap - 0.03 - 0.012 * sin(TIME * 0.5);
+	foam = max(foam, 0.3 * smoothstep(0.004, 0.0015, abs(d - ring + wob)));
+	// little glints drift about on the surface
+	vec3 wv = texture(wave_n, uv1 * 1.7).rgb;
+	float glint = smoothstep(0.66, 0.7, wv.r) * (1.0 - smoothstep(0.8, 0.95, d));
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	ALBEDO = mix(c * (1.0 - fres * 0.35), vec3(0.45, 0.48, 0.45), foam * 0.4);
-	ROUGHNESS = mix(0.05, 0.4, foam);
+	ALBEDO = mix(c * (1.0 - fres * 0.25), vec3(0.93, 0.97, 0.96), clamp(foam * 0.85 + glint * 0.22, 0.0, 1.0));
+	ROUGHNESS = mix(0.12, 0.8, foam);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.35, 0.6, fres);
 }
@@ -329,6 +334,8 @@ var window_mat: StandardMaterial3D
 var wall_mat: ShaderMaterial
 var ground_mat: ShaderMaterial
 var bush_mm: MultiMesh
+var bush_mat: ShaderMaterial
+var shrub_mat: ShaderMaterial
 var bush_seeds: Array = []
 var grass_mat: ShaderMaterial
 var pen_grass: MultiMeshInstance3D
@@ -336,11 +343,13 @@ var fern_inst: MultiMeshInstance3D
 var fern_mat: ShaderMaterial
 var litter_inst: MultiMeshInstance3D
 var grass_inst: MultiMeshInstance3D
-var flower_inst: MultiMeshInstance3D
-var bed_flowers: MultiMeshInstance3D
+var flower_inst: Node3D
+var bed_flowers: Node3D
 var box_blooms: Node3D
 var box_sprigs: Node3D
 var mail_flag: Node3D
+const GRASS_LO := Color(0.17, 0.4, 0.08)    # tufts, chosen to melt into the lawn
+const GRASS_HI := Color(0.29, 0.54, 0.12)
 const MAILBOX := Vector3(4.5, 0, -20.2)
 var canopy_mm: MultiMesh
 var pine_mm: MultiMesh
@@ -485,9 +494,23 @@ func _build_env() -> void:
 	cn.generate_mipmaps = true
 	var cf := FastNoiseLite.new()
 	cf.frequency = 0.006
-	cf.fractal_octaves = 5
+	cf.fractal_octaves = 2
 	cn.noise = cf
 	sky_mat.set_shader_parameter("cloud_noise", cn)
+	var bn := NoiseTexture2D.new()
+	bn.width = 512
+	bn.height = 512
+	bn.seamless = true
+	bn.generate_mipmaps = true
+	bn.invert = true
+	var bf := FastNoiseLite.new()
+	bf.noise_type = FastNoiseLite.TYPE_CELLULAR
+	bf.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN_SQUARED
+	bf.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	bf.fractal_type = FastNoiseLite.FRACTAL_NONE
+	bf.frequency = 0.02
+	bn.noise = bf
+	sky_mat.set_shader_parameter("billow_noise", bn)
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -598,13 +621,13 @@ func _update_sky() -> void:
 	le = maxf(asin(clampf(le, 0, 1)), 0.14)
 	var az := (dp if not night else dp - 1.0) * PI * 0.95 - PI * 0.45
 	sun.rotation = Vector3(-le, az, 0)
-	var sun_col := Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.66, 0.42), dusk * 0.8).lerp(Color(1.0, 0.58, 0.3), golden * 0.55)
+	var sun_col := Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.66, 0.42), dusk * 0.8).lerp(Color(1.0, 0.74, 0.48), golden * 0.7)
 	if night:
 		sun_col = Color(0.55, 0.65, 0.95)
 	sun.light_color = sun_col
 	sun.light_energy = (lerpf(0.14, 1.32, day_f) + golden * 0.5 if not night else 0.16) * (1.0 - 0.6 * wet)
-	var top := Color("060c20").lerp(Color("3c83cf"), day_f).lerp(Color("5a5e9c"), dusk * 0.45).lerp(Color("6a6aa8"), golden * 0.3)
-	var hor := Color("152038").lerp(Color("c6deed"), day_f).lerp(Color("f2a670"), dusk * 0.65).lerp(Color("ffb070"), golden * 0.45)
+	var top := Color("060c20").lerp(Color("3c83cf"), day_f).lerp(Color("6b68b0"), dusk * 0.5).lerp(Color("8f8fd0"), golden * 0.55)
+	var hor := Color("152038").lerp(Color("c6deed"), day_f).lerp(Color("f7a98c"), dusk * 0.65).lerp(Color("ffc79c"), golden * 0.6)
 	var grey := Color("6f7a84").lerp(Color("a9b3ba"), day_f)
 	top = top.lerp(grey * Color(0.9, 0.92, 0.95), wet * 0.85)
 	hor = hor.lerp(grey, wet * 0.8)
@@ -617,13 +640,13 @@ func _update_sky() -> void:
 	sky_mat.set_shader_parameter("cloud_dark", {"sun": 0.0, "cloud": 0.3, "rain": 0.7, "snow": 0.35}.get(G.weather, 0.0))
 	sky_mat.set_shader_parameter("time_off", Time.get_ticks_msec() * 0.0000025)
 	# denser light-catching haze at golden hour makes visible shafts of sunlight
-	env.volumetric_fog_density = 0.0004 + wet * 0.006 + dusk * 0.002 + golden * 0.006 + mist * 0.004
+	env.volumetric_fog_density = 0.0004 + wet * 0.006 + dusk * 0.0015 + golden * 0.002 + mist * 0.004
 	env.volumetric_fog_albedo = Color(0.95, 0.95, 1.0).lerp(Color(1.0, 0.85, 0.7), dusk * 0.6)
 	env.fog_light_color = hor.lerp(top, 0.2).lerp(Color(0.9, 0.9, 0.9), mist * 0.3)
 	env.fog_density = 0.001 + wet * 0.005 + mist * 0.0012
 	env.fog_height = 1.2
 	env.fog_height_density = mist * 0.22
-	env.ambient_light_energy = lerpf(0.4, 1.22, day_f)
+	env.ambient_light_energy = lerpf(0.4, 1.22, day_f) + golden * 0.55
 	var puddles := {"rain": 1.0, "snow": 0.3, "cloud": 0.15}.get(G.weather, 0.0) as float
 	for pm in path_mats:
 		pm.set_shader_parameter("wet", puddles)
@@ -808,7 +831,7 @@ func _build_nature() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	# --- trees: detailed leaf-card canopies and branching trunks ---
-	var tparts := [[B.cyl_mesh(0.2, 0.36, 3.4, 14), B.xf(Vector3(0, 1.7, 0)), Color("f2eadf")]]
+	var tparts := [[B.cyl_mesh(0.26, 0.4, 3.4, 14), B.xf(Vector3(0, 1.7, 0)), Color("f2eadf")]]
 	var lumps := [[Vector3(0, 4.4, 0), 2.0], [Vector3(1.3, 3.8, 0.5), 1.5], [Vector3(-1.2, 4.0, -0.6), 1.55], [Vector3(0.2, 5.7, 0.3), 1.45], [Vector3(-0.6, 4.7, 1.2), 1.3], [Vector3(0.9, 5.0, -1.1), 1.25]]
 	for l in lumps:
 		var tgt: Vector3 = l[0]
@@ -830,10 +853,10 @@ func _build_nature() -> void:
 		var rb := Basis(Quaternion(Vector3.UP, rv.normalized()))
 		tparts.append([B.cyl_mesh(0.17, 0.05, rv.length(), 7), Transform3D(rb, outer + rv * 0.5), Color("c4cf98")])
 	var trunk_mesh := B.merge(tparts, 0.0, 1.0, Vector2(-0.2, 2.6))
-	var canopy_mesh := B.leaf_canopy(lumps, 56, 1.3, 7)
+	var canopy_mesh := Nature.tree_mesh()
 	var pine_parts := [[B.cyl_mesh(0.08, 0.28, 8.6, 12), B.xf(Vector3(0, 4.3, 0)), Color("c9b2a0")]]
 	var pine_trunk := B.merge(pine_parts, 0.0, 1.0, Vector2(-0.2, 3.0))
-	var pine_mesh := B.pine_canopy(11, 1.7, 8.3, 2.6, 9)
+	var pine_mesh := Nature.pine()
 	var round_pts := []
 	var pine_pts := []
 	var tries := 0
@@ -894,16 +917,16 @@ func _build_nature() -> void:
 	bark.vertex_color_use_as_albedo = true
 	bark.vertex_color_is_srgb = true
 	bark.albedo_color = Color("c99f74")
-	var leaves := B.foliage_mat("leaves_a", 0.004, 0.035, 6.0, 0.0, 0.4)
+	var leaves := Nature.puff_mat("puffleaf_a", 0.006, 7.4)
 	woodwork.attach(tmm, canopy_mm, wood_first, bark, leaves, fell_mesh)
-	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, B.foliage_mat("needles_a", 0.002, 0.012, 8.0, 0.0, 0.25)]]:
+	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, Nature.puff_mat("puffneedle_a", 0.004, 9.0)]]:
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm[0]
 		inst.material_override = mm[1]
 		add_child(inst)
 	_woodland_floor(woodwork.pts)
 	# --- grass tufts: crossed cards of fine textured blades ---
-	var gmesh := B.grass_tuft(0.62, 0.42)
+	var gmesh := B.grass_tuft(0.66, 0.4)
 	var gpts := []
 	var gt := 0
 	while gpts.size() < 110000 and gt < 320000:
@@ -921,7 +944,7 @@ func _build_nature() -> void:
 	for i in range(gpts.size()):
 		var s := rng.randf_range(0.7, 1.5)
 		gmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), gpts[i]))
-		gmm.set_instance_color(i, Color(0.45, 0.70, 0.27).lerp(Color(0.60, 0.77, 0.33), rng.randf()).darkened(rng.randf() * 0.08))
+		gmm.set_instance_color(i, GRASS_LO.lerp(GRASS_HI, rng.randf()))
 	grass_inst = MultiMeshInstance3D.new()
 	grass_inst.multimesh = gmm
 	grass_mat = B.foliage_mat("grasstuft_a", 0.35, 0.01, 0.42, 0.06, 0.45)
@@ -953,7 +976,7 @@ func _build_nature() -> void:
 	for i in range(ppts.size()):
 		var ps := prng.randf_range(0.4, 0.75)
 		pmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, prng.randf() * TAU) * Basis.from_scale(Vector3(ps, ps * prng.randf_range(0.6, 1.0), ps)), ppts[i]))
-		pmm.set_instance_color(i, Color(0.4, 0.6, 0.22).lerp(Color(0.55, 0.62, 0.26), prng.randf()).darkened(prng.randf() * 0.15))
+		pmm.set_instance_color(i, GRASS_LO.lerp(GRASS_HI, prng.randf()))
 	pen_grass = MultiMeshInstance3D.new()
 	pen_grass.multimesh = pmm
 	pen_grass.material_override = grass_mat
@@ -961,42 +984,28 @@ func _build_nature() -> void:
 	pen_grass.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(pen_grass)
 	# --- wildflowers ---
-	# a slim stem, two leaves, a ring of five flat petals and a darker eye
-	var fparts := [[B.cyl_mesh(0.006, 0.012, 0.35, 4), B.xf(Vector3(0, 0.17, 0)), Color(0.4, 0.6, 0.25)]]
-	var leaf := _diamond(0.09, 0.03)
-	var petal := _diamond(0.05, 0.03)
-	for lf in [[0.08, 0.4], [0.15, 3.6]]:
-		fparts.append([leaf, B.xf(Vector3(0, lf[0], 0), Vector3(0, lf[1], 0.5)), Color(0.36, 0.55, 0.22)])
-	for k in range(5):
-		fparts.append([petal, B.xf(Vector3(0, 0.355, 0), Vector3(0, k * TAU / 5.0, 0.22)), Color(1, 1, 1)])
-	fparts.append([B.cyl_mesh(0.012, 0.018, 0.02, 5), B.xf(Vector3(0, 0.362, 0)), Color(0.85, 0.62, 0.2)])
-	var fmesh := B.merge(fparts)
-	var fmm := MultiMesh.new()
-	fmm.transform_format = MultiMesh.TRANSFORM_3D
-	fmm.use_colors = true
-	fmm.mesh = fmesh
-	var fcols := [Color("f2d64b"), Color("f4f1ea"), Color("d9708a"), Color("9a7cd8"), Color("e8873a")]
-	var fpts := []
+	var fcols := [Color("ffd84f"), Color("fffaf0"), Color("ff8fa8"), Color("b08cf0"), Color("ff9d4a"), Color("7fb2ff")]
+	var kinds := {"daisy": [], "round": [], "tulip": []}
+	var fcount := 0
 	var ft := 0
-	while fpts.size() < 2200 and ft < 20000:
+	while fcount < 2400 and ft < 20000:
 		ft += 1
 		var cx := rng.randf_range(-100, 100)
 		var cz := rng.randf_range(-100, 100)
+		var fk: String = ["daisy", "round", "daisy", "round", "tulip"][rng.randi() % 5]
 		var col: Color = fcols[rng.randi() % fcols.size()]
+		if fk == "daisy" and rng.randf() < 0.6:
+			col = fcols[1]
 		for k in range(8):
-			var x := cx + rng.randf_range(-2.5, 2.5)
-			var z := cz + rng.randf_range(-2.5, 2.5)
+			var x := cx + rng.randf_range(-2.2, 2.2)
+			var z := cz + rng.randf_range(-2.2, 2.2)
 			if not _blocked(x, z, 0.5):
-				fpts.append([Vector3(x, 0, z), col])
-	fmm.instance_count = fpts.size()
-	for i in range(fpts.size()):
-		fmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.4)), fpts[i][0]))
-		fmm.set_instance_color(i, fpts[i][1])
-	flower_inst = MultiMeshInstance3D.new()
-	flower_inst.multimesh = fmm
-	flower_inst.material_override = B.new_plant_mat(0.25, 0.3, 0.4)
-	flower_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				kinds[fk].append([Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)), Vector3(x, 0, z)), col.srgb_to_linear()])
+				fcount += 1
+	flower_inst = Node3D.new()
 	add_child(flower_inst)
+	for fk in kinds:
+		Nature.scatter(flower_inst, Nature.flower(fk, 0.4, 0.085 if fk != "tulip" else 0.075), kinds[fk], B.new_plant_mat(0.25, 0.3, 0.4))
 	# --- rocks ---
 	for i in range(40):
 		var x := rng.randf_range(-100, 100)
@@ -1004,12 +1013,11 @@ func _build_nature() -> void:
 		if _blocked(x, z, 2.0):
 			continue
 		var rr := rng.randf_range(0.3, 0.9)
-		var rm := B.rock_mesh(rr, i)
-		var r := B.mesh_inst(self, rm, Vector3(x, 0.0, z), B.tmat("stone", "a8a59c", 1.2, 0.95), Vector3(0, rng.randf() * TAU, 0))
+		var rm := Nature.pebble(i)
+		var r := B.mesh_inst(self, rm, Vector3(x, 0.0, z), B.mat("a19c90", 0.95), Vector3(0, rng.randf() * TAU, 0))
 		r.scale = Vector3(rr, rr * rng.randf_range(0.6, 0.9), rr * rng.randf_range(0.8, 1.4))
 	# --- bushes: along fence lines, beside buildings and scattered in the meadows ---
-	var blumps := [[Vector3(0, 0.55, 0), 0.75], [Vector3(0.55, 0.45, 0.2), 0.55], [Vector3(-0.5, 0.45, -0.15), 0.55], [Vector3(0.1, 0.85, -0.2), 0.5]]
-	var bush_mesh := B.leaf_canopy(blumps, 40, 0.75, 11)
+	var bush_mesh := Nature.bush_mesh()
 	var bpts := []
 	var bt := 0
 	while bpts.size() < 260 and bt < 6000:
@@ -1036,20 +1044,9 @@ func _build_nature() -> void:
 		bush_seeds.append(rng.randf())
 	var binst := MultiMeshInstance3D.new()
 	binst.multimesh = bush_mm
-	binst.material_override = B.foliage_mat("leaves_a", 0.01, 0.03, 1.4, 0.35, 0.4)
+	bush_mat = Nature.puff_mat("puffleaf_a", 0.01, 1.5)
+	binst.material_override = bush_mat
 	add_child(binst)
-
-## A flat, double-sided diamond lying along +x from the origin: petals and leaves.
-func _diamond(l: float, w: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var p := [Vector3.ZERO, Vector3(l * 0.45, 0, w * 0.5), Vector3(l, 0, 0), Vector3(l * 0.45, 0, -w * 0.5)]
-	for side in [1.0, -1.0]:
-		st.set_normal(Vector3(0, side, 0))
-		var tris := [0, 1, 2, 0, 2, 3] if side < 0.0 else [0, 2, 1, 0, 3, 2]
-		for i in tris:
-			st.add_vertex(p[i])
-	return st.commit()
 
 ## Ferns and drifts of fallen leaves under the woodlot trees.
 func _woodland_floor(trees: Array) -> void:
@@ -1117,8 +1114,8 @@ func _woodland_floor(trees: Array) -> void:
 
 func _apply_season() -> void:
 	var se := G.season()
-	var ga: Color = [Color("61903a"), Color("5f8634"), Color("9a9046"), Color("a39a4a")][se]
-	var gb: Color = [Color("4c7b36"), Color("718738"), Color("857238"), Color("8b7a3c")][se]
+	var ga: Color = [Color("6aa53c"), Color("639a38"), Color("a3a24a"), Color("a39a4a")][se]
+	var gb: Color = [Color("538f38"), Color("779a3c"), Color("8f8a3e"), Color("8b7a3c")][se]
 	ground_mat.set_shader_parameter("grass_a", ga)
 	ground_mat.set_shader_parameter("grass_b", gb)
 	ground_mat.set_shader_parameter("flowers", [1.0, 0.7, 0.15, 0.0][se])
@@ -1131,8 +1128,9 @@ func _apply_season() -> void:
 	if bush_mm:
 		for i in range(bush_mm.instance_count):
 			var bs: float = bush_seeds[i]
-			var bc: Color = [Color("4c8a30").lerp(Color("6a9e3a"), bs), Color("3a6e26").lerp(Color("527f2e"), bs), Color("b06a2a").lerp(Color("8a7a34"), bs), Color("dfe5e8")][se]
+			var bc: Color = [Color("5da83e").lerp(Color("7cbc48"), bs), Color("4a9438").lerp(Color("68a83e"), bs), Color("d08838").lerp(Color("b4a040"), bs), Color("eef3f6")][se]
 			bush_mm.set_instance_color(i, bc)
+	bush_mat.set_shader_parameter("blossom", [0.16, 0.08, 0.0, 0.0][se])
 	grass_inst.visible = se != 3
 	if pen_grass:
 		pen_grass.visible = se != 3
@@ -1140,8 +1138,10 @@ func _apply_season() -> void:
 		fern_inst.visible = se != 3
 		litter_inst.visible = se != 3
 		fern_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(0.9, 0.96, 0.85), Color(1.7, 1.0, 0.42), Color(1, 1, 1)][se])
-	grass_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(1.08, 1.02, 0.82), Color(1.3, 1.0, 0.62), Color(1, 1, 1)][se])
+	grass_mat.set_shader_parameter("tint", [Color(1, 1, 1), Color(1.08, 1.02, 0.82), Color(1.2, 0.86, 0.8), Color(1, 1, 1)][se])
 	flower_inst.visible = se <= 1
+	if shrub_mat:
+		shrub_mat.set_shader_parameter("tint", [Color("5da23f"), Color("4f9a3c"), Color("7f9a3c"), Color("b9d3c4")][se])
 	if bed_flowers:
 		bed_flowers.visible = se <= 2
 	if box_blooms:
@@ -1152,25 +1152,27 @@ func _apply_season() -> void:
 		f.set_season_meadow(meadow)
 		f.set_winter(se == 3)
 		f.set_grass_visible(se != 3)
-	var autumn := [Color("d9822b"), Color("c9562c"), Color("e0a43a"), Color("a88a2e"), Color("b9672a")]
+	var autumn := [Color("ef9436"), Color("e06a3c"), Color("f2ba48"), Color("c8a83e"), Color("d97a3a")]
 	for i in range(canopy_mm.instance_count):
 		var s: float = tree_seeds[i]
 		var c: Color
 		match se:
 			0:
-				c = Color("4f8f30").lerp(Color("6ea83e"), s)
+				c = Color("5fae42").lerp(Color("8cc850"), s)
+				if fmod(s * 37.0, 1.0) < 0.14:
+					c = Color("f6b3c6").lerp(Color("fbd6df"), s)   # a few trees in blossom
 			1:
-				c = Color("356e24").lerp(Color("4f8a2e"), s)
+				c = Color("46963a").lerp(Color("6cb244"), s)
 			2:
 				c = autumn[int(s * 5) % 5]
 			3:
-				c = Color("e4e9ec").lerp(Color("c9d2d6"), s)
+				c = Color("f4f8fb").lerp(Color("dfe9f0"), s)
 		canopy_mm.set_instance_color(i, c)
 	for i in range(pine_mm.instance_count):
 		var s: float = pine_seeds[i]
-		var c := Color("3a6a3c").lerp(Color("4c7a44"), s)
+		var c := Color("3f8a58").lerp(Color("5a9e58"), s)
 		if se == 3:
-			c = c.lerp(Color("dfe6e8"), 0.55)
+			c = c.lerp(Color("eef4f7"), 0.6)
 		pine_mm.set_instance_color(i, c)
 	rain.emitting = G.weather == "rain"
 	snow.emitting = G.weather == "snow"
@@ -1465,8 +1467,7 @@ func _build_buildings() -> void:
 		var an := j * 2.4
 		B.cyl(m, 0.006, 0.01, 0.8, Vector3(-2.95 + cos(an) * 0.05, 1.62, 0.55 + sin(an) * 0.05), B.mat("d8b45a", 0.85), Vector3(sin(an) * 0.1, 0, cos(an) * 0.1), 4)
 		B.capsule(m, 0.018, 0.1, Vector3(-2.95 + cos(an) * 0.09, 2.05, 0.55 + sin(an) * 0.09), B.mat("caa04a", 0.8), Vector3(sin(an) * 0.2, 0, cos(an) * 0.2))
-	B.sphere(m, 0.22, Vector3(2.85, 1.38, 0.5), B.mat("e07b2a", 0.6), Vector3(1, 0.8, 1), 14)
-	B.cyl(m, 0.02, 0.025, 0.1, Vector3(2.85, 1.58, 0.5), B.mat("5a4030"), Vector3.ZERO, 5)
+	B.mesh_inst(m, Crops.mesh("pumpkin"), Vector3(2.85, 1.2, 0.5), B.plant_mat(0.0), Vector3(0, 0.8, 0)).scale = Vector3.ONE * 0.62
 	# Rosa stands on a low platform behind the counter so you can see her over the crates
 	B.box(m, Vector3(5.6, 0.5, 1.5), Vector3(0, 0.25, -1.55), B.tmat("planks", "8f6a48", 0.8, 0.85))
 	# hanging baskets of flowers on the front posts
@@ -1878,25 +1879,14 @@ func _build_decor() -> void:
 ## with clipped shrubs at the ends and rows of tulips and daisies between.
 func _flower_beds() -> void:
 	var soil := B.tmat("soil", "5e4a38", 0.6, 1.0)
-	var edge := B.tmat("stone", "a8a296", 1.5, 0.9)
-	var shrub_mesh := B.leaf_canopy([[Vector3(0, 0.38, 0), 0.4], [Vector3(0.22, 0.32, 0.1), 0.3], [Vector3(-0.2, 0.34, -0.08), 0.3]], 26, 0.42, 5)
-	var shrub_m := B.foliage_mat("leaves_a", 0.002, 0.02, 0.8, 0.25, 0.3)
-	# a plain mesh has no per-instance colour, so the boxwood green comes from the tint
-	shrub_m.set_shader_parameter("tint", Color("3f7a2c"))
-	# one flower: stem, two leaves, five petals and an eye; coloured per instance
-	var leaf := _diamond(0.1, 0.035)
-	var petal := _diamond(0.055, 0.04)
-	var fp := [[B.cyl_mesh(0.007, 0.012, 0.42, 4), B.xf(Vector3(0, 0.21, 0)), Color(0.4, 0.62, 0.26)]]
-	for lf in [[0.1, 0.3], [0.18, 3.4]]:
-		fp.append([leaf, B.xf(Vector3(0, lf[0], 0), Vector3(0, lf[1], 0.6)), Color(0.36, 0.58, 0.24)])
-	for k in range(5):
-		fp.append([petal, B.xf(Vector3(0, 0.42, 0), Vector3(0, k * TAU / 5.0, 0.55)), Color(1, 1, 1)])
-	fp.append([B.cyl_mesh(0.014, 0.02, 0.025, 6), B.xf(Vector3(0, 0.43, 0)), Color(0.9, 0.7, 0.25)])
-	var fmesh := B.merge(fp)
-	var cols := [Color("e84d6a"), Color("f2d64b"), Color("f4f1ea"), Color("9a7cd8"), Color("ee8a3a")]
+	var edge := B.mat("aca597", 0.95)
+	var shrub_mesh := Nature.shrub_mesh()
+	var shrub_m := Nature.puff_mat("puffleaf_a", 0.004, 0.8)
+	shrub_mat = shrub_m
+	var cols := [Color("ff6f8a"), Color("ffd84f"), Color("fffaf0"), Color("b08cf0"), Color("ff9d4a")]
+	var blooms := {"daisy": [], "round": [], "tulip": []}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	var pts := []
 	for side in [-1.0, 1.0]:
 		var c := HOUSE + Vector3(side * 4.7, 0, 8.25)
 		var bed := B.box(self, Vector3(3.2, 0.12, 1.0), c + Vector3(0, 0.06, 0), soil)
@@ -1906,34 +1896,29 @@ func _flower_beds() -> void:
 		for k in range(15):
 			var ex := -1.6 + k * (3.2 / 14.0)
 			n += 1
-			var st := B.mesh_inst(self, B.rock_mesh(0.12, k + 2), c + Vector3(ex, 0.03, 0.52), edge, Vector3(0, rng.randf() * TAU, 0))
+			var st := B.mesh_inst(self, Nature.pebble(k + 2), c + Vector3(ex, 0.03, 0.52), edge, Vector3(0, rng.randf() * TAU, 0))
 			st.scale = Vector3(0.13, 0.1, 0.11)
 		for ez in [-0.25, 0.15]:
 			for ex in [-1.62, 1.62]:
-				var st2 := B.mesh_inst(self, B.rock_mesh(0.12, n), c + Vector3(ex, 0.03, ez), edge, Vector3(0, rng.randf() * TAU, 0))
+				var st2 := B.mesh_inst(self, Nature.pebble(n), c + Vector3(ex, 0.03, ez), edge, Vector3(0, rng.randf() * TAU, 0))
 				st2.scale = Vector3(0.12, 0.1, 0.13)
 				n += 1
 		for ex in [-1.25, 1.25]:
 			var sh := B.mesh_inst(self, shrub_mesh, c + Vector3(ex, 0.08, 0), shrub_m, Vector3(0, rng.randf() * TAU, 0))
 			sh.scale = Vector3.ONE * rng.randf_range(0.9, 1.05)
-		for k in range(34):
-			var px := rng.randf_range(-0.85, 0.85)
-			var pz := rng.randf_range(-0.35, 0.35)
-			var col: Color = cols[(k + int(side + 1.0)) % cols.size()]
-			pts.append([c + Vector3(px, 0.1, pz), col])
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = fmesh
-	mm.instance_count = pts.size()
-	for i in range(pts.size()):
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.15, 1.55)), pts[i][0]))
-		mm.set_instance_color(i, pts[i][1])
-	bed_flowers = MultiMeshInstance3D.new()
-	bed_flowers.multimesh = mm
-	bed_flowers.material_override = B.new_plant_mat(0.15, 0.3, 0.45)
-	bed_flowers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# three neat rows: short daisies in front, round blooms, tall tulips at the back
+		for row in [["daisy", 0.3, 0.62], ["round", 0.05, 0.85], ["tulip", -0.24, 1.1]]:
+			for k in range(9):
+				var col: Color = cols[(k + int(side + 1.0) + int(row[2] * 10.0)) % cols.size()]
+				if row[0] == "daisy" and k % 2 == 0:
+					col = cols[2]
+				var at := c + Vector3(-0.86 + k * 0.215 + rng.randf_range(-0.04, 0.04), 0.1, row[1] + rng.randf_range(-0.05, 0.05))
+				var bs := Basis.from_euler(Vector3(rng.randf_range(0.05, 0.3), rng.randf_range(-0.5, 0.5), rng.randf_range(-0.12, 0.12))).scaled(Vector3(1, row[2], 1) * rng.randf_range(0.92, 1.08))
+				blooms[row[0]].append([Transform3D(bs, at), col.srgb_to_linear()])
+	bed_flowers = Node3D.new()
 	add_child(bed_flowers)
+	for fk in blooms:
+		Nature.scatter(bed_flowers, Nature.flower(fk, 0.46, 0.12 if fk != "tulip" else 0.1), blooms[fk], B.new_plant_mat(0.1, 0.3, 0.45), true)
 
 func _apply_decor() -> void:
 	for k in decor_nodes:
@@ -2226,7 +2211,7 @@ func _build_pond() -> void:
 	sand.bottom_radius = POND_R + 1.6
 	sand.height = 0.04
 	sand.radial_segments = 48
-	B.mesh_inst(self, sand, POND + Vector3(0, 0.01, 0), B.tmat("soil", "9a9a78", 0.6, 1.0), Vector3.ZERO, false)
+	B.mesh_inst(self, sand, POND + Vector3(0, 0.01, 0), B.mat("bda06c", 1.0), Vector3.ZERO, false)
 	var wm := ShaderMaterial.new()
 	var wsh := Shader.new()
 	wsh.code = WATER_CODE
@@ -2299,19 +2284,19 @@ func _build_pond() -> void:
 ## Cattail clumps round the bank, notched lily pads with flowers, and stones at the waterline.
 func _pond_plants(rng: RandomNumberGenerator) -> void:
 	# --- one cattail clump: arching blades plus a few stems with brown seed heads ---
-	var blade := _diamond(1.0, 0.07)
+	var blade := Nature.petal(1.0, 0.11, 0.12)
 	var cparts := []
 	for k in range(9):
 		var yaw := k * TAU / 9.0 + rng.randf_range(-0.3, 0.3)
 		var lean := rng.randf_range(0.08, 0.38)
 		var ln := rng.randf_range(0.9, 1.5)
-		var g := Color(0.42, 0.56, 0.24).lerp(Color(0.56, 0.62, 0.3), rng.randf())
+		var g := Color(0.16, 0.42, 0.12).lerp(Color(0.3, 0.55, 0.16), rng.randf())
 		cparts.append([blade, B.xf(Vector3(rng.randf_range(-0.08, 0.08), 0, rng.randf_range(-0.08, 0.08)), Vector3(0, yaw, PI / 2.0 - lean), Vector3(ln, 1, 1)), g])
 	for k in range(3):
 		var hgt := rng.randf_range(1.3, 1.8)
 		var off := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12))
 		cparts.append([B.cyl_mesh(0.008, 0.014, hgt, 4), B.xf(off + Vector3(0, hgt / 2.0, 0)), Color(0.45, 0.55, 0.28)])
-		cparts.append([B.cyl_mesh(0.032, 0.032, 0.22, 6), B.xf(off + Vector3(0, hgt - 0.18, 0)), Color(0.36, 0.22, 0.12)])
+		cparts.append([B.sph_mesh(0.055, 0.3, 8), B.xf(off + Vector3(0, hgt - 0.18, 0)), Color(0.3, 0.13, 0.05)])
 		cparts.append([B.cyl_mesh(0.0, 0.006, 0.12, 3), B.xf(off + Vector3(0, hgt - 0.01, 0)), Color(0.55, 0.5, 0.35)])
 	var cmesh := B.merge(cparts)
 	var cpts := []
@@ -2345,13 +2330,13 @@ func _pond_plants(rng: RandomNumberGenerator) -> void:
 	for s in range(segs):
 		var a0 := 0.45 + (TAU - 0.5) * s / segs
 		var a1 := 0.45 + (TAU - 0.5) * (s + 1) / segs
-		st.set_color(Color(0.3, 0.5, 0.2))
+		st.set_color(Color(0.2, 0.5, 0.18))
 		st.add_vertex(Vector3(0, 0.012, 0))
-		st.set_color(Color(0.36, 0.56, 0.24))
+		st.set_color(Color(0.3, 0.62, 0.22))
 		st.add_vertex(Vector3(cos(a1), 0, sin(a1)))
 		st.add_vertex(Vector3(cos(a0), 0, sin(a0)))
 	var pad_mesh := st.commit()
-	var petal := _diamond(0.16, 0.08)
+	var petal := Nature.petal(0.17, 0.11, 0.2)
 	var lparts := []
 	for k in range(8):
 		lparts.append([petal, B.xf(Vector3(0, 0.03, 0), Vector3(0, k * TAU / 8.0, 0.35)), Color(0.98, 0.9, 0.93)])
@@ -2378,14 +2363,14 @@ func _pond_plants(rng: RandomNumberGenerator) -> void:
 		if k % 3 == 0:
 			B.mesh_inst(self, lily_mesh, p + Vector3(sz * 0.3, 0.01, 0), B.plant_mat(0.0, 0.0, 1.0), Vector3(0, rng.randf() * TAU, 0), false)
 	# --- stones half sunk along the waterline ---
-	var stone_m := B.tmat("stone", "77756a", 1.2, 0.9)
-	for k in range(26):
+	var stone_m := B.mat("a19c90", 0.95)
+	for k in range(58):
 		var sa := rng.randf() * TAU
 		if absf(wrapf(sa - 3.6, -PI, PI)) < 0.3:
 			continue
 		var sr := POND_R + rng.randf_range(0.0, 1.3)
 		var rr := rng.randf_range(0.16, 0.42)
-		var r := B.mesh_inst(self, B.rock_mesh(rr, k + 3), POND + Vector3(cos(sa) * sr, -0.02, sin(sa) * sr), stone_m, Vector3(0, rng.randf() * TAU, 0))
+		var r := B.mesh_inst(self, Nature.pebble(k + 3), POND + Vector3(cos(sa) * sr, -0.02, sin(sa) * sr), stone_m, Vector3(0, rng.randf() * TAU, 0))
 		r.scale = Vector3(rr, rr * rng.randf_range(0.7, 1.0), rr * rng.randf_range(0.8, 1.3))
 
 # =====================================================================
