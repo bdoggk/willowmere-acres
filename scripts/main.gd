@@ -556,7 +556,9 @@ func apply_gfx() -> void:
 		RenderingServer.directional_shadow_atlas_set_size(mini([2048, 4096, 4096, 8192][q], 4096), true)
 
 func apply_display() -> void:
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if G.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	if full != G.fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if G.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if G.vsync else DisplayServer.VSYNC_DISABLED)
 
 func cycle_gfx() -> void:
@@ -2814,11 +2816,11 @@ func _explain(code: String) -> void:
 		"season":
 			_toast_once("season", "%s can't be sown in %s. Press %s to pick another seed." % [G.CROPS[G.sel_seed]["name"], G.season_name(), G.k("Q")])
 		"noseed":
-			_toast_once("noseed", "Out of %s seeds. Buy more at Rosa's stand, or press %s." % [G.CROPS[G.sel_seed]["name"].to_lower(), G.k("Q")])
+			_toast_once("noseed", "Out of %s seeds. Buy more at Rosa's stand, or press %s." % [G.sel_seed, G.k("Q")])
 		"nofert":
 			_toast_once("nofert", "Out of %s. Rosa sells it, or press %s to switch." % [G.fert_name().to_lower(), G.k("Q")])
 		"locked":
-			_toast_once("locked", "%s seeds are locked. Press K and learn them in Seeds & Soil." % G.CROPS[G.sel_seed]["name"])
+			_toast_once("locked", "%s seeds are locked. Press %s and learn them in Seeds & Soil." % [G.CROPS[G.sel_seed]["name"], G.k("K")])
 
 func _use_tool() -> void:
 	if tool_cd > 0:
@@ -3230,6 +3232,9 @@ func _pad_frame(delta: float, paused: bool) -> void:
 			if nav_t <= 0.0:
 				nav_t = 0.2
 				hud.journal.move_sel(d)
+		return
+	if hud.modal.visible:
+		hud.scroll.scroll_vertical += int(rs.y * 1100.0 * delta)
 		return
 	if paused or showcase:
 		return

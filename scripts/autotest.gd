@@ -465,6 +465,13 @@ func _tractor_walk_test() -> void:
 	m.tractor.rotation.y = was_h
 	m.player.global_position = was_p
 	await get_tree().process_frame
+	G.save_game()
+	var d0 := G.day
+	G.day = 9
+	m.hud._new_farm()
+	print("TITLE new farm asks first when there is one to lose: ", G.day == 9 and m.hud.new_sure == 1)
+	m.hud.new_sure = 0
+	G.day = d0
 
 ## Woodcutting, the workbench projects and the greenhouse.
 func _woodwork_tests() -> void:

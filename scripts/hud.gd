@@ -459,6 +459,7 @@ func _build_toasts() -> void:
 	toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
 	toasts.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	toasts.offset_top = 16
+	toasts.z_index = 1   # above windows and the journal, which are added later
 	root.add_child(toasts)
 
 func show_toast(msg: String) -> void:
@@ -494,6 +495,10 @@ var weather_now := ""
 
 func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	lay.visible = not title_scr.visible and not journal.visible
+	# in a window, messages sit at the bottom, clear of its title and tabs
+	var win: bool = modal.visible or journal.visible
+	toasts.alignment = BoxContainer.ALIGNMENT_END if win else BoxContainer.ALIGNMENT_BEGIN
+	toasts.offset_bottom = -52.0 if journal.visible else -14.0
 	crosshair.visible = lay.visible and not modal.visible and not wheel.visible and not driving
 	var lv := G.level()
 	hud_lv.text = str(lv)
@@ -582,7 +587,7 @@ func _build_modal() -> void:
 	head.add_child(modal_title)
 	var x := Button.new()
 	close_btn = x
-	x.text = "Close   Esc"
+	x.text = "Close   B" if G.pad else "Close   Esc"   # may already be in controller mode
 	x.focus_mode = Control.FOCUS_NONE
 	x.pressed.connect(close_modal)
 	head.add_child(x)
@@ -800,12 +805,42 @@ func refresh() -> void:
 		return
 	# Same page: stay on the same button. New page or tab: start at the top.
 	var page := cur_kind + "/" + cur_tab
-	if page != _last_page:
+	var at := scroll.scroll_vertical
+	var fresh := page != _last_page
+	if fresh:
 		keep = -1
+		at = 0
+		scroll.scroll_vertical = 0
 	_last_page = page
 	apply_focus(keep)
+	if G.pad:
+		_settle_scroll(at, fresh)
 
 var _last_page := ""
+var _settle := 0
+
+## Controller: the new page's rows take a few frames to find their places. Hold the
+## scroll still until then, or following the selected button jumps to a wrong spot.
+func _settle_scroll(at: int, fresh: bool) -> void:
+	_settle += 1
+	var id := _settle
+	scroll.follow_focus = false
+	for i in range(5):
+		await get_tree().process_frame
+	if id != _settle:
+		return
+	scroll.follow_focus = true
+	var f := get_viewport().gui_get_focus_owner()
+	if f and content.is_ancestor_of(f):
+		var top := int(f.global_position.y - content.global_position.y)
+		var end := top + int(f.size.y) + 8
+		if fresh and end > scroll.size.y:
+			close_btn.grab_focus()   # a page that starts with a long text: read it first
+		elif top < at:
+			at = top
+		elif end > at + scroll.size.y:
+			at = end - int(scroll.size.y)
+	scroll.scroll_vertical = at
 
 func _text(t: String, size: int = 16, col: Color = SOFT) -> Label:
 	var l := _label(t, size, col)
@@ -1094,7 +1129,7 @@ func _mail() -> void:
 		var idx := i
 		var tag := "New  ·  " if not li["read"] else ""
 		_row(li["title"], "%sFrom %s  ·  day %d" % [tag, G.letter_from(li), int(li["day"])],
-			[["Open" if i != mail_open else "Reading", func(): mail_open = idx; G.read_letter(idx), i != mail_open]])
+			[["Open" if i != mail_open else "Reading", func(): mail_open = idx; G.read_letter(idx); _last_page = "", i != mail_open]])
 
 func _home() -> void:
 	modal_title.text = "Home Sweet Home"
@@ -1120,7 +1155,7 @@ func _home() -> void:
 					for k in r["need"]:
 						bits.append("%d %s" % [int(r["need"][k]), "fish" if k == "fish" else G.ITEMS[k]["name"].to_lower()])
 					need = "Needs " + ", ".join(bits)
-				_row(r["name"], "%s  ·  Hunger +%d, Fun +%d" % [need, int(r["hunger"]), int(r["fun"])], [["Cook" if not r.has("cost") else "Order", func(): G.cook(rr), G.can_cook(rr)]])
+				_row(r["name"], "%s  ·  Hunger +%d, Fun +%d" % [need, int(float(r["hunger"]) * (1.3 if G.has_skill("hearty_cook") and not r.has("cost") else 1.0)), int(r["fun"])], [["Cook" if not r.has("cost") else "Order", func(): G.cook(rr), G.can_cook(rr)]])
 		"Decorate":
 			_text("Each decoration makes home cozier: Fun drains slower and you wake up happier. Comfort level: %d." % G.comfort())
 			for d in G.DECOR:
@@ -1172,7 +1207,7 @@ func _coop() -> void:
 	_tabs([])
 	_text("%d hens live here. Each lays an egg every morning if fed (1 feed or 1 wheat each)." % G.chickens)
 	_row("Collect eggs", "%d eggs waiting in the nests." % G.eggs_wait, [["Collect", func(): G.collect_eggs(), G.eggs_wait > 0]])
-	_row("Spend time with the hens", "Once a day. Fun +8.", [["Cuddle", func(): G.pet_hens(), G.chickens > 0 and G.hens_day != G.day]])
+	_row("Spend time with the hens", "Once a day. Fun +%d." % (16 if G.has_skill("gentle_hands") else 8), [["Cuddle", func(): G.pet_hens(), G.chickens > 0 and G.hens_day != G.day]])
 	_row("Feed bin", "%d scoops of feed  ·  %d wheat in storage" % [G.feed, int(G.inv["wheat"])], [])
 
 func _barn() -> void:
@@ -1183,7 +1218,7 @@ func _barn() -> void:
 	else:
 		_text("%d cows live here. Each eats 2 feed or 2 corn a day and gives a bottle of milk." % G.cows)
 	_row("Collect milk", "%d bottles waiting." % G.milk_wait, [["Collect", func(): G.collect_milk(), G.milk_wait > 0]])
-	_row("Brush the cows", "Once a day. Fun +10.", [["Brush", func(): G.brush_cows(), G.cows > 0 and G.cows_day != G.day]])
+	_row("Brush the cows", "Once a day. Fun +%d." % (20 if G.has_skill("gentle_hands") else 10), [["Brush", func(): G.brush_cows(), G.cows > 0 and G.cows_day != G.day]])
 	_row("Feed bin", "%d scoops of feed  ·  %d corn in storage" % [G.feed, int(G.inv["corn"])], [])
 
 func _sty() -> void:
@@ -1194,7 +1229,7 @@ func _sty() -> void:
 	else:
 		_text("%d pigs live here. Each eats 2 feed a day, or 2 potatoes, carrots or pumpkins from storage, and may dig up a truffle." % G.pigs)
 	_row("Collect truffles", "%d truffles waiting  ·  $%.0f each today" % [G.truffle_wait, G.price("truffle")], [["Collect", func(): G.collect_truffles(), G.truffle_wait > 0]])
-	_row("Scratch the pigs", "Once a day. Fun +10.", [["Scratch", func(): G.scratch_pigs(), G.pigs > 0 and G.pigs_day != G.day]])
+	_row("Scratch the pigs", "Once a day. Fun +%d." % (20 if G.has_skill("gentle_hands") else 10), [["Scratch", func(): G.scratch_pigs(), G.pigs > 0 and G.pigs_day != G.day]])
 	_row("Feed bin", "%d scoops of feed  ·  %d potatoes  ·  %d carrots  ·  %d pumpkins" % [G.feed, int(G.inv["potato"]), int(G.inv["carrot"]), int(G.inv["pumpkin"])], [])
 
 func _fold() -> void:
@@ -1207,7 +1242,7 @@ func _fold() -> void:
 	var n := G.wool_ready()
 	var pct := int(fmod(G.wool_grow, 1.0) * 100)
 	_row("Shear the sheep", ("%d bags of wool ready" % n) if n > 0 else ("Next fleece %d%% grown" % pct), [["Shear", func(): G.shear_sheep(), n > 0]])
-	_row("Visit the flock", "Once a day. Fun +8.", [["Pet", func(): G.pet_sheep(), G.sheep > 0 and G.sheep_day != G.day]])
+	_row("Visit the flock", "Once a day. Fun +%d." % (16 if G.has_skill("gentle_hands") else 8), [["Pet", func(): G.pet_sheep(), G.sheep > 0 and G.sheep_day != G.day]])
 
 func _silo() -> void:
 	modal_title.text = "Grain Silo & Storage"
@@ -1360,7 +1395,7 @@ func _menu_game() -> void:
 		opts.append(["Off" if m == 0 else "%d min" % m, _set_autosave.bind(m), true, G.autosave_min == m])
 	_row("Autosave", "Saves quietly in the background while you play. The game also saves every morning and when you quit.", opts)
 	var when := ("Last saved at %s." % G.last_saved) if G.last_saved != "" else "Not saved yet this session."
-	_row("Save now", when + "  Shortcut: F5.", [["Save", func(): main.save_now(), main.started and not title_scr.visible]])
+	_row("Save now", when + ("" if G.pad else "  Shortcut: F5."), [["Save", func(): main.save_now(), main.started and not title_scr.visible]])
 
 func _menu_audio() -> void:
 	for a in [["Master", "vol_master", "Everything"], ["Ambience", "vol_amb", "Wind, rain, birds and crickets"], ["Effects", "vol_sfx", "Tractor engine, menus and pickups"]]:
@@ -1451,7 +1486,7 @@ func _build_title() -> void:
 	gap.custom_minimum_size = Vector2(0, 14)
 	v.add_child(gap)
 	continue_btn = _title_btn(v, "Continue", "sage", func(): main.start_game(true))
-	new_btn = _title_btn(v, "Start a new farm", "sage", func(): main.start_game(false))
+	new_btn = _title_btn(v, "Start a new farm", "sage", _new_farm)
 	_title_btn(v, "Settings", "butter", func(): open("menu", "Controls"))
 	_title_btn(v, "Quit", "butter", func(): get_tree().quit())
 	var kp := PanelContainer.new()
@@ -1492,6 +1527,20 @@ func pad_changed() -> void:
 		refresh()
 	else:
 		apply_focus()
+
+var new_sure := 0
+
+## Starting over replaces the farm you have, so that takes a second press.
+func _new_farm() -> void:
+	if not G.has_save() or new_sure > 0:
+		new_sure = 0
+		main.start_game(false)
+		return
+	new_sure = 1
+	new_btn.text = "Replace your farm? Press again"
+	await get_tree().create_timer(5.0).timeout
+	new_sure = 0
+	new_btn.text = "Start a new farm"
 
 func show_title() -> void:
 	title_scr.visible = true

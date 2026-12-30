@@ -247,6 +247,7 @@ var forage: Array = []        # [{k: kind, x, z}]
 var forage_spots: Array = []  # Vector2 places things can turn up (set by the world at startup)
 var chatted := {}             # villager id -> day you last chatted
 var mail: Array = []          # letters: {key, from, title, body, gift, day, read, taken}
+var mail_posted := 0          # letters posted since the game started, to count today's
 var mail_sent: Array = []     # keys of one-off letters already delivered
 var thanks_due: Array = []    # customers whose orders you filled today
 var next_chatter := 4         # the day the next chatty letter is due
@@ -346,7 +347,7 @@ func gain_xp(v: float) -> void:
 	xp += v
 	var after := level()
 	if after > before:
-		say("Level up! You are now level %d and have %d skill points. Press K to unlock new seeds and skills." % [after, skill_points()])
+		say("Level up! You are now level %d and have %d skill points. Press %s to unlock new seeds and skills." % [after, skill_points(), k("K")])
 		leveled.emit(after)
 
 ## "" if the skill can be unlocked now, otherwise the reason it can't.
@@ -370,12 +371,12 @@ func unlock_skill(id: String) -> bool:
 	for k in CROP_ORDER:
 		if CROPS[k].get("skill", "") == id:
 			seeds[k] = int(seeds[k]) + 10
-			say("Rosa now sells %s seeds. She slipped you 10 to start." % CROPS[k]["name"].to_lower())
+			say("Rosa now sells %s seeds. She slipped you 10 to start." % k)
 	for k in FERT_ORDER:
 		if FERTS[k]["skill"] == id:
 			ferts[k] = int(ferts[k]) + 10
 			sel_fert = k
-			say("%s unlocked: 10 bags added. Press Q with the fertilizer tool to switch." % FERTS[k]["name"])
+			say("%s unlocked: 10 bags added. Press %s with the fertilizer tool to switch." % [FERTS[k]["name"], self.k("Q")])
 	return true
 
 func fuel_mult() -> float:
@@ -537,7 +538,7 @@ func clock_text(at: float = -1.0) -> String:
 
 func money_text(v: float = -1.0) -> String:
 	if v < 0:
-		v = money
+		v = floorf(money + 0.001)
 	var s := str(int(round(v)))
 	var out := ""
 	var c := 0
@@ -721,6 +722,7 @@ func sell_everything() -> void:
 	if total > 0:
 		money += total
 		stats["earned"] = float(stats["earned"]) + total
+		gain_xp(total / 25.0)
 		say("Sold everything for %s" % money_text(total))
 
 func seed_price(crop: String) -> float:
@@ -731,7 +733,7 @@ func buy_seeds(crop: String, n: int) -> void:
 		return
 	if spend(seed_price(crop) * n):
 		seeds[crop] = int(seeds[crop]) + n
-		say("Bought %d %s seeds" % [n, CROPS[crop]["name"].to_lower()])
+		say("Bought %d %s seeds" % [n, crop])
 
 func buy_fert(n: int, k: String = "basic") -> void:
 	if not fert_unlocked(k):
@@ -798,10 +800,11 @@ func shear_sheep() -> void:
 	if n <= 0:
 		say("The fleeces are still growing. Each sheep is ready about every three days.")
 		return
+	if not use_energy(4):
+		return
 	wool_grow -= n
 	inv["wool"] += n
 	sheep_shorn_day = day
-	use_energy(4)
 	pass_time(30)
 	gain_xp(n * 4.0)
 	say("Sheared %d bags of wool" % n)
@@ -911,7 +914,7 @@ func cook(r: Dictionary) -> void:
 						left -= 1
 			else:
 				inv[k] -= int(need[k])
-	var hg := float(r["hunger"]) * (1.3 if has_skill("hearty_cook") else 1.0)
+	var hg := float(r["hunger"]) * (1.3 if has_skill("hearty_cook") and not r.has("cost") else 1.0)
 	pass_time(30)
 	hunger = minf(100, hunger + hg)
 	fun = minf(100, fun + float(r["fun"]))
@@ -928,11 +931,17 @@ func pantry_snack() -> void:
 	say("Bread and jam from the pantry. Hunger +22")
 
 func nap() -> void:
+	if time + 120.0 >= PASS_OUT:
+		say("It's too late for a nap. Time for a proper night's sleep.")
+		return
 	pass_time(120)
 	energy = minf(100, energy + 28)
 	say("A cozy nap. Energy +28")
 
 func read_book() -> void:
+	if time + 60.0 >= PASS_OUT:
+		say("It's too late to read. Time for bed.")
+		return
 	pass_time(60)
 	fun = minf(100, fun + 25)
 	say("You read a few chapters by the window. Fun +25")
@@ -1043,6 +1052,8 @@ func order_pool() -> Array:
 	var pool := []
 	var se := season()
 	for k in CROP_ORDER:
+		if se == 2 and not built.get("greenhouse", false) and 7 - day_in_season() < int(CROPS[k]["days"]):
+			continue   # the frost would kill it before it's ripe
 		if se in CROPS[k]["seasons"] and crop_unlocked(k):
 			pool.append(k)
 	if chickens > 0:
@@ -1271,7 +1282,7 @@ func new_day(passed_out: bool) -> Array:
 		if fed < chickens:
 			rep.append("%d hens went hungry. Buy feed or keep wheat in storage." % (chickens - fed))
 		else:
-			rep.append("Your hens laid %d eggs." % fed)
+			rep.append("Your hens laid %d eggs." % (fed + extra))
 	if cows > 0:
 		var fedc := 0
 		var thriftc := has_skill("thrifty_feed")
@@ -1296,7 +1307,7 @@ func new_day(passed_out: bool) -> Array:
 		if fedc < cows:
 			rep.append("%d cows went hungry. They eat 2 feed or 2 corn each." % (cows - fedc))
 		else:
-			rep.append("Your cows gave %d bottles of milk." % fedc)
+			rep.append("Your cows gave %d bottles of milk." % (fedc + extra_m))
 	if pigs > 0:
 		var fedp := 0
 		var thriftp := has_skill("thrifty_feed")
@@ -1448,6 +1459,8 @@ func _new_day_woodwork(rep: Array, se: int, passed_out: bool) -> void:
 	for i in range(trees.size()):
 		if float(trees[i]) < 1.0:
 			trees[i] = minf(1.0, float(trees[i]) + regrow * (0.5 if se == 3 else 1.0))
+			if float(trees[i]) > 0.999:
+				trees[i] = 1.0
 	if built.get("beehives", false) and se != 3:
 		var made := 0
 		for h in range(3):
@@ -1841,8 +1854,17 @@ func post_letter(key: String, l: Dictionary) -> void:
 	var gift: Dictionary = l.get("gift", {})
 	mail.append({"key": key, "from": str(l["from"]), "title": str(l["title"]), "body": str(l["body"]),
 		"gift": gift.duplicate(), "day": day, "read": false, "taken": gift.is_empty()})
+	mail_posted += 1
+	# drop the oldest letters, but never one whose gift hasn't been opened
 	while mail.size() > 24:
-		mail.remove_at(0)
+		var at := -1
+		for i in range(mail.size() - 1):
+			if mail[i]["taken"]:
+				at = i
+				break
+		if at < 0:
+			break
+		mail.remove_at(at)
 
 func unread_mail() -> int:
 	return mail.filter(func(l): return not l["read"]).size()
@@ -1886,7 +1908,7 @@ func read_letter(i: int) -> void:
 		say("Tucked inside the letter: %s." % gt)
 
 func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
-	var before := mail.size()
+	var before := mail_posted
 	if day >= 2 and not ("welcome" in mail_sent) and LETTERS.has("welcome"):
 		mail_sent.append("welcome")
 		post_letter("welcome", LETTERS["welcome"])
@@ -1920,12 +1942,12 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 				post_letter(key, l)
 	var ch: Array = LETTERS.get("chatter", [])
 	if day >= next_chatter and not ch.is_empty():
-		if mail.size() == before:
+		if mail_posted == before:
 			var k := randi() % ch.size()
 			post_letter("chatter%d" % k, ch[k])
 		var every: Array = LETTERS.get("chatter_every", [3, 5])
 		next_chatter = day + randi_range(int(every[0]), int(every[1]))
-	var n := mail.size() - before
+	var n := mail_posted - before
 	if n == 1:
 		rep.append("A letter from %s is waiting in the mailbox." % letter_from(mail[mail.size() - 1]))
 	elif n > 1:

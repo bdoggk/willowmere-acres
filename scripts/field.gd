@@ -481,7 +481,7 @@ func act(i: int, action: String) -> String:
 				c["g"] = 0.0
 				c["d"] = false
 				c["f"] = ""
-				c["w"] = G.weather == "rain"
+				c["w"] = G.weather == "rain" and not def.get("greenhouse", false)
 				mark(i)
 				return "ok"
 		"water":
