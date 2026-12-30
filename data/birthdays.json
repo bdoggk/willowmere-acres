@@ -1,0 +1,30 @@
+{
+	"gift_mult": 3,
+	"birthdays": {
+		"rosa": {
+			"season": "summer",
+			"day": 4
+		},
+		"bakery": {
+			"season": "spring",
+			"day": 3
+		},
+		"school": {
+			"season": "autumn",
+			"day": 5
+		},
+		"inn": {
+			"season": "winter",
+			"day": 2
+		},
+		"weaver": {
+			"season": "autumn",
+			"day": 2
+		},
+		"chef": {
+			"season": "summer",
+			"day": 6
+		}
+	},
+	"lines": ["My birthday! You remembered!", "Oh, you shouldn't have. Best birthday present yet.", "A birthday gift? You've made my whole day."]
+}

@@ -167,6 +167,7 @@ func load_data() -> void:
 		for key in ["from", "title", "body"]:
 			if not l.has(key):
 				data_errors.append("letters.json: a letter is missing \"%s\"" % key)
+	_load_extras()
 	# cross-checks between files
 	for k in CROPS:
 		if not ITEMS.has(k):
@@ -506,6 +507,7 @@ func new_game() -> void:
 	goals_done = []
 	forage = []
 	spawn_forage()
+	_reset_extras()
 
 func blank_cell() -> Dictionary:
 	return {"s": 0, "c": "", "g": 0.0, "w": false, "f": "", "d": false}
@@ -987,6 +989,7 @@ func talk_rosa() -> String:
 	gain_xp(3)
 	pass_time(15)
 	fun = minf(100, fun + 6)
+	var cake := _rosa_birthday()
 	var line: String = ROSA_LINES[(day + friend) % ROSA_LINES.size()]
 	for th in [30, 60, 90]:
 		if friend >= th and not (th in gifts_given):
@@ -1001,7 +1004,7 @@ func talk_rosa() -> String:
 			else:
 				money += 500
 				line += "\n\nShe presses $500 into your hand. \"For the farm. Don't argue.\""
-	return line
+	return line + cake
 
 func friend_label() -> String:
 	if friend >= 90:
@@ -1058,6 +1061,7 @@ func order_pool() -> Array:
 	for k in FORAGE:
 		if k != "branch" and season() in FORAGE[k] and int(stats.get("foraged", 0)) >= 3:
 			pool.append(k)
+	pool.append_array(_extras_order_pool())
 	pool.append_array(["perch", "trout"])
 	if int(stats.get("fish", 0)) >= 5:
 		pool.append("catfish")
@@ -1081,6 +1085,9 @@ func roll_fish() -> String:
 	return "trout" if r < gold + cat + 0.24 + 0.28 else "perch"
 
 func _order_qty(it: String) -> int:
+	var xq := _extras_order_qty(it)
+	if xq > 0:
+		return xq
 	match it:
 		"egg":
 			return 6 + randi() % 7
@@ -1345,6 +1352,7 @@ func new_day(passed_out: bool) -> Array:
 		if wool_ready() > before:
 			rep.append("The sheep's fleeces are thick: %d bags of wool ready to shear." % wool_ready())
 	_new_day_woodwork(rep, se, passed_out)
+	_new_day_extras(rep, se, old_season)
 	_new_day_mail(rep, se, old_season)
 	_new_day_goals(rep)
 	spawn_forage()
@@ -1535,6 +1543,7 @@ func save_game() -> bool:
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
 		"tractor_heading": tractor_heading, "sheep_shorn_day": sheep_shorn_day,
 	}
+	d["extras"] = _save_extras()
 	# Write to a temporary file first and check it, so a crash or power cut mid-save
 	# can never leave a half-written save. The previous save is kept as a .bak copy.
 	var text := JSON.stringify(d)
@@ -1696,6 +1705,7 @@ func load_game() -> bool:
 	tractor_pos = Vector3(float(tp[0]), 0, float(tp[1]))
 	tractor_heading = float(d.get("tractor_heading", 0.0))
 	sheep_shorn_day = int(d.get("sheep_shorn_day", -1))
+	_load_extras_save(d.get("extras", {}))
 	return true
 
 # ---------------- villager friendships ----------------
@@ -1728,11 +1738,16 @@ func give_gift(id: String, item: String) -> void:
 		return
 	inv[item] = int(inv[item]) - 1
 	gifted[id] = day
-	befriend(id, FRIEND_GIFT)
+	var pts := FRIEND_GIFT * birthday_mult(id)
+	befriend(id, pts)
 	fun = minf(100, fun + 3)
 	var lines := ["Oh, %s! You remembered.", "For me? I do love %s.", "You shouldn't have. I adore %s!"]
 	var nm := String(ITEMS[item]["name"]).to_lower()
-	say("%s: “%s”  Friendship +%d" % [CUSTOMERS[id]["name"], lines[(day + id.length()) % lines.size()] % nm, FRIEND_GIFT])
+	var line: String = lines[(day + id.length()) % lines.size()] % nm
+	var bl: Array = BDAY.get("lines", [])
+	if is_birthday(id) and not bl.is_empty():
+		line = bl[(day + id.length()) % bl.size()]
+	say("%s: “%s”  Friendship +%d" % [CUSTOMERS[id]["name"], line, pts])
 	stats["gifts"] = int(stats.get("gifts", 0)) + 1
 
 # ---------------- valley goals ----------------
@@ -1930,3 +1945,388 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 		rep.append("A letter from %s is waiting in the mailbox." % letter_from(mail[mail.size() - 1]))
 	elif n > 1:
 		rep.append("%d letters are waiting in the mailbox." % n)
+
+# =====================================================================
+# Farm extras: the preserves shed, the orchard, sprinklers and villager
+# birthdays. Their numbers live in data/preserves.json, orchard.json,
+# sprinklers.json and birthdays.json; the world side is scripts/extras.gd.
+# =====================================================================
+var PRESERVES: Array = []     # preserves shed machines
+var ORCHARD := {}             # orchard settings and tree kinds
+var SPRINKLERS := {}          # sprinkler cost and spray hours
+var BDAY := {}                # birthday settings
+var BIRTHDAYS := {}           # villager id -> [season, day of season]
+const ORCH_PER_ROW := 3       # orchard plots per row (one row per tree kind)
+var preserves := {}           # machine id -> {"in": batches working overnight, "out": goods ready}
+var orchard: Array = []       # one per orchard plot: {} empty, or {"g": days grown, "fruit": fruit ready}
+var sprinkled := {}           # field id -> true once sprinklers are in
+
+func _load_extras() -> void:
+	PRESERVES = (_read("preserves.json", []) as Dictionary).get("machines", [])
+	for mc in PRESERVES:
+		for key in ["id", "name", "inputs", "output", "cap"]:
+			if not mc.has(key):
+				data_errors.append("preserves.json: a machine is missing \"%s\"" % key)
+		if not ITEMS.has(String(mc.get("output", ""))):
+			data_errors.append("preserves.json: \"%s\" makes \"%s\", which isn't in items.json" % [mc.get("id", "?"), mc.get("output", "")])
+		for rec in mc.get("inputs", []):
+			for it in rec:
+				if not ITEMS.has(it):
+					data_errors.append("preserves.json: \"%s\" uses \"%s\", which isn't in items.json" % [mc.get("id", "?"), it])
+	ORCHARD = _read("orchard.json", [])
+	for t in ORCHARD.get("trees", []):
+		for key in ["id", "name", "fruit", "price", "seasons", "per_day", "cap"]:
+			if not t.has(key):
+				data_errors.append("orchard.json: a tree is missing \"%s\"" % key)
+		if not ITEMS.has(String(t.get("fruit", ""))):
+			data_errors.append("orchard.json: \"%s\" bears \"%s\", which isn't in items.json" % [t.get("id", "?"), t.get("fruit", "")])
+		var se := []
+		for s in t.get("seasons", []):
+			var i := SEASON_KEYS.find(String(s).to_lower())
+			if i < 0:
+				data_errors.append("orchard.json: \"%s\" has an unknown season \"%s\"" % [t.get("id", "?"), s])
+			else:
+				se.append(i)
+		t["seasons"] = se
+	if not ORCHARD.has("grow_days"):
+		data_errors.append("orchard.json: missing \"grow_days\"")
+	SPRINKLERS = _read("sprinklers.json", [])
+	for key in ["wood", "price", "spray_from", "spray_to"]:
+		if not SPRINKLERS.has(key):
+			data_errors.append("sprinklers.json: missing \"%s\"" % key)
+	BDAY = _read("birthdays.json", [])
+	BIRTHDAYS = {}
+	var bd: Dictionary = BDAY.get("birthdays", {})
+	for id in bd:
+		var si := SEASON_KEYS.find(String(bd[id].get("season", "")).to_lower())
+		var dd := int(bd[id].get("day", 0))
+		if not CUSTOMERS.has(id):
+			data_errors.append("birthdays.json: \"%s\" isn't a villager in orders.json" % id)
+		elif si < 0 or dd < 1 or dd > 7:
+			data_errors.append("birthdays.json: \"%s\" needs a season and a day from 1 to 7" % id)
+		else:
+			BIRTHDAYS[id] = [si, dd]
+
+func _reset_extras() -> void:
+	preserves = {}
+	orchard = []
+	for i in range(orchard_plots()):
+		orchard.append({})
+	sprinkled = {}
+
+func _save_extras() -> Dictionary:
+	return {"preserves": preserves, "orchard": orchard, "sprinkled": sprinkled}
+
+func _load_extras_save(x: Dictionary) -> void:
+	var pv: Dictionary = x.get("preserves", {})
+	for mc in PRESERVES:
+		var id: String = mc["id"]
+		if pv.has(id) and pv[id] is Dictionary:
+			preserves[id] = {"in": int(pv[id].get("in", 0)), "out": int(pv[id].get("out", 0))}
+	var oc: Array = x.get("orchard", [])
+	for i in range(mini(oc.size(), orchard.size())):
+		if oc[i] is Dictionary and oc[i].has("g"):
+			orchard[i] = {"g": int(oc[i]["g"]), "fruit": int(oc[i].get("fruit", 0))}
+	var sp: Dictionary = x.get("sprinkled", {})
+	for fid in sp:
+		if cells.has(fid) and bool(sp[fid]):
+			sprinkled[fid] = true
+
+func _new_day_extras(rep: Array, se: int, old_season: int) -> void:
+	# preserves: last night's batches are ready
+	var made := []
+	for mc in PRESERVES:
+		var st := machine_state(mc["id"])
+		if int(st["in"]) > 0:
+			st["out"] = int(st["out"]) + int(st["in"])
+			made.append("%d %s" % [int(st["in"]), String(ITEMS[mc["output"]]["name"]).to_lower()])
+			st["in"] = 0
+			preserves[mc["id"]] = st
+	if not made.is_empty():
+		rep.append("The preserves shed has %s ready." % ", ".join(made))
+	# orchard: young trees grow, grown trees bear fruit in their seasons
+	var ripe := 0
+	var grew := []
+	for i in range(orchard.size()):
+		var t: Dictionary = orchard[i]
+		if t.is_empty():
+			continue
+		var kind := orchard_kind(i)
+		var was := tree_grown(i)
+		if se != 3:
+			t["g"] = int(t["g"]) + 1
+		if tree_grown(i) and not was:
+			grew.append("Your young %s has grown up. It bears fruit in %s." % [String(kind["name"]).to_lower(), tree_seasons_text(kind)])
+		if se == 3:
+			t["fruit"] = 0
+		elif tree_grown(i) and se in kind["seasons"]:
+			var before := int(t["fruit"])
+			t["fruit"] = mini(int(kind["cap"]), before + int(kind["per_day"]) + (1 if has_skill("green_thumb") else 0))
+			ripe += int(t["fruit"]) - before
+	rep.append_array(grew)
+	if ripe > 0:
+		rep.append("There's fresh fruit to pick in the orchard.")
+	if se == 3 and old_season != 3 and orchard.any(func(t): return not t.is_empty()):
+		rep.append("The orchard trees have dropped their leaves for winter. They rest until spring.")
+	# sprinklers water every planted plot in their field (the pipes are drained in winter)
+	if se != 3 and not sprinkled.is_empty():
+		var wet := 0
+		for fid in sprinkled:
+			if not owned.get(fid, false):
+				continue
+			for c in cells[fid]:
+				if int(c["s"]) == 2 and not c["d"] and not c["w"]:
+					c["w"] = true
+					wet += 1
+		if wet > 0 and weather != "rain":
+			rep.append("The sprinklers watered %d plots at dawn." % wet)
+	# birthdays
+	for id in birthdays_on(day):
+		if id == "rosa":
+			rep.append("It's Rosa's birthday today! Stop by her stand for a chat.")
+		else:
+			rep.append("It's %s's birthday today! A gift from their list counts %d times over." % [CUSTOMERS[id]["name"], birthday_mult(id)])
+	for id in birthdays_on(day + 1):
+		rep.append("Tomorrow is %s's birthday." % CUSTOMERS[id]["name"])
+
+# ---------------- preserves shed ----------------
+func machine(id: String) -> Dictionary:
+	for mc in PRESERVES:
+		if mc["id"] == id:
+			return mc
+	return {}
+
+func machine_state(id: String) -> Dictionary:
+	return preserves.get(id, {"in": 0, "out": 0}).duplicate()
+
+## The first recipe you have the goods for (goods kept for board orders don't count), or {}.
+func machine_recipe(mc: Dictionary) -> Dictionary:
+	for rec in mc["inputs"]:
+		var ok := true
+		for it in rec:
+			if sellable(it) < int(rec[it]):
+				ok = false
+				break
+		if ok:
+			return rec
+	return {}
+
+## What a machine takes, e.g. "4 strawberries, 5 blackberries or 3 apples".
+func machine_inputs_text(mc: Dictionary) -> String:
+	var parts := []
+	for rec in mc["inputs"]:
+		var bits := []
+		for it in rec:
+			bits.append("%d %s" % [int(rec[it]), String(ITEMS[it]["name"]).to_lower()])
+		parts.append(" and ".join(bits))
+	if parts.size() <= 1:
+		return "".join(parts)
+	return ", ".join(parts.slice(0, parts.size() - 1)) + " or " + parts[parts.size() - 1]
+
+## Collect what's ready, or load the machine to work overnight.
+func use_machine(id: String) -> void:
+	var mc := machine(id)
+	if mc.is_empty() or not built.get("preserves", false):
+		return
+	var st := machine_state(id)
+	var out_name := String(ITEMS[mc["output"]]["name"]).to_lower()
+	if int(st["out"]) > 0:
+		var n := int(st["out"])
+		inv[mc["output"]] = int(inv[mc["output"]]) + n
+		st["out"] = 0
+		preserves[id] = st
+		gain_xp(n * 2.0)
+		say("You took %d %s from the %s." % [n, out_name, String(mc["name"]).to_lower()])
+		world_changed.emit()
+		return
+	if int(st["in"]) > 0:
+		say("The %s is working on %d batches. They'll be ready in the morning." % [String(mc["name"]).to_lower(), int(st["in"])])
+		return
+	var rec := machine_recipe(mc)
+	if rec.is_empty():
+		say("The %s takes %s for each batch. Goods saved for board orders stay in storage." % [String(mc["name"]).to_lower(), machine_inputs_text(mc)])
+		return
+	var n := int(mc["cap"])
+	for it in rec:
+		n = mini(n, sellable(it) / int(rec[it]))
+	var used := []
+	for it in rec:
+		inv[it] = int(inv[it]) - int(rec[it]) * n
+		used.append("%d %s" % [int(rec[it]) * n, String(ITEMS[it]["name"]).to_lower()])
+	st["in"] = n
+	preserves[id] = st
+	pass_time(10)
+	say("You loaded the %s with %s. %d %s will be ready in the morning." % [String(mc["name"]).to_lower(), " and ".join(used), n, out_name])
+	world_changed.emit()
+
+# ---------------- orchard ----------------
+func orchard_plots() -> int:
+	return ORCHARD.get("trees", []).size() * ORCH_PER_ROW
+
+## The kind of tree that grows in a plot: each row of the orchard is one kind.
+func orchard_kind(i: int) -> Dictionary:
+	return ORCHARD["trees"][i / ORCH_PER_ROW]
+
+func tree_grown(i: int) -> bool:
+	var t: Dictionary = orchard[i]
+	return not t.is_empty() and int(t["g"]) >= int(ORCHARD.get("grow_days", 12))
+
+func tree_seasons_text(kind: Dictionary) -> String:
+	var names := []
+	for s in kind["seasons"]:
+		names.append(String(SEASONS[s]).to_lower())
+	return " and ".join(names)
+
+func plant_tree(i: int) -> void:
+	if i < 0 or i >= orchard.size() or not orchard[i].is_empty():
+		return
+	var kind := orchard_kind(i)
+	if season() == 3:
+		say("The ground is frozen. Saplings go in from spring to autumn.")
+		return
+	if not spend(float(kind["price"])):
+		return
+	orchard[i] = {"g": 0, "fruit": 0}
+	pass_time(20)
+	use_energy(5)
+	gain_xp(10)
+	stats["trees_planted"] = int(stats.get("trees_planted", 0)) + 1
+	say("You planted a young %s. It grows up in about %d days (not in winter)." % [String(kind["name"]).to_lower(), int(ORCHARD["grow_days"])])
+	world_changed.emit()
+
+func pick_fruit(i: int) -> void:
+	if i < 0 or i >= orchard.size() or orchard[i].is_empty():
+		return
+	var kind := orchard_kind(i)
+	var t: Dictionary = orchard[i]
+	var n := int(t["fruit"])
+	if n <= 0:
+		if not tree_grown(i):
+			say("This young %s needs about %d more days to grow up." % [String(kind["name"]).to_lower(), int(ORCHARD["grow_days"]) - int(t["g"])])
+		elif season() in kind["seasons"]:
+			say("You picked this tree clean. More fruit will be ripe tomorrow.")
+		else:
+			say("The %s bears fruit in %s." % [String(kind["name"]).to_lower(), tree_seasons_text(kind)])
+		return
+	var fruit: String = kind["fruit"]
+	inv[fruit] = int(inv[fruit]) + n
+	t["fruit"] = 0
+	stats["harvested"] = int(stats.get("harvested", 0)) + n
+	pass_time(5)
+	fun = minf(100, fun + 2)
+	gain_xp(n * 1.5)
+	say("You picked %d %s." % [n, String(ITEMS[fruit]["name"]).to_lower()])
+	world_changed.emit()
+
+# ---------------- sprinklers ----------------
+func can_sprinkle(fid: String) -> bool:
+	return cells.has(fid) and not sprinkled.get(fid, false) and not field_def(fid).get("greenhouse", false)
+
+func sprinkler_cost_text() -> String:
+	return "%d lumber + %s" % [int(SPRINKLERS["wood"]), money_text(float(SPRINKLERS["price"]))]
+
+func install_sprinklers(fid: String) -> void:
+	if not can_sprinkle(fid):
+		return
+	if not owned.get(fid, false):
+		say("Buy the %s from Rosa first." % String(field_def(fid)["name"]).to_lower())
+		return
+	if wood < int(SPRINKLERS["wood"]) or money < float(SPRINKLERS["price"]):
+		say("Sprinklers for this field take %s. You have %d lumber and %s." % [sprinkler_cost_text(), wood, money_text()])
+		return
+	wood -= int(SPRINKLERS["wood"])
+	money -= float(SPRINKLERS["price"])
+	sprinkled[fid] = true
+	pass_time(30)
+	gain_xp(20)
+	# they give the field its first soak straight away
+	for c in cells[fid]:
+		if int(c["s"]) == 2 and not c["d"]:
+			c["w"] = true
+	say("Sprinklers are in! They water every planted plot in the %s at dawn, spring to autumn." % String(field_def(fid)["name"]).to_lower())
+	world_changed.emit()
+
+## True while the sprinklers are spraying (a little while after dawn, not in rain or winter).
+func sprinklers_on() -> bool:
+	return season() != 3 and weather != "rain" and time >= float(SPRINKLERS.get("spray_from", 360)) and time < float(SPRINKLERS.get("spray_to", 450))
+
+# ---------------- birthdays ----------------
+func is_birthday(id: String, d: int = -1) -> bool:
+	if d < 0:
+		d = day
+	var b: Array = BIRTHDAYS.get(id, [])
+	return not b.is_empty() and season(d) == int(b[0]) and (d - 1) % 7 + 1 == int(b[1])
+
+func birthdays_on(d: int) -> Array:
+	var out := []
+	for id in BIRTHDAYS:
+		if is_birthday(id, d):
+			out.append(id)
+	return out
+
+func birthday_mult(id: String) -> int:
+	return int(BDAY.get("gift_mult", 3)) if is_birthday(id) else 1
+
+## Rosa's birthday: the first chat of the day gets a slice of cake (called from talk_rosa).
+func _rosa_birthday() -> String:
+	if not is_birthday("rosa"):
+		return ""
+	friend = mini(100, friend + 12)
+	fun = minf(100, fun + 10)
+	hunger = minf(100, hunger + 15)
+	return "\n\nIt's her birthday! She cuts you a slice of cake. Friendship +12, Fun +10, Hunger +15."
+
+## This season on the calendar: one line per day with the birthdays and the fair.
+func calendar_lines() -> Array:
+	var start := day - day_in_season() + 1
+	var out := []
+	for i in range(7):
+		var d := start + i
+		var bits := []
+		for id in birthdays_on(d):
+			bits.append("%s's birthday" % CUSTOMERS[id]["name"])
+		if is_fair_day(d) and not FAIRS.is_empty():
+			bits.append(String(fair(d)["name"]))
+		out.append({"day": i + 1, "text": ", ".join(bits), "today": d == day})
+	return out
+
+## The next few things on the calendar, e.g. "Tomorrow: Mabel Hollis's birthday".
+func upcoming(n: int = 3) -> Array:
+	var out := []
+	for k in range(15):
+		var d := day + k
+		var when := "Today" if k == 0 else ("Tomorrow" if k == 1 else "In %d days" % k)
+		for id in birthdays_on(d):
+			out.append("%s: %s's birthday" % [when, CUSTOMERS[id]["name"]])
+		if is_fair_day(d) and not FAIRS.is_empty():
+			out.append("%s: the %s" % [when, fair(d)["name"]])
+		if out.size() >= n:
+			break
+	return out.slice(0, n)
+
+# ---------------- orders ----------------
+func _extras_order_pool() -> Array:
+	var pool := []
+	if built.get("preserves", false):
+		if cows > 0:
+			pool.append("cheese")
+		if sheep > 0:
+			pool.append("yarn")
+		if built.get("beehives", false):
+			pool.append("mead")
+		pool.append("jam")
+	for i in range(orchard.size()):
+		var kind := orchard_kind(i)
+		if tree_grown(i) and season() in kind["seasons"] and not (kind["fruit"] in pool):
+			pool.append(kind["fruit"])
+	return pool
+
+func _extras_order_qty(it: String) -> int:
+	match it:
+		"cheese", "yarn", "jam":
+			return 2 + randi() % 3
+		"mead":
+			return 1 + randi() % 3
+		"apple", "pear", "cherry":
+			return 4 + randi() % 6
+	return 0

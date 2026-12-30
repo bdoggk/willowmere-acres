@@ -2,6 +2,8 @@ extends Node3D
 ## Woodcutting and building: the woodlot southwest of the fields, the woodshed and
 ## workbench beside the farmhouse, and the projects you build there with lumber.
 
+const ExtrasScript := preload("res://scripts/extras.gd")
+
 const WOODLOT := Rect2(-88, 46, 34, 36)
 const SHOP := Vector3(12, 0, -35)          # woodshed + workbench, east of the farmhouse
 const HIVES := Vector3(-31, 0, 27)         # between the home field and the south field
@@ -31,6 +33,7 @@ var lamp: OmniLight3D
 var pile_shown := -1
 var smoke: GPUParticles3D
 var bees: Array = []
+var extras: Node3D         # the preserves shed, orchard, sprinklers and calendar (extras.gd)
 
 func _init() -> void:
 	name = "Woodwork"
@@ -56,11 +59,11 @@ func plan_trees() -> Array:
 
 ## True where the woodlot or a building plot is, so main keeps other trees away.
 func reserved(x: float, z: float) -> bool:
-	return WOODLOT.grow(3.0).has_point(Vector2(x, z)) or GH.grow(2.5).has_point(Vector2(x, z))
+	return WOODLOT.grow(3.0).has_point(Vector2(x, z)) or GH.grow(2.5).has_point(Vector2(x, z)) or ExtrasScript.claims(x, z, 3.0)
 
 ## Spots that bushes, rocks and flowers should keep clear of.
 func blocked(x: float, z: float, pad: float) -> bool:
-	if GH.grow(1.0 + pad).has_point(Vector2(x, z)):
+	if GH.grow(1.0 + pad).has_point(Vector2(x, z)) or ExtrasScript.claims(x, z, pad):
 		return true
 	for c in [[SHOP, 4.5], [HIVES, 3.5], [COMPOST, 2.0], [PICNIC, 2.5]]:
 		var p: Vector3 = c[0]
@@ -195,6 +198,10 @@ func _fell(i: int) -> void:
 
 # ------------------------------------------------------------------ buildings
 func build_all() -> void:
+	extras = ExtrasScript.new()
+	extras.m = m
+	add_child(extras)
+	extras.build()
 	_build_shop()
 	_build_site()
 	_build_smoke()
@@ -203,6 +210,7 @@ func build_all() -> void:
 ## The interactables this adds to main's list. "cond" hides one when it doesn't apply.
 func register(list: Array) -> void:
 	list.append({"pos": SHOP + Vector3(-0.6, 0, 1.2), "r": 3.0, "label": "Workbench", "act": func(): m.hud.open("build")})
+	extras.register(list)
 	list.append({"pos": HIVES, "r": 3.6, "label": "Beehives", "act": G.collect_honey, "cond": func(): return G.built.get("beehives", false)})
 	list.append({"pos": COMPOST, "r": 2.6, "label": "Compost bin", "act": G.collect_compost, "cond": func(): return G.built.get("compost", false)})
 	list.append({"pos": PICNIC, "r": 2.8, "label": "Picnic table", "act": G.picnic, "cond": func(): return G.built.get("picnic", false)})
@@ -228,6 +236,7 @@ func refresh_builds() -> void:
 			nodes[id].queue_free()
 			nodes.erase(id)
 	site.visible = not G.built.get("greenhouse", false)
+	extras.refresh()
 	_update_pile()
 	refresh_trees()
 

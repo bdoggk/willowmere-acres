@@ -140,6 +140,7 @@ func _run() -> void:
 		G.day = 3
 		m._apply_all()
 	await _woodwork_shots()
+	await _extras_shots()
 	await _life_shots()
 	if only.is_empty() or "fp_tractor" in only:
 		m.tractor.global_position = Vector3(-20, 0, 0)
@@ -551,3 +552,41 @@ func _life_shots() -> void:
 	await _fp_at("fp_rabbit", rn.position + Vector3(0.5, 0, 6.5), rn.position + Vector3(0, 0.2, 0))
 	G.time = 22.5 * 60
 	await _fp_at("fp_fireflies", Vector3(60, 0, 43), m.POND + Vector3(0, 0.8, 0))
+
+## The preserves shed, the orchard in fruit, sprinklers at dawn and the calendar
+## (only = fp_preserves,fp_orchard,fp_orchard_blossom,fp_sprinklers,fp_calendar).
+func _extras_shots() -> void:
+	var names := ["fp_preserves", "fp_orchard", "fp_orchard_blossom", "fp_sprinklers", "fp_calendar"]
+	if not _want(names):
+		return
+	var ex: Node3D = m.woodwork.extras
+	G.wood = 300
+	G.money = 50000.0
+	G.build("preserves")
+	for mc in G.PRESERVES:
+		G.preserves[mc["id"]] = {"in": 0, "out": 3}
+	for i in range(G.orchard.size()):
+		G.orchard[i] = {"g": 20, "fruit": 8}
+	G.owned["A"] = true
+	G.sprinkled["A"] = true
+	for i in range(G.cells["A"].size()):
+		G.cells["A"][i] = {"s": 2, "c": "wheat", "g": 1.0 + (i % 3), "w": true, "f": "", "d": false}
+	G.day = 17
+	G.weather = "sun"
+	m._apply_all()
+	G.time = 11 * 60
+	await _fp_at("fp_preserves", ex.SHED + Vector3(-6.5, 0, 2.5), ex.SHED + Vector3(1.0, 1.0, 0))
+	await _fp_at("fp_orchard", Vector3(66, 0, 22), Vector3(80, 2.0, 8))
+	await _fp_at("fp_calendar", ex.CAL + Vector3(0.4, 0, 2.6), ex.CAL + Vector3(0, 1.4, 0))
+	G.time = 6.4 * 60
+	await get_tree().create_timer(1.5).timeout
+	await _fp_at("fp_sprinklers", Vector3(-64, 0, -14), Vector3(-44, 0.4, 2))
+	if _want(["fp_orchard_blossom"]):
+		G.day = 2
+		for i in range(G.orchard.size()):
+			G.orchard[i] = {"g": 20, "fruit": 0}
+		m._apply_all()
+		G.time = 11 * 60
+		await _fp_at("fp_orchard_blossom", Vector3(66, 0, 22), Vector3(80, 2.0, 8))
+		G.day = 3
+		m._apply_all()

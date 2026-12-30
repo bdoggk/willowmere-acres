@@ -27,4 +27,9 @@ Check your change with the simulator before playing:
 | `goals.json` | Valley goals in the journal: `title`, `desc`, the `kind` of progress counted (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills), the `target` and the `reward` paid the next morning. Keep each `id` once it has shipped: saves remember goals by id. |
 | `builds.json` | Woodcutting: `swings` per tree, `energy` and game `minutes` per swing, lumber per tree (`wood_min`..`wood_max`), `regrow_days`, `firewood_price` per lumber. `projects` = what the workbench builds: `wood`, `price`, `desc`. The project ids are used by the game, so change numbers and text but keep the ids. |
 
+| `preserves.json` | The preserves shed's machines (built at the workbench as `preserves` in `builds.json`): `inputs` = the recipes it takes, tried in order (`{"item": count}` per batch), `output` = what it makes (one per batch, overnight), `cap` = most batches a night. Goods kept for board orders are never used. |
+| `orchard.json` | The orchard east of the East field: `grow_days` until a young tree bears, and one row of three plots per entry in `trees` (`price` of a young tree, `fruit` it bears, the `seasons` it fruits in, `per_day` fruit added each morning up to `cap`). |
+| `sprinklers.json` | Sprinklers for a field, put in at the valve by its north-west corner: `wood` and `price`, and the game minutes they spray (`spray_from`, `spray_to`; 360 = 6:00). |
+| `birthdays.json` | Each villager's birthday (`season`, `day` 1 to 7; ids from orders.json), `gift_mult` = how many times a birthday gift counts, and the `lines` they say when you remember. Rosa gets cake instead. |
+
 Skill *effects* (what "Green Thumb" actually does) are game rules and live in `scripts/g.gd`.
