@@ -65,69 +65,52 @@ def boards(size, count, axis, grain_stretch, gap=0.035, ends=True, seed=1):
     if ends:
         offs = r.uniform(0, 1, count + 1)[idx]
         seg = (along + offs) % 1.0
-        endgap = (seg < 0.008)
-        shade = shade * np.where(((along * 2 + offs) % 1.0) < 0.5, 1.0, 0.95)
-    else:
-        endgap = np.zeros_like(t, dtype=bool)
     g = fbm(size, 2.0, *( (1.0, grain_stretch) if axis == 0 else (grain_stretch, 1.0) ), seed=seed + 10)
     edge = np.minimum(t, 1 - t)
-    gapmask = (edge < gap) | endgap
-    height = np.where(gapmask, 0.0, 0.6 + 0.25 * np.clip(edge * 8, 0, 1) + 0.15 * g)
-    alb = shade * (0.78 + 0.22 * g)
-    alb = np.where(gapmask, alb * 0.45, alb)
+    # pillowy boards: rounded shoulders, a soft shadow in the joint and a faint, broad grain
+    if ends:
+        cap = np.minimum(seg, 1 - seg) * 2.5
+        edge = np.minimum(edge, cap)
+    round_ = 1 - (1 - np.clip(edge / 0.2, 0, 1)) ** 2
+    height = 0.92 * np.sqrt(np.clip(round_, 0, 1)) + 0.08 * g
+    alb = (0.9 + 0.1 * (shade - 0.82) / 0.18) * (0.93 + 0.07 * g)
+    alb = alb * (0.66 + 0.34 * np.clip(edge / (gap * 2.2), 0, 1) ** 0.7)
     return alb, height, g
 
 
 # ---- lap siding (horizontal boards, rows vary along v) ----
 S = 512
 u, v = coords(S)
-rows = 8
+rows = 5
 t = (v * rows) % 1.0
 g = fbm(S, 2.0, 1.0, 10.0, seed=3)
-height = t * 0.75 + g * 0.15
-alb = 0.86 + 0.1 * t + 0.06 * (g - 0.5)
-alb = np.where(t < 0.04, alb * 0.55, alb)
+lip = np.clip(t / 0.10, 0, 1) * np.clip((1 - t) / 0.16, 0, 1) ** 0.5
+height = (0.35 + 0.65 * t) * lip + 0.05 * g
+alb = 0.95 + 0.04 * t + 0.03 * (g - 0.5)
+alb = alb * (0.74 + 0.26 * np.clip(t / 0.09, 0, 1) ** 0.7)
 save("siding", alb, height, 6.0)
 
 # ---- deck / fence planks (boards run along u) ----
-alb, h, g = boards(S, 6, 0, 12.0, seed=5)
+alb, h, g = boards(S, 4, 0, 12.0, seed=5)
 wood = np.stack([alb * 1.0, alb * 0.93, alb * 0.86], axis=-1)
 save("planks", wood, h, 5.0)
 
 # ---- vertical barn boards ----
-alb, h, g = boards(S, 8, 1, 14.0, gap=0.025, ends=False, seed=9)
+alb, h, g = boards(S, 5, 1, 14.0, gap=0.03, ends=False, seed=9)
 w = fbm(S, 1.6, seed=11)
-alb = alb * (0.85 + 0.15 * w)
+alb = alb * (0.95 + 0.05 * w)
 save("boards", alb, h, 5.0)
-
-# ---- roof shingles: rows step along u, shingles side by side along v ----
-rows = 10
-cols = 8
-ri = np.floor(u * rows).astype(int)
-tu = (u * rows) % 1.0
-off = (ri % 2) * 0.5
-ci = np.floor(v * cols + off).astype(int)
-tv = (v * cols + off) % 1.0
-rnd = np.random.default_rng(13).uniform(0.75, 1.0, (rows + 1, cols + 2))
-shade = rnd[ri, ci % (cols + 2)]
-g = fbm(S, 2.4, seed=14)
-height = tu * 0.8 + g * 0.2
-height = np.where(np.minimum(tv, 1 - tv) < 0.03, height * 0.5, height)
-alb = shade * (0.8 + 0.2 * tu) * (0.85 + 0.15 * g)
-alb = np.where(tu < 0.06, alb * 0.5, alb)
-alb = np.where(np.minimum(tv, 1 - tv) < 0.03, alb * 0.7, alb)
-save("shingles", alb, height, 7.0)
 
 # ---- corrugated metal ----
 S2 = 256
 u, v = coords(S2)
 height = 0.5 + 0.5 * np.sin(u * 2 * np.pi * 12)
 g = fbm(S2, 1.8, 1.0, 6.0, seed=17)
-alb = 0.82 + 0.1 * height + 0.12 * (g - 0.5)
+alb = 0.9 + 0.08 * height + 0.03 * (g - 0.5)
 save("metal", alb, height, 4.0)
 
 # ---- stone (tileable voronoi) ----
-pts = np.random.default_rng(19).uniform(0, 1, (40, 2))
+pts = np.random.default_rng(19).uniform(0, 1, (22, 2))
 u, v = coords(S2)
 d1 = np.full(u.shape, 9.0)
 d2 = np.full(u.shape, 9.0)
@@ -144,9 +127,9 @@ for i, (px, py) in enumerate(pts):
     d1 = np.where(closer, d, d1)
 edge = d2 - d1
 g = fbm(S2, 2.2, seed=21)
-shade = np.random.default_rng(23).uniform(0.75, 1.0, 40)[cid]
-height = np.clip(edge * 25, 0, 1) * 0.8 + g * 0.2
-alb = np.where(edge < 0.012, 0.55, shade * (0.85 + 0.15 * g))
+shade = np.random.default_rng(23).uniform(0.86, 1.0, 22)[cid]
+height = np.sqrt(1 - (1 - np.clip(edge * 9, 0, 1)) ** 2) * 0.92 + g * 0.08
+alb = shade * (0.94 + 0.06 * g) * (0.72 + 0.28 * np.clip(edge / 0.03, 0, 1))
 save("stone", alb, height, 5.0)
 
 # ---- bark ----
@@ -181,9 +164,9 @@ save("ground", 0.5 + 0.5 * g, g, 3.0)
 T = 64
 u, v = coords(T)
 for name, base, wet, furrow, seed in [
-    ("plowed", (0.43, 0.29, 0.18), 1.0, True, 41),
-    ("planted", (0.45, 0.31, 0.19), 1.0, True, 42),
-    ("wet", (0.29, 0.19, 0.12), 1.0, True, 43),
+    ("plowed", (0.52, 0.34, 0.22), 1.0, True, 41),
+    ("planted", (0.54, 0.36, 0.23), 1.0, True, 42),
+    ("wet", (0.36, 0.23, 0.155), 1.0, True, 43),
     ("stubble", (0.64, 0.55, 0.35), 1.0, False, 44),
     ("meadow", (1.0, 1.0, 1.0), 1.0, False, 45),
 ]:
@@ -191,8 +174,8 @@ for name, base, wet, furrow, seed in [
     g2 = fbm(T, 2.8, seed=seed + 100)
     if furrow:
         ridge = 0.5 + 0.5 * np.cos(u * 2 * np.pi * 4)
-        height = ridge * 0.7 + g2 * 0.3
-        shade = 0.65 + 0.45 * ridge + 0.15 * (g2 - 0.5)
+        height = ridge * 0.92 + g2 * 0.08
+        shade = 0.74 + 0.32 * ridge + 0.05 * (g2 - 0.5)
     elif name == "stubble":
         stalk = (np.sin(u * 2 * np.pi * 8) > 0.6) & (g2 > 0.4)
         height = g2 * 0.5 + stalk * 0.5
@@ -401,10 +384,10 @@ fiss = np.clip((0.42 - ph) / 0.42, 0, 1) ** 0.9
 # plates break across now and then
 cross = np.clip((br - 0.78) * 6.0, 0, 1) * (1.0 - fiss)
 height = (1.0 - fiss) * 0.7 + ph * 0.15 + g2 * 0.15 - cross * 0.4
-alb = (0.32 + 0.6 * (1.0 - fiss)) * (0.8 + 0.2 * g2) * (0.9 + 0.1 * g3) * (1.0 - cross * 0.35)
+alb = (0.62 + 0.36 * (1.0 - fiss)) * (0.93 + 0.07 * g2) * (0.97 + 0.03 * g3) * (1.0 - cross * 0.12)
 lichen = np.clip((g3 - 0.62) * 4.0, 0, 1) * (1.0 - fiss) * 0.5
 rgb = np.stack([alb * (1 - lichen * 0.15), alb * (1 + lichen * 0.12), alb * (1 - lichen * 0.25)], axis=-1)
-save("barkv", rgb, height, 10.0)
+save("barkv", rgb, height, 5.0)
 
 # ---- straw: drawn stalks, mostly lying one way, packed in flakes ----
 from PIL import ImageDraw, ImageFilter

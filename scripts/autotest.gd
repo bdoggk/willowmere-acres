@@ -270,6 +270,7 @@ func _run() -> void:
 	await _fair_tests()
 	_goal_tests()
 	_fish_tests()
+	await _extras_tests()
 	print("AUTOTEST done")
 	get_tree().quit()
 
@@ -318,6 +319,15 @@ func _pad_tests() -> void:
 	await _wait(0.3)
 	await _axis(JOY_AXIS_RIGHT_X, 0.0)
 	print("PAD look: yaw changed ", snappedf(y0 - m.yaw, 0.01))
+	# click the right stick: third person and back
+	await _btn(JOY_BUTTON_RIGHT_STICK)
+	await _wait(1.5)
+	print("PAD third person: on ", G.third_person, " | camera behind farmer ", snappedf(m.cam.global_position.distance_to(m.player.global_position), 0.5), " m | body shown ", not m.player.first_person, " hands hidden ", not m.player.vm["holder"].visible)
+	var aim: Vector3 = m.aim_point() - m.player.global_position
+	print("PAD third person aim: ", snappedf(Vector2(aim.x, aim.z).length(), 0.1), " m, in front ", aim.normalized().dot(Vector3(-sin(m.yaw), 0, -cos(m.yaw))) > 0.95)
+	await _btn(JOY_BUTTON_RIGHT_STICK)
+	await _wait(0.2)
+	print("PAD back to first person: ", not G.third_person and m.player.first_person and m.player.vm["holder"].visible)
 	# look up and down: pitch is limited so you can't flip over
 	await _axis(JOY_AXIS_RIGHT_Y, -1.0)
 	await _wait(2.0)
@@ -700,3 +710,115 @@ func _fish_tests() -> void:
 	G.day = 17
 	G.stats["fish"] = 6
 	print("FISH autumn order pool has pike: ", "pike" in G.order_pool(), " | golden carp sells for ", G.ITEMS["golden_carp"]["price"])
+
+# ---------------------------------------------------------------- farm extras
+## The preserves shed, the orchard, sprinklers and birthdays (scripts/extras.gd).
+func _extras_tests() -> void:
+	var ex: Node3D = m.woodwork.extras
+	m.hud.close_modal()
+	G.day = 1
+	G.time = 600.0
+	G.weather = "sun"
+	G.wood = 100
+	G.money = 20000.0
+	# preserves shed: build it, load the cheese press, collect in the morning
+	G.built.erase("preserves")
+	G.build("preserves")
+	await _wait(0.1)
+	print("EXTRAS shed built ", G.built.get("preserves", false), " | model ", ex.shed != null, " | labels ", ex.station_labels.keys())
+	G.orders = []
+	G.inv["milk"] = 4
+	G.inv["cheese"] = 0
+	G.use_machine("cheese")
+	print("EXTRAS cheese press loaded ", G.machine_state("cheese"), " | milk left ", G.inv["milk"])
+	G.use_machine("cheese")
+	print("EXTRAS second press while busy keeps milk: ", G.inv["milk"] == 0)
+	G.new_day(false)
+	print("EXTRAS morning: ready ", G.machine_state("cheese"))
+	G.use_machine("cheese")
+	print("EXTRAS collected cheese ", G.inv["cheese"], " (want 4) | press empty ", G.machine_state("cheese"))
+	G.inv["blackberry"] = 11
+	G.inv["strawberry"] = 0
+	G.use_machine("jam")
+	print("EXTRAS jam from blackberries: batches ", G.machine_state("jam")["in"], " (want 2) | berries left ", G.inv["blackberry"], " (want 1)")
+	G.inv["honey"] = 2
+	G.orders = [{"who": "inn", "items": {"honey": 2}, "due": G.day + 3, "reward": 100, "note": ""}]
+	G.use_machine("keg")
+	print("EXTRAS keg leaves honey kept for an order: ", G.inv["honey"] == 2 and int(G.machine_state("keg")["in"]) == 0)
+	G.orders = []
+	# the prompt in front of the cheese press
+	m.player.global_position = ex.SHED + Vector3(-0.2, 0, float(ex.STATION_Z[0]))
+	m.yaw = -PI / 2.0
+	m.pitch = 0.2
+	await _wait(0.15)
+	print("EXTRAS shed prompt '", m.cur_inter.get("label", ""), "'")
+	# orchard: plant (two presses), grow, pick in season
+	G.day = 1   # spring
+	var cash := G.money
+	ex._plant(0)
+	var after_one: bool = G.orchard[0].is_empty()
+	ex._plant(0)
+	print("EXTRAS first press only asks: ", after_one, " | planted ", not G.orchard[0].is_empty(), " | paid ", cash - G.money)
+	for k in range(int(G.ORCHARD["grow_days"])):
+		G.new_day(false)
+	var grown_by := G.day
+	G.day = 15  # autumn: apples
+	G.new_day(false)
+	ex.refresh()
+	print("EXTRAS apple tree grown ", G.tree_grown(0), " by day ", grown_by, " | fruit ", G.orchard[0]["fruit"], " | shown ", (ex.trees[0]["tree"] as Node3D).visible, " | apples on the tree ", (ex.trees[0]["fruit"] as Array).filter(func(f): return (f as Node3D).visible).size())
+	var apples := int(G.inv["apple"])
+	G.pick_fruit(0)
+	print("EXTRAS picked apples ", int(G.inv["apple"]) - apples, " | tree empty ", G.orchard[0]["fruit"] == 0, " | in order pool ", "apple" in G.order_pool())
+	G.day = 21
+	G.new_day(false)
+	ex.refresh()
+	print("EXTRAS winter: fruit dropped ", G.orchard[0]["fruit"] == 0, " | canopy hidden ", not (ex.trees[0]["canopy"] as Node3D).visible)
+	G.day = 7
+	G.new_day(false)
+	# sprinklers on the Home field
+	var c0: Dictionary = G.cells["A"][0]
+	c0["s"] = 2
+	c0["c"] = "wheat"
+	c0["g"] = 0.0
+	c0["d"] = false
+	c0["w"] = false
+	cash = G.money
+	ex._install("A")
+	ex._install("A")
+	print("EXTRAS sprinklers in ", G.sprinkled.get("A", false), " | paid ", cash - G.money, " | watered now ", c0["w"], " | heads shown ", ex.sprinklers.has("A"))
+	G.weather = "sun"
+	G.day = 8
+	G.new_day(false)
+	c0 = G.cells["A"][0]
+	print("EXTRAS watered next morning ", c0["w"], " | weather ", G.weather)
+	G.time = 380.0
+	print("EXTRAS spraying at 6:20 ", G.sprinklers_on() or G.weather == "rain")
+	# birthdays: triple friendship on the day, the calendar shows it
+	var bid := ""
+	for id in G.BIRTHDAYS:
+		if id != "rosa":
+			bid = id
+			break
+	var b: Array = G.BIRTHDAYS[bid]
+	G.day = int(b[0]) * 7 + int(b[1])
+	G.gifted = {}
+	G.vfriend[bid] = 0
+	var like: String = G.CUSTOMERS[bid]["likes"][0]
+	G.inv[like] = 1
+	G.give_gift(bid, like)
+	print("EXTRAS birthday gift for ", bid, ": friendship ", G.vfriend[bid], " (want ", G.FRIEND_GIFT * int(G.BDAY["gift_mult"]), ")")
+	var cal := G.calendar_lines().filter(func(r): return String(r["text"]).contains("birthday"))
+	print("EXTRAS calendar marks the birthday: ", cal.size() >= 1, " | coming up: ", G.upcoming(2))
+	G.day = int(G.BIRTHDAYS["rosa"][0]) * 7 + int(G.BIRTHDAYS["rosa"][1])
+	G.talked_day = 0
+	var fr := G.friend
+	var line := G.talk_rosa()
+	print("EXTRAS Rosa's birthday cake: ", line.contains("birthday"), " | friendship +", G.friend - fr)
+	ex.refresh()
+	print("EXTRAS calendar board '", ex.cal_title.text, "'")
+	# everything survives a save and load
+	G.save_game()
+	var keep_o: Array = G.orchard.duplicate(true)
+	var keep_s: Dictionary = G.sprinkled.duplicate()
+	G.load_game()
+	print("EXTRAS save/load: orchard ", G.orchard == keep_o, " | sprinklers ", G.sprinkled == keep_s, " | data errors ", G.data_errors)

@@ -43,6 +43,13 @@
 			"wood": 60,
 			"price": 2500,
 			"desc": "A glass house with 12 beds west of the farm path. Any crop grows in it in any season, and the winter frost can't reach it. Water it by hand."
+		},
+		{
+			"id": "preserves",
+			"name": "Preserves shed",
+			"wood": 40,
+			"price": 600,
+			"desc": "An open shed beside the farm path with a cheese press, a jam kettle, a spinning wheel and a mead keg. Load them up in the day and collect cheese, jam, yarn and mead the next morning."
 		}
 	]
 }

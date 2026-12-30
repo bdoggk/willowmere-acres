@@ -14,7 +14,7 @@ func _init() -> void:
 	name = "Props"
 
 func build() -> void:
-	var post := B.wmat("boards", "6a4a35", 1.0, 0.8, 1.0, 0.4)
+	var post := B.wmat("boards", "96694a", 1.0, 0.8, 1.0, 0.4)
 	var plank := B.tmat("planks", "c9a676", 0.6, 0.85)
 	_signpost(post, plank)
 	lamp_mat = StandardMaterial3D.new()
@@ -48,9 +48,7 @@ func _distant_farms() -> void:
 		[Vector2(-90, -165), 1.1, "farm"], [Vector2(175, 120), 4.0, "farm"], [Vector2(120, -170), 0.2, "chapel"],
 	]
 	var walls := [B.wmat("siding", "e8e0cc", 0.5, 0.85, 1.0, 0.6), B.wmat("siding", "d8c49a", 0.5, 0.85, 1.0, 0.6), B.wmat("siding", "c9d2d6", 0.5, 0.85, 1.0, 0.6)]
-	var barn_m := B.wmat("boards", "a84a36", 0.5, 0.85, 1.0, 0.8)
-	var roof_a := B.mat("5a4a44", 0.8)
-	var roof_b := B.tmat("metal", "70767e", 0.12, 0.45, 0.3, 0.6)
+	var barn_m := B.wmat("boards", "cf5a45", 0.5, 0.85, 1.0, 0.8)
 	var stone := B.wmat("stone", "aaa498", 0.7, 0.9, 1.4, 0.8)
 	for i in range(sites.size()):
 		var s: Array = sites[i]
@@ -61,22 +59,22 @@ func _distant_farms() -> void:
 		add_child(n)
 		if s[2] == "chapel":
 			B.box(n, Vector3(7, 6, 12), Vector3(0, 1.5, 0), stone)
-			B.roof(n, 7, 12, 3.5, 4.5, stone, roof_a, 0.4)
+			Roofs.gable(n, 7, 12, 3.5, 4.5, stone, "7d6a72", 0.4, 1.3)
 			B.box(n, Vector3(3, 9, 3), Vector3(0, 3.0, 7.2), stone)
-			B.cyl(n, 0.0, 2.1, 6.0, Vector3(0, 10.5, 7.2), roof_a, Vector3.ZERO, 4)
+			B.cyl(n, 0.0, 2.1, 6.0, Vector3(0, 10.5, 7.2), B.mat("7d6a72", 0.8), Vector3.ZERO, 4)
 			B.box(n, Vector3(1.0, 1.6, 0.1), Vector3(0, 6.0, 8.75), B.mat("2a2624"))
 			continue
 		# a plinth sinks into sloping ground so nothing floats
 		B.box(n, Vector3(9, 3, 7), Vector3(0, -0.6, 0), stone)
 		B.box(n, Vector3(8, 4, 6), Vector3(0, 2.4, 0), walls[i % walls.size()])
-		B.roof(n, 8, 6, 2.6, 4.4, walls[i % walls.size()], roof_a, 0.4)
+		Roofs.gable(n, 8, 6, 2.6, 4.4, walls[i % walls.size()], ["d9705a", "5b93a0", "7d6a72"][i % 3], 0.4, 1.2)
 		for wx in [-2.2, 2.2]:
 			B.box(n, Vector3(1.2, 1.1, 0.1), Vector3(wx, 2.6, 3.02), m.window_mat)
 		B.box(n, Vector3(10, 4, 9), Vector3(14, -0.2, 2), stone)
 		B.box(n, Vector3(9, 6, 8), Vector3(14, 3.0, 2), barn_m)
-		B.roof(n, 9, 8, 3.6, 6.0, barn_m, roof_b, 0.4)
-		B.cyl(n, 2.0, 2.0, 11, Vector3(20.5, 5.0, -2), B.tmat("metal", "c8ccd0", 0.3, 0.35, 0.7), Vector3.ZERO, 16)
-		B.sphere(n, 2.05, Vector3(20.5, 10.5, -2), B.tmat("metal", "c8ccd0", 0.3, 0.35, 0.7), Vector3(1, 0.45, 1), 16)
+		Roofs.gable(n, 9, 8, 3.6, 6.0, barn_m, "7d6a72", 0.4, 1.3)
+		B.cyl(n, 2.0, 2.0, 11, Vector3(20.5, 5.0, -2), B.mat("dce8ec", 0.5), Vector3.ZERO, 16)
+		B.sphere(n, 2.05, Vector3(20.5, 10.5, -2), B.mat("d9705a", 0.5), Vector3(1, 0.45, 1), 16)
 
 ## A country power line: wooden poles marching in from the northern hills, between the
 ## pig and sheep pens beside the sheep fence, ending in a service drop to the back of the farmhouse.

@@ -1,0 +1,23 @@
+{
+  "farmer": {"height": 1.0, "face": {"skin": "f0c19c", "iris": "7a4a26", "brow": "5a3820", "lash": 0.45, "blush": 0.75, "freckles": 0.8, "smile": 1.0},
+    "mats": {"hair": ["7d4b2a", "4e2c1a"], "shirt": ["f6ead2", "f6ead2", "weave"], "denim": ["5a83b4", "c9a25e", "twill"], "cuff": ["8fb0d3", "8fb0d3", "twill"],
+      "straw": ["edcb7c", "c99c4c", "straw"], "band": ["e8804a", "e8804a", "weave"], "brass": ["e2b855", "", "metal"], "shoe": ["8a5636", "", "leather"], "sole": ["4b3428", "", "leather"]}},
+  "rosa": {"height": 0.985, "stride": 0.5, "face": {"skin": "c98a62", "iris": "5b7a3a", "brow": "2e1c16", "lash": 1.0, "blush": 0.7, "smile": 1.15, "lip": "b8504a", "lip_amt": 0.75},
+    "mats": {"hair": ["4a2b22", "241412"], "blouse": ["fbf1df", "", "weave"], "trim": ["e9b44c", "", "weave"], "skirt": ["c9503f", "", "weave"], "apron": ["f3e3bf", "e2b873", "gingham"],
+      "band": ["dd4f43", "fbe9cf", "dots"], "sock": ["f7ead6", "", "plain"], "brass": ["e8bd55", "", "metal"], "shoe": ["7a4a32", "", "leather"], "sole": ["46302a", "", "leather"]}},
+  "bakery": {"height": 0.94, "stride": 0.5, "face": {"skin": "f3c8ab", "iris": "5c86a8", "brow": "b5aca4", "lash": 0.5, "blush": 1.0, "age": 1.0, "smile": 1.2, "lip": "cf7a70", "lip_amt": 0.6},
+    "mats": {"hair": ["ebe5de", "b9b0ab"], "dress": ["8fb8bd", "f4efe2", "dots"], "trim": ["fdf6e8", "", "weave"], "apron": ["fff8ea", "f1ddc0", "weave"], "cap": ["fffaf0", "", "weave"],
+      "band": ["e59aa2", "", "weave"], "sock": ["fdf3e4", "", "plain"], "brass": ["e3bd62", "", "metal"], "shoe": ["9a5a4a", "", "leather"], "sole": ["503530", "", "leather"]}},
+  "school": {"height": 1.05, "face": {"skin": "b97c55", "iris": "4a2e1c", "brow": "33241d", "brow_w": 1.3, "lash": 0.15, "blush": 0.35, "smile": 1.05, "age": 0.35},
+    "mats": {"hair": ["463229", "a39a94", "swap"], "shirt": ["fbf5e6", "", "weave"], "knit": ["d59a3c", "a86b2a", "knit"], "trousers": ["6b5a52", "", "twill"], "band": ["3f7a72", "f0dfb4", "dots"],
+      "frame": ["4b342a", "", "leather"], "shoe": ["6b4230", "", "leather"], "sole": ["3a2822", "", "leather"]}},
+  "inn": {"height": 0.99, "stride": 0.6, "face": {"skin": "f6caa8", "iris": "4f8a62", "brow": "9a4c26", "lash": 1.0, "blush": 0.95, "freckles": 1.0, "smile": 1.25, "lip": "d5665f", "lip_amt": 0.7},
+    "mats": {"hair": ["d0713a", "8f401f"], "dress": ["8d5a86", "f3dfe6", "dots"], "trim": ["fbeedd", "", "weave"], "apron": ["f3e0c4", "e9cda4", "weave"], "band": ["6fae9c", "", "weave"],
+      "sock": ["f7e9d4", "d9896a", "stripes"], "shoe": ["7d4a34", "", "leather"], "sole": ["46302a", "", "leather"]}},
+  "weaver": {"height": 1.03, "stride": 0.38, "face": {"skin": "a96e4a", "iris": "6d4a2a", "brow": "8f857f", "lash": 0.8, "blush": 0.45, "age": 0.8, "smile": 0.95, "lip": "9a4a42", "lip_amt": 0.6},
+    "mats": {"hair": ["ded7d2", "a0969a"], "dress": ["efe0c6", "", "weave"], "skirt": ["7c6a9c", "b9a6cf", "weft"], "trim": ["c98a3e", "", "weave"], "shawl": ["7fa06a", "f0d9a0", "weft"],
+      "band": ["d8644c", "", "weave"], "brass": ["e3bd62", "", "metal"], "sock": ["e6d6c0", "", "plain"], "shoe": ["76503a", "", "leather"], "sole": ["42302a", "", "leather"]}},
+  "chef": {"height": 1.02, "face": {"skin": "7d4e34", "iris": "3a2216", "brow": "1f1512", "brow_w": 1.35, "lash": 0.15, "blush": 0.4, "smile": 1.0},
+    "mats": {"hair": ["30211c", "17100e"], "jacket": ["fffaf0", "", "weave"], "cap": ["fffaf2", "", "weave"], "button": ["4a5a78", "", "leather"], "trousers": ["5d6478", "eceae6", "check"],
+      "band": ["d9503f", "", "weave"], "shoe": ["3d3232", "", "leather"], "sole": ["2a2222", "", "leather"]}}
+}

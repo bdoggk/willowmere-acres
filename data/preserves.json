@@ -1,0 +1,64 @@
+{
+	"machines": [
+		{
+			"id": "cheese",
+			"name": "Cheese press",
+			"inputs": [
+				{
+					"milk": 1
+				}
+			],
+			"output": "cheese",
+			"cap": 6,
+			"done": "The cheese press has %d wheels of cheese ready."
+		},
+		{
+			"id": "jam",
+			"name": "Jam kettle",
+			"inputs": [
+				{
+					"strawberry": 4
+				},
+				{
+					"blackberry": 5
+				},
+				{
+					"cherry": 2
+				},
+				{
+					"apple": 3
+				},
+				{
+					"pear": 3
+				}
+			],
+			"output": "jam",
+			"cap": 6,
+			"done": "The jam kettle has %d jars of jam ready."
+		},
+		{
+			"id": "wheel",
+			"name": "Spinning wheel",
+			"inputs": [
+				{
+					"wool": 1
+				}
+			],
+			"output": "yarn",
+			"cap": 6,
+			"done": "The spinning wheel has %d skeins of yarn ready."
+		},
+		{
+			"id": "keg",
+			"name": "Mead keg",
+			"inputs": [
+				{
+					"honey": 2
+				}
+			],
+			"output": "mead",
+			"cap": 4,
+			"done": "The mead keg has %d bottles of mead ready."
+		}
+	]
+}

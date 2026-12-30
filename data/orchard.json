@@ -1,0 +1,35 @@
+{
+	"grow_days": 12,
+	"trees": [
+		{
+			"id": "apple",
+			"name": "Apple tree",
+			"fruit": "apple",
+			"price": 320,
+			"seasons": ["autumn"],
+			"per_day": 3,
+			"cap": 12,
+			"blossom": "spring"
+		},
+		{
+			"id": "pear",
+			"name": "Pear tree",
+			"fruit": "pear",
+			"price": 380,
+			"seasons": ["summer", "autumn"],
+			"per_day": 2,
+			"cap": 10,
+			"blossom": "spring"
+		},
+		{
+			"id": "cherry",
+			"name": "Cherry tree",
+			"fruit": "cherry",
+			"price": 420,
+			"seasons": ["spring", "summer"],
+			"per_day": 2,
+			"cap": 10,
+			"blossom": "spring"
+		}
+	]
+}

@@ -25,10 +25,15 @@ var only: Array = []
 func _shot(name: String) -> void:
 	if not only.is_empty() and not (name in only):
 		return
-	await _frames(25)
+	# let the world settle without drawing, then draw a few frames for the picture
+	RenderingServer.render_loop_enabled = false
+	await _frames(13)
+	RenderingServer.render_loop_enabled = true
+	await _frames(12)   # enough for the sky's light to catch up
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(out.path_join(name + ".png"))
 	print("saved ", name)
+	RenderingServer.render_loop_enabled = false
 
 const MARKET_VIEW := Vector3(28, 0, -19)
 
@@ -52,6 +57,7 @@ func _grow_field(id: String, crop: String, g: float) -> void:
 		c["w"] = true
 
 func _run() -> void:
+	RenderingServer.render_loop_enabled = false
 	await _frames(30)
 	await _shot("title")
 	if only.is_empty() or "title_settings" in only:
@@ -134,6 +140,7 @@ func _run() -> void:
 		G.day = 3
 		m._apply_all()
 	await _woodwork_shots()
+	await _extras_shots()
 	await _life_shots()
 	if only.is_empty() or "fp_tractor" in only:
 		m.tractor.global_position = Vector3(-20, 0, 0)
@@ -244,6 +251,16 @@ func _run() -> void:
 	m.dist = 20.0
 	G.time = 12 * 60
 	await _shot("animals")
+	if only.is_empty() or "tools" in only:
+		# the farmer's hand holding each tool in turn
+		G.time = 10 * 60
+		m.yaw = 0.35
+		m.pitch = 0.2
+		for k in range(1, 6):
+			m.player.set_tool_look(k)
+			if not only.is_empty():
+				only.append("hand_%d" % k)
+			await _shot("hand_%d" % k)
 	if only.is_empty() or "farmer_face" in only or "rosa_face" in only or "hens_close" in only:
 		G.time = 10 * 60
 		m.player.global_position = Vector3(4, 0, -16)
@@ -354,6 +371,24 @@ func _run() -> void:
 		m.pitch = 0.38
 		m.dist = 16.0
 		await _shot("crops")
+	if only.is_empty() or "tp_yard" in only or "tp_field" in only or "tp_market" in only or "tp_wall" in only:
+		# third person on foot, set up the way a player would see it
+		G.time = 10 * 60
+		G.third_person = true
+		for v in [["tp_yard", Vector3(6, 0, -4), 0.35, 0.24, 0, false], ["tp_field", Vector3(-44, 0, 19.5), 0.25, 0.42, 1, true],
+				["tp_market", Vector3(27, 0, -18), 0.2, 0.2, 0, false], ["tp_wall", Vector3(-22, 0, -12), PI + 0.3, 0.2, 0, false]]:
+			if not only.is_empty() and v[0] not in only:
+				continue
+			m._pick_slot(v[4])
+			m.player.global_position = v[1]
+			m.yaw = v[2]
+			m.pitch = v[3]
+			m.player.face = v[2] + PI + (0.9 if v[5] else 0.0)
+			await _frames(25)
+			if v[5]:
+				await _frames(1)
+			await _shot(v[0])
+		G.third_person = false
 	if only.is_empty() or "ground_close" in only or "trees" in only or "house_close" in only or "sunrise" in only or "sunset" in only or "sunrise_b" in only or "sunset_b" in only:
 		G.time = 10 * 60
 		m.player.global_position = Vector3(0, 0, -10)
@@ -517,3 +552,41 @@ func _life_shots() -> void:
 	await _fp_at("fp_rabbit", rn.position + Vector3(0.5, 0, 6.5), rn.position + Vector3(0, 0.2, 0))
 	G.time = 22.5 * 60
 	await _fp_at("fp_fireflies", Vector3(60, 0, 43), m.POND + Vector3(0, 0.8, 0))
+
+## The preserves shed, the orchard in fruit, sprinklers at dawn and the calendar
+## (only = fp_preserves,fp_orchard,fp_orchard_blossom,fp_sprinklers,fp_calendar).
+func _extras_shots() -> void:
+	var names := ["fp_preserves", "fp_orchard", "fp_orchard_blossom", "fp_sprinklers", "fp_calendar"]
+	if not _want(names):
+		return
+	var ex: Node3D = m.woodwork.extras
+	G.wood = 300
+	G.money = 50000.0
+	G.build("preserves")
+	for mc in G.PRESERVES:
+		G.preserves[mc["id"]] = {"in": 0, "out": 3}
+	for i in range(G.orchard.size()):
+		G.orchard[i] = {"g": 20, "fruit": 8}
+	G.owned["A"] = true
+	G.sprinkled["A"] = true
+	for i in range(G.cells["A"].size()):
+		G.cells["A"][i] = {"s": 2, "c": "wheat", "g": 1.0 + (i % 3), "w": true, "f": "", "d": false}
+	G.day = 17
+	G.weather = "sun"
+	m._apply_all()
+	G.time = 11 * 60
+	await _fp_at("fp_preserves", ex.SHED + Vector3(-6.5, 0, 2.5), ex.SHED + Vector3(1.0, 1.0, 0))
+	await _fp_at("fp_orchard", Vector3(66, 0, 22), Vector3(80, 2.0, 8))
+	await _fp_at("fp_calendar", ex.CAL + Vector3(0.4, 0, 2.6), ex.CAL + Vector3(0, 1.4, 0))
+	G.time = 6.4 * 60
+	await get_tree().create_timer(1.5).timeout
+	await _fp_at("fp_sprinklers", Vector3(-61, 0, -11), Vector3(-50, 0.6, 0))
+	if _want(["fp_orchard_blossom"]):
+		G.day = 2
+		for i in range(G.orchard.size()):
+			G.orchard[i] = {"g": 20, "fruit": 0}
+		m._apply_all()
+		G.time = 11 * 60
+		await _fp_at("fp_orchard_blossom", Vector3(66, 0, 22), Vector3(80, 2.0, 8))
+		G.day = 3
+		m._apply_all()

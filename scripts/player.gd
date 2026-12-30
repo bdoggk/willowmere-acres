@@ -17,12 +17,12 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position.y = 0.95
 	add_child(cs)
-	parts = B.person(self, "eadfc8", "3d5a80", "6b4a30")
+	parts = Folk.make(self, "farmer")
 	# tool in hand
 	var tool := Node3D.new()
 	tool.name = "Tool"
-	parts["arm_r"].add_child(tool)
-	tool.position = Vector3(0, -0.76, 0.05)
+	parts["hand_r"].add_child(tool)
+	tool.scale = Vector3.ONE * 0.74
 	parts["tool"] = tool
 
 ## First person: the body only casts a shadow; a second right arm hangs in front
@@ -30,31 +30,31 @@ func _ready() -> void:
 var vm: Dictionary = {}
 var vm_kind := -1
 var first_person := false
-const VM_Y := -1.62   # the shoulder (1.36 m up the model) sits 0.26 m below the eye
-const VM_X := 0.12    # and 0.43 m to the right
+const VM_Y := -0.24   # the shoulder sits below the eye
+const VM_X := 0.40    # and to the right
+const VM_ARM := 1.6   # the sculpted arm is short; up close it reads better larger
 
 func build_viewmodel(cam: Camera3D) -> void:
 	var holder := Node3D.new()
 	holder.name = "Hands"
 	cam.add_child(holder)
-	var body := B.person(holder, "eadfc8", "3d5a80", "6b4a30")
-	var root: Node3D = body["root"]
-	# turned to face away from the camera, the model's left arm shows on screen-right
-	var arm: Node3D = body["arm_l"]
-	# keep only the arm: hide its siblings at every level up to the root
-	var keep: Node = arm
-	while keep != root:
-		for c in keep.get_parent().get_children():
-			if c != keep and c is Node3D:
-				c.visible = false
-		keep = keep.get_parent()
-	# body faces +z, the camera looks down -z; shoulder low and to the right
+	# just the arm of the farmer, turned to face away from the camera; the model's left
+	# arm then shows on screen-right
+	var body := Folk.make(holder, "farmer")
+	var root := Node3D.new()
+	holder.add_child(root)
 	root.rotation.y = PI
-	root.position = Vector3(VM_X, VM_Y, 0.06)
+	root.position = Vector3(VM_X, VM_Y, -0.02)
+	var arm: Node3D = body["arm_l"]
+	arm.reparent(root, false)
+	arm.position = Vector3.ZERO
+	arm.scale = Vector3.ONE * VM_ARM
+	Folk.set_bend(body, "arm_l", -0.12)
+	body["root"].queue_free()
 	holder.scale = Vector3.ONE * 0.85
 	var tool := Node3D.new()
-	arm.add_child(tool)
-	tool.position = Vector3(0, -0.76, 0.05)
+	body["hand_l"].add_child(tool)
+	tool.scale = Vector3.ONE / VM_ARM
 	tool.rotation.x = 1.15   # lean the tool forward, away from the middle of the view
 	_shadows(holder, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	vm = {"holder": holder, "root": root, "arm": arm, "tool": tool}
@@ -163,19 +163,13 @@ func walk(dir: Vector3, run: bool, delta: float) -> void:
 	else:
 		walk_t = lerpf(walk_t, round(walk_t / PI) * PI, clampf(delta * 8.0, 0, 1))
 	rotation.y = face
-	var a := sin(walk_t) * 0.6 if moving else sin(walk_t) * 0.6 * 0.0
-	parts["leg_l"].rotation.x = a
-	parts["leg_r"].rotation.x = -a
-	parts["arm_l"].rotation.x = -a * 0.8
-	if swing > 0:
+	parts["busy_r"] = swing > 0.0
+	Folk.animate(parts, delta, walk_t, moving)
+	if swing > 0.0:
 		swing = maxf(0, swing - delta * 3.0)
-		parts["arm_r"].rotation.x = -sin(swing * PI) * 1.4
-	else:
-		parts["arm_r"].rotation.x = a * 0.8
-	parts["root"].position.y = abs(sin(walk_t)) * 0.05 if moving else 0.0
+		parts["arm_r"].rotation.x = -sin(swing * PI) * 1.6
+		Folk.set_bend(parts, "arm_r", -0.25 - sin(swing * PI) * 0.5)
 
 func do_swing() -> void:
 	swing = 1.0
 
-func front_point(dist: float = 1.8) -> Vector3:
-	return global_position + Vector3(sin(face), 0, cos(face)) * dist

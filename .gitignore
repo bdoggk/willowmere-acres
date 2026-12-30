@@ -5,3 +5,4 @@ android/release.keystore
 android/KEYSTORE-PASSWORD.txt
 *.apk
 *.idsig
+__pycache__/

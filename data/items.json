@@ -35,6 +35,18 @@
 		"name": "Lavender",
 		"price": 22
 	},
+	"apple": {
+		"name": "Apples",
+		"price": 18
+	},
+	"pear": {
+		"name": "Pears",
+		"price": 22
+	},
+	"cherry": {
+		"name": "Cherries",
+		"price": 26
+	},
 	"egg": {
 		"name": "Eggs",
 		"price": 12
@@ -54,6 +66,26 @@
 	"honey": {
 		"name": "Honey",
 		"price": 42
+	},
+	"cheese": {
+		"name": "Cheese",
+		"price": 64,
+		"artisan": true
+	},
+	"yarn": {
+		"name": "Yarn",
+		"price": 82,
+		"artisan": true
+	},
+	"jam": {
+		"name": "Jam",
+		"price": 78,
+		"artisan": true
+	},
+	"mead": {
+		"name": "Mead",
+		"price": 120,
+		"artisan": true
 	},
 	"mushroom": {
 		"name": "Wild mushrooms",

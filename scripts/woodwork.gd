@@ -2,6 +2,8 @@ extends Node3D
 ## Woodcutting and building: the woodlot southwest of the fields, the woodshed and
 ## workbench beside the farmhouse, and the projects you build there with lumber.
 
+const ExtrasScript := preload("res://scripts/extras.gd")
+
 const WOODLOT := Rect2(-88, 46, 34, 36)
 const SHOP := Vector3(12, 0, -35)          # woodshed + workbench, east of the farmhouse
 const HIVES := Vector3(-31, 0, 27)         # between the home field and the south field
@@ -31,6 +33,7 @@ var lamp: OmniLight3D
 var pile_shown := -1
 var smoke: GPUParticles3D
 var bees: Array = []
+var extras: Node3D         # the preserves shed, orchard, sprinklers and calendar (extras.gd)
 
 func _init() -> void:
 	name = "Woodwork"
@@ -56,11 +59,11 @@ func plan_trees() -> Array:
 
 ## True where the woodlot or a building plot is, so main keeps other trees away.
 func reserved(x: float, z: float) -> bool:
-	return WOODLOT.grow(3.0).has_point(Vector2(x, z)) or GH.grow(2.5).has_point(Vector2(x, z))
+	return WOODLOT.grow(3.0).has_point(Vector2(x, z)) or GH.grow(2.5).has_point(Vector2(x, z)) or ExtrasScript.claims(x, z, 3.0)
 
 ## Spots that bushes, rocks and flowers should keep clear of.
 func blocked(x: float, z: float, pad: float) -> bool:
-	if GH.grow(1.0 + pad).has_point(Vector2(x, z)):
+	if GH.grow(1.0 + pad).has_point(Vector2(x, z)) or ExtrasScript.claims(x, z, pad):
 		return true
 	for c in [[SHOP, 4.5], [HIVES, 3.5], [COMPOST, 2.0], [PICNIC, 2.5]]:
 		var p: Vector3 = c[0]
@@ -195,6 +198,10 @@ func _fell(i: int) -> void:
 
 # ------------------------------------------------------------------ buildings
 func build_all() -> void:
+	extras = ExtrasScript.new()
+	extras.m = m
+	add_child(extras)
+	extras.build()
 	_build_shop()
 	_build_site()
 	_build_smoke()
@@ -203,6 +210,7 @@ func build_all() -> void:
 ## The interactables this adds to main's list. "cond" hides one when it doesn't apply.
 func register(list: Array) -> void:
 	list.append({"pos": SHOP + Vector3(-0.6, 0, 1.2), "r": 3.0, "label": "Workbench", "act": func(): m.hud.open("build")})
+	extras.register(list)
 	list.append({"pos": HIVES, "r": 3.6, "label": "Beehives", "act": G.collect_honey, "cond": func(): return G.built.get("beehives", false)})
 	list.append({"pos": COMPOST, "r": 2.6, "label": "Compost bin", "act": G.collect_compost, "cond": func(): return G.built.get("compost", false)})
 	list.append({"pos": PICNIC, "r": 2.8, "label": "Picnic table", "act": G.picnic, "cond": func(): return G.built.get("picnic", false)})
@@ -228,6 +236,7 @@ func refresh_builds() -> void:
 			nodes[id].queue_free()
 			nodes.erase(id)
 	site.visible = not G.built.get("greenhouse", false)
+	extras.refresh()
 	_update_pile()
 	refresh_trees()
 
@@ -281,9 +290,8 @@ func _build_shop() -> void:
 	var s := Node3D.new()
 	s.position = SHOP
 	add_child(s)
-	var post := B.wmat("boards", "6a4a35", 1.0, 0.8, 1.0, 0.4)
+	var post := B.wmat("boards", "96694a", 1.0, 0.8, 1.0, 0.4)
 	var plank := B.wmat("planks", "a8845a", 0.6, 0.85, 1.0, 0.6)
-	var roof_m := B.wmat("shingles", "6c5f5a", 0.5, 0.9, 1.3, 0.3, 0.0, 0.5)
 	# open-fronted lean-to: tall at the front, low at the back
 	for p in [Vector3(-2.4, 1.45, 1.0), Vector3(2.4, 1.45, 1.0)]:
 		B.box(s, Vector3(0.18, 2.9, 0.18), p, post)
@@ -292,7 +300,7 @@ func _build_shop() -> void:
 	B.box(s, Vector3(4.9, 2.3, 0.1), Vector3(0, 1.15, -1.35), plank)
 	for sx in [-2.45, 2.45]:
 		B.box(s, Vector3(0.1, 2.3, 2.3), Vector3(sx, 1.15, -0.15), plank)
-	B.box(s, Vector3(5.4, 0.12, 3.1), Vector3(0, 2.68, -0.15), roof_m, Vector3(-0.25, 0, 0))
+	Roofs.slope(s, Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis(Vector3(0, 0, 1), -0.25), Vector3(0, 3.03, 1.38)), 3.2, 5.5, "8a9a6a", 0.45, true)
 	B.box(s, Vector3(5.0, 0.06, 2.5), Vector3(0, 0.03, -0.15), B.tmat("planks", "8f7150", 0.8, 0.9))
 	# workbench along the back wall, left side
 	var top := B.tmat("planks", "b89464", 0.6, 0.8)
@@ -524,7 +532,7 @@ func _build_hives() -> Node3D:
 	var n := Node3D.new()
 	n.position = HIVES
 	add_child(n)
-	var stand := B.wmat("boards", "6a4a35", 1.0, 0.8, 1.0, 0.4)
+	var stand := B.wmat("boards", "96694a", 1.0, 0.8, 1.0, 0.4)
 	bees = []
 	var cols := ["f4efe2", "f2dc8c", "dfe8dc"]
 	for k in range(3):
@@ -540,8 +548,8 @@ func _build_hives() -> Node3D:
 		for s in range(3):
 			B.box(h, Vector3(0.6, 0.26, 0.5), Vector3(0, 0.53 + s * 0.27, 0), paint)
 			B.box(h, Vector3(0.62, 0.015, 0.52), Vector3(0, 0.4 + s * 0.27, 0), B.mat("a89a7a"))
-		B.box(h, Vector3(0.72, 0.07, 0.62), Vector3(0, 1.235, 0), B.wmat("shingles", "8a7a6a", 0.5, 0.9, 1.3, 0.3))
-		B.box(h, Vector3(0.66, 0.06, 0.56), Vector3(0, 1.29, 0), B.wmat("shingles", "8a7a6a", 0.5, 0.9, 1.3, 0.3))
+		B.box(h, Vector3(0.72, 0.07, 0.62), Vector3(0, 1.235, 0), B.mat("c9785c", 0.7))
+		B.box(h, Vector3(0.66, 0.06, 0.56), Vector3(0, 1.29, 0), B.mat("c9785c", 0.7))
 		B.box(h, Vector3(0.3, 0.035, 0.02), Vector3(0, 0.43, 0.255), B.mat("2a2018"))
 		B.box(h, Vector3(0.36, 0.03, 0.1), Vector3(0, 0.41, 0.3), stand)
 		for b in range(4):
