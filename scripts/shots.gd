@@ -11,6 +11,9 @@ func _ready() -> void:
 			out = a.substr(8)
 		if a.begins_with("--only="):
 			only = Array(a.substr(7).split(","))
+		if a == "--draft":
+			# quick pictures for checking menus: the 3D view is drawn small, the menus full size
+			get_viewport().scaling_3d_scale = 0.3
 		if a == "--pad":
 			# controller mode, as on a handheld: button names and a selected menu button
 			m._set_pad.call_deferred(true)

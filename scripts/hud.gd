@@ -1,27 +1,24 @@
 extends CanvasLayer
 ## On-screen interface: status cards, needs, hotbar, prompts, toasts, menus and the title screen.
 
-const INK := Color(0.93, 0.91, 0.88)
-const SOFT := Color(0.93, 0.91, 0.88, 0.62)
-const ACCENT_HI := Color("ff6a5a")
-const FAINT := Color(1, 1, 1, 0.14)
-const PANEL_BG := Color(0.02, 0.02, 0.025, 0.66)
-const LEAF := Color("b8382f")
-const SUN := Color("f5a33a")
-const ACCENT := Color("c8423a")
-const MINT := Color("efe1c4")
+const INK := UI.INK
+const SOFT := UI.SOFT
+const ACCENT_HI := UI.CORAL_DK
+const FAINT := UI.EDGE
+const PANEL_BG := UI.PAPER
+const SUN := UI.BUTTER_DK
+const ACCENT := UI.CORAL
+const MINT := UI.SAGE_DK
 const JournalScript := preload("res://scripts/journal.gd")
 const WheelScript := preload("res://scripts/wheel.gd")
 const CROP_ICON := {"wheat": "wheat", "potato": "potato", "carrot": "carrot", "corn": "corn", "tomato": "tomato",
 	"strawberry": "berry", "pumpkin": "pumpkin", "sunflower": "flower", "lavender": "lavender"}
-const FERT_ICON := {"basic": ["sack", Color(0.93, 0.91, 0.88)], "compost": ["compost", Color("c9a27a")],
-	"quickgrow": ["flask", Color("7fd1c0")], "golden": ["flask", Color("f2c94c")]}
+const FERT_ICON := {"basic": ["sack", Color("a88655")], "compost": ["compost", Color("80603c")],
+	"quickgrow": ["flask", Color("4fa394")], "golden": ["flask", Color("dda028")]}
 const SEED_NAME := {"wheat": "Wheat", "potato": "Potato", "carrot": "Carrot", "corn": "Corn", "tomato": "Tomato",
 	"strawberry": "Strawberry", "pumpkin": "Pumpkin", "sunflower": "Sunflower", "lavender": "Lavender"}
 const TOOL_NAMES := ["Hands", "Hoe", "Seeds", "Watering can", "Fertilizer"]
 const TOOL_ICONS := ["hand", "hoe", "wheat", "can", "sack"]
-const GLASS := Color(0.06, 0.07, 0.09, 0.5)
-const RED := Color("b5452f")
 
 var main: Node
 var font: Font
@@ -30,15 +27,15 @@ var theme_res: Theme
 var root: Control
 var day_lbl: Label
 var clock_lbl: Label
-var weather_lbl: Label
+var weather_icon: TextureRect
 var money_lbl: Label
 var mood_lbl: Label
 var bars := {}
-var bar_vals := {}
 var hot: HBoxContainer
 var slots := []
 var prompt_panel: PanelContainer
 var prompt_lbl: Label
+var prompt_key: PanelContainer
 var toasts: VBoxContainer
 var trac_panel: PanelContainer
 var trac_lbl: Label
@@ -59,9 +56,9 @@ var close_btn: Button
 var report_lines: Array = []
 var rosa_line := ""
 var journal: Control
-var status_tag: Label
+var status_tag: PanelContainer
+var status_lbl: Label
 var serif: FontVariation
-var serif_wide: FontVariation
 var hud_lv: Label
 var hud_xp: ProgressBar
 var wheel: Control
@@ -73,11 +70,11 @@ func _ready() -> void:
 	layer = 10
 	font = B.font("Nunito", 600)
 	bold = B.font("Nunito", 800)
-	serif = B.font("Cinzel", 600, 1)
-	serif_wide = B.font("Cinzel", 600, 4)
+	serif = UI.round_font()
 	_build_theme()
 	root = Control.new()
 	root.theme = theme_res
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # small icons stay smooth
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
@@ -99,22 +96,8 @@ func _ready() -> void:
 	G.toast.connect(show_toast)
 
 # ---------------- theme ----------------
-func _sb(col: Color, radius: int = 14, pad: int = 12, shadow: bool = true) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = col
-	s.set_corner_radius_all(radius)
-	s.content_margin_left = pad
-	s.content_margin_right = pad
-	s.content_margin_top = pad * 0.75
-	s.content_margin_bottom = pad * 0.75
-	if shadow:
-		s.shadow_color = Color(0, 0, 0, 0.18)
-		s.shadow_size = 10
-		s.shadow_offset = Vector2(0, 3)
-	return s
-
-## Thin-outlined dark frame, same language as the farmer menu.
-func _frame(bg: Color = PANEL_BG, border: Color = FAINT, bw: int = 1, radius: int = 3, pad: int = 14) -> StyleBoxFlat:
+## Rounded paper frame.
+func _frame(bg: Color = PANEL_BG, border: Color = FAINT, bw: int = 2, radius: int = 14, pad: int = 14) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
@@ -127,87 +110,42 @@ func _frame(bg: Color = PANEL_BG, border: Color = FAINT, bw: int = 1, radius: in
 	s.content_margin_bottom = pad * 0.7
 	return s
 
-func _pill(st: String, radius: int = 20) -> StyleBoxFlat:
-	var bg := Color(0, 0, 0, 0.35)
-	var bc := Color(1, 1, 1, 0.55)
-	match st:
-		"hover":
-			bg = Color(ACCENT, 0.35)
-			bc = ACCENT_HI
-		"pressed":
-			bg = Color(ACCENT, 0.55)
-			bc = ACCENT_HI
-		"disabled":
-			bg = Color(0, 0, 0, 0.2)
-			bc = Color(1, 1, 1, 0.15)
-		"focus":
-			bg = Color(ACCENT, 0.3)
-			bc = Color.WHITE
-	var s := _frame(bg, bc, 2 if st == "focus" else 1, radius, 18)
-	s.content_margin_top = 7
-	s.content_margin_bottom = 7
-	return s
-
 func _build_theme() -> void:
 	theme_res = Theme.new()
 	theme_res.default_font = font
 	theme_res.default_font_size = 17
-	theme_res.set_stylebox("panel", "PanelContainer", _frame())
+	theme_res.set_stylebox("panel", "PanelContainer", UI.card())
 	theme_res.set_color("font_color", "Label", INK)
-	# a soft dark halo under every label keeps thin text legible over bright sky
-	theme_res.set_color("font_shadow_color", "Label", Color(0.02, 0.03, 0.02, 0.38))
-	theme_res.set_constant("shadow_offset_x", "Label", 0)
-	theme_res.set_constant("shadow_offset_y", "Label", 0)
-	theme_res.set_constant("shadow_outline_size", "Label", 4)
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
-		theme_res.set_stylebox(st, "Button", _pill(st))
-	theme_res.set_color("font_color", "Button", INK)
-	theme_res.set_color("font_hover_color", "Button", Color.WHITE)
-	theme_res.set_color("font_pressed_color", "Button", Color.WHITE)
-	theme_res.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.3))
-	theme_res.set_font("font", "Button", serif_wide)
-	theme_res.set_font_size("font_size", "Button", 13)
-	theme_res.set_stylebox("background", "ProgressBar", _frame(Color(1, 1, 1, 0.1), Color(0, 0, 0, 0), 0, 2, 0))
-	theme_res.set_stylebox("fill", "ProgressBar", _frame(ACCENT, Color(0, 0, 0, 0), 0, 2, 0))
+		theme_res.set_stylebox(st, "Button", UI.button(st))
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		theme_res.set_color(c, "Button", INK)
+	theme_res.set_color("font_disabled_color", "Button", UI.FADED)
+	theme_res.set_font("font", "Button", serif)
+	theme_res.set_font_size("font_size", "Button", 15)
+	theme_res.set_stylebox("background", "ProgressBar", UI.box(UI.TRACK, 4))
+	theme_res.set_stylebox("fill", "ProgressBar", UI.box(ACCENT, 4))
 	theme_res.set_font_size("font_size", "ProgressBar", 1)
-	theme_res.set_color("font_color", "ProgressBar", Color(0, 0, 0, 0))
-	var grab := _frame(Color(1, 1, 1, 0.3), Color(0, 0, 0, 0), 0, 2, 0)
-	var track := _frame(Color(1, 1, 1, 0.06), Color(0, 0, 0, 0), 0, 2, 0)
-	track.content_margin_left = 3
-	track.content_margin_right = 3
-	theme_res.set_stylebox("scroll", "VScrollBar", track)
+	theme_res.set_color("font_color", "ProgressBar", Color.TRANSPARENT)
+	theme_res.set_stylebox("scroll", "VScrollBar", UI.box(UI.TRACK, 5, 5))
 	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		theme_res.set_stylebox(st, "VScrollBar", grab if st == "grabber" else _frame(Color(ACCENT_HI, 0.7), Color(0, 0, 0, 0), 0, 2, 0))
+		theme_res.set_stylebox(st, "VScrollBar", UI.box(UI.BUTTER_DK if st == "grabber" else ACCENT, 5))
+	for st in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		theme_res.set_icon(st, "HSlider", UI.knob())
+	theme_res.set_stylebox("panel", "TooltipPanel", UI.card(10, 10, 5, 1.0))
+	theme_res.set_color("font_color", "TooltipLabel", INK)
 
-## Spaced serif capitals (menu headings).
-func _caps(text: String, size: int = 13, col: Color = SOFT, wide: bool = true) -> Label:
+## Rounded heading lettering.
+func _head(text: String, size: int = 15, col: Color = SOFT) -> Label:
 	var l := _label(text, size, col)
-	l.uppercase = true
-	l.add_theme_font_override("font", serif_wide if wide else serif)
+	l.add_theme_font_override("font", serif)
 	return l
-
-func _thin_bar(col: Color, h: int = 4) -> ProgressBar:
-	var pb := ProgressBar.new()
-	pb.custom_minimum_size = Vector2(0, h)
-	pb.show_percentage = false
-	pb.add_theme_stylebox_override("fill", _frame(col, Color(0, 0, 0, 0), 0, 2, 0))
-	return pb
-
-func _hline(col: Color = FAINT) -> ColorRect:
-	var r := ColorRect.new()
-	r.color = col
-	r.custom_minimum_size = Vector2(0, 1)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
 
 func _keybox(k: String, what: String) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 7)
 	var p := PanelContainer.new()
-	var st := _frame(Color(0, 0, 0, 0.45), Color(1, 1, 1, 0.35), 1, 4, 6)
-	st.content_margin_top = 0
-	st.content_margin_bottom = 0
-	p.add_theme_stylebox_override("panel", st)
+	p.add_theme_stylebox_override("panel", UI.keycap())
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.add_child(_label(k, 12, INK))
 	h.add_child(p)
@@ -216,21 +154,12 @@ func _keybox(k: String, what: String) -> HBoxContainer:
 	h.add_child(wl)
 	return h
 
-func _vignette(strength: float = 0.9) -> TextureRect:
-	var vig := TextureRect.new()
-	var gt := GradientTexture2D.new()
-	var gr := Gradient.new()
-	gr.set_color(0, Color(0.02, 0.02, 0.025, 0.35))
-	gr.set_color(1, Color(0.02, 0.02, 0.025, strength))
-	gr.set_offset(0, 0.2)
-	gt.gradient = gr
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(1.0, 1.05)
-	vig.texture = gt
-	vig.stretch_mode = TextureRect.STRETCH_SCALE
-	vig.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	return vig
+## A warm, see-through wash behind windows, so the farm still shows.
+func _wash() -> ColorRect:
+	var c := ColorRect.new()
+	c.color = Color(0.36, 0.23, 0.13, 0.42)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return c
 
 func _label(text: String, size: int = 17, col: Color = INK, b: bool = false) -> Label:
 	var l := Label.new()
@@ -240,16 +169,6 @@ func _label(text: String, size: int = 17, col: Color = INK, b: bool = false) -> 
 	if b:
 		l.add_theme_font_override("font", bold)
 	return l
-
-## Small accent pill with caps text, used as section tags.
-func _tag(text: String, col: Color = ACCENT_HI) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := StyleBoxEmpty.new()
-	p.add_theme_stylebox_override("panel", sb)
-	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var l := _caps(text, 11, col)
-	p.add_child(l)
-	return p
 
 func _place(c: Control, preset: int, off: Vector2) -> void:
 	c.set_anchors_preset(preset)
@@ -324,91 +243,115 @@ func _ignore_mouse(n: Node) -> void:
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for c in n.get_children():
 		_ignore_mouse(c)
+
+func _hbox(sep: int = 8) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", sep)
+	return h
+
 func _build_status() -> void:
-	# minimalist: no panel, just softly shadowed text in the corner
+	# a small paper card: level, date, weather and money; a yellow tag when skill points wait
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
+	v.add_theme_constant_override("separation", 7)
 	v.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	top_bar.add_child(v)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 9)
-	v.add_child(top)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UI.card(20, 12, 9, 0.94))
+	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(card)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 6)
+	card.add_child(cv)
+	var top := _hbox(10)
+	cv.add_child(top)
 	var em := PanelContainer.new()
-	em.custom_minimum_size = Vector2(26, 26)
+	em.custom_minimum_size = Vector2(36, 36)
 	em.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	em.add_theme_stylebox_override("panel", _frame(Color(0, 0, 0, 0.35), ACCENT, 2, 13, 0))
-	hud_lv = _label("1", 13, INK)
-	hud_lv.add_theme_font_override("font", serif)
+	em.add_theme_stylebox_override("panel", UI.box(Color("c4533f"), 18, 0, 0, Color.WHITE, 2))
+	hud_lv = _head("1", 17, Color.WHITE)
 	hud_lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_lv.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	em.add_child(hud_lv)
 	top.add_child(em)
 	var tv := VBoxContainer.new()
-	tv.add_theme_constant_override("separation", 0)
+	tv.add_theme_constant_override("separation", -1)
 	top.add_child(tv)
-	day_lbl = _caps("", 14, INK)
+	day_lbl = _head("", 17, INK)
 	tv.add_child(day_lbl)
-	clock_lbl = _label("", 13, SOFT)
-	tv.add_child(clock_lbl)
-	weather_lbl = clock_lbl
-	hud_xp = _thin_bar(ACCENT, 2)
-	hud_xp.custom_minimum_size = Vector2(150, 2)
-	hud_xp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(hud_xp)
-	money_lbl = _label("", 22, MINT)
-	money_lbl.add_theme_font_override("font", serif)
-	v.add_child(money_lbl)
-	status_tag = _caps("", 10, ACCENT_HI)
+	var wh := _hbox(5)
+	tv.add_child(wh)
+	weather_icon = UI.icon("sun", 17)
+	wh.add_child(weather_icon)
+	clock_lbl = _label("", 14, SOFT)
+	wh.add_child(clock_lbl)
+	hud_xp = UI.bar(ACCENT, 6)
+	hud_xp.custom_minimum_size = Vector2(172, 6)
+	cv.add_child(hud_xp)
+	var mh := _hbox(6)
+	cv.add_child(mh)
+	mh.add_child(UI.icon("coin", 21))
+	money_lbl = _head("", 20, INK)
+	mh.add_child(money_lbl)
+	status_tag = PanelContainer.new()
+	status_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	status_tag.add_theme_stylebox_override("panel", UI.box(UI.BUTTER, 14, 11, 3, UI.BUTTER_DK, 2))
 	v.add_child(status_tag)
+	var sh := _hbox(5)
+	status_tag.add_child(sh)
+	sh.add_child(UI.icon("star", 16, ACCENT_HI))
+	status_lbl = _head("", 14, INK)
+	sh.add_child(status_lbl)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(sp)
 
 func _build_needs() -> void:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UI.card(20, 13, 9, 0.94))
+	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	card.custom_minimum_size = Vector2(186, 0)
+	top_bar.add_child(card)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
-	v.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	v.custom_minimum_size = Vector2(130, 0)
-	top_bar.add_child(v)
-	mood_lbl = _caps("", 12, INK)
-	mood_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	v.add_child(mood_lbl)
-	for n in [["energy", "Energy", Color("e0a82e")], ["hunger", "Hunger", Color("c8643a")], ["fun", "Fun", Color("5a8fc4")]]:
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 8)
-		var nl := _caps(n[1], 9, SOFT)
+	v.add_theme_constant_override("separation", 4)
+	card.add_child(v)
+	var mh := _hbox(6)
+	v.add_child(mh)
+	mh.add_child(UI.icon("smile", 20))
+	mood_lbl = _head("", 16, INK)
+	mh.add_child(mood_lbl)
+	for n in [["energy", "Energy", "bolt", UI.BUTTER_DK], ["hunger", "Hunger", "pot", Color("d9774f")], ["fun", "Fun", "heart", UI.SKY]]:
+		var hb := _hbox(6)
+		hb.add_child(UI.icon(n[2], 15, n[3]))
+		var nl := _label(n[1], 13, SOFT)
 		nl.custom_minimum_size = Vector2(48, 0)
-		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		hb.add_child(nl)
-		var pb := _thin_bar(n[2], 3)
+		var pb := UI.bar(n[3], 9)
 		pb.max_value = 100
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(pb)
 		v.add_child(hb)
 		bars[n[0]] = pb
-		bar_vals[n[0]] = nl
 
 ## Compact "in hand" readout (the item wheel replaces the old hotbar).
 func _build_hotbar() -> void:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var ps := _frame(Color(0.02, 0.02, 0.025, 0.35), Color(0, 0, 0, 0), 0, 26, 6)
-	ps.content_margin_left = 6
-	ps.content_margin_right = 16
+	var ps := UI.card(28, 7, 6, 0.95)
+	ps.content_margin_right = 20
 	p.add_theme_stylebox_override("panel", ps)
 	bottom_center.add_child(p)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	p.add_child(h)
 	var ring := PanelContainer.new()
-	ring.custom_minimum_size = Vector2(38, 38)
-	ring.add_theme_stylebox_override("panel", _frame(Color(0, 0, 0, 0.4), ACCENT, 2, 19, 0))
+	ring.custom_minimum_size = Vector2(42, 42)
+	ring.add_theme_stylebox_override("panel", UI.box(Color.WHITE, 21, 0, 0, UI.BUTTER_DK, 3))
 	h.add_child(ring)
 	hand_icon = TextureRect.new()
 	hand_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hand_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hand_icon.custom_minimum_size = Vector2(22, 22)
+	hand_icon.custom_minimum_size = Vector2(26, 26)
 	hand_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hand_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ring.add_child(hand_icon)
@@ -416,9 +359,9 @@ func _build_hotbar() -> void:
 	v.add_theme_constant_override("separation", 0)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(v)
-	hand_name = _caps("", 13, INK, false)
+	hand_name = _head("", 17, INK)
 	v.add_child(hand_name)
-	hand_sub = _label("", 11, SOFT)
+	hand_sub = _label("", 13, SOFT)
 	v.add_child(hand_sub)
 	hot = h
 
@@ -452,25 +395,25 @@ func wheel_entries(driving: bool, tool: int, tractor: Node) -> Array:
 		cur = 1
 	return [list, cur]
 
-func _hand_icon(name: String, tint: Color = INK) -> void:
+func _hand_icon(name: String, tint: Color = Color.TRANSPARENT) -> void:
 	hand_icon.texture = load("res://icons/%s.png" % name)
-	hand_icon.modulate = tint
+	hand_icon.modulate = tint if tint.a > 0.0 else UI.icon_col(name)
 
 func _build_prompt() -> void:
 	prompt_panel = PanelContainer.new()
 	prompt_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	bottom_center.add_child(prompt_panel)
 	bottom_center.move_child(prompt_panel, 0)
-	var pst := _frame(Color(0.02, 0.02, 0.025, 0.78), FAINT, 1, 3, 16)
-	pst.border_color = Color(1, 1, 1, 0.2)
-	pst.border_width_left = 3
-	pst.border_color = ACCENT
-	pst.border_width_top = 0
-	pst.border_width_right = 0
-	pst.border_width_bottom = 0
-	prompt_panel.add_theme_stylebox_override("panel", pst)
-	prompt_lbl = _label("", 17, INK)
-	prompt_panel.add_child(prompt_lbl)
+	prompt_panel.add_theme_stylebox_override("panel", UI.card(18, 14, 7))
+	var h := _hbox(10)
+	prompt_panel.add_child(h)
+	prompt_key = PanelContainer.new()
+	prompt_key.add_theme_stylebox_override("panel", UI.keycap())
+	prompt_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	prompt_key.add_child(_head("", 15, INK))
+	h.add_child(prompt_key)
+	prompt_lbl = _head("", 18, INK)
+	h.add_child(prompt_lbl)
 	prompt_panel.visible = false
 
 func _build_tractor() -> void:
@@ -478,31 +421,32 @@ func _build_tractor() -> void:
 	bottom_left.add_child(trac_panel)
 	var v := VBoxContainer.new()
 	trac_panel.add_child(v)
-	trac_panel.add_theme_stylebox_override("panel", _frame(Color(0.02, 0.02, 0.025, 0.35), Color(0, 0, 0, 0), 0, 6, 10))
+	trac_panel.add_theme_stylebox_override("panel", UI.card(18, 13, 9, 0.94))
 	trac_panel.custom_minimum_size = Vector2(200, 0)
 	trac_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	trac_lbl = _label("", 13, SOFT)
+	trac_lbl = _head("", 15, INK)
 	v.add_child(trac_lbl)
-	v.add_child(_caps("Fuel", 11, SOFT))
-	fuel_bar = _thin_bar(Color("c8643a"), 4)
+	v.add_child(_label("Fuel", 13, SOFT))
+	fuel_bar = UI.bar(ACCENT, 8)
 	v.add_child(fuel_bar)
-	v.add_child(_caps("Hopper", 11, SOFT))
-	hop_bar = _thin_bar(SUN, 4)
+	v.add_child(_label("Hopper", 13, SOFT))
+	hop_bar = UI.bar(SUN, 8)
 	v.add_child(hop_bar)
 	trac_panel.visible = false
 
-var saved_badge: Label
+var saved_badge: PanelContainer
 
 ## Small "Saved" badge in the bottom-right corner that fades out.
 func show_saved() -> void:
 	if saved_badge == null:
-		saved_badge = _caps("\u2713  Saved", 11, SOFT)
-		saved_badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		saved_badge.offset_left = -120
-		saved_badge.offset_top = -40
-		saved_badge.offset_right = -20
+		saved_badge = PanelContainer.new()
+		saved_badge.add_theme_stylebox_override("panel", UI.card(14, 12, 4))
+		saved_badge.add_child(_head("Saved", 14, UI.SAGE_DK))
+		saved_badge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		saved_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		saved_badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		saved_badge.offset_right = -18
 		saved_badge.offset_bottom = -18
-		saved_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		saved_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(saved_badge)
 	saved_badge.modulate.a = 1.0
@@ -519,13 +463,7 @@ func _build_toasts() -> void:
 
 func show_toast(msg: String) -> void:
 	var p := PanelContainer.new()
-	var ts := _frame(Color(0.02, 0.02, 0.025, 0.82), FAINT, 1, 3, 16)
-	ts.border_color = ACCENT
-	ts.border_width_left = 3
-	ts.border_width_top = 0
-	ts.border_width_right = 0
-	ts.border_width_bottom = 0
-	p.add_theme_stylebox_override("panel", ts)
+	p.add_theme_stylebox_override("panel", UI.card(18, 18, 7))
 	var l := _label(msg, 16, INK)
 	p.add_child(l)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -552,6 +490,8 @@ func drop_toast(prefix: String) -> void:
 			p.queue_free()
 
 # ---------------- per-frame refresh ----------------
+var weather_now := ""
+
 func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	lay.visible = not title_scr.visible and not journal.visible
 	crosshair.visible = lay.visible and not modal.visible and not wheel.visible and not driving
@@ -559,11 +499,18 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	hud_lv.text = str(lv)
 	hud_xp.max_value = G.xp_for(lv + 1) - G.xp_for(lv)
 	hud_xp.value = G.xp - G.xp_for(lv)
-	status_tag.text = ("\u25c6 %d skill point%s  ·  %s" % [G.skill_points(), "" if G.skill_points() == 1 else "s", G.k("K")]) if G.skill_points() > 0 else ""
+	status_lbl.text = ("%d skill point%s  ·  %s" % [G.skill_points(), "" if G.skill_points() == 1 else "s", G.k("K")]) if G.skill_points() > 0 else ""
 	status_tag.visible = G.skill_points() > 0
 	day_lbl.text = "%s %d" % [G.season_name(), G.day_in_season()]
 	var wn := {"sun": "Sunny", "cloud": "Overcast", "rain": "Rain", "snow": "Snow"}
 	clock_lbl.text = "%s  ·  %s" % [G.clock_text(), wn.get(G.weather, "")]
+	var wi: String = {"sun": "sun", "cloud": "cloud", "rain": "drop", "snow": "snow"}.get(G.weather, "sun")
+	if wi == "sun" and (G.time < 5.5 * 60 or G.time > 20.0 * 60):
+		wi = "moon"
+	if wi != weather_now:
+		weather_now = wi
+		weather_icon.texture = load("res://icons/%s.png" % wi)
+		weather_icon.modulate = UI.icon_col(wi)
 	money_lbl.text = G.money_text()
 	mood_lbl.text = G.mood_label()
 	for k in ["energy", "hunger", "fun"]:
@@ -598,21 +545,27 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 
 func set_prompt(text: String) -> void:
 	prompt_panel.visible = text != "" and not modal.visible and not title_scr.visible and not wheel.visible
-	prompt_lbl.text = text
+	# "E   Sleep": the key goes on a little keycap
+	var parts := text.split("   ", false, 1)
+	prompt_key.visible = parts.size() == 2
+	if parts.size() == 2:
+		(prompt_key.get_child(0) as Label).text = parts[0]
+	prompt_lbl.text = parts[-1] if parts.size() > 0 else ""
 
 # ---------------- modal ----------------
 func _build_modal() -> void:
 	modal = Control.new()
 	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(modal)
-	modal.add_child(_vignette(0.92))
+	modal.add_child(_wash())
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal.add_child(center)
 	var p := PanelContainer.new()
-	var ms := _frame(Color(0.025, 0.025, 0.03, 0.9), Color(1, 1, 1, 0.18), 1, 4, 28)
-	ms.shadow_color = Color(0, 0, 0, 0.5)
-	ms.shadow_size = 30
+	var ms := UI.card(30, 28, 20, 1.0)
+	ms.set_border_width_all(4)
+	ms.shadow_size = 18
+	ms.shadow_offset = Vector2(0, 8)
 	p.add_theme_stylebox_override("panel", ms)
 	p.custom_minimum_size = Vector2(760, 560)
 	center.add_child(p)
@@ -621,17 +574,19 @@ func _build_modal() -> void:
 	p.add_child(v)
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	modal_title = _caps("", 24, INK)
+	head.add_theme_constant_override("separation", 10)
+	head.add_child(UI.icon("leaf", 30))
+	modal_title = _head("", 29, INK)
 	modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(modal_title)
 	var x := Button.new()
 	close_btn = x
-	x.text = "CLOSE   ESC"
+	x.text = "Close   Esc"
 	x.focus_mode = Control.FOCUS_NONE
 	x.pressed.connect(close_modal)
 	head.add_child(x)
-	v.add_child(_hline(Color(1, 1, 1, 0.18)))
+	v.add_child(UI.stitch())
 	tabs_box = HBoxContainer.new()
 	tabs_box.add_theme_constant_override("separation", 10)
 	v.add_child(tabs_box)
@@ -643,7 +598,12 @@ func _build_modal() -> void:
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 8)
-	scroll.add_child(content)
+	# breathing room between the rows and the scrollbar
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_right", 12)
+	scroll.add_child(pad)
+	pad.add_child(content)
 	modal.visible = false
 
 func is_open() -> bool:
@@ -791,19 +751,9 @@ func _tabs(list: Array) -> void:
 		cur_tab = list[0]
 	for t in list:
 		var b := Button.new()
-		b.text = String(t).to_upper()
+		b.text = t
 		b.focus_mode = Control.FOCUS_NONE
-		var on: bool = t == cur_tab
-		var s := _frame(Color(1, 1, 1, 0.07) if on else Color(0, 0, 0, 0), Color(1, 1, 1, 0.35) if on else Color(0, 0, 0, 0), 1, 15, 16)
-		s.content_margin_top = 5
-		s.content_margin_bottom = 5
-		for st in ["normal", "pressed"]:
-			b.add_theme_stylebox_override(st, s)
-		var hs := s.duplicate()
-		hs.border_color = Color(1, 1, 1, 0.25) if not on else Color(1, 1, 1, 0.35)
-		b.add_theme_stylebox_override("hover", hs)
-		b.add_theme_color_override("font_color", INK if on else SOFT)
-		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		UI.style_tab(b, t == cur_tab)
 		var tt: String = t
 		b.pressed.connect(func():
 			cur_tab = tt
@@ -870,9 +820,9 @@ func _heading(t: String) -> void:
 	content.add_child(gap)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
-	var l := _caps(t, 14, ACCENT_HI)
+	var l := _head(t, 18, ACCENT_HI)
 	h.add_child(l)
-	var ln := _hline(Color(1, 1, 1, 0.12))
+	var ln := UI.stitch()
 	ln.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ln.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(ln)
@@ -880,17 +830,19 @@ func _heading(t: String) -> void:
 
 func _row(title: String, sub: String, buttons: Array, right: String = "") -> void:
 	var pc := PanelContainer.new()
-	var rs := _frame(Color(1, 1, 1, 0.025), Color(1, 1, 1, 0.08), 0, 3, 14)
-	rs.border_width_bottom = 1
+	var rs := _frame(UI.PAPER, UI.EDGE, 2, 16, 14)
 	pc.add_theme_stylebox_override("panel", rs)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
+	hb.add_theme_constant_override("separation", 10)
 	pc.add_child(hb)
+	var ic := UI.icon_for(title) if cur_kind in ["market", "home", "silo", "coop", "barn", "orders"] else ""
+	if ic != "":
+		hb.add_child(UI.icon(ic, 30))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", -2)
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(vb)
-	var tl := _label(title, 17, INK)
+	var tl := _label(title, 18, INK)
 	tl.add_theme_font_override("font", serif)
 	vb.add_child(tl)
 	if sub != "":
@@ -898,24 +850,20 @@ func _row(title: String, sub: String, buttons: Array, right: String = "") -> voi
 		s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		vb.add_child(s)
 	if right != "":
-		var r := _label(right, 17, MINT)
+		var r := _label(right, 18, MINT)
 		r.add_theme_font_override("font", serif)
 		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(r)
 	for b in buttons:
 		var bt := Button.new()
-		bt.text = String(b[0]).to_upper()
+		bt.text = String(b[0])
 		bt.disabled = not b[2]
 		bt.focus_mode = Control.FOCUS_NONE
 		bt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if b.size() > 3 and b[3]:
 			# the current choice in a settings row: shown lit up, not greyed out
 			bt.disabled = false
-			var on := _frame(Color(ACCENT, 0.45), ACCENT_HI, 1, 20, 18)
-			on.content_margin_top = 7
-			on.content_margin_bottom = 7
-			for st in ["normal", "hover", "pressed"]:
-				bt.add_theme_stylebox_override(st, on)
+			UI.style_button(bt, "sage")
 		var cb: Callable = b[1]
 		bt.pressed.connect(func():
 			cb.call()
@@ -929,12 +877,12 @@ func _market() -> void:
 	_tabs(["Sell", "Buy", "Machines & land", "Rosa"])
 	match cur_tab:
 		"Sell":
-			_text("Prices change every morning. Arrows show today's change. Happy farmers (Joyful mood) and good friends of Rosa get better prices.")
+			_text("Prices change every morning. Happy farmers (Joyful mood) and good friends of Rosa get better prices.")
 			var any := false
 			for k in G.ITEM_ORDER:
 				var n := int(G.inv[k])
 				var tr := G.trend(k)
-				var arrow := "  ▲" if tr > 0 else ("  ▼" if tr < 0 else "")
+				var arrow := "  ·  up today" if tr > 0 else ("  ·  down today" if tr < 0 else "")
 				var kk: String = k
 				_row(G.ITEMS[k]["name"], "You have %d  ·  %s each%s" % [n, G.money_text(G.price(k)) if G.price(k) >= 10 else "$%.2f" % G.price(k), arrow],
 					[["Sell 10", func(): G.sell(kk, 10), n > 0], ["Sell all", func(): G.sell(kk, 99999), n > 0]])
@@ -959,7 +907,7 @@ func _market() -> void:
 				var kk: String = k
 				var cd: Dictionary = G.CROPS[k]
 				if not G.crop_unlocked(k):
-					_row("%s seeds  ·  locked" % cd["name"], "Learn “%s” in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[cd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
+					_row("%s seeds  ·  locked" % SEED_NAME.get(k, cd["name"]), "Learn “%s” in the Seeds & Soil skill tree (press %s) to unlock." % [G.SKILLS[cd["skill"]]["name"], G.k("K")], [["Locked", func(): pass, false]])
 					continue
 				var ss := []
 				for s in cd["seasons"]:
@@ -967,7 +915,7 @@ func _market() -> void:
 				var note := "Grows in %d days (twice as long if not watered)  ·  %s  ·  You have %d" % [int(cd["days"]), " / ".join(ss), int(G.seeds[k])]
 				if not G.in_season(k):
 					note += "  ·  out of season"
-				_row("%s seeds  ·  $%.2f each" % [cd["name"], G.seed_price(k)], note,
+				_row("%s seeds  ·  $%.2f each" % [SEED_NAME.get(k, cd["name"]), G.seed_price(k)], note,
 					[["+10", func(): G.buy_seeds(kk, 10), true], ["+50", func(): G.buy_seeds(kk, 50), true]])
 			_heading("Supplies")
 			for fk in G.FERT_ORDER:
@@ -1188,11 +1136,11 @@ func _home() -> void:
 				b.text = p[0]
 				b.focus_mode = Control.FOCUS_NONE
 				var col := Color(p[1])
-				var s := _frame(col, Color.WHITE if G.paint == p[1] else Color(1, 1, 1, 0.3), 3 if G.paint == p[1] else 1, 20, 16)
+				var s := _frame(col, INK if G.paint == p[1] else UI.EDGE, 4 if G.paint == p[1] else 2, 16, 16)
 				b.add_theme_stylebox_override("normal", s)
-				b.add_theme_stylebox_override("hover", _frame(col.lightened(0.1), ACCENT_HI, 2, 20, 16))
+				b.add_theme_stylebox_override("hover", _frame(col.lightened(0.1), ACCENT, 3, 16, 16))
 				b.add_theme_stylebox_override("pressed", s)
-				var txt := Color.WHITE if col.get_luminance() < 0.5 else Color("1a1714")
+				var txt := Color.WHITE if col.get_luminance() < 0.3 else INK
 				b.add_theme_color_override("font_color", txt)
 				b.add_theme_color_override("font_hover_color", txt)
 				var hex: String = p[1]
@@ -1316,7 +1264,7 @@ func _menu() -> void:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 10)
 		var sv := Button.new()
-		sv.text = "SAVE"
+		sv.text = "Save"
 		sv.focus_mode = Control.FOCUS_NONE
 		sv.pressed.connect(func():
 			main.save_now()
@@ -1324,12 +1272,12 @@ func _menu() -> void:
 		if cur_tab != "Game":
 			hb.add_child(sv)
 		var res := Button.new()
-		res.text = "RESUME"
+		res.text = "Resume"
 		res.focus_mode = Control.FOCUS_NONE
 		res.pressed.connect(close_modal)
 		hb.add_child(res)
 		var sq := Button.new()
-		sq.text = "SAVE & QUIT"
+		sq.text = "Save & quit"
 		sq.focus_mode = Control.FOCUS_NONE
 		sq.pressed.connect(func():
 			if main.save_now("auto"):
@@ -1369,10 +1317,7 @@ func _controls_grid(groups: Array) -> void:
 		grid.add_theme_constant_override("v_separation", 7)
 		for kv in g[1]:
 			var p := PanelContainer.new()
-			var st := _frame(Color(0, 0, 0, 0.45), Color(1, 1, 1, 0.3), 1, 4, 8)
-			st.content_margin_top = 1
-			st.content_margin_bottom = 1
-			p.add_theme_stylebox_override("panel", st)
+			p.add_theme_stylebox_override("panel", UI.keycap())
 			p.size_flags_horizontal = Control.SIZE_SHRINK_END
 			p.add_child(_label(kv[0], 13, INK))
 			grid.add_child(p)
@@ -1420,8 +1365,7 @@ func _menu_game() -> void:
 func _menu_audio() -> void:
 	for a in [["Master", "vol_master", "Everything"], ["Ambience", "vol_amb", "Wind, rain, birds and crickets"], ["Effects", "vol_sfx", "Tractor engine, menus and pickups"]]:
 		var pc := PanelContainer.new()
-		var rs := _frame(Color(1, 1, 1, 0.025), Color(1, 1, 1, 0.08), 0, 3, 14)
-		rs.border_width_bottom = 1
+		var rs := _frame(UI.PAPER, UI.EDGE, 2, 16, 14)
 		pc.add_theme_stylebox_override("panel", rs)
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 16)
@@ -1430,7 +1374,7 @@ func _menu_audio() -> void:
 		vb.add_theme_constant_override("separation", -2)
 		vb.custom_minimum_size = Vector2(260, 0)
 		hb.add_child(vb)
-		var tl := _label(a[0], 17, INK)
+		var tl := _label(a[0], 18, INK)
 		tl.add_theme_font_override("font", serif)
 		vb.add_child(tl)
 		vb.add_child(_label(a[2], 14, SOFT))
@@ -1442,13 +1386,13 @@ func _menu_audio() -> void:
 		sl.focus_mode = Control.FOCUS_NONE
 		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var track := _frame(Color(1, 1, 1, 0.14), Color(0, 0, 0, 0), 0, 3, 0)
-		track.content_margin_top = 3
-		track.content_margin_bottom = 3
+		var track := UI.box(UI.TRACK, 5)
+		track.content_margin_top = 5
+		track.content_margin_bottom = 5
 		sl.add_theme_stylebox_override("slider", track)
-		var fill := _frame(ACCENT, Color(0, 0, 0, 0), 0, 3, 0)
-		fill.content_margin_top = 3
-		fill.content_margin_bottom = 3
+		var fill := UI.box(UI.SAGE, 5)
+		fill.content_margin_top = 5
+		fill.content_margin_bottom = 5
 		sl.add_theme_stylebox_override("grabber_area", fill)
 		sl.add_theme_stylebox_override("grabber_area_highlight", fill)
 		hb.add_child(sl)
@@ -1470,90 +1414,79 @@ func _build_title() -> void:
 	title_scr = Control.new()
 	title_scr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(title_scr)
+	# a sunny glow behind the words; the farm shows through everywhere else
 	var grad := TextureRect.new()
 	var gt := GradientTexture2D.new()
 	var gr := Gradient.new()
-	gr.set_color(0, Color(0.04, 0.05, 0.07, 0.8))
-	gr.set_color(1, Color(0.04, 0.05, 0.07, 0.0))
+	gr.set_color(0, Color(1.0, 0.94, 0.78, 0.62))
+	gr.set_color(1, Color(1.0, 0.94, 0.78, 0.0))
 	gt.gradient = gr
 	gt.fill_from = Vector2(0, 0)
-	gt.fill_to = Vector2(1, 0)
+	gt.fill_to = Vector2(0.62, 0)
 	grad.texture = gt
 	grad.stretch_mode = TextureRect.STRETCH_SCALE
 	grad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_scr.add_child(grad)
-	title_scr.add_child(_vignette(0.75))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	v.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	v.grow_vertical = Control.GROW_DIRECTION_BOTH
 	v.offset_left = 80
 	title_scr.add_child(v)
-	v.add_child(_tag("Cozy farming sim"))
-	var t := _caps("Willowmere Acres", 62, INK)
-	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
-	t.add_theme_constant_override("shadow_offset_y", 3)
+	# plump cream letters with a cocoa outline
+	var t := _head("Willowmere Acres", 82, Color("fff6dd"))
+	t.add_theme_font_override("font", UI.round_font(700))
+	t.add_theme_color_override("font_outline_color", Color("6a4630"))
+	t.add_theme_constant_override("outline_size", 22)
+	t.add_theme_color_override("font_shadow_color", Color(0.3, 0.17, 0.08, 0.35))
+	t.add_theme_constant_override("shadow_offset_y", 6)
+	t.add_theme_constant_override("shadow_outline_size", 22)
 	v.add_child(t)
-	var tl := _hline(Color(1, 1, 1, 0.25))
-	tl.custom_minimum_size = Vector2(520, 1)
-	tl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(tl)
-	var s := _label("A cozy farming life in a quiet green valley.", 20, INK)
-	s.add_theme_font_override("font", serif)
-	v.add_child(s)
+	var rib := PanelContainer.new()
+	rib.add_theme_stylebox_override("panel", UI.box(Color("c4533f"), 18, 18, 5, Color("a23f2d"), 2))
+	rib.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rib.add_child(_head("A cozy farming life in a quiet green valley", 19, Color.WHITE))
+	v.add_child(rib)
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 18)
+	gap.custom_minimum_size = Vector2(0, 14)
 	v.add_child(gap)
-	var bnew := Button.new()
-	bnew.text = "START A NEW FARM"
-	bnew.custom_minimum_size = Vector2(340, 52)
-	bnew.add_theme_font_size_override("font_size", 16)
-	var bn := _frame(Color(ACCENT, 0.3), ACCENT_HI, 1, 26, 18)
-	bnew.add_theme_stylebox_override("normal", bn)
-	bnew.add_theme_stylebox_override("hover", _pill("pressed", 26))
-	bnew.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	bnew.pressed.connect(func(): main.start_game(false))
-	v.add_child(bnew)
-	continue_btn = Button.new()
-	continue_btn.custom_minimum_size = Vector2(340, 52)
-	continue_btn.add_theme_font_size_override("font_size", 16)
-	for st in ["normal", "hover", "pressed"]:
-		continue_btn.add_theme_stylebox_override(st, _pill(st, 26))
-	continue_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	continue_btn.pressed.connect(func(): main.start_game(true))
-	v.add_child(continue_btn)
-	var gb := Button.new()
-	gb.custom_minimum_size = Vector2(340, 46)
-	for st in ["normal", "hover", "pressed"]:
-		gb.add_theme_stylebox_override(st, _pill(st, 24))
-	gb.text = "SETTINGS"
-	gb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	gb.pressed.connect(func(): open("menu", "Controls"))
-	v.add_child(gb)
-	var q := Button.new()
-	q.text = "QUIT"
-	q.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	q.custom_minimum_size = Vector2(340, 46)
-	for st in ["normal", "hover", "pressed"]:
-		q.add_theme_stylebox_override(st, _pill(st, 24))
-	q.pressed.connect(func(): get_tree().quit())
-	v.add_child(q)
+	continue_btn = _title_btn(v, "Continue", "sage", func(): main.start_game(true))
+	new_btn = _title_btn(v, "Start a new farm", "sage", func(): main.start_game(false))
+	_title_btn(v, "Settings", "butter", func(): open("menu", "Controls"))
+	_title_btn(v, "Quit", "butter", func(): get_tree().quit())
+	var kp := PanelContainer.new()
+	kp.add_theme_stylebox_override("panel", UI.card(14, 12, 5, 0.9))
+	kp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title_keys = HBoxContainer.new()
 	title_keys.add_theme_constant_override("separation", 18)
-	v.add_child(title_keys)
+	kp.add_child(title_keys)
+	v.add_child(kp)
 	_title_hints()
+
+var new_btn: Button
+
+func _title_btn(v: VBoxContainer, text: String, kind: String, act: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(320, 54 if kind == "sage" else 48)
+	b.add_theme_font_size_override("font_size", 21 if kind == "sage" else 18)
+	UI.style_button(b, kind, 20)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(act)
+	v.add_child(b)
+	return b
 
 func _title_hints() -> void:
 	for c in title_keys.get_children():
 		c.queue_free()
-	var list := [["A", "Choose"], ["START", "Settings & controls"]] if G.pad else [["ESC", "Settings & controls"]]
+	var list := [["A", "Choose"], ["Start", "Settings & controls"]] if G.pad else [["Esc", "Settings & controls"]]
 	for kv in list:
 		title_keys.add_child(_keybox(kv[0], kv[1]))
 
 ## Called when the player switches between controller and keyboard/mouse.
 func pad_changed() -> void:
 	_title_hints()
-	close_btn.text = "CLOSE   B" if G.pad else "CLOSE   ESC"
+	close_btn.text = "Close   B" if G.pad else "Close   Esc"
 	journal.update_hints()
 	if modal.visible:
 		refresh()
@@ -1577,7 +1510,9 @@ func show_title() -> void:
 		if d.is_empty():
 			d = G._read_save(G.SAVE_PATH + ".bak")
 		var dn := int(d.get("day", 1))
-		continue_btn.text = "CONTINUE   ·   DAY %d" % dn
+		continue_btn.text = "Continue  ·  day %d" % dn
+	# the big green button is the one you most likely want
+	UI.style_button(new_btn, "butter" if G.has_save() else "sage", 20)
 
 func hide_title() -> void:
 	title_scr.visible = false

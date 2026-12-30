@@ -3342,7 +3342,7 @@ func open_wheel() -> void:
 	dragging = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var res: Array = hud.wheel_entries(driving, tool, tractor)
-	hud.wheel.open_wheel(res[0], res[1], "TRACTOR" if driving else "IN HAND")
+	hud.wheel.open_wheel(res[0], res[1], "Tractor" if driving else "In hand")
 
 func _apply_wheel(e: Dictionary) -> void:
 	if e.is_empty():

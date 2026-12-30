@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cp4dwgt6m0bey"
-path="res://.godot/imported/CormorantGaramond-Italic.ttf-bc506c89fbb63b66517da0e00ea3a066.fontdata"
+uid="uid://dcfs824jq7o5s"
+path="res://.godot/imported/Fredoka.ttf-298377900bfb6872c6093eeb33bab54d.fontdata"
 
 [deps]
 
-source_file="res://fonts/CormorantGaramond-Italic.ttf"
-dest_files=["res://.godot/imported/CormorantGaramond-Italic.ttf-bc506c89fbb63b66517da0e00ea3a066.fontdata"]
+source_file="res://fonts/Fredoka.ttf"
+dest_files=["res://.godot/imported/Fredoka.ttf-298377900bfb6872c6093eeb33bab54d.fontdata"]
 
 [params]
 

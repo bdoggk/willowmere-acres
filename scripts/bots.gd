@@ -476,7 +476,7 @@ func _interact_at(label: String) -> bool:
 	if m.cur_inter.is_empty() or m.cur_inter["label"] != label:
 		_issue("no_prompt", "possible", "Standing at '%s' but the prompt says '%s'" % [label, m.hud.prompt_lbl.text])
 		return false
-	var shown: String = m.hud.prompt_lbl.text
+	var shown: String = (m.hud.prompt_key.get_child(0) as Label).text if m.hud.prompt_key.visible else m.hud.prompt_lbl.text
 	if not shown.begins_with("X"):
 		_issue("prompt_key", "bug", "Controller in use but the prompt reads '%s'" % shown)
 	await _press(JOY_BUTTON_X)
@@ -492,7 +492,7 @@ func _row_button(row_prefix: String, text: String) -> Button:
 		if labels.is_empty() or not String(labels[0].text).begins_with(row_prefix):
 			continue
 		for b in row.find_children("*", "Button", true, false):
-			if String(b.text).begins_with(text.to_upper()):
+			if String(b.text).to_upper().begins_with(text.to_upper()):
 				found = b
 	return found
 
@@ -952,7 +952,7 @@ func _buy_seeds() -> void:
 	if await _interact_at("Rosa's market stand"):
 		await _tab("Buy")
 		var s0 := int(G.seeds[want])
-		await _menu_press("%s seeds" % G.CROPS[want]["name"], "+50")
+		await _menu_press("%s seeds" % m.hud.SEED_NAME[want], "+50")
 		_log("bought %s seeds: %d -> %d" % [want, s0, int(G.seeds[want])])
 		if G.season() == 3:
 			pass

@@ -305,3 +305,35 @@ d.rectangle([246, 230, 266, 250], fill=W)
 for x in range(70, 472, 60):
     d.polygon([(x, 280), (x - 30, 420), (x + 30, 420)], fill=W)
 save(im, "sprayer")
+# cloud
+im, d = new()
+d.ellipse([60, 230, 240, 410], fill=W)
+d.ellipse([140, 120, 340, 320], fill=W)
+d.ellipse([280, 200, 460, 410], fill=W)
+d.rounded_rectangle([130, 270, 390, 410], 40, fill=W)
+save(im, "cloud")
+# snowflake
+im, d = new()
+for a in range(0, 180, 60):
+    ca, sa = math.cos(math.radians(a + 90)), math.sin(math.radians(a + 90))
+    for s in (-1, 1):
+        d.line([(256, 256), (256 + s * 190 * ca, 256 + s * 190 * sa)], fill=W, width=34)
+        d.ellipse([256 + s * 190 * ca - 17, 256 + s * 190 * sa - 17, 256 + s * 190 * ca + 17, 256 + s * 190 * sa + 17], fill=W)
+        bx, by = 256 + s * 115 * ca, 256 + s * 115 * sa
+        for t in (-50, 50):
+            r = math.radians(a + 90 + t)
+            d.line([(bx, by), (bx + s * 75 * math.cos(r), by + s * 75 * math.sin(r))], fill=W, width=28)
+save(im, "snow")
+# lightning bolt (energy)
+im, d = new()
+pts = [(300, 60), (130, 290), (240, 290), (205, 455), (385, 215), (268, 215)]
+d.polygon(pts, fill=W)
+d.line(pts + pts[:2], fill=W, width=36, joint="curve")
+save(im, "bolt")
+# smiling face (mood)
+im, d = new()
+d.ellipse([56, 56, 456, 456], fill=W)
+d.ellipse([160, 175, 212, 245], fill=T)
+d.ellipse([300, 175, 352, 245], fill=T)
+d.chord([150, 200, 362, 390], 10, 170, fill=T)
+save(im, "smile")
