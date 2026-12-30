@@ -281,9 +281,8 @@ func _build_shop() -> void:
 	var s := Node3D.new()
 	s.position = SHOP
 	add_child(s)
-	var post := B.wmat("boards", "6a4a35", 1.0, 0.8, 1.0, 0.4)
+	var post := B.wmat("boards", "96694a", 1.0, 0.8, 1.0, 0.4)
 	var plank := B.wmat("planks", "a8845a", 0.6, 0.85, 1.0, 0.6)
-	var roof_m := B.wmat("shingles", "6c5f5a", 0.5, 0.9, 1.3, 0.3, 0.0, 0.5)
 	# open-fronted lean-to: tall at the front, low at the back
 	for p in [Vector3(-2.4, 1.45, 1.0), Vector3(2.4, 1.45, 1.0)]:
 		B.box(s, Vector3(0.18, 2.9, 0.18), p, post)
@@ -292,7 +291,7 @@ func _build_shop() -> void:
 	B.box(s, Vector3(4.9, 2.3, 0.1), Vector3(0, 1.15, -1.35), plank)
 	for sx in [-2.45, 2.45]:
 		B.box(s, Vector3(0.1, 2.3, 2.3), Vector3(sx, 1.15, -0.15), plank)
-	B.box(s, Vector3(5.4, 0.12, 3.1), Vector3(0, 2.68, -0.15), roof_m, Vector3(-0.25, 0, 0))
+	Roofs.slope(s, Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis(Vector3(0, 0, 1), -0.25), Vector3(0, 3.03, 1.38)), 3.2, 5.5, "8a9a6a", 0.45, true)
 	B.box(s, Vector3(5.0, 0.06, 2.5), Vector3(0, 0.03, -0.15), B.tmat("planks", "8f7150", 0.8, 0.9))
 	# workbench along the back wall, left side
 	var top := B.tmat("planks", "b89464", 0.6, 0.8)
@@ -524,7 +523,7 @@ func _build_hives() -> Node3D:
 	var n := Node3D.new()
 	n.position = HIVES
 	add_child(n)
-	var stand := B.wmat("boards", "6a4a35", 1.0, 0.8, 1.0, 0.4)
+	var stand := B.wmat("boards", "96694a", 1.0, 0.8, 1.0, 0.4)
 	bees = []
 	var cols := ["f4efe2", "f2dc8c", "dfe8dc"]
 	for k in range(3):
@@ -540,8 +539,8 @@ func _build_hives() -> Node3D:
 		for s in range(3):
 			B.box(h, Vector3(0.6, 0.26, 0.5), Vector3(0, 0.53 + s * 0.27, 0), paint)
 			B.box(h, Vector3(0.62, 0.015, 0.52), Vector3(0, 0.4 + s * 0.27, 0), B.mat("a89a7a"))
-		B.box(h, Vector3(0.72, 0.07, 0.62), Vector3(0, 1.235, 0), B.wmat("shingles", "8a7a6a", 0.5, 0.9, 1.3, 0.3))
-		B.box(h, Vector3(0.66, 0.06, 0.56), Vector3(0, 1.29, 0), B.wmat("shingles", "8a7a6a", 0.5, 0.9, 1.3, 0.3))
+		B.box(h, Vector3(0.72, 0.07, 0.62), Vector3(0, 1.235, 0), B.mat("c9785c", 0.7))
+		B.box(h, Vector3(0.66, 0.06, 0.56), Vector3(0, 1.29, 0), B.mat("c9785c", 0.7))
 		B.box(h, Vector3(0.3, 0.035, 0.02), Vector3(0, 0.43, 0.255), B.mat("2a2018"))
 		B.box(h, Vector3(0.36, 0.03, 0.1), Vector3(0, 0.41, 0.3), stand)
 		for b in range(4):

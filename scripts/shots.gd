@@ -370,6 +370,24 @@ func _run() -> void:
 		m.pitch = 0.38
 		m.dist = 16.0
 		await _shot("crops")
+	if only.is_empty() or "tp_yard" in only or "tp_field" in only or "tp_market" in only or "tp_wall" in only:
+		# third person on foot, set up the way a player would see it
+		G.time = 10 * 60
+		G.third_person = true
+		for v in [["tp_yard", Vector3(6, 0, -4), 0.35, 0.24, 0, false], ["tp_field", Vector3(-44, 0, 19.5), 0.25, 0.42, 1, true],
+				["tp_market", Vector3(27, 0, -18), 0.2, 0.2, 0, false], ["tp_wall", Vector3(-22, 0, -12), PI + 0.3, 0.2, 0, false]]:
+			if not only.is_empty() and v[0] not in only:
+				continue
+			m._pick_slot(v[4])
+			m.player.global_position = v[1]
+			m.yaw = v[2]
+			m.pitch = v[3]
+			m.player.face = v[2] + PI + (0.9 if v[5] else 0.0)
+			await _frames(25)
+			if v[5]:
+				await _frames(1)
+			await _shot(v[0])
+		G.third_person = false
 	if only.is_empty() or "ground_close" in only or "trees" in only or "house_close" in only or "sunrise" in only or "sunset" in only or "sunrise_b" in only or "sunset_b" in only:
 		G.time = 10 * 60
 		m.player.global_position = Vector3(0, 0, -10)

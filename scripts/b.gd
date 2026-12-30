@@ -27,7 +27,7 @@ static func mat(hex: String, rough: float = 0.85, metal: float = 0.0) -> Standar
 	return m
 
 ## Clean stylised material: smooth satin paint/plastic with a soft clearcoat sheen.
-## kind adds a gentle surface pattern (panel lines, boards, shingles); plain stays smooth.
+## kind adds a gentle surface pattern (boards, stones, ribs); plain stays smooth.
 ## scale = pattern repeats per metre. metal > 0.5 gives brushed chrome.
 static func tmat(kind: String, hex: String, scale: float = 0.5, rough: float = 0.85, metal: float = 0.0, nscale: float = 1.0) -> StandardMaterial3D:
 	var key := "%s|%s|%.3f|%.2f|%.2f|%.2f" % [kind, hex, scale, rough, metal, nscale]
@@ -108,7 +108,7 @@ static var _wshader: Shader
 static var _wnoise: NoiseTexture2D
 static var _wmats := {}
 
-## Weathered building surface: faded paint, peeling patches, rain streaks, dirt splash and moss.
+## Building surface: clean, soft paint with gentle broad tone changes, a hint of wear and moss.
 static func wmat(kind: String, hex: String, scale: float = 0.5, rough: float = 0.85, nscale: float = 1.0, grime: float = 1.0, peel: float = 0.0, moss: float = 0.0, under: String = "6e5a44") -> ShaderMaterial:
 	var key := "%s|%s|%.3f|%.2f|%.2f|%.2f|%.2f|%.2f|%s" % [kind, hex, scale, rough, nscale, grime, peel, moss, under]
 	if _wmats.has(key):
@@ -152,20 +152,22 @@ void fragment() {
 	float n2 = tri_s(wp * 0.55, b);
 	float n3 = tri_s(vec3(wp.x * 1.3, wp.y * 0.05, wp.z * 1.3), b);
 	vec3 c = a * col.rgb;
-	c *= 0.9 + 0.2 * n1;
+	c *= 0.95 + 0.1 * n1;
+	// lighter towards the eaves, a little deeper near the ground
+	c *= mix(0.9, 1.04, smoothstep(0.0, 4.0, wp.y));
 	float side = 1.0 - b.y;
-	// paint flaking off to show grey weathered boards underneath
+	// a few sun-faded patches
 	float pl = smoothstep(0.71, 0.74, n2 * 0.65 + n1 * 0.35) * peel * side;
-	c = mix(c, under.rgb * (0.6 + 0.8 * a), pl);
+	c = mix(c, mix(c, under.rgb, 0.16), pl);
 	// rain streaks running down from the eaves
 	float st = smoothstep(0.55, 0.85, n3) * side * grime;
-	c *= 1.0 - st * 0.2;
-	// mud splash-back along the base of the walls
+	c *= 1.0 - st * 0.04;
+	// a soft shade where the walls meet the ground
 	float g = (1.0 - smoothstep(0.0, 0.9 + n1 * 0.9, wp.y)) * grime * side;
-	c = mix(c, c * vec3(0.58, 0.5, 0.42), g * 0.7);
+	c = mix(c, c * vec3(0.8, 0.74, 0.66), g * 0.5);
 	// moss on sheltered, upward-facing stone and roof
 	float ms = smoothstep(0.58, 0.72, n2 * 0.5 + n1 * 0.5) * moss * clamp(wn.y + 0.35, 0.0, 1.0);
-	c = mix(c, vec3(0.32, 0.4, 0.2) * (0.7 + 0.6 * n2), ms * 0.75);
+	c = mix(c, vec3(0.42, 0.56, 0.26) * (0.8 + 0.4 * n2), ms * 0.35);
 	ALBEDO = c;
 	NORMAL_MAP = tri_n(p, b);
 	NORMAL_MAP_DEPTH = nstr;
@@ -287,7 +289,7 @@ static func _axis_pts(e: float, rr: float) -> PackedFloat32Array:
 static func round_box(size: Vector3, radius: float = -1.0) -> ArrayMesh:
 	var r := radius
 	if r < 0.0:
-		r = clampf(minf(size.x, minf(size.y, size.z)) * 0.22, 0.004, 0.14)
+		r = clampf(minf(size.x, minf(size.y, size.z)) * 0.3, 0.004, 0.2)
 	var key := "%.3f|%.3f|%.3f|%.3f" % [size.x, size.y, size.z, r]
 	if _rbox_cache.has(key):
 		return _rbox_cache[key]
@@ -319,7 +321,7 @@ static func round_box(size: Vector3, radius: float = -1.0) -> ArrayMesh:
 				var d := p - q
 				var dn := d.normalized() if d.length() > 0.00001 else n
 				st.set_normal(dn)
-				st.set_uv(Vector2(float(i) / 5.0, float(j) / 5.0))
+				st.set_uv(Vector2(us[i] / (2.0 * absf(h.dot(ua))) + 0.5, vs[j] / (2.0 * absf(h.dot(va))) + 0.5))
 				st.add_vertex(q + dn * r)
 		for j in range(5):
 			for i in range(5):
@@ -437,22 +439,6 @@ static func solid_cyl(parent: Node3D, r: float, h: float, pos: Vector3) -> Stati
 	sb.position = pos
 	parent.add_child(sb)
 	return sb
-
-## Gable roof: a wall-coloured triangular prism plus two shingle slabs. Ridge runs along Z.
-static func roof(parent: Node3D, w: float, d: float, h: float, y: float, wall_m: Material, roof_m: Material, over: float = 0.6) -> void:
-	var pm := PrismMesh.new()
-	pm.size = Vector3(w, h, d)
-	mesh_inst(parent, pm, Vector3(0, y + h / 2.0, 0), wall_m)
-	var ang := atan2(h, w / 2.0)
-	var slab_w := sqrt(pow(w / 2.0, 2) + h * h) + over
-	for sgn in [-1.0, 1.0]:
-		var nrm := Vector3(sgn * sin(ang), cos(ang), 0) * 0.14
-		var p := Vector3(sgn * w / 4.0, y + h / 2.0, 0) + nrm + Vector3(sgn * over * 0.5 * cos(ang), -over * 0.5 * sin(ang), 0)
-		box(parent, Vector3(slab_w, 0.22, d + 1.2), p, roof_m, Vector3(0, 0, -sgn * ang))
-		# a blanket of snow on top, shown only in winter (main toggles the "snowcap" group)
-		var sn := box(parent, Vector3(slab_w - 0.1, 0.1, d + 1.1), p + nrm / 0.14 * 0.16, mat("eef2f6", 0.75), Vector3(0, 0, -sgn * ang))
-		sn.visible = false
-		sn.add_to_group("snowcap")
 
 ## Merge primitive meshes into one ArrayMesh with per-part vertex colours.
 static func merge(parts: Array, lump: float = 0.0, lump_freq: float = 1.0, shade_y: Vector2 = Vector2.ZERO) -> ArrayMesh:
@@ -601,145 +587,6 @@ static func fern_mesh(fronds: int, length: float, seed_v: int) -> ArrayMesh:
 						st.add_vertex(v)
 			prev = p
 	return st.commit()
-
-static func crop_mesh(kind: String) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(kind)
-	var parts := []
-	var white := Color(1, 1, 1)
-	var green := Color(0.36, 0.6, 0.24)
-	match kind:
-		"wheat":
-			# slim stems, a few arching leaves, and nodding spindle heads with whiskers
-			var head_lo := cyl_mesh(0.03, 0.014, 0.07, 5)
-			var head_hi := cyl_mesh(0.01, 0.03, 0.13, 5)
-			var awn := cyl_mesh(0.0, 0.003, 0.13, 3)
-			for i in range(10):
-				var o := Vector3(rng.randf_range(-0.22, 0.22), 0, rng.randf_range(-0.22, 0.22))
-				var tilt := Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.2, 0.2))
-				var hgt := rng.randf_range(0.85, 1.15)
-				var b := Basis.from_euler(tilt)
-				parts.append([cyl_mesh(0.006, 0.016, hgt, 3), Transform3D(b, o + b * Vector3(0, hgt / 2.0, 0)), white])
-				if i < 4:
-					var lb := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(0.5, 0.9))
-					parts.append([box_mesh(Vector3(0.028, 0.004, 0.38)), Transform3D(lb, o + Vector3(0, 0.2, 0) + lb * Vector3(0, 0, 0.17)), Color(0.88, 0.95, 0.75)])
-				if i < 8:
-					var top := o + b * Vector3(0, hgt, 0)
-					var hb := b * Basis(Vector3.RIGHT, rng.randf_range(0.15, 0.45)) * Basis(Vector3.UP, rng.randf() * TAU)
-					parts.append([head_lo, Transform3D(hb, top + hb * Vector3(0, 0.035, 0)), Color(1.05, 1.0, 0.85)])
-					parts.append([head_hi, Transform3D(hb, top + hb * Vector3(0, 0.135, 0)), Color(1.05, 1.0, 0.85)])
-					for k in range(3):
-						var ab := hb * Basis(Vector3.UP, k * TAU / 3.0) * Basis(Vector3.RIGHT, 0.25)
-						parts.append([awn, Transform3D(ab, top + hb * Vector3(0, 0.16, 0) + ab * Vector3(0, 0.065, 0)), Color(1.1, 1.05, 0.9)])
-		"corn":
-			parts.append([cyl_mesh(0.035, 0.06, 2.3, 5), xf(Vector3(0, 1.15, 0)), green])
-			# long ribbon leaves that rise from the stalk and arch over
-			var cleaf := leaf_mesh(1.0, 0.13, 0.35)
-			for i in range(7):
-				var a := i * 2.4
-				var y := 0.35 + i * 0.26
-				var b := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -0.8 + i * 0.03)
-				parts.append([cleaf, Transform3D(b, Vector3(0, y, 0)), Color(0.32, 0.58, 0.22).lerp(Color(0.4, 0.64, 0.26), rng.randf())])
-			parts.append([cyl_mesh(0.07, 0.08, 0.38, 6), xf(Vector3(0.1, 1.3, 0.02), Vector3(0, 0, -0.35)), Color(0.96, 0.82, 0.35)])
-			parts.append([cyl_mesh(0.0, 0.05, 0.4, 4), xf(Vector3(0, 2.5, 0)), Color(0.85, 0.75, 0.45)])
-		"potato":
-			# a leafy mound: layered leaves fanning out from the centre
-			var pl := leaf_mesh(0.3, 0.17, 0.3)
-			for i in range(16):
-				var yaw := i * 2.39996
-				var y := 0.04 + (i % 4) * 0.08
-				var lb := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.75 + (i % 4) * 0.22)
-				parts.append([pl, Transform3D(lb, Vector3(0, y, 0)), Color(0.3, 0.55, 0.22).lerp(Color(0.42, 0.62, 0.26), rng.randf())])
-			parts.append([sph_mesh(0.12, 0.14, 8), xf(Vector3(0, 0.3, 0)), Color(0.32, 0.56, 0.23)])
-			for i in range(3):
-				var o := Vector3(rng.randf_range(-0.2, 0.2), 0.48, rng.randf_range(-0.2, 0.2))
-				parts.append([sph_mesh(0.06, 0.1, 6), xf(o), Color(0.95, 0.92, 1.0)])
-		"sunflower":
-			parts.append([cyl_mesh(0.025, 0.045, 1.9, 8), xf(Vector3(0, 0.95, 0)), green])
-			# broad heart-shaped leaves on short stalks, alternating up the stem
-			var sl := leaf_mesh(0.42, 0.34, 0.22)
-			for i in range(6):
-				var lb := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, -0.35 + i * 0.04)
-				var ly := 0.35 + i * 0.24
-				parts.append([cyl_mesh(0.008, 0.01, 0.12, 3), Transform3D(lb * Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, ly, 0) + lb * Vector3(0, 0, 0.05)), green])
-				parts.append([sl, Transform3D(lb, Vector3(0, ly, 0) + lb * Vector3(0, 0, 0.1)), Color(0.3, 0.55, 0.2).lerp(Color(0.38, 0.6, 0.24), rng.randf())])
-			# the flower head: green calyx behind, two rings of petals, a domed seed disc
-			var face := Basis.from_euler(Vector3(PI / 2.0 - 0.3, 0, 0))
-			var hc := Vector3(0, 1.95, 0.05)
-			parts.append([cyl_mesh(0.2, 0.12, 0.08, 14), Transform3D(face, hc - face * Vector3(0, 0.05, 0)), Color(0.3, 0.5, 0.2)])
-			var petal := leaf_mesh(0.2, 0.085, 0.1)
-			for k in range(22):
-				var pa := k * TAU / 22.0 + (0.14 if k % 2 == 1 else 0.0)
-				var pb := face * Basis(Vector3.UP, pa) * Basis(Vector3.RIGHT, -0.12 if k % 2 == 0 else -0.25)
-				parts.append([petal, Transform3D(pb, hc + face * Vector3(0, -0.01 if k % 2 == 0 else -0.02, 0) + pb * Vector3(0, 0, 0.15)), Color(1.0, 0.78, 0.1).lerp(Color(1.0, 0.68, 0.06), float(k % 3) / 2.0)])
-			parts.append([sph_mesh(0.17, 0.34, 14), Transform3D(face * Basis.from_scale(Vector3(1, 0.22, 1)), hc + face * Vector3(0, 0.01, 0)), Color(0.3, 0.19, 0.09)])
-			parts.append([sph_mesh(0.09, 0.18, 10), Transform3D(face * Basis.from_scale(Vector3(1, 0.3, 1)), hc + face * Vector3(0, 0.035, 0)), Color(0.4, 0.28, 0.12)])
-		"carrot":
-			for i in range(7):
-				var b := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), i * 0.9, rng.randf_range(-0.5, 0.5)))
-				var hgt := rng.randf_range(0.32, 0.45)
-				parts.append([cyl_mesh(0.006, 0.012, hgt, 3), Transform3D(b, b * Vector3(0, hgt / 2.0, 0)), green])
-				# feathery fronds: small leaflets up each stalk
-				for j in range(3):
-					var fb := b * Basis(Vector3.UP, j * 2.1) * Basis(Vector3.RIGHT, -0.2)
-					parts.append([leaf_mesh(0.09, 0.05, 0.2), Transform3D(fb, b * Vector3(0, hgt * (0.55 + j * 0.15), 0)), Color(0.34, 0.62, 0.24)])
-			parts.append([cyl_mesh(0.045, 0.03, 0.06, 8), xf(Vector3(0, 0.02, 0)), Color(0.95, 0.5, 0.14)])
-		"tomato":
-			parts.append([cyl_mesh(0.015, 0.018, 1.25, 4), xf(Vector3(0.06, 0.62, 0)), Color(0.55, 0.42, 0.28)])
-			# leaves climbing the stake, a soft clump of foliage at the top
-			var tl := leaf_mesh(0.26, 0.15, 0.3)
-			for i in range(12):
-				var yaw := i * 2.39996
-				var y := 0.15 + i * 0.085
-				var lb := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.35)
-				parts.append([tl, Transform3D(lb, Vector3(0.03, y, 0)), Color(0.3, 0.55, 0.22).lerp(Color(0.4, 0.62, 0.26), rng.randf())])
-			for i in range(3):
-				var o := Vector3(rng.randf_range(-0.08, 0.08), 0.95 + i * 0.08, rng.randf_range(-0.08, 0.08))
-				parts.append([sph_mesh(0.1, 0.14, 7), xf(o), Color(0.32, 0.57, 0.23)])
-			for i in range(6):
-				var o := Vector3(rng.randf_range(-0.18, 0.18), rng.randf_range(0.3, 0.95), rng.randf_range(-0.18, 0.18))
-				o += o.normalized() * 0.05
-				parts.append([sph_mesh(0.055, 0.1, 8), xf(o), Color(0.9, 0.18, 0.12)])
-		"strawberry":
-			# trifoliate leaves on short stalks, arching out from the crown
-			var sleaf := leaf_mesh(0.13, 0.1, 0.2)
-			for i in range(6):
-				var yaw := i * TAU / 6.0 + rng.randf_range(-0.2, 0.2)
-				var stalk_end := Basis(Vector3.UP, yaw) * Vector3(0, 0.12, 0.12)
-				parts.append([cyl_mesh(0.006, 0.008, 0.17, 3), Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.78), Basis(Vector3.UP, yaw) * Vector3(0, 0.06, 0.06)), Color(0.32, 0.5, 0.22)])
-				for j in range(3):
-					var lb := Basis(Vector3.UP, yaw + (j - 1) * 0.75) * Basis(Vector3.RIGHT, -0.25)
-					parts.append([sleaf, Transform3D(lb, stalk_end), Color(0.28, 0.55, 0.22).lerp(Color(0.34, 0.6, 0.26), rng.randf())])
-			for i in range(6):
-				var a := i * TAU / 6 + 0.4
-				var rr := 0.2 + (i % 2) * 0.07
-				parts.append([sph_mesh(0.05, 0.085, 8), xf(Vector3(cos(a) * rr, 0.08, sin(a) * rr)), Color(0.95, 0.12, 0.16)])
-			for i in range(3):
-				parts.append([sph_mesh(0.03, 0.02, 6), xf(Vector3(rng.randf_range(-0.12, 0.12), 0.22, rng.randf_range(-0.12, 0.12))), Color(1, 1, 0.95)])
-		"pumpkin":
-			# broad leaves sprawling on stems around the fruit
-			var pleaf := leaf_mesh(0.5, 0.48, 0.18)
-			for i in range(6):
-				var yb := Basis(Vector3.UP, i * 1.05 + 0.5)
-				parts.append([cyl_mesh(0.012, 0.016, 0.45, 4), Transform3D(yb * Basis(Vector3.RIGHT, 1.35), yb * Vector3(0, 0.07, 0.3)), Color(0.38, 0.55, 0.24)])
-				parts.append([pleaf, Transform3D(yb * Basis(Vector3.RIGHT, -0.12), yb * Vector3(0, 0.12, 0.42)), Color(0.3, 0.55, 0.22).lerp(Color(0.36, 0.6, 0.26), rng.randf())])
-			for i in range(8):
-				var a := i * TAU / 8
-				parts.append([sph_mesh(0.27, 0.56, 10), xf(Vector3(cos(a) * 0.23, 0.27, sin(a) * 0.23), Vector3(0, -a, 0), Vector3(0.7, 1, 1)), Color(0.85, 0.24, 0.02)])
-			parts.append([cyl_mesh(0.03, 0.05, 0.18, 5), xf(Vector3(0, 0.6, 0), Vector3(0.25, 0, 0)), Color(0.4, 0.5, 0.22)])
-		"lavender":
-			for i in range(16):
-				var b := Basis.from_euler(Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35)))
-				var hgt := rng.randf_range(0.5, 0.72)
-				var o := Vector3(rng.randf_range(-0.08, 0.08), 0, rng.randf_range(-0.08, 0.08))
-				parts.append([cyl_mesh(0.006, 0.01, hgt, 3), Transform3D(b, o + b * Vector3(0, hgt / 2.0, 0)), Color(0.45, 0.6, 0.4)])
-				parts.append([cyl_mesh(0.012, 0.025, 0.16, 5), Transform3D(b, o + b * Vector3(0, hgt + 0.05, 0)), Color(0.6, 0.45, 0.85)])
-			# a low cushion of narrow silvery leaves
-			var lv := leaf_mesh(0.2, 0.045, 0.2)
-			for i in range(14):
-				var lb := Basis(Vector3.UP, i * 2.39996) * Basis(Vector3.RIGHT, -0.5 - (i % 3) * 0.2)
-				parts.append([lv, Transform3D(lb, Vector3(0, 0.02 + (i % 3) * 0.03, 0)), Color(0.45, 0.58, 0.42)])
-	return merge(parts)
 
 # ---------------- animals (sculpted models, see folk.gd) ----------------
 static func dog(parent: Node3D) -> Dictionary:

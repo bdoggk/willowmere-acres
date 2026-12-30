@@ -318,6 +318,15 @@ func _pad_tests() -> void:
 	await _wait(0.3)
 	await _axis(JOY_AXIS_RIGHT_X, 0.0)
 	print("PAD look: yaw changed ", snappedf(y0 - m.yaw, 0.01))
+	# click the right stick: third person and back
+	await _btn(JOY_BUTTON_RIGHT_STICK)
+	await _wait(1.5)
+	print("PAD third person: on ", G.third_person, " | camera behind farmer ", snappedf(m.cam.global_position.distance_to(m.player.global_position), 0.5), " m | body shown ", not m.player.first_person, " hands hidden ", not m.player.vm["holder"].visible)
+	var aim: Vector3 = m.aim_point() - m.player.global_position
+	print("PAD third person aim: ", snappedf(Vector2(aim.x, aim.z).length(), 0.1), " m, in front ", aim.normalized().dot(Vector3(-sin(m.yaw), 0, -cos(m.yaw))) > 0.95)
+	await _btn(JOY_BUTTON_RIGHT_STICK)
+	await _wait(0.2)
+	print("PAD back to first person: ", not G.third_person and m.player.first_person and m.player.vm["holder"].visible)
 	# look up and down: pitch is limited so you can't flip over
 	await _axis(JOY_AXIS_RIGHT_Y, -1.0)
 	await _wait(2.0)

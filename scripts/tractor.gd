@@ -30,26 +30,40 @@ func _ready() -> void:
 	set_imp(imp)
 
 func _build() -> void:
-	var paint := B.paint_mat("f1efea")
-	var accent := B.paint_mat("ee8a2a")
-	var dark := B.mat("2c2f35", 0.5)
-	var cream := B.paint_mat("efe9dc")
-	var tire := B.tmat("fabric", "2b2d31", 2.0, 0.95, 0.0, 0.6)
-	var hub := B.paint_mat("ee8a2a")
-	B.box(self, Vector3(1.2, 0.65, 3.2), Vector3(0, 1.05, 0.15), dark)
-	B.box(self, Vector3(1.15, 0.9, 1.9), Vector3(0, 1.55, 0.95), paint)
-	B.box(self, Vector3(0.86, 0.6, 0.1), Vector3(0, 1.48, 1.88), B.mat("1e2024", 0.5))
-	for k in range(4):
-		B.box(self, Vector3(0.8, 0.05, 0.06), Vector3(0, 1.28 + k * 0.13, 1.94), B.mat("c9ccd2", 0.3, 0.9))
-	for sx in [-0.42, 0.42]:
-		var l := B.box(self, Vector3(0.24, 0.16, 0.1), Vector3(sx, 1.82, 1.94), B.mat("fff6d8"))
-		var lm := StandardMaterial3D.new()
-		lm.albedo_color = Color("fff6d8")
-		lm.emission_enabled = true
-		lm.emission = Color("ffe9a8")
-		lm.emission_energy_multiplier = 0.2
-		l.material_override = lm
-		lights.append(lm)
+	# the sculpted body and wheels; shading is baked into the vertex colours
+	var model: Node3D = (load("res://models/tractor.scn") as PackedScene).instantiate()
+	add_child(model)
+	var lamp := _soft("fff3cc", 0.15)
+	lamp.emission_enabled = true
+	lamp.emission = Color("ffe9a8")
+	lamp.emission_energy_multiplier = 0.2
+	lights.append(lamp)
+	var mats := {"paint": _soft("f08a3c", 0.32), "accent": _soft("d96a2c", 0.36), "cream": _soft("fbf0d8", 0.4), "dark": _soft("4a4650", 0.55),
+		"tyre": _soft("45424a", 0.85), "hub": _soft("fbf0d8", 0.4), "seat": _soft("8a5a44", 0.7), "chrome": _soft("d5d9de", 0.25, 0.7), "lamp": lamp}
+	for n in model.get_children():
+		for mi in n.get_children():
+			mi.material_override = mats[String(mi.name)]
+	for s in ["l", "r"]:
+		rear_wheels.append(model.get_node("rear_" + s))
+		var fw: Node3D = model.get_node("front_" + s)
+		var piv := Node3D.new()
+		piv.position = fw.position
+		add_child(piv)
+		fw.owner = null
+		fw.reparent(piv, false)
+		fw.position = Vector3.ZERO
+		front_pivots.append(piv)
+		front_wheels.append(fw)
+	seat = Node3D.new()
+	seat.position = Vector3(0, 1.55, -1.0)
+	add_child(seat)
+	# a windscreen, open at the sides so you can see who is driving
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.75, 0.9, 0.97, 0.22)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.05
+	B.box(self, Vector3(1.2, 1.3, 0.03), Vector3(0, 2.5, -0.1), glass, Vector3(-0.08, 0, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var dark := B.mat("4a4650", 0.55)
 	# one spotlight between the lamps throws a beam over the ground ahead after dark
 	beam = SpotLight3D.new()
 	beam.light_color = Color("ffeec8")
@@ -61,106 +75,84 @@ func _build() -> void:
 	beam.rotation = Vector3(-0.22, PI, 0)
 	beam.visible = false
 	add_child(beam)
-	for sx in [-1.0, 1.0]:
-		B.box(self, Vector3(0.04, 0.14, 1.5), Vector3(sx * 0.58, 1.72, 1.0), accent)
-	B.box(self, Vector3(1.0, 0.1, 0.4), Vector3(0, 2.02, 1.55), accent)
-	B.box(self, Vector3(1.3, 0.25, 1.6), Vector3(0, 1.35, -0.8), paint)
-	for p in [Vector3(-0.68, 2.4, -0.05), Vector3(0.68, 2.4, -0.05), Vector3(-0.68, 2.4, -1.5), Vector3(0.68, 2.4, -1.5)]:
-		B.box(self, Vector3(0.08, 1.9, 0.08), p, dark)
-	B.box(self, Vector3(1.6, 0.12, 1.75), Vector3(0, 3.38, -0.78), cream)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.7, 0.85, 0.95, 0.25)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.roughness = 0.05
-	glass.metallic = 0.3
-	B.box(self, Vector3(1.32, 1.7, 1.4), Vector3(0, 2.45, -0.78), glass)
-	seat = Node3D.new()
-	seat.position = Vector3(0, 1.55, -1.0)
-	add_child(seat)
-	B.box(self, Vector3(0.55, 0.12, 0.5), Vector3(0, 1.55, -1.0), B.mat("3a3a3a"))
-	B.box(self, Vector3(0.55, 0.6, 0.1), Vector3(0, 1.85, -1.27), B.mat("3a3a3a"))
-	B.cyl(self, 0.18, 0.18, 0.04, Vector3(0, 2.15, -0.4), dark, Vector3(-0.9, 0, 0))
-	B.cyl(self, 0.06, 0.07, 1.4, Vector3(0.4, 2.55, 1.45), dark, Vector3.ZERO, 8)
-	for sx in [-1.0, 1.0]:
-		B.box(self, Vector3(0.62, 0.1, 1.7), Vector3(sx * 0.98, 2.05, -0.8), accent)
-		var w := Node3D.new()
-		w.position = Vector3(sx * 1.0, 0.95, -0.8)
-		add_child(w)
-		B.cyl(w, 0.95, 0.95, 0.55, Vector3.ZERO, tire, Vector3(0, 0, PI / 2.0), 24)
-		B.cyl(w, 0.55, 0.55, 0.57, Vector3.ZERO, hub, Vector3(0, 0, PI / 2.0), 16)
-		# chevron tread: two angled lugs per step round the tyre
-		for k in range(16):
-			var ta := k * TAU / 16.0
-			for side in [-1.0, 1.0]:
-				var lug := B.box(w, Vector3(0.3, 0.13, 0.1), Vector3(side * 0.13, 0.93 * cos(ta), 0.93 * sin(ta)), tire)
-				lug.basis = Basis(Vector3.RIGHT, ta) * Basis(Vector3.UP, side * 0.5)
-		B.cyl(w, 0.2, 0.2, 0.6, Vector3.ZERO, B.mat("3a3d42", 0.5, 0.5), Vector3(0, 0, PI / 2.0), 10)
-		rear_wheels.append(w)
-		var piv := Node3D.new()
-		piv.position = Vector3(sx * 0.85, 0.55, 1.5)
-		add_child(piv)
-		var fw := Node3D.new()
-		piv.add_child(fw)
-		B.cyl(fw, 0.55, 0.55, 0.36, Vector3.ZERO, tire, Vector3(0, 0, PI / 2.0), 20)
-		B.cyl(fw, 0.32, 0.32, 0.38, Vector3.ZERO, hub, Vector3(0, 0, PI / 2.0), 12)
-		for k in range(12):
-			var fa := k * TAU / 12.0
-			var rib := B.box(fw, Vector3(0.3, 0.07, 0.09), Vector3(0, 0.56 * cos(fa), 0.56 * sin(fa)), tire)
-			rib.basis = Basis(Vector3.RIGHT, fa)
-		front_pivots.append(piv)
-		front_wheels.append(fw)
-	# implements
+	# implements: chunky, soft-edged and brightly painted
+	var steel := B.mat("b9c0c8", 0.35, 0.7)
+	var orange := B.paint_mat("f08a3c")
+	var cream := B.paint_mat("fbf0d8")
 	var rear := Node3D.new()
 	rear.position = Vector3(0, 0, -2.6)
 	add_child(rear)
-	B.box(self, Vector3(0.2, 0.2, 1.0), Vector3(0, 0.9, -2.0), dark)
 	var plow := Node3D.new()
 	rear.add_child(plow)
-	var red := B.paint_mat("e9782a")
-	B.box(plow, Vector3(5.6, 0.22, 0.3), Vector3(0, 0.95, 0), red)
+	_slab(plow, Vector3(5.7, 0.28, 0.34), Vector3(0, 0.95, 0), orange, 0.13)
+	for ex in [-2.85, 2.85]:
+		B.sphere(plow, 0.19, Vector3(ex, 0.95, 0), cream)
 	for k in range(6):
 		var x := -2.5 + k * 1.0
-		B.box(plow, Vector3(0.1, 0.9, 0.12), Vector3(x, 0.5, -0.1), red, Vector3(-0.35, 0, 0))
-		B.box(plow, Vector3(0.35, 0.08, 0.55), Vector3(x + 0.1, 0.1, -0.2), B.mat("9aa0a6", 0.35, 0.7), Vector3(0, 0.5, 0.4))
+		_slab(plow, Vector3(0.16, 0.95, 0.2), Vector3(x, 0.52, -0.1), orange, 0.07, Vector3(-0.35, 0, 0))
+		_slab(plow, Vector3(0.42, 0.12, 0.62), Vector3(x + 0.1, 0.12, -0.2), steel, 0.055, Vector3(0, 0.5, 0.4))
 	imp_nodes["plow"] = plow
 	var seeder := Node3D.new()
 	rear.add_child(seeder)
-	B.box(seeder, Vector3(5.6, 0.9, 1.1), Vector3(0, 1.4, -0.4), B.paint_mat("d9b23a"))
-	B.box(seeder, Vector3(5.7, 0.12, 1.2), Vector3(0, 1.9, -0.4), B.mat("3a3a3a"))
-	B.box(seeder, Vector3(5.6, 0.15, 0.2), Vector3(0, 0.8, -0.4), dark)
+	# five round-bellied seed hoppers in a row, each with a lid and knob
+	for k in range(5):
+		var x := -2.28 + k * 1.14
+		_slab(seeder, Vector3(1.08, 0.86, 1.05), Vector3(x, 1.4, -0.4), B.paint_mat("f2c14e"), 0.24)
+		_slab(seeder, Vector3(1.0, 0.16, 0.98), Vector3(x, 1.85, -0.4), cream, 0.075)
+		B.sphere(seeder, 0.08, Vector3(x, 1.97, -0.4), orange)
+	_slab(seeder, Vector3(5.7, 0.2, 0.26), Vector3(0, 0.86, -0.4), dark, 0.09)
 	for k in range(10):
-		B.cyl(seeder, 0.25, 0.25, 0.05, Vector3(-2.5 + k * 0.55, 0.3, -0.4), B.mat("9aa0a6", 0.35, 0.7), Vector3(0, 0, PI / 2.0), 14)
-		B.box(seeder, Vector3(0.05, 0.6, 0.05), Vector3(-2.5 + k * 0.55, 0.6, -0.4), dark)
+		var x := -2.5 + k * 0.555
+		B.cyl(seeder, 0.27, 0.27, 0.08, Vector3(x, 0.3, -0.4), steel, Vector3(0, 0, PI / 2.0), 14)
+		B.cyl(seeder, 0.07, 0.07, 0.11, Vector3(x, 0.3, -0.4), orange, Vector3(0, 0, PI / 2.0), 10)
+		_slab(seeder, Vector3(0.09, 0.6, 0.09), Vector3(x, 0.6, -0.4), dark, 0.04)
 	imp_nodes["seeder"] = seeder
 	var sprayer := Node3D.new()
 	rear.add_child(sprayer)
-	B.cyl(sprayer, 0.65, 0.65, 1.6, Vector3(0, 1.6, -0.5), B.mat("f2f0ea", 0.3), Vector3(PI / 2.0, 0, 0), 20)
-	B.box(sprayer, Vector3(6.2, 0.08, 0.08), Vector3(0, 0.9, -1.2), dark)
+	B.capsule(sprayer, 0.66, 2.0, Vector3(0, 1.6, -0.5), B.mat("eaf4f4", 0.3), Vector3(PI / 2.0, 0, 0))
+	for z in [-0.95, -0.05]:
+		B.cyl(sprayer, 0.68, 0.68, 0.12, Vector3(0, 1.6, z), orange, Vector3(PI / 2.0, 0, 0), 24)
+	B.cyl(sprayer, 0.18, 0.2, 0.14, Vector3(0, 2.28, -0.5), B.paint_mat("5fa8c8"), Vector3.ZERO, 14)
+	_slab(sprayer, Vector3(6.2, 0.14, 0.14), Vector3(0, 0.9, -1.2), dark, 0.065)
 	for k in range(12):
-		B.box(sprayer, Vector3(0.04, 0.2, 0.04), Vector3(-2.9 + k * 0.53, 0.78, -1.2), B.mat("3f7db8"))
+		B.cyl(sprayer, 0.035, 0.06, 0.2, Vector3(-2.9 + k * 0.53, 0.78, -1.2), B.paint_mat("5fa8c8"), Vector3.ZERO, 8)
 	imp_nodes["sprayer"] = sprayer
 	var front := Node3D.new()
 	front.position = Vector3(0, 0, 2.9)
 	add_child(front)
 	var header := Node3D.new()
 	front.add_child(header)
-	var orange := B.paint_mat("e9782a")
-	B.box(header, Vector3(6.2, 0.18, 1.3), Vector3(0, 0.25, 0.2), orange)
-	B.box(header, Vector3(6.2, 0.9, 0.15), Vector3(0, 0.7, -0.4), orange)
+	_slab(header, Vector3(6.2, 0.24, 1.3), Vector3(0, 0.25, 0.2), orange, 0.1)
+	_slab(header, Vector3(6.2, 0.95, 0.26), Vector3(0, 0.72, -0.4), orange, 0.12)
 	for sx in [-3.05, 3.05]:
-		B.box(header, Vector3(0.12, 1.0, 1.4), Vector3(sx, 0.6, 0.2), orange)
+		_slab(header, Vector3(0.24, 1.05, 1.5), Vector3(sx, 0.62, 0.2), cream, 0.11)
 	reel = Node3D.new()
 	reel.position = Vector3(0, 1.0, 0.3)
 	header.add_child(reel)
-	B.cyl(reel, 0.06, 0.06, 6.0, Vector3.ZERO, dark, Vector3(0, 0, PI / 2.0), 8)
+	B.cyl(reel, 0.08, 0.08, 5.9, Vector3.ZERO, dark, Vector3(0, 0, PI / 2.0), 8)
 	for k in range(5):
 		var a := k * TAU / 5.0
-		B.box(reel, Vector3(5.8, 0.05, 0.05), Vector3(0, 0.42 * cos(a), 0.42 * sin(a)), B.mat("e8d9a0"))
+		_slab(reel, Vector3(5.8, 0.1, 0.1), Vector3(0, 0.42 * cos(a), 0.42 * sin(a)), B.mat("f2dfae"), 0.045)
 	for k in range(14):
-		B.box(header, Vector3(0.05, 0.05, 0.6), Vector3(-2.9 + k * 0.45, 0.25, 0.95), B.mat("9aa0a6", 0.35, 0.7))
+		B.cyl(header, 0.02, 0.055, 0.6, Vector3(-2.9 + k * 0.446, 0.25, 0.98), steel, Vector3(PI / 2.0, 0, 0), 8)
 	imp_nodes["harvester"] = header
-	B.box(self, Vector3(0.3, 0.3, 0.8), Vector3(0, 0.9, 2.3), dark)
 	B.no_gi(self)
+
+static func _soft(hex: String, rough: float, metal: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(hex)
+	m.vertex_color_use_as_albedo = true
+	m.roughness = rough
+	m.metallic = metal
+	if rough < 0.5 and metal == 0.0:
+		m.clearcoat_enabled = true
+		m.clearcoat = 0.5
+		m.clearcoat_roughness = 0.2
+	return m
+
+## A box with generously rounded edges.
+func _slab(p: Node3D, size: Vector3, pos: Vector3, m: Material, r: float, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	return B.mesh_inst(p, B.round_box(size, r), pos, m, rot)
 
 func set_imp(k: String) -> void:
 	imp = k

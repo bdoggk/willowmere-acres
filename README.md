@@ -32,7 +32,8 @@ Handhelds start on Medium graphics. You can change it in Settings (Start).
 | Key | Action |
 |---|---|
 | W A S D / arrow keys | Walk or drive |
-| Mouse | Look around (first person; the dot in the middle is where your tools land) |
+| Mouse | Look around (the dot in the middle is where your tools land) |
+| V | Switch between first person and third person (follow your farmer). Also in Esc, Game |
 | Mouse wheel | Previous / next tool |
 | Right click | Same as E |
 | E | Interact, get in or out of the tractor, reel in a fish |
@@ -53,7 +54,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 | Button | Action |
 |---|---|
 | Left stick | Walk or drive (push gently to walk slowly). Click it to jog |
-| Right stick | Look around |
+| Right stick | Look around. Click it to switch between first and third person |
 | A | Use tool / raise or lower the tractor implement |
 | X | Interact, get in or out of the tractor, reel in a fish |
 | Y | Next seed type (next fertilizer while holding fertilizer) |
@@ -120,6 +121,8 @@ All of the game is in `scripts/`:
 - `fair.gd`: the seasonal fair green by the market
 - `props.gd`: roadside dressing: signpost, lamp posts, scarecrows, wheelbarrow, the power line to the farmhouse, and the neighbouring farms and chapel on the hills
 - `field.gd`: fields and crops
+- `crops.gd`: the crop models
+- `roofs.gd`: the curved, tiled roofs
 - `tractor.gd`, `player.gd`, `animal.gd`: vehicles and characters
 - `hud.gd`: interface and menus
 - `b.gd`: 3D model helpers and materials

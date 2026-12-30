@@ -334,7 +334,7 @@ func _update_villagers(delta: float) -> void:
 		var wave := float(v["wave"])
 		parts["busy_r"] = wave > 0.0
 		Folk.animate(parts, delta, ph, moving)
-		Folk.look_at(parts, m.cam.global_position if m.started and not moving and pos.distance_to(pp) < 6.0 else null, delta)
+		Folk.look_at(parts, m.face_pos() if m.started and not moving and pos.distance_to(pp) < 6.0 else null, delta)
 		if wave > 0.0:
 			v["wave"] = wave - delta
 			parts["arm_r"].rotation.x = lerp_angle(parts["arm_r"].rotation.x, -2.5, clampf(delta * 10.0, 0.0, 1.0))

@@ -77,7 +77,7 @@ func setup(d: Dictionary) -> void:
 	add_child(mi)
 	for k in G.CROP_ORDER:
 		if not crop_meshes.has(k):
-			crop_meshes[k] = B.crop_mesh(k)
+			crop_meshes[k] = Crops.mesh(k)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
@@ -404,7 +404,7 @@ func _rebuild_crops() -> void:
 		var gr := clampf(float(c["g"]) / float(cd["days"]), 0.0, 1.0)
 		var ripe := G.is_ripe(c)
 		var s := 0.22 + 0.78 * gr
-		var col := _tint(k, gr, ripe, c["d"])
+		var col := tint(k, gr, ripe, c["d"])
 		if c["d"]:
 			s *= 0.75
 		var cc := cell_center(i)
@@ -429,18 +429,18 @@ func _rebuild_crops() -> void:
 		mmi[k].multimesh.visible_instance_count = counts[k]
 	_rebuild_grass()
 
-func _tint(k: String, gr: float, ripe: bool, dead: bool) -> Color:
+static func tint(k: String, gr: float, ripe: bool, dead: bool) -> Color:
 	if dead:
 		return Color(0.55, 0.42, 0.3)
 	match k:
 		"wheat":
 			if ripe:
-				return Color(0.95, 0.78, 0.4)
-			return Color(0.42, 0.72, 0.28).lerp(Color(0.6, 0.78, 0.34), gr)
+				return Color(1.0, 0.68, 0.24)
+			return Color(0.26, 0.56, 0.14).lerp(Color(0.48, 0.66, 0.2), gr)
 		"potato":
 			return Color(1.3, 1.15, 0.6) if ripe else Color(1, 1, 1)
 		"corn":
-			return Color(1.45, 1.2, 0.72) if ripe else Color(1, 1, 1)
+			return Color(1.25, 1.1, 0.85) if ripe else Color(1, 1, 1)
 		"sunflower":
 			return Color(1, 1, 1) if ripe else Color(0.95, 1.0, 0.9)
 		"tomato", "strawberry":

@@ -1281,12 +1281,12 @@ func _help() -> void:
 	_tabs([])
 	_help_body()
 
-const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around\nX: interact, get in or out of the tractor\nA: use tool on the plot you look at  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  Start: settings, save and this help"
+const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around (click it to see your farmer)\nX: interact, get in or out of the tractor\nA: use tool on the plot you look at  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  Start: settings, save and this help"
 
 func _help_body() -> void:
 	_text("Grow crops, raise animals and look after yourself and your home. Keep Energy, Hunger and Fun up and you'll be Joyful, which gets you better prices.", 17, INK)
 	_heading("Controls")
-	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive  ·  Mouse: look around\nE or right click: interact, get in or out of the tractor\nSpace or left click: use tool on the plot you look at  ·  Mouse wheel: previous or next tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
+	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive  ·  Mouse: look around  ·  V: first or third person\nE or right click: interact, get in or out of the tractor\nSpace or left click: use tool on the plot you look at  ·  Mouse wheel: previous or next tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
 	_heading("Farming")
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops outdoors (not in a greenhouse). Use winter to chop wood, build, fish and care for your animals.", 16, INK)
 	_heading("Life")
@@ -1338,7 +1338,7 @@ func _menu() -> void:
 		content.add_child(hb)
 
 const PAD_CONTROLS := [
-	["On foot", [["Left stick", "Walk  (click it to jog)"], ["Right stick", "Look around"],
+	["On foot", [["Left stick", "Walk  (click it to jog)"], ["Right stick", "Look around  (click it to switch first / third person)"],
 		["X", "Interact, talk, get in the tractor"], ["A", "Use what's in your hand on the plot you look at"],
 		["Hold LT", "Item wheel: point with a stick, let go"], ["LB / RB", "Previous / next tool"], ["Y", "Next seed or fertilizer"]]],
 	["Tractor", [["Left stick", "Drive"], ["A", "Raise or lower the implement"], ["Hold LT", "Pick an implement"], ["LB / RB", "Previous / next implement"], ["Y", "Next seed"], ["X", "Get out"]]],
@@ -1352,7 +1352,7 @@ func _menu_controls() -> void:
 		return
 	_text("Using a controller? Press any button to see the controller layout.", 14, SOFT)
 	var groups := [
-		["On foot", [["W A S D", "Walk"], ["Shift", "Jog"], ["Mouse", "Look around"], ["Mouse wheel", "Previous / next tool"],
+		["On foot", [["W A S D", "Walk"], ["Shift", "Jog"], ["Mouse", "Look around"], ["V", "First / third person view"], ["Mouse wheel", "Previous / next tool"],
 			["E / right click", "Interact, talk, get in the tractor"], ["Space / left click", "Use what's in your hand"],
 			["Hold Tab", "Item wheel: point and let go"], ["1 - 5", "Quick-pick a tool"], ["Q", "Next seed or fertilizer"]]],
 		["Tractor", [["W A S D", "Drive"], ["Space", "Raise or lower the implement"], ["Hold Tab", "Pick an implement"], ["Q", "Next seed"], ["E", "Get out"]]],
@@ -1401,11 +1401,15 @@ func _menu_graphics() -> void:
 	_row("Display", "Fullscreen fills your monitor.", [["Windowed", _set_display.bind(0, -1), true, not G.fullscreen], ["Fullscreen", _set_display.bind(1, -1), true, G.fullscreen]])
 	_row("V-Sync", "Stops screen tearing. Turn off for the highest frame rate.", [["On", _set_display.bind(-1, 1), true, G.vsync], ["Off", _set_display.bind(-1, 0), true, not G.vsync]])
 
+func _set_view(third: bool) -> void:
+	main.set_third_person(third)
+
 func _set_autosave(m: int) -> void:
 	G.autosave_min = m
 	G.save_settings()
 
 func _menu_game() -> void:
+	_row("View on foot", "See through your farmer's eyes, or follow along behind them. Switch any time with %s." % ("a click of the right stick" if G.pad else "V"), [["First person", _set_view.bind(false), true, not G.third_person], ["Third person", _set_view.bind(true), true, G.third_person]])
 	var opts := []
 	for m in [0, 2, 5, 10]:
 		opts.append(["Off" if m == 0 else "%d min" % m, _set_autosave.bind(m), true, G.autosave_min == m])

@@ -68,7 +68,27 @@ func _run() -> void:
 				"cow": B.cow(h, rng)
 				"pig": B.pig(h, rng)
 				"sheep": B.sheep(h, rng)
-				_: Folk.beast(h, who[i], i)
+				"tractor":
+					var tr := CharacterBody3D.new()
+					tr.set_script(load("res://scripts/tractor.gd"))
+					h.add_child(tr)
+					if pose != "idle":
+						tr.set_imp(pose)
+				"duck", "rabbit": Folk.beast(h, who[i], i)
+				_:
+					# a crop, in its ripe colours
+					var cm := MultiMesh.new()
+					cm.transform_format = MultiMesh.TRANSFORM_3D
+					cm.use_colors = true
+					cm.mesh = Crops.mesh(who[i])
+					cm.instance_count = 1
+					cm.set_instance_transform(0, Transform3D.IDENTITY)
+					cm.set_instance_color(0, load("res://scripts/field.gd").tint(who[i], 1.0, true, false))
+					var ci := MultiMeshInstance3D.new()
+					ci.multimesh = cm
+					ci.material_override = B.plant_mat(0.02)
+					h.add_child(ci)
+					print("res: %s %d triangles" % [who[i], cm.mesh.surface_get_array_index_len(0) / 3])
 	var cam := Camera3D.new()
 	cam.fov = 30.0
 	root.add_child(cam)

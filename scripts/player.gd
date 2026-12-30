@@ -173,5 +173,3 @@ func walk(dir: Vector3, run: bool, delta: float) -> void:
 func do_swing() -> void:
 	swing = 1.0
 
-func front_point(dist: float = 1.8) -> Vector3:
-	return global_position + Vector3(sin(face), 0, cos(face)) * dist

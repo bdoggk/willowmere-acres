@@ -209,8 +209,9 @@ def grad(f, P, e=0.0015):
     return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
 
 
-def mesh(f, lo, hi, cell, keep=.27):
-    """Surface nets. Returns (vertices, normals, triangles) wound for Godot (clockwise)."""
+def mesh(f, lo, hi, cell, keep=.27, aim=None):
+    """Surface nets. Returns (vertices, normals, triangles) wound for Godot (clockwise).
+    keep: share of triangles to keep; aim: or how many to aim for."""
     lo, hi = A(lo, float) - cell * 1.5, A(hi, float) + cell * 1.5
     n = np.ceil((hi - lo) / cell).astype(int) + 1
     ax = [lo[i] + cell * np.arange(n[i]) for i in range(3)]
@@ -269,6 +270,8 @@ def mesh(f, lo, hi, cell, keep=.27):
         s = d1 <= d2
         tris += [q[s][:, [0, 1, 2]], q[s][:, [0, 2, 3]], q[~s][:, [0, 1, 3]], q[~s][:, [1, 2, 3]]]
     T = np.concatenate(tris)
+    if aim:
+        keep = min(1, aim / len(T))
     if keep < 1 and len(T) > 400:
         # spend triangles where the shape curves, not on flat areas
         P, T = fast_simplification.simplify(P.astype("f4"), T.astype("i4"), 1 - keep, agg=3)

@@ -276,6 +276,7 @@ var vol_sfx := 80
 var fullscreen := false
 var vsync := true
 ## Minutes between autosaves (0 = off).
+var third_person := false      # on foot: follow the farmer instead of looking through their eyes
 var look_sens := 1.0          # mouse look speed multiplier
 var autosave_min := 5
 
@@ -394,6 +395,7 @@ func load_settings() -> void:
 		gfx = clampi(int(cf.get_value("graphics", "quality_v2", gfx)), 0, 3)
 		fullscreen = bool(cf.get_value("graphics", "fullscreen", false))
 		vsync = bool(cf.get_value("graphics", "vsync", true))
+		third_person = bool(cf.get_value("game", "third_person", false))
 		autosave_min = int(cf.get_value("game", "autosave_minutes", 5))
 		vol_master = clampi(int(cf.get_value("audio", "master", 80)), 0, 100)
 		vol_amb = clampi(int(cf.get_value("audio", "ambience", 70)), 0, 100)
@@ -404,6 +406,7 @@ func save_settings() -> void:
 	cf.set_value("graphics", "quality_v2", gfx)
 	cf.set_value("graphics", "fullscreen", fullscreen)
 	cf.set_value("graphics", "vsync", vsync)
+	cf.set_value("game", "third_person", third_person)
 	cf.set_value("game", "autosave_minutes", autosave_min)
 	cf.set_value("audio", "master", vol_master)
 	cf.set_value("audio", "ambience", vol_amb)
