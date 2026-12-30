@@ -536,7 +536,7 @@ func _build_env() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_blur = 1.7
+	sun.shadow_blur = 1.2
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.2
 	add_child(sun)
@@ -548,7 +548,7 @@ func apply_gfx() -> void:
 	env.ssr_enabled = q >= 2
 	env.volumetric_fog_enabled = q >= 2
 	env.glow_enabled = q >= 1
-	sun.light_angular_distance = 0.9 if q >= 2 else 0.0
+	sun.light_angular_distance = 0.5 if q >= 2 else 0.0
 	sun.directional_shadow_max_distance = [70.0, 120.0, 160.0, 200.0][q]
 	# Ultra: stronger screen-space bounce light and sharper, longer-reaching shadows
 	env.ssil_intensity = 1.2 if q >= 3 else 0.8
@@ -931,10 +931,10 @@ func _build_nature() -> void:
 	for i in range(gpts.size()):
 		var s := rng.randf_range(0.7, 1.5)
 		gmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), gpts[i]))
-		gmm.set_instance_color(i, Color(0.38, 0.6, 0.2).lerp(Color(0.52, 0.68, 0.24), rng.randf()).darkened(rng.randf() * 0.18))
+		gmm.set_instance_color(i, Color(0.45, 0.70, 0.27).lerp(Color(0.60, 0.77, 0.33), rng.randf()).darkened(rng.randf() * 0.08))
 	grass_inst = MultiMeshInstance3D.new()
 	grass_inst.multimesh = gmm
-	grass_mat = B.foliage_mat("grasstuft_a", 0.35, 0.01, 0.42, 0.22, 0.35)
+	grass_mat = B.foliage_mat("grasstuft_a", 0.35, 0.01, 0.42, 0.06, 0.45)
 	grass_mat.set_shader_parameter("fade_far", 60.0)
 	grass_inst.material_override = grass_mat
 	grass_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -27,9 +27,9 @@ func _shot(name: String) -> void:
 		return
 	# let the world settle without drawing, then draw a few frames for the picture
 	RenderingServer.render_loop_enabled = false
-	await _frames(19)
+	await _frames(13)
 	RenderingServer.render_loop_enabled = true
-	await _frames(6)
+	await _frames(12)   # enough for the sky's light to catch up
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(out.path_join(name + ".png"))
 	print("saved ", name)
@@ -250,6 +250,16 @@ func _run() -> void:
 	m.dist = 20.0
 	G.time = 12 * 60
 	await _shot("animals")
+	if only.is_empty() or "tools" in only:
+		# the farmer's hand holding each tool in turn
+		G.time = 10 * 60
+		m.yaw = 0.35
+		m.pitch = 0.2
+		for k in range(1, 6):
+			m.player.set_tool_look(k)
+			if not only.is_empty():
+				only.append("hand_%d" % k)
+			await _shot("hand_%d" % k)
 	if only.is_empty() or "farmer_face" in only or "rosa_face" in only or "hens_close" in only:
 		G.time = 10 * 60
 		m.player.global_position = Vector3(4, 0, -16)

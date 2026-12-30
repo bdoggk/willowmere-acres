@@ -68,6 +68,7 @@ func _run() -> void:
 				"cow": B.cow(h, rng)
 				"pig": B.pig(h, rng)
 				"sheep": B.sheep(h, rng)
+				_: Folk.beast(h, who[i], i)
 	var cam := Camera3D.new()
 	cam.fov = 30.0
 	root.add_child(cam)
