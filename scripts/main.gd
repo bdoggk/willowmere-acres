@@ -2400,6 +2400,7 @@ func _build_people() -> void:
 	tractor.global_position = G.tractor_pos
 	tractor.heading = G.tractor_heading
 	tractor.rotation.y = G.tractor_heading
+	player.tractor = tractor
 	driver = Folk.make(tractor, "farmer")
 	var dr: Node3D = driver["root"]
 	dr.position = Vector3(0, 0.82, -1.0)
@@ -2625,7 +2626,12 @@ func _find_interact() -> Dictionary:
 		if it.has("cond") and not it["cond"].call():
 			continue
 		cands.append([it["pos"], float(it["r"]), it])
-	cands.append([tractor.global_position, 4.0, {"label": "Drive the tractor", "act": _enter_tractor}])
+	# the tractor is long: measure to the nearest part of it, so its nose and tail count too
+	var tl := tractor.global_transform.affine_inverse() * pp
+	var near := tractor.global_transform * Vector3(clampf(tl.x, -tractor.HALF.x, tractor.HALF.x), 0, clampf(tl.z - tractor.MID_Z, -tractor.HALF.y, tractor.HALF.y) + tractor.MID_Z)
+	if Vector2(pp.x - near.x, pp.z - near.z).length() < 2.6:
+		var at: Vector3 = near if _look_angle(near) < _look_angle(tractor.global_position) else tractor.global_position
+		cands.append([at, 99.0, {"label": "Drive the tractor", "act": _enter_tractor}])
 	cands.append([dog.global_position, 2.4, {"label": "Pet Biscuit", "act": _pet_dog}])
 	if G.decor.get("bench", false):
 		cands.append([decor_nodes["bench"].global_position, 2.2, {"label": "Sit on the bench", "act": _sit_bench}])
@@ -2690,6 +2696,26 @@ func _enter_tractor() -> void:
 	if not G.imps.get(tractor.imp, false):
 		tractor.set_imp("plow")
 
+## Where to stand when you hop out: the left side if there's room, else the right,
+## the back or the front, so you never end up inside a wall or behind a fence.
+func _beside_tractor() -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = 0.45
+	q.shape = sh
+	q.collision_mask = B.LAYER_SOLID
+	var mid := tractor.global_position + Vector3(0, 0.9, 0)
+	for o in [Vector3(-2.3, 0, -0.8), Vector3(2.3, 0, -0.8), Vector3(-2.3, 0, 1.2), Vector3(2.3, 0, 1.2), Vector3(0, 0, -4.4), Vector3(0, 0, 4.6)]:
+		var p: Vector3 = tractor.global_transform * o
+		q.transform = Transform3D(Basis(), Vector3(p.x, 0.9, p.z))
+		if not space.intersect_shape(q, 1).is_empty():
+			continue
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(mid, Vector3(p.x, 0.9, p.z), B.LAYER_SOLID)).is_empty():
+			return Vector3(p.x, 0, p.z)
+	var out := tractor.global_transform * Vector3(-2.3, 0, -0.8)
+	return Vector3(out.x, 0, out.z)
+
 func _exit_tractor() -> void:
 	if absf(tractor.speed) > 1.5:
 		G.say("Slow down before hopping out.")
@@ -2697,8 +2723,7 @@ func _exit_tractor() -> void:
 	driving = false
 	tractor.lowered = false
 	tractor.speed = 0.0
-	var out := tractor.global_transform * Vector3(-2.3, 0, -0.8)
-	player.global_position = Vector3(out.x, 0, out.z)
+	player.global_position = _beside_tractor()
 	yaw = tractor.heading + PI + look_off
 	look_off = 0.0
 	pitch = 0.12
@@ -2942,7 +2967,7 @@ func save_now(kind: String = "manual") -> bool:
 var autosave_t := 0.0
 
 func store_positions() -> void:
-	G.player_pos = player.global_position if not driving else tractor.global_transform * Vector3(-2.3, 0, -0.8)
+	G.player_pos = player.global_position if not driving else _beside_tractor()
 	G.player_pos.y = 0
 	G.tractor_pos = tractor.global_position
 	G.tractor_heading = tractor.heading
@@ -2958,6 +2983,10 @@ func _new_day(passed_out: bool) -> void:
 	fishing = {}
 	bobber.visible = false
 	player.global_position = HOUSE + Vector3(0, 0, 9.5)
+	# left the tractor right on the doorstep? wake up beside it, not inside it
+	var tl := tractor.global_transform.affine_inverse() * player.global_position
+	if absf(tl.x) < tractor.HALF.x + 0.5 and absf(tl.z - tractor.MID_Z) < tractor.HALF.y + 0.5:
+		player.global_position = _beside_tractor()
 	player.face = 0.0
 	yaw = PI
 	pitch = 0.12

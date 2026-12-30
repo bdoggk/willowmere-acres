@@ -418,6 +418,7 @@ func _pad_tests() -> void:
 	await _wait(1.5)
 	await _btn(JOY_BUTTON_X)
 	print("PAD got out: ", not m.driving)
+	await _tractor_walk_test()
 	# any key switches back to keyboard text
 	var kev := InputEventKey.new()
 	kev.physical_keycode = KEY_F12
@@ -426,6 +427,44 @@ func _pad_tests() -> void:
 	await get_tree().process_frame
 	print("PAD key press -> pad mode ", G.pad, " prompt key ", G.k("E"))
 
+
+## Walks straight at the parked tractor from every side, holding only "forward":
+## the farmer should slip round it each time. Also hops out next to a wall.
+func _tractor_walk_test() -> void:
+	var was: Vector3 = m.tractor.global_position
+	var was_h: float = m.tractor.rotation.y
+	var was_p: Vector3 = m.player.global_position
+	var spot := Vector3(-48, 0, -14)
+	m.tractor.global_position = spot
+	var ok := 0
+	var tries := 0
+	var worst := 0.0
+	for turn in [0.0, 0.6]:
+		m.tractor.rotation.y = turn
+		for k in range(8):
+			for off in [-0.9, 0.0, 0.9]:
+				var d := Vector3(sin(k * PI / 4.0), 0, cos(k * PI / 4.0))
+				m.player.global_position = spot - d * 5.0 + Vector3(d.z, 0, -d.x) * off
+				await get_tree().physics_frame
+				var t := 0.0
+				while t < 4.0 and (m.player.global_position - spot).dot(d) < 3.6:
+					m.player.walk(d, false, 1.0 / 60.0)
+					t += 1.0 / 60.0
+				tries += 1
+				worst = maxf(worst, t)
+				if t < 4.0:
+					ok += 1
+	print("TRACTOR walk round: ", ok, " of ", tries, " got past, slowest ", snappedf(worst, 0.1), " s | all ok ", ok == tries)
+	# left side of the tractor hard against the farmhouse wall
+	m.tractor.rotation.y = 0.0
+	m.tractor.global_position = m.HOUSE + Vector3(6.0 + 1.5, 0, 0)
+	await get_tree().physics_frame
+	var out: Vector3 = m._beside_tractor()
+	print("TRACTOR hop out by the wall lands on the free side: ", out.x > m.tractor.global_position.x)
+	m.tractor.global_position = was
+	m.tractor.rotation.y = was_h
+	m.player.global_position = was_p
+	await get_tree().process_frame
 
 ## Woodcutting, the workbench projects and the greenhouse.
 func _woodwork_tests() -> void:

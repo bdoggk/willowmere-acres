@@ -1,6 +1,9 @@
 extends CharacterBody3D
 ## A drivable tractor with swappable implements.
 
+const HALF := Vector2(1.25, 2.2)   # half the width and length of the solid body
+const MID_Z := 0.1                 # its middle sits a touch forward
+
 var speed := 0.0
 var steer := 0.0
 var heading := 0.0
@@ -22,9 +25,9 @@ func _ready() -> void:
 	collision_mask = B.LAYER_SOLID
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(2.5, 2.6, 4.4)
+	bs.size = Vector3(HALF.x * 2.0, 2.6, HALF.y * 2.0)
 	cs.shape = bs
-	cs.position = Vector3(0, 1.3, 0.1)
+	cs.position = Vector3(0, 1.3, MID_Z)
 	add_child(cs)
 	_build()
 	set_imp(imp)
