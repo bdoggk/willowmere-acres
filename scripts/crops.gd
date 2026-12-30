@@ -145,20 +145,20 @@ func _wheat() -> void:
 			_leaf(_at(o + lean * 0.2 + Vector3(0, 0.2 + 0.08 * i, 0), a + 1.2, 1.0), 0.42, 0.07, 0.7, 0.3, Color(0.8, 0.92, 0.62), Color(0.92, 1, 0.75), 0.5, 5, 2)
 
 func _corn() -> void:
-	_stalk([Vector3.ZERO, Vector3(0.02, 1.1, 0), Vector3(0, 2.25, 0.02)], 0.062, 0.03, STEM, 7, 4)
+	_stalk([Vector3.ZERO, Vector3(0.02, 1.1, 0), Vector3(0, 2.25, 0.02)], 0.062, 0.03, STEM, 6, 3)
 	for i in range(8):
-		_leaf(_at(Vector3(0, 0.3 + i * 0.235, 0), i * 2.5, 0.95), 0.95 - i * 0.045, 0.2, 0.85, 0.55, LEAF, LEAF_LT, 0.55, 7, 4)
+		_leaf(_at(Vector3(0, 0.3 + i * 0.235, 0), i * 2.5, 0.95), 0.95 - i * 0.045, 0.2, 0.85, 0.55, LEAF, LEAF_LT, 0.55, 5, 2)
 	for s in [[1.0, 0.0, 1.0], [0.72, 2.6, 0.85]]:
 		var b := Basis(Vector3.UP, s[1]) * Basis(Vector3(0, 0, 1), -0.42)
 		var p: Vector3 = Vector3(0, s[0], 0) + b.x * 0.05
-		_ear(Transform3D(b.scaled(Vector3.ONE * float(s[2])), p), 0.098, 0.48, 9, 10, Color(0.95, 0.62, 0.08), Color(0.7, 0.36, 0.03))
+		_ear(Transform3D(b.scaled(Vector3.ONE * float(s[2])), p), 0.098, 0.48, 6, 7, Color(0.95, 0.62, 0.08), Color(0.7, 0.36, 0.03))
 		for k in range(3):
 			var lb := b * Basis(Vector3.UP, k * TAU / 3.0) * Basis(Vector3.RIGHT, -1.32)
-			_leaf(Transform3D(lb.scaled(Vector3.ONE * float(s[2])), p - b.y * 0.03), 0.36, 0.2, -0.25, 0.9, Color(0.24, 0.52, 0.12), Color(0.45, 0.68, 0.22), 0.5, 4, 4)
-	for k in range(6):
-		var a := k * TAU / 6.0
+			_leaf(Transform3D(lb.scaled(Vector3.ONE * float(s[2])), p - b.y * 0.03), 0.36, 0.2, -0.25, 0.9, Color(0.24, 0.52, 0.12), Color(0.45, 0.68, 0.22), 0.5, 3, 2)
+	for k in range(5):
+		var a := k * TAU / 5.0
 		var d := Vector3(cos(a), 0, sin(a))
-		_stalk([Vector3(0, 2.2, 0), Vector3(0, 2.42, 0) + d * 0.07, Vector3(0, 2.52, 0) + d * 0.2], 0.018, 0.016, Color(0.93, 0.78, 0.42), 4, 3)
+		_stalk([Vector3(0, 2.2, 0), Vector3(0, 2.42, 0) + d * 0.07, Vector3(0, 2.52, 0) + d * 0.2], 0.018, 0.016, Color(0.93, 0.78, 0.42), 3, 2)
 
 func _potato() -> void:
 	for i in range(17):
