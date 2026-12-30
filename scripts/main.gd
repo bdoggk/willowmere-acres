@@ -3526,7 +3526,8 @@ func _process(delta: float) -> void:
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
 		if highlight.visible:
 			highlight.global_position = hit["f"].cell_center(hit["i"])
-	_update_fishing(delta)
+	if not paused:
+		_update_fishing(delta)   # the fish wait while a menu is open
 	# Rosa idles
 	Folk.animate(rosa, delta, 0.0, false)
 	(rosa["root"] as Node3D).rotation.y = sin(now * 0.4) * 0.12

@@ -1424,6 +1424,7 @@ func sell_wood(n: int) -> void:
 	money += v
 	stats["earned"] = float(stats["earned"]) + v
 	say("Sold %d firewood for %s" % [n, money_text(v)])
+	world_changed.emit()
 
 func collect_honey() -> void:
 	if honey_wait <= 0:

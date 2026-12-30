@@ -108,6 +108,7 @@ func refresh_forage() -> void:
 	for i in range(FORAGE_SLOTS):
 		var n: Node3D = forage_nodes[i]
 		for c in n.get_children():
+			n.remove_child(c)   # at once, so the new glow keeps its name
 			c.queue_free()
 		if i < G.forage.size():
 			var f: Dictionary = G.forage[i]
