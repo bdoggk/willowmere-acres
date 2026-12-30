@@ -225,7 +225,7 @@ func refresh_builds() -> void:
 				"greenhouse":
 					nodes[id] = _build_greenhouse()
 					# a tractor parked on the plot would be shut in: the door is too narrow
-					if m.tractor and GH.grow(2.6).has_point(Vector2(m.tractor.global_position.x, m.tractor.global_position.z)):
+					if m.tractor and GH.grow(1.3).has_point(Vector2(m.tractor.global_position.x, m.tractor.global_position.z)):
 						m.tractor.global_position = Vector3(GH.end.x + 5.0, 0, GH.get_center().y)
 		elif not want and nodes.has(id):
 			nodes[id].queue_free()

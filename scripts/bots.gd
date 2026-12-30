@@ -300,7 +300,7 @@ func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 				detour_t = 0.9
 				if stuck == 4:
 					if p.distance_to(_flat(m.tractor.global_position)) < 4.5:
-						_issue("stuck_tractor", "bot", "Walked into the parked tractor near (%d, %d)" % [int(p.x), int(p.z)])
+						_issue("stuck_tractor", "bot", "Walked into the parked tractor near (%d, %d), tractor at %s heading %.2f, going to %s from %s, path %d" % [int(p.x), int(p.z), m.tractor.global_position, m.tractor.heading, target, p, path.size()])
 					else:
 						_issue("stuck", "possible", "Player got stuck walking near (%d, %d) on the way to (%d, %d)" % [int(p.x), int(p.z), int(target.x), int(target.z)])
 				if stuck >= 7:

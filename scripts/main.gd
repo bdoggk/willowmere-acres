@@ -2444,7 +2444,7 @@ func _sync_animals() -> void:
 		var a := Node3D.new()
 		a.set_script(AnimalScript)
 		add_child(a)
-		a.setup("pig", PIG_PEN.grow(-2.0), pigs.size() * 23 + 7)
+		a.setup("pig", Rect2(PIG_PEN.position + Vector2(2.0, 7.2), Vector2(16.0, 8.8)), pigs.size() * 23 + 7)
 		pigs.append(a)
 	while flock.size() < G.sheep:
 		var a := Node3D.new()
@@ -2649,11 +2649,13 @@ func _find_interact() -> Dictionary:
 		if ang > 1.0 and d > 1.4:
 			continue
 		var score := d * (1.0 + ang)
+		if c[2]["label"] == "Pet Biscuit" and ang > 0.3:
+			score += 5.0   # he wanders about: only first choice when you look right at him
 		if score < bs:
 			bs = score
 			best = c[2]
 	var pd := Vector2(pp.x - POND.x, pp.z - POND.z).length()
-	if pd > POND_R - 1.5 and pd < POND_R + 2.6 and best.is_empty() and _look_angle(POND) < 1.2:
+	if pd > POND_R - 1.5 and pd < POND_R + 2.6 and best.get("label", "Pet Biscuit") == "Pet Biscuit" and _look_angle(POND) < 1.2:
 		best = {"label": "Fish in the pond", "act": _start_fishing}
 	return best
 
@@ -2724,6 +2726,9 @@ func _exit_tractor() -> void:
 		return
 	driving = false
 	tractor.lowered = false
+	tractor.imp_y = 0.55   # lift the implement clear of the ground
+	for n in tractor.imp_nodes:
+		tractor.imp_nodes[n].position.y = 0.55
 	tractor.speed = 0.0
 	player.global_position = _beside_tractor()
 	yaw = tractor.heading + PI + look_off
@@ -3566,7 +3571,7 @@ func _cam_apply(delta: float) -> void:
 			var head := player.global_position + Vector3(0, FOLLOW_Y, 0)
 			var side := Vector3(cos(yaw), 0, -sin(yaw))
 			# tuck in behind the farmer when there's a wall beside them
-			var q := PhysicsRayQueryParameters3D.create(head, head + side * (FOLLOW_SIDE + 0.3), B.LAYER_SOLID)
+			var q := PhysicsRayQueryParameters3D.create(head, head + side * (FOLLOW_SIDE + 0.3), B.LAYER_SOLID | 4)
 			var hit := get_world_3d().direct_space_state.intersect_ray(q)
 			var room := FOLLOW_SIDE if hit.is_empty() else maxf(0.0, head.distance_to(hit["position"]) - 0.3)
 			follow_side = lerpf(follow_side, room, clampf(delta * 10.0, 0, 1)) if room > follow_side else room
@@ -3574,6 +3579,7 @@ func _cam_apply(delta: float) -> void:
 		else:
 			var bob := absf(sin(player.walk_t)) * 0.045
 			rig.global_position = player.global_position + Vector3(0, EYE + bob, 0)
+	arm.collision_mask = B.LAYER_SOLID | (4 if follow else 0)   # keep the parked tractor out of the way too
 	rig.rotation.y = yaw
 	pitch_node.rotation.x = -pitch
 	var want_len := DRIVE_DIST if driving and not showcase else (FOLLOW_DIST if follow else dist)

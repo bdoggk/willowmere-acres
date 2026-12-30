@@ -43,9 +43,10 @@ func _process(delta: float) -> void:
 			dest = fp
 			wait = 0
 			spd = clampf(d * 1.4, 2.0, 8.0)
-		elif wait <= 0:
-			target = fp + Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
-			wait = rng.randf_range(1.5, 4.0)
+		else:
+			spd = 1.4
+			if target.distance_to(fp) > 2.9:
+				target = fp + Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
 			dest = target
 	var to := dest - position
 	to.y = 0
@@ -62,7 +63,9 @@ func _process(delta: float) -> void:
 			wait = rng.randf_range(1.5, 6.0)
 			target = _rand_point()
 		else:
-			wait = rng.randf_range(1.0, 3.0)
+			wait = rng.randf_range(2.0, 5.0)
+			if follow:
+				target = follow.global_position + Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
 	walk_t += delta * (spd * 3.0 if moving else 0.0)
 	var t := Time.get_ticks_msec() / 1000.0
 	match kind:

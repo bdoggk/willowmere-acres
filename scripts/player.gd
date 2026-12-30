@@ -163,7 +163,7 @@ func walk(dir: Vector3, run: bool, delta: float) -> void:
 		side_t += delta
 		if side_t > 0.15:
 			side = -side
-			side_hold = 1.5
+			side_hold = 1.5 / clampf(dir.length(), 0.15, 1.0)   # long enough to clear it at a stroll too
 			side_t = 0.0
 	var moving := dir.length() > 0.05
 	if moving:
