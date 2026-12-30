@@ -144,6 +144,21 @@ func _run() -> void:
 		m._apply_all()
 	await _woodwork_shots()
 	await _life_shots()
+	if _want(["fp_judging"]):
+		G.day = 7
+		G.time = 11 * 60
+		m._on_world_changed()
+		await _frames(20)
+		await _fp_at("fp_judging", Vector3(18.6, 0, -24.4), Vector3(18.4, 1.6, -27.6))
+	for v in [["in_room", Vector3(0.6, 0, 3.4), Vector3(-0.3, 1.35, -4), 10], ["in_bed", Vector3(-0.6, 0, 0.6), Vector3(-5.2, 1.1, -3.2), 10], ["in_kitchen", Vector3(0.9, 0, 0.6), Vector3(5.2, 1.2, -3.4), 10], ["in_nook", Vector3(-0.3, 0, -0.6), Vector3(-5.2, 1.2, 2.6), 10], ["in_door", Vector3(-0.4, 0, -2.0), Vector3(1.0, 1.2, 4), 10], ["in_night", Vector3(0.6, 0, 3.4), Vector3(-0.3, 1.35, -4), 21], ["in_third", Vector3(0.2, 0, 0.9), Vector3(-0.6, 1.0, -4), 10]]:
+		if _want([v[0]]):
+			G.time = float(v[3]) * 60.0
+			m.enter_home()
+			G.third_person = v[0] == "in_third"
+			await _frames(40)
+			await _fp_at(v[0], m.home.position + v[1], m.home.position + v[2])
+			G.third_person = false
+			m.leave_home()
 	if only.is_empty() or "fp_tractor" in only:
 		m.tractor.global_position = Vector3(-20, 0, 0)
 		m.tractor.heading = -PI / 2
@@ -459,7 +474,7 @@ func _want(names: Array) -> bool:
 func _fp_at(name: String, pos: Vector3, at: Vector3, tool: int = 0) -> void:
 	var d := at - pos
 	var yaw := atan2(-d.x, -d.z)
-	var pitch := atan2(m.EYE - at.y, Vector2(d.x, d.z).length())
+	var pitch := atan2(pos.y + m.EYE - at.y, Vector2(d.x, d.z).length())
 	await _fp(name, pos, yaw, pitch, tool)
 
 func _woodwork_shots() -> void:

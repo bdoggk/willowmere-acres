@@ -69,6 +69,8 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   Watered crops grow twice as fast. Fertilizer speeds growth and adds yield.
 - **Tractor:** press 1–4 to switch between plow, seeder, harvester header and water sprayer.
   Space lowers the implement. Drive next to the silo to unload the hopper; park at the red pump to refuel.
+- **Home:** step through the front door into your farmhouse. Go to bed, cook at the stove, read by the window,
+  doze by the fire, decorate at the easel, or look through the farm journal at the desk.
 - **Selling:** Rosa's market stand east of the house. Prices change daily.
 - **Needs:** Energy, Hunger and Fun. Sleep, nap, cook, read, sit on the bench or swing,
   pet Biscuit the dog, cuddle the hens, brush the cows, fish, chat with Rosa.
@@ -118,6 +120,7 @@ All of the game is in `scripts/`:
 - `main.gd`: world building, day/night, weather, seasons, controls
 - `woodwork.gd`: the woodlot, the woodshed and the things you build there
 - `life.gd`: villagers, wildlife and foraging
+- `home.gd`: inside the farmhouse: the room, its lights and the view from the windows
 - `fair.gd`: the seasonal fair green by the market
 - `props.gd`: roadside dressing: signpost, lamp posts, scarecrows, wheelbarrow, the power line to the farmhouse, and the neighbouring farms and chapel on the hills
 - `field.gd`: fields and crops

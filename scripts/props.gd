@@ -156,6 +156,7 @@ func _signpost(post: Material, plank: Material) -> void:
 		B.box(arm, Vector3(0.16, 0.16, 0.04), Vector3(1.0, 0, 0), plank, Vector3(0, 0, PI / 4.0))
 		for side in [1.0, -1.0]:
 			var l := Label3D.new()
+			l.font = B.font("Fredoka", 600)
 			l.text = String(dests[k][0]).to_upper()
 			l.font_size = 30
 			l.pixel_size = 0.0045

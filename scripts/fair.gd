@@ -20,36 +20,38 @@ func _init() -> void:
 func build() -> void:
 	root = Node3D.new()
 	add_child(root)
-	var post := B.wmat("boards", "7a5a40", 1.0, 0.8, 1.0, 0.4)
-	var white := B.mat("f2eee4", 0.7)
-	# poles, and bunting strung between them and across the middle
+	var post := B.mat("d9a875", 0.75)
+	var white := B.mat("fdf8ec", 0.6)
+	# maypole-striped poles, and bunting strung between them and across the middle
 	for p in POLES:
-		B.cyl(root, 0.06, 0.08, 3.6, p + Vector3(0, 1.8, 0), post, Vector3.ZERO, 8)
-		B.sphere(root, 0.09, p + Vector3(0, 3.65, 0), B.mat("d9b24a", 0.4, 0.5), Vector3.ONE, 8)
+		for j in range(12):
+			B.cyl(root, 0.085, 0.085, 0.3, p + Vector3(0, 0.15 + j * 0.3, 0), B.mat("e0705e" if j % 2 == 0 else "fdf6e6", 0.7), Vector3.ZERO, 16)
+		B.sphere(root, 0.14, p + Vector3(0, 3.7, 0), B.mat("f3cf6a", 0.4, 0.2), Vector3.ONE, 18)
+		B.cyl(root, 0.2, 0.26, 0.16, p + Vector3(0, 0.08, 0), post, Vector3.ZERO, 18)
 	bulb_mat = StandardMaterial3D.new()
 	bulb_mat.albedo_color = Color("fff1c8")
 	bulb_mat.emission_enabled = true
 	bulb_mat.emission = Color("ffcf7a")
 	bulb_mat.emission_energy_multiplier = 0.0
-	var flag_cols := ["d9534a", "f2c14e", "5b9bd5", "7cb66a", "f2eee4", "c27bd1"]
+	var flag_cols := ["ee7a6a", "f9cf62", "7fbfe0", "97cc7e", "fdf6e6", "d7a0e0"]
 	# no string along the front: the banner hangs there
 	var spans := [[1, 2], [2, 3], [3, 0], [0, 2], [1, 3]]
 	var k := 0
 	for sp in spans:
 		var a: Vector3 = POLES[sp[0]] + Vector3(0, 3.4, 0)
 		var b: Vector3 = POLES[sp[1]] + Vector3(0, 3.4, 0)
-		var n := int(a.distance_to(b) / 0.42)
+		var n := int(a.distance_to(b) / 0.4)
 		var dir := (b - a).normalized()
 		var yaw := atan2(dir.x, dir.z)
 		for i in range(n + 1):
 			var t := float(i) / float(n)
 			var p := a.lerp(b, t) - Vector3(0, sin(t * PI) * 0.55, 0)
 			if i < n:
-				var fl := B.box(root, Vector3(0.012, 0.26, 0.24), p + Vector3(0, -0.13, 0), B.mat(flag_cols[k % flag_cols.size()], 0.8), Vector3(0, yaw, 0))
+				var fl := B.box(root, Vector3(0.012, 0.3, 0.28), p + Vector3(0, -0.13, 0), B.mat(flag_cols[k % flag_cols.size()], 0.8), Vector3(0, yaw, 0))
 				_pennant(fl)
 				k += 1
 			if i % 2 == 0:
-				var bulb := B.sphere(root, 0.045, p + Vector3(0, -0.04, 0), bulb_mat, Vector3.ONE, 6)
+				var bulb := B.sphere(root, 0.06, p + Vector3(0, -0.04, 0), bulb_mat, Vector3.ONE, 6)
 				bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				lights.append(bulb)
 		# the string itself, as short straight pieces along the sag
@@ -69,72 +71,131 @@ func build() -> void:
 		l.position = p
 		root.add_child(l)
 		lights.append(l)
-	# banner across the front poles
-	var cloth := B.tmat("fabric", "b8473c", 2.0, 0.95)
-	B.box(root, Vector3(4.6, 0.62, 0.03), Vector3(18.45, 2.75, -23.6), cloth)
-	B.box(root, Vector3(4.7, 0.06, 0.05), Vector3(18.45, 3.08, -23.6), B.mat("d9b24a", 0.4, 0.5))
+	# a swagged banner across the front poles, with a scalloped golden hem
+	B.mesh_inst(root, B.round_box(Vector3(4.6, 0.62, 0.06), 0.028), Vector3(18.45, 2.75, -23.6), B.mat("e0705e", 0.9))
+	B.mesh_inst(root, B.round_box(Vector3(4.75, 0.1, 0.1), 0.045), Vector3(18.45, 3.09, -23.6), post)
+	for j in range(12):
+		B.cyl(root, 0.19, 0.19, 0.045, Vector3(18.45 - 2.1 + j * 0.382, 2.46, -23.6), B.mat("f9cf62" if j % 2 == 0 else "fdf6e6", 0.9), Vector3(PI / 2.0, 0, 0), 18)
+	for sx in [-1.0, 1.0]:
+		var ro := Vector3(18.45 + sx * 2.3, 3.0, -23.55)
+		for q in range(6):
+			var qa := q * TAU / 6.0
+			B.sphere(root, 0.1, ro + Vector3(cos(qa) * 0.12, sin(qa) * 0.12, 0), B.mat("f9cf62", 0.8), Vector3(1, 1, 0.4), 12)
+		B.sphere(root, 0.08, ro + Vector3(0, 0, 0.03), B.mat("fdf6e6", 0.8), Vector3(1, 1, 0.6), 12)
 	banner = Label3D.new()
+	banner.font = B.font("Fredoka", 600)
 	banner.font_size = 72
 	banner.pixel_size = 0.0055
 	banner.modulate = Color("fbf3df")
-	banner.outline_modulate = Color("5a1e18")
+	banner.outline_modulate = Color("9c3f33")
 	banner.outline_size = 8
-	banner.position = Vector3(18.45, 2.75, -23.57)
+	banner.position = Vector3(18.45, 2.78, -23.55)
 	root.add_child(banner)
 	var back := banner.duplicate() as Label3D
 	back.rotation.y = PI
-	back.position = Vector3(18.45, 2.75, -23.63)
+	back.position = Vector3(18.45, 2.78, -23.65)
 	root.add_child(back)
 	banner.set_meta("back", back)
 	# the judging table: trestles, a checked cloth, a ribbon board and the judges' chairs
 	var tbl := Node3D.new()
 	tbl.position = SPOT
 	root.add_child(tbl)
-	var top := B.tmat("planks", "b89464", 0.6, 0.8)
-	B.box(tbl, Vector3(2.6, 0.07, 0.95), Vector3(0, 0.8, 0), top)
+	# a striped canopy on turned posts shades the whole table
+	for sx in [-1.65, 1.65]:
+		for sz in [-1.0, 0.95]:
+			B.cyl(tbl, 0.055, 0.065, 2.75, Vector3(sx, 1.37, sz), white, Vector3.ZERO, 14)
+	for j in range(8):
+		var sc := B.mat("8fc4b8" if j % 2 == 0 else "fdf6e6", 0.92)
+		var ax := -1.61 + j * 0.46
+		for sd in [-1.0, 1.0]:
+			B.mesh_inst(tbl, B.round_box(Vector3(0.47, 0.13, 1.35), 0.062), Vector3(ax, 3.06, sd * 0.6), sc, Vector3(sd * 0.42, 0, 0))
+			B.cyl(tbl, 0.23, 0.23, 0.05, Vector3(ax, 2.76, sd * 1.21), sc, Vector3(PI / 2.0, 0, 0), 18)
+	for sx in [-1.75, 1.75]:
+		B.sphere(tbl, 0.1, Vector3(sx, 3.38, 0), B.mat("f3cf6a", 0.4, 0.2), Vector3.ONE, 14)
+	B.mesh_inst(tbl, B.round_box(Vector3(2.6, 0.08, 0.95), 0.035), Vector3(0, 0.8, 0), post)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			B.box(tbl, Vector3(0.07, 0.8, 0.07), Vector3(sx * 1.15, 0.4, sz * 0.36), post, Vector3(sz * 0.12, 0, 0))
-	B.box(tbl, Vector3(2.7, 0.012, 1.05), Vector3(0, 0.84, 0), B.tmat("fabric", "e8dcc8", 1.2, 0.95))
-	B.box(tbl, Vector3(2.7, 0.5, 0.012), Vector3(0, 0.6, 0.53), B.tmat("fabric", "c95a4c", 1.6, 0.95))
-	# entries on the table: a basket, jars, a pie and a prize marrow
-	var wicker := B.tmat("planks", "c49a5c", 0.3, 0.9)
-	B.cyl(tbl, 0.24, 0.18, 0.2, Vector3(-0.8, 0.95, 0.05), wicker, Vector3.ZERO, 12)
-	for j in range(4):
-		B.sphere(tbl, 0.07, Vector3(-0.85 + (j % 2) * 0.1, 1.07, -0.02 + (j / 2) * 0.1), B.mat(["d9534a", "f2c14e", "e07b2a", "7cb66a"][j], 0.6), Vector3.ONE, 8)
+			B.cyl(tbl, 0.05, 0.04, 0.8, Vector3(sx * 1.15, 0.4, sz * 0.36), post, Vector3.ZERO, 12)
+	# a cream cloth with a scalloped coral edge
+	B.mesh_inst(tbl, B.round_box(Vector3(2.75, 0.04, 1.08), 0.018), Vector3(0, 0.85, 0), B.mat("fdf6e6", 0.95))
+	B.mesh_inst(tbl, B.round_box(Vector3(2.72, 0.42, 0.03), 0.014), Vector3(0, 0.66, 0.53), B.mat("ee8a7a", 0.95))
+	for j in range(11):
+		B.cyl(tbl, 0.124, 0.124, 0.028, Vector3(-1.236 + j * 0.2472, 0.45, 0.53), B.mat("ee8a7a", 0.95), Vector3(PI / 2.0, 0, 0), 18)
+		B.sphere(tbl, 0.03, Vector3(-1.236 + j * 0.2472, 0.45, 0.55), white, Vector3(1, 1, 0.4), 8)
+	# entries: a heaped basket, jams, a lattice pie, a tiered cake and a prize pumpkin
+	B.cyl(tbl, 0.27, 0.19, 0.2, Vector3(-0.95, 0.97, 0.05), B.mat("cf9f62", 0.9), Vector3.ZERO, 22)
+	B.cyl(tbl, 0.285, 0.285, 0.045, Vector3(-0.95, 1.07, 0.05), B.mat("e0b684", 0.9), Vector3.ZERO, 22)
+	for j in range(10):
+		var qa := j * 2.4
+		var qr := 0.075 * sqrt(float(j))
+		B.sphere(tbl, 0.08, Vector3(-0.95 + cos(qa) * qr, 1.16 - qr * 0.3, 0.05 + sin(qa) * qr), B.mat(["e0503e", "ffd24a", "f0923e", "97c45a"][j % 4], 0.4), Vector3.ONE, 14)
 	for j in range(3):
-		var jar := B.cyl(tbl, 0.06, 0.06, 0.16, Vector3(-0.2 + j * 0.16, 0.93, -0.15), B.mat(["e0a23a", "8a2f3c", "c8743a"][j], 0.25), Vector3.ZERO, 10)
+		var jar := B.cyl(tbl, 0.065, 0.065, 0.16, Vector3(-0.48 + j * 0.16, 0.95, -0.2), B.mat(["f0b04a", "c8465a", "ee8f4a"][j], 0.2), Vector3.ZERO, 16)
 		jar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		B.cyl(tbl, 0.062, 0.062, 0.03, Vector3(-0.2 + j * 0.16, 1.02, -0.15), B.tmat("fabric", "e8dcc8", 3.0, 0.95), Vector3.ZERO, 10)
-	B.cyl(tbl, 0.17, 0.15, 0.05, Vector3(0.45, 0.88, 0.1), B.mat("c98a4a", 0.7), Vector3.ZERO, 14)
-	B.cyl(tbl, 0.18, 0.18, 0.012, Vector3(0.45, 0.85, 0.1), white, Vector3.ZERO, 14)
-	B.capsule(tbl, 0.11, 0.5, Vector3(0.95, 0.95, -0.1), B.mat("4f7a34", 0.6), Vector3(0, 0, PI / 2.0))
-	# the ribbon board behind the table
-	B.box(tbl, Vector3(1.4, 1.0, 0.05), Vector3(0, 1.55, -0.75), B.tmat("planks", "8f6a48", 0.5, 0.85))
-	for p in [Vector3(-0.6, 0.55, -0.75), Vector3(0.6, 0.55, -0.75)]:
-		B.box(tbl, Vector3(0.06, 1.1, 0.06), Vector3(p.x, p.y, p.z), post)
-	var rib_cols := ["2f5fb3", "c8342b", "e0b33a", "7cb66a"]
+		B.cyl(tbl, 0.07, 0.078, 0.04, Vector3(-0.48 + j * 0.16, 1.04, -0.2), B.mat(["ee8a7a", "fdf6e6", "8fc4b8"][j], 0.95), Vector3.ZERO, 16)
+	B.cyl(tbl, 0.2, 0.16, 0.07, Vector3(-0.32, 0.905, 0.2), B.mat("8fa7cf", 0.3), Vector3.ZERO, 22)
+	B.cyl(tbl, 0.175, 0.175, 0.03, Vector3(-0.32, 0.945, 0.2), B.mat("a3344a", 0.35), Vector3.ZERO, 22)
+	for j in range(4):
+		for r in [0.0, PI / 2.0]:
+			var off := (j - 1.5) * 0.085
+			B.mesh_inst(tbl, B.round_box(Vector3(sqrt(0.18 * 0.18 - off * off) * 2.0, 0.02, 0.036), 0.008), Vector3(-0.32, 0.965, 0.2) + Vector3(0, 0, off).rotated(Vector3.UP, r), B.mat("e6b36a", 0.8), Vector3(0, r, 0))
+	B.cyl(tbl, 0.05, 0.1, 0.12, Vector3(0.25, 0.93, 0.02), white, Vector3.ZERO, 18)
+	B.cyl(tbl, 0.26, 0.26, 0.025, Vector3(0.25, 1.0, 0.02), white, Vector3.ZERO, 26)
+	for j in range(3):
+		var cr := 0.21 - j * 0.055
+		B.cyl(tbl, cr, cr, 0.13, Vector3(0.25, 1.08 + j * 0.125, 0.02), B.mat(["fdeedb", "f9b9c2", "fdeedb"][j], 0.7), Vector3.ZERO, 24)
+		for q in range(10):
+			B.sphere(tbl, 0.028, Vector3(0.25 + cos(q * TAU / 10.0) * cr * 0.96, 1.145 + j * 0.125, 0.02 + sin(q * TAU / 10.0) * cr * 0.96), B.mat(["f9b9c2", "fdf6e6", "f9b9c2"][j], 0.7), Vector3.ONE, 8)
+	B.sphere(tbl, 0.045, Vector3(0.25, 1.43, 0.02), B.mat("d9344a", 0.25), Vector3.ONE, 14)
+	B.mesh_inst(tbl, Crops.mesh("pumpkin"), Vector3(0.92, 0.86, 0.0), B.plant_mat(0.0), Vector3(0, 0.5, 0)).scale = Vector3.ONE * 0.62
+	# the ribbon board behind the table: proper rosettes with tails
+	B.mesh_inst(tbl, B.round_box(Vector3(1.5, 1.05, 0.08), 0.035), Vector3(0, 1.9, -0.78), post)
+	B.mesh_inst(tbl, B.round_box(Vector3(1.36, 0.92, 0.08), 0.035), Vector3(0, 1.9, -0.768), B.mat("fdf3dc", 0.9))
+	for p in [Vector3(-0.62, 0.95, -0.8), Vector3(0.62, 0.95, -0.8)]:
+		B.cyl(tbl, 0.04, 0.045, 1.9, p, post, Vector3.ZERO, 12)
+	var rib_cols := ["5f8fd9", "e0604e", "f3c04a", "8cc474"]
 	for j in range(4):
 		var rx := -0.45 + j * 0.3
-		B.cyl(tbl, 0.1, 0.1, 0.02, Vector3(rx, 1.72, -0.715), B.mat(rib_cols[j], 0.6), Vector3(PI / 2.0, 0, 0), 14)
-		B.cyl(tbl, 0.05, 0.05, 0.025, Vector3(rx, 1.72, -0.705), B.mat("f2eee4", 0.6), Vector3(PI / 2.0, 0, 0), 10)
 		for sd in [-1.0, 1.0]:
-			B.box(tbl, Vector3(0.05, 0.2, 0.01), Vector3(rx + sd * 0.03, 1.55, -0.718), B.mat(rib_cols[j], 0.6), Vector3(0, 0, sd * 0.2))
+			B.mesh_inst(tbl, B.round_box(Vector3(0.055, 0.2, 0.012), 0.005), Vector3(rx + sd * 0.03, 1.98, -0.722), B.mat(rib_cols[j], 0.7), Vector3(0, 0, sd * 0.22))
+		for q in range(9):
+			var qa := q * TAU / 9.0
+			B.sphere(tbl, 0.036, Vector3(rx + cos(qa) * 0.075, 2.12 + sin(qa) * 0.075, -0.715), B.mat(rib_cols[j], 0.7), Vector3(1, 1, 0.5), 10)
+		B.cyl(tbl, 0.062, 0.062, 0.03, Vector3(rx, 2.12, -0.705), B.mat("fdf8ec", 0.6), Vector3(PI / 2.0, 0, 0), 18)
 	var board_lbl := Label3D.new()
+	board_lbl.font = B.font("Fredoka", 600)
 	board_lbl.text = "BASKET\nJUDGING"
 	board_lbl.font_size = 40
-	board_lbl.pixel_size = 0.005
-	board_lbl.modulate = Color("fbf3df")
-	board_lbl.outline_modulate = Color("3a2a1e")
-	board_lbl.outline_size = 6
-	board_lbl.position = Vector3(0, 1.32, -0.72)
+	board_lbl.pixel_size = 0.0038
+	board_lbl.modulate = Color("6b4429")
+	board_lbl.outline_size = 0
+	board_lbl.position = Vector3(0, 1.7, -0.715)
 	tbl.add_child(board_lbl)
 	for sx in [-0.6, 0.6]:
 		_chair(tbl, Vector3(sx, 0, -0.55), post)
-	# hay bales to sit on
-	var hay := B.tmat("straw", "d8b866", 1.2, 0.95) if ResourceLoader.exists("res://textures/straw_a.png") else B.mat("d8b866", 0.95)
+	var glow := OmniLight3D.new()      # soft light under the canopy
+	glow.light_color = Color("ffe9c8")
+	glow.light_energy = 0.9
+	glow.light_specular = 0.0
+	glow.omni_range = 3.6
+	glow.position = Vector3(0, 2.3, 0.7)
+	tbl.add_child(glow)
+	# hay bales to sit on, tied with ribbon
+	var hay := B.tmat("straw", "ecc97e", 1.2, 0.95)
 	for p in [Vector3(15.9, 0.3, -27.2), Vector3(16.1, 0.3, -28.6), Vector3(20.9, 0.3, -29.8)]:
-		B.box(root, Vector3(1.0, 0.6, 0.55), p, hay, Vector3(0, 1.5 + p.x * 0.1, 0))
+		var ry: float = 1.5 + p.x * 0.1
+		B.mesh_inst(root, B.round_box(Vector3(1.05, 0.6, 0.6), 0.12), p, hay, Vector3(0, ry, 0))
+		for sx in [-0.28, 0.28]:
+			B.mesh_inst(root, B.round_box(Vector3(0.06, 0.615, 0.615), 0.028), p + Vector3(sx, 0, 0).rotated(Vector3.UP, ry), B.mat("ee8a7a", 0.8), Vector3(0, ry, 0))
+	# a bunch of balloons tied to a pole at the back
+	for j in range(7):
+		var ba := j * 2.4
+		var bp := Vector3(15.9, 4.5 + (j % 3) * 0.3, -31.4) + Vector3(cos(ba) * 0.42, 0, sin(ba) * 0.42)
+		B.sphere(root, 0.24, bp, B.mat(["ee7a6a", "f9cf62", "7fbfe0", "97cc7e", "d7a0e0"][j % 5], 0.22), Vector3(1, 1.18, 1), 20)
+		var knot := Vector3(15.9, 3.6, -31.4)
+		var tail := bp - Vector3(0, 0.28, 0)
+		var str_ := B.box(root, Vector3(0.012, 0.012, knot.distance_to(tail)), (knot + tail) * 0.5, white)
+		str_.look_at_from_position((knot + tail) * 0.5, tail, Vector3.RIGHT)
 	# seasonal touches
 	for p in [Vector3(16.6, 0, -24.4), Vector3(20.3, 0, -24.4)]:
 		# spring: pots of tulips

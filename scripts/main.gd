@@ -10,6 +10,7 @@ const SfxScript := preload("res://scripts/sfx.gd")
 const WoodworkScript := preload("res://scripts/woodwork.gd")
 const LifeScript := preload("res://scripts/life.gd")
 const FairScript := preload("res://scripts/fair.gd")
+const HomeScript := preload("res://scripts/home.gd")
 const PropsScript := preload("res://scripts/props.gd")
 
 const BOUND := 98.0
@@ -384,6 +385,8 @@ var sfx: Node
 var woodwork: Node3D
 var life: Node3D
 var fair: Node3D
+var home: Node3D
+var indoors := false          # inside the farmhouse (see home.gd)
 var props: Node3D
 
 func _ready() -> void:
@@ -434,6 +437,10 @@ func _ready() -> void:
 	fair.m = self
 	add_child(fair)
 	fair.build()
+	home = HomeScript.new()
+	home.m = self
+	add_child(home)
+	home.build()
 	props = PropsScript.new()
 	props.m = self
 	add_child(props)
@@ -1388,6 +1395,7 @@ func _build_buildings() -> void:
 	B.box(self, Vector3(1.0, 1.0, 0.1), bin + Vector3(-1.6, 1.0, 2.55), B.mat("8a9096", 0.4, 0.6), Vector3(0, -0.56, 0))
 	B.solid_cyl(self, 3.1, 10, bin + Vector3(0, 5, 0))
 	var sl := Label3D.new()
+	sl.font = B.font("Fredoka", 600)
 	sl.text = "GRAIN"
 	sl.font_size = 96
 	sl.pixel_size = 0.009
@@ -1426,6 +1434,7 @@ func _build_buildings() -> void:
 	B.box(p, Vector3(1.4, 0.04, 1.1), Vector3(0, 0.02, 0.1), steel)
 	B.box(p, Vector3(0.12, 0.2, 0.1), Vector3(0.48, 1.45, 0.2), B.mat("2a2a2a", 0.5))
 	var dl := Label3D.new()
+	dl.font = B.font("Fredoka", 600)
 	dl.text = "DIESEL"
 	dl.font_size = 64
 	dl.pixel_size = 0.006
@@ -1437,16 +1446,31 @@ func _build_buildings() -> void:
 	var m := Node3D.new()
 	m.position = MARKET
 	add_child(m)
-	B.box(m, Vector3(6, 1.1, 1.4), Vector3(0, 0.55, 0), B.tmat("boards", "b88a5a", 1.0, 0.85))
-	B.box(m, Vector3(6.2, 0.1, 1.6), Vector3(0, 1.15, 0), B.tmat("planks", "9a6e44", 0.8, 0.8))
+	var honey := B.mat("d9a875", 0.7)
+	var ivory := B.mat("fdf6e6", 0.7)
+	# counter: painted boards with a rounded top and a striped cloth skirt along it
+	B.mesh_inst(m, B.round_box(Vector3(6, 1.1, 1.3), 0.08), Vector3(0, 0.55, 0), B.mat("8fbfb0", 0.75))
+	for k in range(16):
+		B.mesh_inst(m, B.round_box(Vector3(0.34, 0.86, 0.06), 0.028), Vector3(-2.775 + k * 0.37, 0.52, 0.66), B.mat("a5cfc0", 0.75))
+	B.mesh_inst(m, B.round_box(Vector3(6.3, 0.14, 1.66), 0.06), Vector3(0, 1.14, 0), honey)
+	for k in range(21):
+		B.cyl(m, 0.16, 0.16, 0.03, Vector3(-3.0 + k * 0.3, 1.06, 0.84), B.mat("e0705e" if k % 2 == 0 else "fdf6e6", 0.95), Vector3(PI / 2.0, 0, 0), 18)
 	for px in [-2.9, 2.9]:
-		B.box(m, Vector3(0.15, 3.2, 0.15), Vector3(px, 1.6, 0.7), wood)
-		B.box(m, Vector3(0.15, 3.6, 0.15), Vector3(px, 1.8, -1.7), wood)
-	for k in range(8):
-		var col: StandardMaterial3D = B.mat("dd5f50" if k % 2 == 0 else "fbf3e2", 0.9)
-		B.box(m, Vector3(0.8, 0.08, 3.2), Vector3(-2.8 + k * 0.8, 3.45, -0.5), col, Vector3(-0.22, 0, 0))
-		# a scalloped valance along the front edge
-		B.cyl(m, 0.4, 0.4, 0.06, Vector3(-2.8 + k * 0.8, 3.62, 1.07), col, Vector3(PI / 2.0, 0, 0), 14).scale = Vector3(1, 1, 0.55)
+		for pz in [[0.7, 3.4], [-1.7, 3.75]]:
+			B.cyl(m, 0.09, 0.11, pz[1], Vector3(px, float(pz[1]) * 0.5, pz[0]), ivory, Vector3.ZERO, 16)
+			B.mesh_inst(m, B.round_box(Vector3(0.34, 0.24, 0.34), 0.08), Vector3(px, 0.12, pz[0]), honey)
+	# a plump striped awning, each stripe swelling between its seams, with round scallops
+	for k in range(10):
+		var col: StandardMaterial3D = B.mat("e0705e" if k % 2 == 0 else "fdf6e6", 0.92)
+		var ax := -2.97 + k * 0.66
+		B.mesh_inst(m, B.round_box(Vector3(0.67, 0.2, 3.3), 0.098), Vector3(ax, 3.52, -0.5), col, Vector3(0.2, 0, 0))
+		B.cyl(m, 0.33, 0.33, 0.07, Vector3(ax, 3.12, 1.13), col, Vector3(PI / 2.0, 0, 0), 24)
+	# little flags along the ridge, and bulbs under the scallops
+	for k in range(5):
+		var fx := -2.6 + k * 1.3
+		B.cyl(m, 0.02, 0.025, 0.55, Vector3(fx, 4.05, -2.05), honey, Vector3.ZERO, 8)
+		B.sphere(m, 0.05, Vector3(fx, 4.35, -2.05), B.mat("f3cf7c", 0.5), Vector3.ONE, 12)
+		B.mesh_inst(m, B.round_box(Vector3(0.36, 0.2, 0.025), 0.012), Vector3(fx + 0.2, 4.2, -2.05), B.mat(["f3cf7c", "8fb8b4", "e79a8f", "a9c08a", "8fa7cf"][k], 0.9), Vector3(0, 0.15, 0.05))
 	# crates of produce, each its own shape, tilted toward the customer
 	var kinds := ["potato", "carrot", "corn", "tomato", "apple"]
 	for k in range(kinds.size()):
@@ -1455,18 +1479,18 @@ func _build_buildings() -> void:
 		crate.position = Vector3(x, 1.2, 0.1)
 		crate.rotation.x = 0.18
 		m.add_child(crate)
-		var slat := B.tmat("boards", "c09a6a", 1.2, 0.85)
+		var slat := B.mat("e0b684", 0.8)
 		B.box(crate, Vector3(1.0, 0.05, 0.8), Vector3(0, 0.03, 0), slat)
 		for sz in [-0.38, 0.38]:
 			B.box(crate, Vector3(1.0, 0.28, 0.04), Vector3(0, 0.15, sz), slat)
 		for sx in [-0.48, 0.48]:
 			B.box(crate, Vector3(0.04, 0.28, 0.8), Vector3(sx, 0.15, 0), slat)
 		_produce(crate, kinds[k])
-	# a sheaf of wheat and a pumpkin at the ends of the counter
-	for j in range(14):
+	# a sheaf of wheat tied with a ribbon at one end of the counter, a pumpkin at the other
+	for j in range(9):
 		var an := j * 2.4
-		B.cyl(m, 0.006, 0.01, 0.8, Vector3(-2.95 + cos(an) * 0.05, 1.62, 0.55 + sin(an) * 0.05), B.mat("d8b45a", 0.85), Vector3(sin(an) * 0.1, 0, cos(an) * 0.1), 4)
-		B.capsule(m, 0.018, 0.1, Vector3(-2.95 + cos(an) * 0.09, 2.05, 0.55 + sin(an) * 0.09), B.mat("caa04a", 0.8), Vector3(sin(an) * 0.2, 0, cos(an) * 0.2))
+		B.mesh_inst(m, Crops.mesh("wheat"), Vector3(-2.85 + cos(an) * 0.05, 1.18, 0.5 + sin(an) * 0.05), B.plant_mat(0.01), Vector3(sin(an) * 0.16, an, -cos(an) * 0.16)).scale = Vector3.ONE * 0.62
+	B.cyl(m, 0.12, 0.12, 0.07, Vector3(-2.85, 1.45, 0.5), B.mat("e0705e", 0.7), Vector3.ZERO, 16)
 	B.mesh_inst(m, Crops.mesh("pumpkin"), Vector3(2.85, 1.2, 0.5), B.plant_mat(0.0), Vector3(0, 0.8, 0)).scale = Vector3.ONE * 0.62
 	# Rosa stands on a low platform behind the counter so you can see her over the crates
 	B.box(m, Vector3(5.6, 0.5, 1.5), Vector3(0, 0.25, -1.55), B.tmat("planks", "8f6a48", 0.8, 0.85))
@@ -1475,11 +1499,16 @@ func _build_buildings() -> void:
 		B.box(m, Vector3(0.35, 0.04, 0.04), Vector3(px + signf(px) * 0.16, 2.55, 0.7), B.mat("3a3a3a", 0.6, 0.5))
 		B.cyl(m, 0.003, 0.003, 0.3, Vector3(px + signf(px) * 0.3, 2.4, 0.7), B.mat("3a3a3a", 0.6, 0.5), Vector3.ZERO, 3)
 		var bx: float = px + signf(px) * 0.3
-		B.sphere(m, 0.2, Vector3(bx, 2.17, 0.7), B.tmat("planks", "a07a4a", 0.3, 0.9), Vector3(1, 0.6, 1), 10)
-		B.sphere(m, 0.2, Vector3(bx, 2.27, 0.7), B.mat("4f7a34", 0.8), Vector3(1.1, 0.5, 1.1), 10)
-		for f in range(7):
-			var fa := f * TAU / 7.0
-			B.sphere(m, 0.045, Vector3(bx + cos(fa) * 0.16, 2.3 - (f % 2) * 0.06, 0.7 + sin(fa) * 0.16), B.mat(["e88ab0", "f2c14e", "f4f1ea"][f % 3], 0.6), Vector3.ONE, 6)
+		B.sphere(m, 0.2, Vector3(bx, 2.17, 0.7), B.mat("c99c60", 0.9), Vector3(1, 0.7, 1), 18)
+		var hm := Nature.puff_mat("puffleaf_a", 0.0, 0.8)
+		hm.set_shader_parameter("tint", Color("6fae4a"))
+		B.mesh_inst(m, Nature.shrub_mesh(), Vector3(bx, 2.1, 0.7), hm).scale = Vector3(0.58, 0.45, 0.58)
+		var blooms := []
+		for f in range(9):
+			var fa := f * 2.4
+			var tilt := 0.35 + 0.09 * f
+			blooms.append([Transform3D(Basis.from_euler(Vector3(sin(fa) * tilt, fa, -cos(fa) * tilt)), Vector3(bx, 2.13, 0.7)), Color(["ff9fc4", "ffd84f", "fff6e8"][f % 3]).srgb_to_linear()])
+		Nature.scatter(m, Nature.flower("round", 0.3, 0.07), blooms, B.plant_mat(0.01), true)
 	# a hanging scale and a chalkboard of today's prices on an easel
 	B.box(m, Vector3(0.03, 0.4, 0.03), Vector3(1.5, 2.6, 0.2), B.mat("3a3a3a", 0.6, 0.5))
 	B.cyl(m, 0.12, 0.12, 0.08, Vector3(1.5, 2.34, 0.2), B.mat("c9ced4", 0.3, 0.8), Vector3(PI / 2.0, 0, 0), 14)
@@ -1494,9 +1523,10 @@ func _build_buildings() -> void:
 	B.box(easel, Vector3(0.72, 0.62, 0.04), Vector3(0, 0.98, 0.05), B.mat("4a2e1c", 0.8), Vector3(-0.12, 0, 0))
 	B.box(easel, Vector3(0.64, 0.54, 0.02), Vector3(0, 0.98, 0.08), B.mat("27302a", 0.95), Vector3(-0.12, 0, 0))
 	var chalk := Label3D.new()
+	chalk.font = B.font("Fredoka", 600)
 	chalk.text = "FRESH TODAY\npotatoes · carrots\ncorn · tomatoes\neggs & milk"
 	chalk.font_size = 26
-	chalk.pixel_size = 0.0042
+	chalk.pixel_size = 0.0035
 	chalk.modulate = Color("eeeadf")
 	chalk.outline_size = 0
 	chalk.double_sided = false
@@ -1505,22 +1535,43 @@ func _build_buildings() -> void:
 	easel.add_child(chalk)
 	# Sign board hung from the front posts, under the awning (a floating label
 	# used to cut through the awning's tilted front edge).
-	B.box(m, Vector3(4.8, 0.62, 0.06), Vector3(0, 2.86, 0.81), B.tmat("planks", "efe6d2", 0.8, 0.9))
-	for bx in [-2.0, 2.0]:
-		B.box(m, Vector3(0.04, 0.3, 0.04), Vector3(bx, 3.3, 0.79), B.mat("3a3a3a", 0.6, 0.5))
+	B.mesh_inst(m, B.round_box(Vector3(4.7, 0.66, 0.1), 0.045), Vector3(0, 2.6, 0.95), B.mat("c98f5c", 0.7))
+	B.mesh_inst(m, B.round_box(Vector3(4.54, 0.5, 0.1), 0.045), Vector3(0, 2.6, 0.965), B.mat("fdf3dc", 0.8))
+	for bx in [-1.9, 1.9]:
+		B.cyl(m, 0.02, 0.02, 0.35, Vector3(bx, 3.05, 0.95), B.mat("8a6a4a", 0.9), Vector3.ZERO, 8)
+		# a painted tomato at each end
+		B.sphere(m, 0.13, Vector3(bx * 1.07, 2.58, 1.015), B.mat("e0604e", 0.6), Vector3(1.1, 0.95, 0.25), 20)
+		B.sphere(m, 0.06, Vector3(bx * 1.07, 2.7, 1.02), B.mat("7fa84e", 0.8), Vector3(1.3, 0.5, 0.3), 12)
 	var sign := Label3D.new()
+	sign.font = B.font("Fredoka", 600)
 	sign.text = "Rosa's Fresh Market"
 	sign.font_size = 72
-	sign.pixel_size = 0.0055
-	sign.modulate = Color("23351f")
+	sign.pixel_size = 0.0052
+	sign.modulate = Color("6b4429")
 	sign.outline_size = 0
 	sign.double_sided = false
-	sign.position = Vector3(0, 2.86, 0.85)
+	sign.position = Vector3(0, 2.6, 1.02)
 	m.add_child(sign)
 	B.solid(m, Vector3(6.2, 3, 1.5), Vector3(0, 1.5, 0))
+	var glow := OmniLight3D.new()      # keeps Rosa and her crates bright under the awning
+	glow.light_color = Color("ffe6c0")
+	glow.light_energy = 0.9
+	glow.light_specular = 0.0
+	glow.omni_range = 4.2
+	glow.position = Vector3(0, 2.5, 0.0)
+	m.add_child(glow)
 	_build_order_board(m)
+	# barrels of fruit and a sack beside the stand
 	for k in range(3):
-		B.box(m, Vector3(0.9, 0.7, 0.9), Vector3(3.8, 0.35 + k * 0.0, -0.5 + k * 1.0), B.tmat("boards", "c09a6a", 1.2, 0.85), Vector3(0, k * 0.4, 0))
+		var bp := Vector3(3.8, 0, -0.5 + k * 1.0)
+		B.cyl(m, 0.36, 0.42, 0.42, bp + Vector3(0, 0.55, 0), B.mat("c98f5c", 0.8), Vector3.ZERO, 24)
+		B.cyl(m, 0.42, 0.36, 0.42, bp + Vector3(0, 0.2, 0), B.mat("c98f5c", 0.8), Vector3.ZERO, 24)
+		for hy in [0.12, 0.38, 0.65]:
+			B.cyl(m, 0.41 if hy != 0.38 else 0.435, 0.41 if hy != 0.38 else 0.435, 0.05, bp + Vector3(0, hy, 0), B.mat("8a7a68", 0.5, 0.3), Vector3.ZERO, 24)
+		for q in range(12):
+			var qa := q * 2.4
+			var qr := 0.075 * sqrt(float(q))
+			B.sphere(m, 0.095, bp + Vector3(cos(qa) * qr, 0.86 - qr * 0.35, sin(qa) * qr), B.mat([["d9483c", "e0604e"], ["a9c84e", "c4d860"], ["f0a03c", "f6b85a"]][k][q % 2], 0.4), Vector3(1, 0.92, 1), 12)
 
 ## Produce heaped in a market crate (local to the crate, its floor at y 0.05).
 ## Barn dressing: white corner boards, framed side windows, a louvred cupola
@@ -1695,13 +1746,13 @@ func _produce(c: Node3D, kind: String) -> void:
 		var r := Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
 		match kind:
 			"potato":
-				B.sphere(c, 0.085, p, B.mat(["b98a52", "a87a46", "c29a62"][q % 3], 0.9), Vector3(1.3, 0.85, 1.0), 8).rotation = r
+				B.sphere(c, 0.085, p, B.mat(["d9ac72", "cf9f62", "e3bc86"][q % 3], 0.85), Vector3(1.3, 0.85, 1.0), 12).rotation = r
 			"carrot":
 				var cr := Node3D.new()
 				cr.position = p
 				cr.rotation = Vector3(PI / 2.0 + rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)
 				c.add_child(cr)
-				B.cyl(cr, 0.045, 0.008, 0.3, Vector3.ZERO, B.mat("e07a2a", 0.7), Vector3.ZERO, 7)
+				B.cyl(cr, 0.055, 0.014, 0.3, Vector3.ZERO, B.mat("f08a38", 0.6), Vector3.ZERO, 14)
 				for fk in range(3):
 					B.cyl(cr, 0.003, 0.008, 0.16, Vector3(0, 0.22, 0), B.mat("4f8a34", 0.8), Vector3(0.35, fk * 2.1, 0.25), 4)
 			"corn":
@@ -1709,13 +1760,13 @@ func _produce(c: Node3D, kind: String) -> void:
 				co.position = p
 				co.rotation = Vector3(PI / 2.0, rng.randf_range(-0.5, 0.5), 0)
 				c.add_child(co)
-				B.capsule(co, 0.06, 0.32, Vector3.ZERO, B.mat("f2c230", 0.6))
-				B.cyl(co, 0.07, 0.03, 0.18, Vector3(0, -0.17, 0.0), B.mat("9ab05a", 0.8), Vector3.ZERO, 6)
+				B.capsule(co, 0.06, 0.32, Vector3.ZERO, B.mat("ffd24a", 0.5))
+				B.cyl(co, 0.078, 0.035, 0.2, Vector3(0, -0.15, 0.0), B.mat("9cc45e", 0.8), Vector3.ZERO, 14)
 			"tomato":
-				B.sphere(c, 0.075, p, B.mat(["c8342b", "d6402e", "b82e26"][q % 3], 0.35), Vector3(1.0, 0.85, 1.0), 10)
+				B.sphere(c, 0.075, p, B.mat(["e0503e", "ea6248", "d9443a"][q % 3], 0.3), Vector3(1.0, 0.85, 1.0), 10)
 				B.cyl(c, 0.03, 0.03, 0.012, p + Vector3(0, 0.064, 0), B.mat("4f7a34", 0.8), Vector3.ZERO, 5)
 			"apple":
-				B.sphere(c, 0.075, p, B.mat(["b8302a", "d65a2e", "9ab040"][q % 3], 0.4), Vector3(1.0, 0.92, 1.0), 10)
+				B.sphere(c, 0.075, p, B.mat(["d9443a", "ee7a48", "b4cc56"][q % 3], 0.35), Vector3(1.0, 0.92, 1.0), 10)
 				B.cyl(c, 0.006, 0.006, 0.05, p + Vector3(0, 0.08, 0), B.mat("5a4030"), Vector3.ZERO, 3)
 
 ## The order board: a little roofed notice board left of the stand. Paper notes
@@ -1728,11 +1779,11 @@ func _build_order_board(m: Node3D) -> void:
 	b.position = BOARD_LOCAL
 	b.rotation.y = 0.25
 	m.add_child(b)
-	var wood := B.tmat("boards", "8a6440", 1.0, 0.85)
-	var dark := B.tmat("planks", "5e4128", 0.8, 0.9)
+	var wood := B.mat("d9a875", 0.75)
+	var dark := B.mat("b98352", 0.75)
 	for px in [-1.05, 1.05]:
 		B.box(b, Vector3(0.14, 2.5, 0.14), Vector3(px, 1.25, 0), dark)
-	B.box(b, Vector3(2.0, 1.25, 0.08), Vector3(0, 1.55, 0), B.tmat("planks", "c9a77a", 0.9, 0.9))
+	B.box(b, Vector3(2.0, 1.25, 0.08), Vector3(0, 1.55, 0), B.tmat("fabric", "e3bf8c", 2.0, 0.95))
 	# frame
 	for y in [0.92, 2.18]:
 		B.box(b, Vector3(2.16, 0.08, 0.12), Vector3(0, y, 0.02), wood)
@@ -1740,6 +1791,7 @@ func _build_order_board(m: Node3D) -> void:
 	for turn in [-PI / 2.0, PI / 2.0]:
 		Roofs.slope(b, Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3(0, 0, 1), -0.5), Vector3(0, 2.86, 0)), 0.62, 2.6, "d9705a", 0.26, true)
 	var sign := Label3D.new()
+	sign.font = B.font("Fredoka", 600)
 	sign.text = "ORDERS"
 	sign.font_size = 48
 	sign.pixel_size = 0.005
@@ -1747,8 +1799,9 @@ func _build_order_board(m: Node3D) -> void:
 	sign.outline_size = 8
 	sign.outline_modulate = Color("3a2a1a")
 	sign.double_sided = false
-	sign.position = Vector3(0, 2.38, 0.08)
+	sign.position = Vector3(0, 0.82, 0.13)
 	b.add_child(sign)
+	B.mesh_inst(b, B.round_box(Vector3(1.5, 0.32, 0.09), 0.04), Vector3(0, 0.82, 0.075), B.mat("e0705e", 0.75))
 	board_notes = Node3D.new()
 	b.add_child(board_notes)
 	B.solid(b, Vector3(2.3, 2.6, 0.4), Vector3(0, 1.3, 0))
@@ -2573,7 +2626,7 @@ func _build_highlight() -> void:
 # =====================================================================
 func _register_interactables() -> void:
 	interactables = [
-		{"pos": HOUSE + Vector3(0, 0, 6.2), "r": 3.2, "label": "Go inside your home", "act": func(): hud.open("home")},
+		{"pos": HOUSE + Vector3(0, 0, 6.2), "r": 3.2, "label": "Go inside your home", "act": enter_home},
 		{"pos": MARKET + Vector3(0, 0, 2.2), "r": 3.2, "label": "Rosa's market stand", "act": func():
 			hud.rosa_line = ""
 			hud.open("market")},
@@ -2609,20 +2662,20 @@ func _find_interact() -> Dictionary:
 		return {}
 	var pp := player.global_position
 	var cands := []
-	for it in interactables:
+	for it in (home.spots if indoors else interactables):
 		if it.has("cond") and not it["cond"].call():
 			continue
 		cands.append([it["pos"], float(it["r"]), it])
 	# the tractor is long: measure to the nearest part of it, so its nose and tail count too
 	var tl := tractor.global_transform.affine_inverse() * pp
 	var near := tractor.global_transform * Vector3(clampf(tl.x, -tractor.HALF.x, tractor.HALF.x), 0, clampf(tl.z - tractor.MID_Z, -tractor.HALF.y, tractor.HALF.y) + tractor.MID_Z)
-	if Vector2(pp.x - near.x, pp.z - near.z).length() < 2.6:
+	if not indoors and Vector2(pp.x - near.x, pp.z - near.z).length() < 2.6:
 		var at: Vector3 = near if _look_angle(near) < _look_angle(tractor.global_position) else tractor.global_position
 		cands.append([at, 99.0, {"label": "Drive the tractor", "act": _enter_tractor}])
 	cands.append([dog.global_position, 2.4, {"label": "Pet Biscuit", "act": _pet_dog}])
-	if G.decor.get("bench", false):
+	if G.decor.get("bench", false) and not indoors:
 		cands.append([decor_nodes["bench"].global_position, 2.2, {"label": "Sit on the bench", "act": _sit_bench}])
-	if G.decor.get("swing", false):
+	if G.decor.get("swing", false) and not indoors:
 		cands.append([HOUSE + Vector3(-3.8, 0, 6.4), 2.0, {"label": "Relax on the porch swing", "act": _use_swing}])
 	var best := {}
 	var bs := 1e9
@@ -2640,7 +2693,7 @@ func _find_interact() -> Dictionary:
 			bs = score
 			best = c[2]
 	var pd := Vector2(pp.x - POND.x, pp.z - POND.z).length()
-	if pd > POND_R - 1.5 and pd < POND_R + 2.6 and best.get("label", "Pet Biscuit") == "Pet Biscuit" and _look_angle(POND) < 1.2:
+	if not indoors and pd > POND_R - 1.5 and pd < POND_R + 2.6 and best.get("label", "Pet Biscuit") == "Pet Biscuit" and _look_angle(POND) < 1.2:
 		best = {"label": "Fish in the pond", "act": _start_fishing}
 	return best
 
@@ -2778,6 +2831,8 @@ func _update_fishing(delta: float) -> void:
 # Tools & field work
 # =====================================================================
 func _cell_at(p: Vector3) -> Dictionary:
+	if indoors:
+		return {}
 	for f in fields:
 		if not f.visible:
 			continue
@@ -2819,7 +2874,7 @@ func _use_tool() -> void:
 	player.do_swing()
 	var hit := _cell_at(aim_point())
 	if hit.is_empty():
-		if tool != 0:
+		if tool != 0 and not indoors:
 			_toast_once("nofield", "Look at a field plot to use this tool.", 3.0)
 		return
 	var f: Node3D = hit["f"]
@@ -2960,6 +3015,8 @@ var autosave_t := 0.0
 
 func store_positions() -> void:
 	G.player_pos = player.global_position if not driving else _beside_tractor()
+	if indoors:
+		G.player_pos = _doorstep()   # a saved game starts out on the porch path
 	G.player_pos.y = 0
 	G.tractor_pos = tractor.global_position
 	G.tractor_heading = tractor.heading
@@ -2968,19 +3025,58 @@ func sleep() -> void:
 	hud.close_modal()
 	_new_day(false)
 
+## Where you stand after stepping out of the front door. If the tractor was left
+## right there, it's the spot beside the tractor instead.
+func _doorstep() -> Vector3:
+	var at := HOUSE + Vector3(0, 0, 9.5)
+	var tl := tractor.global_transform.affine_inverse() * at
+	if absf(tl.x) < tractor.HALF.x + 0.5 and absf(tl.z - tractor.MID_Z) < tractor.HALF.y + 0.5:
+		return _beside_tractor()
+	return at
+
+func enter_home() -> void:
+	if driving or indoors:
+		return
+	fishing = {}
+	bobber.visible = false
+	indoors = true
+	home.visible = true
+	player.global_position = home.door_pos()
+	yaw = 0.0
+	pitch = 0.12
+	player.face = PI
+	rig.global_position = player.global_position + Vector3(0, EYE, 0)
+	home.settle_dog(dog)
+	home.blink()
+
+func leave_home() -> void:
+	if not indoors:
+		return
+	indoors = false
+	home.visible = false
+	player.global_position = _doorstep()
+	yaw = PI
+	pitch = 0.12
+	player.face = 0.0
+	rig.global_position = player.global_position + Vector3(0, EYE, 0)
+	home.wake_dog(dog, player.global_position + Vector3(1.6, 0, 1.0))
+	home.blink()
+
 func _new_day(passed_out: bool) -> void:
 	if driving:
 		tractor.speed = 0
 		_exit_tractor()
 	fishing = {}
 	bobber.visible = false
-	player.global_position = HOUSE + Vector3(0, 0, 9.5)
-	# left the tractor right on the doorstep? wake up beside it, not inside it
-	var tl := tractor.global_transform.affine_inverse() * player.global_position
-	if absf(tl.x) < tractor.HALF.x + 0.5 and absf(tl.z - tractor.MID_Z) < tractor.HALF.y + 0.5:
-		player.global_position = _beside_tractor()
+	player.global_position = _doorstep()
 	player.face = 0.0
 	yaw = PI
+	if indoors:
+		# went to bed: wake up beside it
+		player.global_position = home.bed_pos()
+		yaw = -PI * 0.6
+		player.face = yaw + PI
+		home.blink()
 	pitch = 0.12
 	store_positions()
 	var rep: Array = G.new_day(passed_out)
@@ -3014,6 +3110,8 @@ func start_game(load_save: bool) -> void:
 			G.new_game()
 	else:
 		G.new_game()
+	if indoors:
+		leave_home()
 	started = true
 	hud.hide_title()
 	hud.show_toast.call_deferred("%s: settings, controls and audio" % G.k("Esc"))
@@ -3511,7 +3609,7 @@ func _process(delta: float) -> void:
 		player.rotation.y = player.face
 		player.update_viewmodel(dir.length() > 0.05, pitch)
 		var pp := player.global_position
-		player.global_position = Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
+		player.global_position = home.keep_in(pp) if indoors else Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
 		var hit := _cell_at(aim_point())
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
 		if highlight.visible:
@@ -3540,8 +3638,28 @@ func _process(delta: float) -> void:
 	var cp := rig.global_position
 	rain.global_position = cp + Vector3(0, 22, 0)
 	snow.global_position = cp + Vector3(0, 18, 0)
+	if indoors:
+		_indoor_light(delta)
+	elif not sun.visible:
+		sun.visible = true
+		rain.visible = true
+		snow.visible = true
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	hud.update_hud(driving, tool, tractor)
 	sfx.update(delta, driving, tractor.speed, day_f, G.weather, true)
+
+## Indoors the sun and the mist stay outside; the room lights itself (see home.gd).
+func _indoor_light(delta: float) -> void:
+	sun.visible = false
+	rain.visible = false
+	snow.visible = false
+	env.fog_density = 0.0
+	env.fog_height_density = 0.0
+	env.volumetric_fog_density = 0.0
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("a8a3c8").lerp(Color("fff0dc"), day_f)
+	env.ambient_light_energy = lerpf(0.3, 0.62, day_f)
+	home.light(delta, day_f, sun.light_color, sky_mat.get_shader_parameter("top_col"), sky_mat.get_shader_parameter("hor_col"))
 
 func _cam_apply(delta: float) -> void:
 	var follow: bool = started and G.third_person and not showcase and not driving

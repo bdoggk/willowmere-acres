@@ -365,6 +365,7 @@ func _build_shop() -> void:
 	B.solid_cyl(s, 0.42, 1.0, Vector3(3.0, 0.5, -0.9))
 	# sign over the front
 	var lbl := Label3D.new()
+	lbl.font = B.font("Fredoka", 600)
 	lbl.text = "WOODSHED"
 	lbl.font_size = 64
 	lbl.pixel_size = 0.005
@@ -402,6 +403,7 @@ func _build_site() -> void:
 	B.box(sg, Vector3(0.1, 1.3, 0.1), Vector3(0, 0.65, 0), stake)
 	B.box(sg, Vector3(1.5, 0.75, 0.06), Vector3(0, 1.2, 0.05), B.mat("f3ead6"))
 	var lbl := Label3D.new()
+	lbl.font = B.font("Fredoka", 600)
 	lbl.text = "GREENHOUSE\nSITE\nbuild at the woodshed"
 	lbl.font_size = 48
 	lbl.pixel_size = 0.0045

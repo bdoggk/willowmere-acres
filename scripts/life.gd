@@ -249,6 +249,7 @@ func _build_villagers() -> void:
 		add_child(holder)
 		var parts: Dictionary = Folk.make(holder, id)
 		var lbl := Label3D.new()
+		lbl.font = B.font("Fredoka", 600)
 		lbl.text = String(c["name"])
 		lbl.font_size = 40
 		lbl.pixel_size = 0.004

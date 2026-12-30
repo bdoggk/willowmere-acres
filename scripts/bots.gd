@@ -254,6 +254,8 @@ func _flat(v: Vector3) -> Vector3:
 func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 	if m.driving:
 		await _get_out()
+	if m.indoors:
+		await _go_out()
 	counters["walks"] += 1
 	var day0 := G.day
 	var path := _walk_path(target)
@@ -501,6 +503,57 @@ func _interact_at(label: String) -> bool:
 	await _frames(3)
 	return m.hud.modal.visible
 
+## Goes indoors if need be, crosses the room to a spot and uses it. True if a menu opened.
+func _home_spot(label: String) -> bool:
+	if not m.indoors:
+		await _interact_at("Go inside your home")
+		if not m.indoors:
+			_issue("home", "bug", "Pressed 'Go inside your home' but stayed outside")
+			return false
+	if not await _cross_room(label):
+		return false
+	await _press(JOY_BUTTON_X)
+	await _frames(3)
+	return m.hud.modal.visible
+
+## Walks across the room (by way of the open middle) until the prompt offers the spot.
+func _cross_room(label: String) -> bool:
+	var at := Vector3.ZERO
+	for it in m.home.spots:
+		if it["label"] == label:
+			at = it["pos"]
+	var mid: Vector3 = m.home.position + Vector3(0.4, 0, 0.4)
+	for goal in [mid, at]:
+		var t := 0.0
+		while t < 8.0:
+			if m.hud.is_open():
+				await _close_all()
+			var p: Vector3 = m.player.global_position
+			if goal == at and not m.cur_inter.is_empty() and m.cur_inter["label"] == label:
+				break
+			var d := Vector3(goal.x - p.x, 0, goal.z - p.z)
+			if d.length() < 0.5:
+				break
+			_move(d.normalized())
+			_look_along(d.normalized())
+			await get_tree().process_frame
+			t += dt
+	_lstick(Vector2.ZERO)
+	_rstick(Vector2.ZERO)
+	await _frames(3)
+	if m.cur_inter.is_empty() or m.cur_inter["label"] != label:
+		_issue("home_spot", "bug", "Walked to '%s' indoors but the prompt says '%s'" % [label, m.hud.prompt_lbl.text])
+		return false
+	return true
+
+func _go_out() -> void:
+	if await _cross_room("Go outside"):
+		await _press(JOY_BUTTON_X)
+		await _frames(3)
+	if m.indoors:
+		_issue("home", "bug", "Couldn't get back outside")
+		m.leave_home()
+
 func _row_button(row_prefix: String, text: String) -> Button:
 	var found: Button = null
 	for row in m.hud.content.get_children():
@@ -623,7 +676,8 @@ func _check_state() -> void:
 			_issue("pos_nan", "bug", "%s position is not a number" % nd.name)
 		elif absf(p.x) > m.BOUND + 0.6 or absf(p.z) > m.BOUND + 0.6:
 			_issue("out_of_bounds", "bug", "%s is outside the farm at (%d, %d)" % [nd.name, int(p.x), int(p.z)])
-		if absf(p.y) > 0.3:
+		var ground: float = m.home.position.y if m.indoors and nd in [m.player, m.dog] else 0.0
+		if absf(p.y - ground) > 0.3:
 			_issue("height", "bug", "%s is floating or sunk: y = %.2f" % [nd.name, p.y])
 	if m.driving == m.player.visible:
 		_issue("driver_vis", "bug", "Player visible=%s while driving=%s" % [m.player.visible, m.driving])
@@ -705,7 +759,7 @@ func _eat_if_hungry() -> void:
 	if G.hunger > 45 and G.energy > 25:
 		return
 	cur_task = "eating"
-	if await _interact_at("Go inside your home"):
+	if await _home_spot("Cook in the kitchen"):
 		await _tab("Kitchen")
 		if G.hunger <= 45:
 			if not await _menu_press("Pantry snack", "Eat"):
@@ -720,7 +774,7 @@ func _eat_if_hungry() -> void:
 func _sleep() -> void:
 	cur_task = "going to bed"
 	await _shot("evening", "%s heads home for the night" % persona.capitalize())
-	if await _interact_at("Go inside your home"):
+	if await _home_spot("Go to bed"):
 		await _tab("Rest")
 		var d0 := G.day
 		if not await _menu_press("Sleep until morning", "Sleep"):
@@ -1248,7 +1302,7 @@ func _day_life() -> void:
 		await _menu_press("Sell everything", "Sell everything")
 		await _close_all()
 	cur_task = "at home"
-	if await _interact_at("Go inside your home"):
+	if await _home_spot("Go to bed"):
 		await _tab("Rest")
 		await _menu_press("Read a book", "Read")
 		await _tab("Decorate")
