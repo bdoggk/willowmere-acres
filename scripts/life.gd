@@ -66,6 +66,7 @@ func _talk(v: Dictionary) -> void:
 	m.hud.villager_id = String(v["id"])
 	m.hud.open("villager")
 	v["wave"] = 1.6
+	v["parts"]["talk"] = 2.6
 
 # ------------------------------------------------------------------ foraging
 func _plan_forage_spots() -> void:
@@ -243,10 +244,9 @@ func _build_villagers() -> void:
 		var c: Dictionary = G.CUSTOMERS[id]
 		if not c.has("visit"):
 			continue
-		var look: Array = c["look"]
 		var holder := Node3D.new()
 		add_child(holder)
-		var parts: Dictionary = B.person(holder, look[0], look[1], look[2], look[3], bool(look[4]), look[5])
+		var parts: Dictionary = Folk.make(holder, id)
 		var lbl := Label3D.new()
 		lbl.text = String(c["name"])
 		lbl.font_size = 40
@@ -257,7 +257,7 @@ func _build_villagers() -> void:
 		lbl.modulate = Color("f3ead6")
 		# writes depth, so depth of field doesn't smear it into the distant sky behind
 		lbl.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
-		lbl.position = Vector3(0, 2.25, 0)
+		lbl.position = Vector3(0, 2.18 if id == "chef" else 1.95, 0)
 		lbl.visible = false
 		holder.add_child(lbl)
 		# some come along the road from the east, others from the west
@@ -331,19 +331,15 @@ func _update_villagers(delta: float) -> void:
 		else:
 			ph = lerpf(ph, round(ph / PI) * PI, clampf(delta * 6.0, 0.0, 1.0))
 		v["phase"] = ph
-		var a := sin(ph) * 0.55 if moving else 0.0
-		parts["leg_l"].rotation.x = a
-		parts["leg_r"].rotation.x = -a
-		parts["arm_l"].rotation.x = -a * 0.7
 		var wave := float(v["wave"])
+		parts["busy_r"] = wave > 0.0
+		Folk.animate(parts, delta, ph, moving)
+		Folk.look_at(parts, m.cam.global_position if m.started and not moving and pos.distance_to(pp) < 6.0 else null, delta)
 		if wave > 0.0:
 			v["wave"] = wave - delta
-			parts["arm_r"].rotation.x = -2.6
-			parts["arm_r"].rotation.z = sin(wave * 10.0) * 0.35
-		else:
-			parts["arm_r"].rotation.x = a * 0.7
-			parts["arm_r"].rotation.z = 0.0
-		parts["root"].position.y = absf(sin(ph)) * 0.04 if moving else 0.0
+			parts["arm_r"].rotation.x = lerp_angle(parts["arm_r"].rotation.x, -2.5, clampf(delta * 10.0, 0.0, 1.0))
+			parts["arm_r"].rotation.z = 0.25 + sin(wave * 10.0) * 0.22
+			Folk.set_bend(parts, "arm_r", -0.35)
 		(v["label"] as Label3D).visible = pos.distance_to(pp) < 7.0
 		var e: Dictionary = v["entry"]
 		if not e.is_empty():
@@ -355,18 +351,7 @@ func _build_ducks() -> void:
 		var d := Node3D.new()
 		add_child(d)
 		var drake := k == 0 or k == 3
-		var body := B.mat("bfb6a6" if drake else "8a6a48", 0.8)
-		B.sphere(d, 0.2, Vector3(0, 0.1, 0), body, Vector3(1.0, 0.75, 1.5), 12)
-		B.sphere(d, 0.1, Vector3(0, 0.15, -0.3), B.mat("3a2a1e" if drake else "7a5a3a", 0.8), Vector3(0.9, 0.7, 1.1), 8)
-		if drake:
-			B.sphere(d, 0.13, Vector3(0, 0.14, 0.22), B.mat("6a3a2a", 0.7), Vector3(1, 0.8, 0.8), 10)
-		B.cyl(d, 0.05, 0.06, 0.16, Vector3(0, 0.25, 0.25), B.mat("2f6a3a" if drake else "8a6a48", 0.5), Vector3(-0.3, 0, 0), 8)
-		B.sphere(d, 0.085, Vector3(0, 0.36, 0.29), B.mat("2f6a3a" if drake else "8a6a48", 0.45), Vector3(0.9, 1.0, 1.15), 10)
-		B.box(d, Vector3(0.07, 0.03, 0.11), Vector3(0, 0.34, 0.4), B.mat("e0a030", 0.6))
-		for sx in [-0.045, 0.045]:
-			B.sphere(d, 0.014, Vector3(sx, 0.38, 0.35), B.mat("101010", 0.2), Vector3.ONE, 6)
-		if drake:
-			B.cyl(d, 0.052, 0.052, 0.02, Vector3(0, 0.22, 0.25), B.mat("f4f1ea"), Vector3(-0.3, 0, 0), 8)
+		Folk.beast(d, "duck", 0 if drake else 1)
 		d.scale = Vector3.ONE * (1.0 if drake else 0.9)
 		ducks.append(d)
 
@@ -540,13 +525,7 @@ func _build_rabbits() -> void:
 	for k in range(homes.size()):
 		var r := Node3D.new()
 		add_child(r)
-		var fur := B.mat(["8a7a68", "9a8670", "7a6a58"][k % 3], 0.95)
-		B.sphere(r, 0.15, Vector3(0, 0.15, 0), fur, Vector3(1.0, 0.95, 1.35), 10)
-		B.sphere(r, 0.09, Vector3(0, 0.27, 0.16), fur, Vector3(0.9, 1.0, 1.1), 10)
-		for sx in [-0.035, 0.035]:
-			B.box(r, Vector3(0.035, 0.16, 0.02), Vector3(sx, 0.41, 0.13), fur, Vector3(-0.25, 0, sx * 3.0))
-			B.sphere(r, 0.014, Vector3(sx * 1.6, 0.3, 0.23), B.mat("101010", 0.2), Vector3.ONE, 6)
-		B.sphere(r, 0.045, Vector3(0, 0.18, -0.2), B.mat("f4f1ea", 0.9), Vector3.ONE, 8)
+		Folk.beast(r, "rabbit", k)
 		r.position = homes[k]
 		rabbits.append({"node": r, "home": homes[k], "target": homes[k], "hop": 0.0, "wait": rng.randf_range(1, 4), "flee": 0.0})
 

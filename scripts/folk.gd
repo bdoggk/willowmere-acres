@@ -1,0 +1,481 @@
+class_name Folk
+extends RefCounted
+## The people of the valley. Bodies are sculpted offline (tools/sculpt) and saved in
+## models/; this dresses them in the colours of data/folk.json, paints their faces and
+## moves them: walking with bending knees and elbows, breathing, blinking and looking about.
+
+const HAND := Vector3(0.076, -0.385, 0.037)       # palm, measured from the shoulder
+const ELBOW := -0.175
+const KNEE := -0.26
+const EYE_H := 0.27                                # face centre above the neck joint
+
+static var _looks := {}
+static var _shaders := {}
+static var _mats := {}
+
+# ------------------------------------------------------------------ shaders
+const BEND := """
+instance uniform float bend = 0.0;
+instance uniform float joint = 9.0;
+varying vec3 lp;
+void bend_limb(inout vec3 v, inout vec3 n) {
+	// everything below the joint swings round it, easing in over the width of the limb
+	if (joint < 0.0) {
+		float a = bend * smoothstep(joint + 0.055, joint - 0.055, v.y);
+		float c = cos(a);
+		float s = sin(a);
+		v.y -= joint;
+		v.yz = vec2(c * v.y - s * v.z, s * v.y + c * v.z);
+		v.y += joint;
+		n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z);
+	}
+}
+"""
+
+## Cloth, hair, straw and leather: soft wrapped light, warm shading in the creases and a
+## pattern drawn in the shader so it stays crisp up close.
+const CLOTH := """
+shader_type spatial;
+render_mode diffuse_lambert_wrap;
+uniform vec4 col : source_color = vec4(1.0);
+uniform vec4 col2 : source_color = vec4(1.0);
+uniform int pattern = 0;
+uniform float rough = 0.8;
+uniform float metal = 0.0;
+uniform float sheen = 0.3;
+""" + BEND + """
+void vertex() {
+	lp = VERTEX;
+	bend_limb(VERTEX, NORMAL);
+}
+float line(float x, float w) {
+	float f = abs(fract(x) - 0.5);
+	float aa = fwidth(x);
+	// too far away to resolve: settle on the average instead of shimmering
+	return mix(smoothstep(w * 0.5 + aa, w * 0.5 - aa, f), w, smoothstep(0.3, 0.8, aa));
+}
+void fragment() {
+	float ao = COLOR.r;
+	float g = COLOR.g;
+	float ang = atan(lp.x, lp.z);
+	float u = ang * 0.16;
+	vec3 c = col.rgb;
+	float r = rough;
+	if (pattern == 1) {            // plain weave
+		c *= 0.97 + 0.05 * line(u * 190.0, 0.5) * line(lp.y * 190.0, 0.5);
+	} else if (pattern == 2) {     // twill, with topstitching in the second colour
+		c *= 0.95 + 0.08 * line((u + lp.y) * 130.0, 0.5);
+		c = mix(c, col2.rgb, g * 0.35);
+	} else if (pattern == 3) {     // straw, plaited in rings
+		float rad = length(lp.xz);
+		float ring = line((rad + abs(lp.y) * 0.9) * 62.0, 0.35);
+		float str = line(ang * 34.0 + floor((rad + abs(lp.y) * 0.9) * 62.0) * 0.5, 0.45);
+		c = mix(c, col2.rgb, ring * 0.45 + str * 0.18);
+	} else if (pattern == 4) {     // knitted rib: little v stitches
+		float k = abs(fract(u * 62.0) - 0.5);
+		c = mix(c, col2.rgb, g * 0.8);
+		c *= 0.86 + 0.2 * line(lp.y * 75.0 + k * 1.1, 0.62);
+	} else if (pattern == 5) {     // polka dots
+		vec2 q = vec2(u * 26.0, lp.y * 26.0);
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		float d = length(fract(q) - 0.5);
+		float aa = fwidth(d);
+		c = mix(c, col2.rgb, (1.0 - smoothstep(0.2 - aa, 0.2 + aa, d)) * step(0.5 - 0.5 * step(aa, 0.6), 0.25));
+	} else if (pattern == 6) {     // gingham
+		float a = line(u * 22.0, 0.5);
+		float b = line(lp.y * 22.0, 0.5);
+		c = mix(c, col2.rgb, (a + b) * 0.36);
+	} else if (pattern == 7) {     // stripes
+		c = mix(c, col2.rgb, line(lp.y * 24.0, 0.42));
+	} else if (pattern == 8) {     // handwoven bands
+		c *= 0.94 + 0.1 * line(lp.y * 95.0, 0.5);
+		c = mix(c, col2.rgb, line(lp.y * 11.0, 0.2) * 0.65);
+		c = mix(c, col2.rgb, g * 0.75);
+	} else if (pattern == 9) {     // fine cook's check
+		float a = line(u * 34.0, 0.5);
+		float b = line(lp.y * 34.0, 0.5);
+		c = mix(c, col2.rgb, abs(a - b) * 0.32);
+	} else if (pattern == 10) {    // hair: darker underneath, a satin band near the crown
+		c = mix(col2.rgb, c, clamp(g * 1.25, 0.0, 1.0));
+	} else if (pattern == 12) {    // animal coat: patches with soft, furry edges
+		c = mix(c, col2.rgb, smoothstep(0.32, 0.68, g));
+	} else if (pattern == 11) {    // hair with grey temples
+		c = mix(col2.rgb, c, g);
+	}
+	ALBEDO = c * mix(vec3(0.60, 0.47, 0.50), vec3(1.0), smoothstep(0.0, 0.85, ao));
+	ROUGHNESS = r;
+	METALLIC = metal;
+	SPECULAR = metal > 0.5 ? 0.6 : 0.25;
+	RIM = sheen;
+	RIM_TINT = 0.6;
+	AO = mix(0.6, 1.0, ao);
+	AO_LIGHT_AFFECT = 0.15;
+}
+"""
+
+## Skin, with the face painted on: eyes, lids, brows, cheeks and mouth are drawn as
+## smooth curves, so they stay sharp at any distance and can blink, look and smile.
+const SKIN := """
+shader_type spatial;
+render_mode diffuse_lambert_wrap, sss_mode_skin;
+uniform vec4 skin : source_color = vec4(0.94, 0.76, 0.61, 1.0);
+uniform vec4 iris : source_color = vec4(0.4, 0.25, 0.12, 1.0);
+uniform vec4 brow : source_color = vec4(0.3, 0.2, 0.12, 1.0);
+uniform vec4 lip : source_color = vec4(0.72, 0.36, 0.32, 1.0);
+uniform float lip_amt = 0.0;
+uniform float is_face = 0.0;
+uniform float face_y = 0.27;
+uniform float lash = 0.5;
+uniform float brow_w = 1.0;
+uniform float blush = 0.6;
+uniform float freckles = 0.0;
+uniform float age = 0.0;
+uniform float smile = 1.0;
+uniform float blink = 0.0;
+uniform float talk = 0.0;
+uniform float brow_up = 0.0;
+uniform vec2 gaze = vec2(0.0);
+""" + BEND + """
+varying vec3 ln;
+void vertex() {
+	lp = VERTEX;
+	ln = NORMAL;
+	bend_limb(VERTEX, NORMAL);
+}
+float fill(float d, float aa) { return 1.0 - smoothstep(-aa, aa, d); }
+float ellipse(vec2 p, vec2 r) {
+	float k = length(p / r);
+	return k * (k - 1.0) / max(length(p / (r * r)), 0.0001);
+}
+void fragment() {
+	float ao = COLOR.r;
+	vec3 c = skin.rgb;
+	float r = 0.62;
+	float sp = 0.3;
+	float sss = 0.35;
+	// fingertips, ears and the tip of the nose run a little pinker
+	vec3 warm = c * vec3(1.03, 0.80, 0.76);
+	if (is_face > 0.5) {
+		vec2 q = vec2(lp.x, lp.y - face_y);
+		float aa = max(length(vec2(dFdx(q.x), dFdy(q.x))), length(vec2(dFdx(q.y), dFdy(q.y)))) * 0.75;
+		float front = smoothstep(0.05, 0.12, lp.z);
+		float ax = abs(q.x);
+		// ears and nose
+		c = mix(c, warm, smoothstep(0.24, 0.27, ax) * 0.8);
+		c = mix(c, warm, front * 0.55 * (1.0 - smoothstep(0.012, 0.042, length(q - vec2(0.0, -0.058)))));
+		// cheeks
+		float ck = 1.0 - smoothstep(0.1, 1.0, length((vec2(ax, q.y) - vec2(0.152, -0.092)) / vec2(0.062, 0.044)));
+		c = mix(c, c * vec3(1.08, 0.66, 0.62), ck * blush * 0.62 * front);
+		if (freckles > 0.0) {
+			vec2 fq = vec2(ax, q.y);
+			float fd = 1.0;
+			fd = min(fd, length(fq - vec2(0.083, -0.083)) - 0.0040);
+			fd = min(fd, length(fq - vec2(0.107, -0.098)) - 0.0046);
+			fd = min(fd, length(fq - vec2(0.130, -0.082)) - 0.0038);
+			fd = min(fd, length(fq - vec2(0.060, -0.074)) - 0.0034);
+			fd = min(fd, length(fq - vec2(0.146, -0.105)) - 0.0034);
+			c = mix(c, c * vec3(0.80, 0.58, 0.46), fill(fd, aa + 0.0012) * freckles * 0.7 * front);
+		}
+		// ---- eyes. e runs outwards on both sides; W and H are the half width and height
+		const float W = 0.0470;
+		const float H = 0.0545;
+		vec2 e = vec2(ax - 0.099, q.y + 0.018);
+		float t = clamp(e.x / W, -1.0, 1.0);
+		float arc = sqrt(max(1.0 - t * t, 0.0));
+		float cheek = 0.10 * max(smile - 0.9, 0.0);
+		float top = H * mix(arc * 0.84 + 0.06 * t, -0.42 * arc + 0.02, blink);
+		float bot = -H * arc * (0.92 - cheek);
+		float slope = sqrt(1.0 + pow(H / W * t / (arc + 0.32), 2.0));
+		float d_top = (e.y - top) / slope;
+		float d_bot = (bot - e.y) / slope;
+		float d_eye = max(max(d_top, d_bot), abs(e.x) - W);
+		float eye = fill(d_eye, aa) * front;
+		// soft socket shading and the fold of the lid above the eye
+		float sock = 1.0 - smoothstep(0.0, 0.028, ellipse(e - vec2(0.004, 0.012), vec2(W * 1.02, H * 1.02)));
+		c = mix(c, c * vec3(0.90, 0.72, 0.66), sock * 0.38 * front);
+		float fold_y = H * (sqrt(max(1.0 - pow(e.x / (W * 1.2), 2.0), 0.0)) * 1.02 + 0.22);
+		float fold = fill(abs(e.y - fold_y) - 0.0011, aa + 0.0014) * step(abs(e.x), W * 0.98);
+		c = mix(c, c * vec3(0.72, 0.50, 0.44), fold * 0.45 * front * (1.0 - blink));
+		// the ball: warm white, a big iris with a darker rim and a glow at the bottom
+		vec2 gz = gaze * vec2(sign(q.x), 1.0);
+		vec2 ic = e - vec2(-0.0035, -0.003) - gz * vec2(0.011, 0.009);
+		float ir = length(ic / vec2(0.96, 1.08));
+		const float IR = 0.0405;
+		vec3 ball = vec3(0.98, 0.965, 0.94) * mix(1.0, 0.70, smoothstep(-0.016, 0.0, d_top));
+		vec3 irc = mix(iris.rgb * 0.42, iris.rgb * 1.5 + 0.03, smoothstep(0.6, -1.0, ic.y / IR));
+		irc *= 0.9 + 0.16 * sin(atan(ic.y, ic.x) * 22.0) * smoothstep(0.35, 0.8, ir / IR);
+		irc = mix(irc, iris.rgb * 0.22, smoothstep(IR * 0.76, IR * 0.98, ir));
+		ball = mix(ball, irc, fill(ir - IR, aa));
+		ball = mix(ball, vec3(0.018, 0.012, 0.012), fill(ir - IR * 0.53, aa + 0.0008));
+		// catchlights sit on the same side of both eyes
+		vec2 hx = vec2(q.x - sign(q.x) * 0.095, q.y + 0.018);
+		ball = mix(ball, vec3(1.0), fill(ellipse(hx - vec2(-0.0125, 0.0185), vec2(0.0105, 0.0125)), aa));
+		ball = mix(ball, vec3(1.0), 0.75 * fill(length(hx - vec2(0.0145, -0.0175)) - 0.0048, aa));
+		c = mix(c, ball, eye);
+		r = mix(r, 0.12, eye);
+		sp = mix(sp, 0.28, eye);
+		sss = mix(sss, 0.0, eye);
+		// lashes: a soft line along the lid that thickens and flicks out at the corner
+		float lw = mix(0.0036, 0.0058, lash) * mix(0.55, 1.25, smoothstep(-1.0, 0.9, t));
+		float ls = fill(abs(d_top + 0.0005) - lw, aa) * step(abs(e.x), W);
+		vec2 fl = e - vec2(W * 0.93, H * mix(0.30, -0.10, blink));
+		float fk = fill(max(abs(fl.y - fl.x * 0.62 - 0.001) - 0.0036 * clamp(1.0 - fl.x / (0.017 * lash + 0.001), 0.0, 1.0), -fl.x - 0.003), aa);
+		ls = max(ls, fk * step(0.3, lash));
+		vec3 lc = mix(brow.rgb * 0.35, vec3(0.07, 0.035, 0.03), 0.6);
+		c = mix(c, lc, ls * front);
+		float low = fill(abs(d_bot) - 0.0010, aa + 0.0006) * smoothstep(-0.2, 0.7, t) * step(abs(e.x), W);
+		c = mix(c, c * vec3(0.55, 0.36, 0.32), low * 0.6 * front);
+		// brows: tapered strokes
+		vec2 b = vec2(ax - 0.100, q.y - 0.069 - brow_up * 0.012 - 0.004 * smile);
+		float bt = clamp(b.x / 0.050, -1.0, 1.0);
+		float bd = abs(b.y - 0.012 * (1.0 - bt * bt) + 0.006 * bt) - 0.0066 * brow_w * mix(1.0, 0.30, smoothstep(-0.6, 1.0, bt));
+		bd = max(bd, abs(b.x) - 0.050);
+		c = mix(c, brow.rgb, fill(bd, aa + 0.0014) * 0.92 * front);
+		// laughter lines
+		if (age > 0.0) {
+			float ca = 0.0;
+			ca = max(ca, fill(abs(e.y + 0.004 - (e.x - 0.060) * 0.35) - 0.0008, aa + 0.001) * step(0.060, e.x) * step(e.x, 0.078));
+			ca = max(ca, fill(abs(e.y + 0.018 + (e.x - 0.060) * 0.25) - 0.0008, aa + 0.001) * step(0.058, e.x) * step(e.x, 0.076));
+			vec2 nq = vec2(ax, q.y) - vec2(0.060, -0.085);
+			ca = max(ca, 0.8 * fill(abs(length(nq - vec2(-0.045, -0.045)) - 0.064) - 0.0010, aa + 0.0016) * smoothstep(0.0, 0.012, nq.x) * step(nq.y, 0.004) * step(-0.045, nq.y));
+			c = mix(c, c * vec3(0.76, 0.56, 0.50), ca * 0.55 * age * front);
+		}
+		// ---- mouth: a smiling curve that opens to speak
+		vec2 mq = vec2(q.x, q.y + 0.128);
+		float mw = 0.040 + 0.006 * smile - 0.010 * talk;
+		float mt = clamp(mq.x / mw, -1.0, 1.0);
+		float curve = 0.0135 * smile * (mt * mt) - 0.004;
+		float open = (0.004 + 0.026 * talk) * (1.0 - mt * mt);
+		float in_x = abs(mq.x) - mw;
+		float lipd = max(max(mq.y - curve - 0.0052 * (1.0 - mt * mt), curve - open - 0.0085 * (1.0 - mt * mt) - mq.y), in_x);
+		c = mix(c, mix(c * vec3(0.93, 0.68, 0.64), lip.rgb, lip_amt), fill(lipd, aa + 0.001) * front * 0.9);
+		float inside = fill(max(max(mq.y - curve, curve - open - mq.y), in_x), aa) * smoothstep(0.02, 0.2, talk);
+		vec3 mouth = mix(vec3(0.30, 0.06, 0.06), vec3(0.80, 0.34, 0.32), smoothstep(-0.004, -0.012, mq.y - curve + open * 0.45));
+		mouth = mix(mouth, vec3(0.97, 0.95, 0.92), fill(curve - mq.y - open * 0.24, aa));
+		c = mix(c, mouth, inside * front);
+		float ml = max(abs(mq.y - curve) - 0.0023 * (1.0 - 0.55 * mt * mt), in_x);
+		float corner = length(vec2(abs(mq.x) - mw, mq.y - 0.0135 * smile + 0.004)) - 0.0027;
+		c = mix(c, vec3(0.34, 0.13, 0.11) * mix(1.0, 0.75, 1.0 - skin.r), fill(min(ml, corner), aa) * front * 0.9);
+	} else {
+		// knuckles and fingertips
+		c = mix(c, warm, smoothstep(-0.41, -0.47, lp.y) * 0.45);
+	}
+	ALBEDO = c * mix(vec3(0.62, 0.38, 0.36), vec3(1.0), smoothstep(0.0, 0.9, ao));
+	ROUGHNESS = r;
+	SPECULAR = sp;
+	SSS_STRENGTH = sss;
+	RIM = 0.22;
+	RIM_TINT = 0.7;
+	AO = mix(0.7, 1.0, ao);
+	AO_LIGHT_AFFECT = 0.1;
+}
+"""
+const PATTERNS := {"": 0, "plain": 0, "weave": 1, "twill": 2, "straw": 3, "knit": 4, "dots": 5, "gingham": 6, "stripes": 7, "weft": 8, "check": 9, "swap": 11, "coat": 12, "metal": 0, "leather": 0}
+
+static func _shader(code: String) -> Shader:
+	var key := code.hash()
+	if not _shaders.has(key):
+		var s := Shader.new()
+		s.code = code
+		_shaders[key] = s
+	return _shaders[key]
+
+static func looks() -> Dictionary:
+	if _looks.is_empty():
+		_looks = JSON.parse_string(FileAccess.get_file_as_string("res://data/folk.json"))
+	return _looks
+
+## A soft cloth-like material; also used for the animals' coats.
+static func soft_mat(hex: String, hex2: String = "", pat: String = "", hair: bool = false) -> ShaderMaterial:
+	var key := "%s|%s|%s|%s" % [hex, hex2, pat, hair]
+	if _mats.has(key):
+		return _mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = _shader(CLOTH)
+	m.set_shader_parameter("col", Color(hex))
+	m.set_shader_parameter("col2", Color(hex2 if hex2 != "" else hex))
+	m.set_shader_parameter("pattern", 10 if hair and pat == "" else int(PATTERNS.get(pat, 0)))
+	m.set_shader_parameter("rough", 0.32 if pat == "metal" else (0.42 if pat == "leather" else (0.5 if hair else 0.85)))
+	m.set_shader_parameter("metal", 0.85 if pat == "metal" else 0.0)
+	m.set_shader_parameter("sheen", 0.15 if pat in ["metal", "leather"] else 0.35)
+	_mats[key] = m
+	return m
+
+static func _skin_mat(face: Dictionary, is_face: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader(SKIN)
+	m.set_shader_parameter("is_face", 1.0 if is_face else 0.0)
+	for k in face:
+		m.set_shader_parameter(k, Color(String(face[k])) if face[k] is String else float(face[k]))
+	return m
+
+# ------------------------------------------------------------------ building
+## Adds a person to parent and returns their parts:
+## root, upper, body, head, arm_l, arm_r, leg_l, leg_r, hand_l, hand_r and face (material).
+static func make(parent: Node3D, id: String) -> Dictionary:
+	var look: Dictionary = looks()[id]
+	var root: Node3D = (load("res://models/%s.scn" % id) as PackedScene).instantiate()
+	parent.add_child(root)
+	root.scale = Vector3.ONE * float(look["height"])
+	var p := {"root": root, "id": id, "face": _skin_mat(look["face"], true), "amt": 0.0, "blink_t": randf_range(0.5, 4.0), "clock": randf() * 100.0, "talk": 0.0, "bend": {}, "stride": float(look.get("stride", 1.0))}
+	var plain := _skin_mat(look["face"], false)
+	for nm in ["body", "head", "arm_l", "arm_r", "leg_l", "leg_r"]:
+		var n: Node3D = root.get_node(nm)
+		p[nm] = n
+		for mi in n.get_children():
+			var slot := String(mi.name)
+			if slot == "skin":
+				mi.material_override = p["face"] if nm == "head" else plain
+			else:
+				if slot in ["frame", "brass"]:
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # no spectacle lines across the face
+				var d: Array = look["mats"][slot]
+				mi.material_override = soft_mat(d[0], d[1], d[2] if d.size() > 2 else "", slot == "hair")
+	# the upper body breathes and sways as one, over the legs
+	var upper := Node3D.new()
+	upper.name = "upper"
+	root.add_child(upper)
+	for nm in ["body", "head", "arm_l", "arm_r"]:
+		p[nm].reparent(upper, false)
+	for sfx in ["_l", "_r"]:
+		var h := Node3D.new()
+		h.name = "hand"
+		p["arm" + sfx].add_child(h)
+		p["hand" + sfx] = h
+		for limb in [["arm", ELBOW], ["leg", KNEE]]:
+			for mi in p[limb[0] + sfx].get_children():
+				if mi is MeshInstance3D:
+					mi.set_instance_shader_parameter("joint", limb[1])
+		set_bend(p, "arm" + sfx, -0.18)
+		set_bend(p, "leg" + sfx, 0.0)
+	p["upper"] = upper
+	B.no_gi(root)
+	return p
+
+## Bends an elbow (negative: forearm comes forward) or a knee (positive: heel goes back).
+static func set_bend(p: Dictionary, limb: String, a: float) -> void:
+	if absf(float(p["bend"].get(limb, 99.0)) - a) < 0.0005:
+		return
+	p["bend"][limb] = a
+	for mi in p[limb].get_children():
+		if mi is MeshInstance3D:
+			mi.set_instance_shader_parameter("bend", a)
+	if limb.begins_with("arm"):
+		var h: Node3D = p["hand" + limb.right(2)]
+		var side := -1.0 if limb.ends_with("_l") else 1.0
+		var v := Vector3(HAND.x * side, HAND.y - ELBOW, HAND.z).rotated(Vector3.RIGHT, a)
+		h.position = v + Vector3(0, ELBOW, 0)
+		h.rotation.x = a
+
+# ------------------------------------------------------------------ moving
+## Call every frame. phase is the walk cycle in radians; moving fades the walk in and out.
+static func animate(p: Dictionary, delta: float, phase: float, moving: bool) -> void:
+	var k := move_toward(float(p["amt"]), 1.0 if moving else 0.0, delta * 5.0)
+	p["amt"] = k
+	p["clock"] = float(p["clock"]) + delta
+	var t := float(p["clock"])
+	var s := sin(phase)
+	var c := cos(phase)
+	var stride := float(p["stride"])        # long skirts take small steps
+	var swing := 0.62 * k * stride
+	p["leg_l"].rotation.x = s * swing
+	p["leg_r"].rotation.x = -s * swing
+	# the leg swinging forward lifts its heel
+	set_bend(p, "leg_l", (0.08 + 0.95 * maxf(0.0, -c)) * k * stride)
+	set_bend(p, "leg_r", (0.08 + 0.95 * maxf(0.0, c)) * k * stride)
+	var breathe := sin(t * 1.7)
+	p["arm_l"].rotation.x = -s * swing * 0.75 + breathe * 0.015
+	p["arm_l"].rotation.z = -0.02 - breathe * 0.012
+	set_bend(p, "arm_l", -0.18 - k * (0.35 + 0.22 * s))
+	if not p.get("busy_r", false):
+		p["arm_r"].rotation.x = s * swing * 0.75 + breathe * 0.015
+		p["arm_r"].rotation.z = 0.02 + breathe * 0.012
+		set_bend(p, "arm_r", -0.18 - k * (0.35 - 0.22 * s))
+	var up: Node3D = p["upper"]
+	up.position.y = absf(c) * 0.022 * k + breathe * 0.0035 * (1.0 - k)
+	up.rotation = Vector3(0.05 * k, s * 0.06 * k, sin(t * 0.6) * 0.012 * (1.0 - k) + c * 0.02 * k)
+	up.position.x = 0.0
+	p["head"].rotation.z = sin(t * 0.43 + 1.0) * 0.035 - up.rotation.z
+	face(p, delta)
+
+## Blinks, speaks and lets the eyes wander. Set p["talk"] to a number of seconds to speak.
+static func face(p: Dictionary, delta: float) -> void:
+	var m: ShaderMaterial = p["face"]
+	var b := float(p["blink_t"]) - delta
+	if b < -0.16:
+		b = randf_range(1.6, 5.0) if randf() > 0.15 else 0.12
+	p["blink_t"] = b
+	m.set_shader_parameter("blink", sin(clampf(-b / 0.16, 0.0, 1.0) * PI))
+	var t := float(p["clock"])
+	var talk := maxf(0.0, float(p["talk"]) - delta)
+	p["talk"] = talk
+	m.set_shader_parameter("talk", clampf(talk * 3.0, 0.0, 1.0) * (0.35 + 0.35 * sin(t * 11.0) + 0.3 * sin(t * 17.3)) if talk > 0.0 else 0.0)
+	m.set_shader_parameter("brow_up", clampf(talk * 2.0, 0.0, 1.0) * (0.5 + 0.5 * sin(t * 2.1)))
+	if not p.has("look"):
+		m.set_shader_parameter("gaze", Vector2(roundf(sin(t * 0.5) * 1.2) * 0.45, roundf(sin(t * 0.31 + 2.0)) * 0.2))
+
+## Turns the head (and eyes) towards a point in the world, or back to rest.
+static func look_at(p: Dictionary, target: Variant, delta: float) -> void:
+	var h: Node3D = p["head"]
+	var yaw := 0.0
+	var tilt := 0.0
+	if target is Vector3:
+		var q: Vector3 = (h.get_parent() as Node3D).to_local(target) - h.position - Vector3(0, EYE_H, 0)
+		yaw = atan2(q.x, q.z)
+		tilt = -atan2(q.y, Vector2(q.x, q.z).length())
+		if absf(yaw) > 1.9:
+			yaw = 0.0
+			tilt = 0.0
+		p["look"] = true
+		(p["face"] as ShaderMaterial).set_shader_parameter("gaze", Vector2(clampf(yaw - h.rotation.y, -0.8, 0.8), clampf(h.rotation.x - tilt, -0.5, 0.5)))
+	else:
+		p.erase("look")
+	var w := clampf(delta * 5.0, 0.0, 1.0)
+	h.rotation.y = lerpf(h.rotation.y, clampf(yaw, -0.95, 0.95), w)
+	h.rotation.x = lerpf(h.rotation.x, clampf(tilt, -0.4, 0.35), w)
+
+# ------------------------------------------------------------------ animals
+const COATS := {
+	"dog": [{"coat": ["d99a56", "fbeed6"], "ear": ["a8673a"], "band": ["dd4f43"]}],
+	"chicken": [{"coat": ["fbf4e6", "f0dfc4"], "wing": ["f0e2ca"]}, {"coat": ["d98f55", "8a4c30"], "wing": ["b86f40"]},
+		{"coat": ["a2694a", "5a3a34"], "wing": ["84513a"]}, {"coat": ["f3dfb6", "c99a62"], "wing": ["e2c48e"]}],
+	"cow": [{"coat": ["fdf5e8", "5a4744"], "coat2": ["5a4744"], "band": ["d9584a"]}, {"coat": ["b0703f", "fbeed8"], "coat2": ["9a5c32"], "band": ["4f8a84"]},
+		{"coat": ["8a5b42", "7a4d38"], "coat2": ["6e4430"], "band": ["e0a83c"]}, {"coat": ["fbecd2", "cf8a54"], "coat2": ["cf8a54"], "band": ["6a7fb0"]}],
+	"pig": [{"coat": ["f6b9ae", "f6b9ae"], "coat2": ["ee9f97"]}, {"coat": ["f3ab9f", "f3ab9f"], "coat2": ["e8948a"]}, {"coat": ["f4c4ae", "8a6a62"], "coat2": ["e2a08e"]}],
+	"sheep": [{"coat": ["fdf6e7"], "face": ["5a4a48"]}, {"coat": ["ecdcc4"], "face": ["4e403e"]}, {"coat": ["6d5c58"], "face": ["3f3433"]}],
+	"duck": [{"coat": ["ddd5c6", "7d4a38"], "wing": ["b8ab98"], "headc": ["3f8a5c"]}, {"coat": ["b98a5e", "b98a5e"], "wing": ["96694a"], "headc": ["b98a5e"]}],
+	"rabbit": [{"coat": ["b79c80", "f3e6d2"], "ear": ["b79c80", "f0b9ac"]}, {"coat": ["d0b08a", "fbf0dd"], "ear": ["d0b08a", "f0b9ac"]}, {"coat": ["a08c84", "efe5db"], "ear": ["a08c84", "eab4ac"]}],
+}
+const PARTS := {"nose": ["4a3230"], "pink": ["f2a79e"], "red": ["e2564a"], "beak": ["f2a83c"], "hoof": ["6a5048"], "horn": ["f0e2c4"], "tailc": ["fffaf0"], "brass": ["e8bd55"]}
+static var _eye: StandardMaterial3D
+static var _glint: StandardMaterial3D
+
+## Adds an animal. coat picks its colouring. Returns root plus the parts animal.gd moves.
+static func beast(parent: Node3D, kind: String, coat: int = 0) -> Dictionary:
+	if _eye == null:
+		_eye = StandardMaterial3D.new()
+		_eye.albedo_color = Color("2b1a16")
+		_eye.roughness = 0.12
+		_eye.metallic_specular = 0.6
+		_glint = StandardMaterial3D.new()
+		_glint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_glint.albedo_color = Color(1, 1, 1)
+	var root: Node3D = (load("res://models/%s.scn" % kind) as PackedScene).instantiate()
+	parent.add_child(root)
+	var cols: Dictionary = COATS[kind][coat % COATS[kind].size()]
+	var p := {"root": root, "legs": []}
+	for n in root.get_children():
+		if String(n.name).begins_with("leg"):
+			p["legs"].append(n)
+		else:
+			p[String(n.name)] = n
+		for mi in n.get_children():
+			var slot := String(mi.name)
+			if slot == "eye" or slot == "glint":
+				mi.material_override = _eye if slot == "eye" else _glint
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				continue
+			var d: Array = cols.get(slot, PARTS.get(slot, ["ffffff"]))
+			mi.material_override = soft_mat(d[0], d[1] if d.size() > 1 else "", "metal" if slot == "brass" else ("leather" if slot in ["nose", "beak", "hoof", "horn"] else "coat"))
+	B.no_gi(root)
+	return p

@@ -276,6 +276,8 @@ void fragment() {
 	ALPHA = smoothstep(0.0, 1.1, edge + (n - 0.5) * 1.8 + (n2 - 0.5) * 0.6);
 	vec3 t = texture(tex_a, wp.xz * tex_scale).rgb;
 	t = mix(vec3(dot(t, vec3(0.33))), t, 0.55) * 1.55;
+	// only a hint of the grain: smooth, warm, well-trodden earth
+	t = mix(vec3(0.62, 0.47, 0.33), t, mix(0.75, 0.28, ruts));
 	vec3 c = t * col.rgb;
 	float across = (size.x < size.y) ? UV.x : UV.y;
 	float n3 = texture(noise_tex, wp.xz * 0.9).r;
@@ -285,7 +287,7 @@ void fragment() {
 	float r1 = 1.0 - smoothstep(0.0, 0.075, abs(across - 0.29 - wob));
 	float r2 = 1.0 - smoothstep(0.0, 0.075, abs(across - 0.71 - wob));
 	float rut = (r1 + r2) * ruts;
-	c *= 1.0 - rut * 0.3;
+	c *= 1.0 - rut * 0.13;
 	// grass strip down the middle of the track and creeping in at the edges
 	float mid = (1.0 - smoothstep(0.06, 0.13, abs(across - 0.5 - wob))) * ruts;
 	float edge_g = (1.0 - smoothstep(0.0, 0.45, edge)) * ruts;
@@ -293,7 +295,7 @@ void fragment() {
 	c = mix(c, grass_col.rgb * (0.8 + 0.4 * n4), gmask * 0.85);
 	// scattered pebbles
 	float peb = smoothstep(0.78, 0.82, n4) * (1.0 - gmask);
-	c = mix(c, vec3(0.72, 0.7, 0.66) * (0.8 + 0.4 * n3), peb * 0.7);
+	c = mix(c, vec3(0.80, 0.72, 0.60) * (0.9 + 0.2 * n3), peb * 0.45);
 	c *= 0.9 + 0.2 * n2;
 	// puddles sit in the rut hollows; bigger after rain
 	float pud = smoothstep(0.62 - wet * 0.22, 0.7 - wet * 0.22, n3 * 0.7 + n * 0.3) * rut * (1.0 - gmask);
@@ -301,7 +303,7 @@ void fragment() {
 	c *= 1.0 - damp * 0.25;
 	c = mix(c, c * 0.35, pud);
 	ALBEDO = c;
-	NORMAL_MAP = mix(texture(tex_n, wp.xz * tex_scale).rgb, vec3(0.5, 0.5, 1.0), pud);
+	NORMAL_MAP = mix(texture(tex_n, wp.xz * tex_scale).rgb, vec3(0.5, 0.5, 1.0), max(pud, 0.65 * ruts));
 	ROUGHNESS = mix(mix(0.97, 0.75, damp), 0.04, pud);
 	SPECULAR = mix(0.3, 0.6, pud);
 }
@@ -505,9 +507,7 @@ func _build_env() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.04
-	env.tonemap_white = 6.0
+	Look.grade(env)
 	env.ssr_max_steps = 48
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
@@ -520,10 +520,6 @@ func _build_env() -> void:
 	env.volumetric_fog_ambient_inject = 0.3
 	env.volumetric_fog_sky_affect = 0.0
 	env.ssao_enabled = true
-	env.ssao_radius = 1.0
-	env.ssao_intensity = 2.6
-	env.ssao_detail = 1.0
-	env.ssao_power = 1.6
 	env.ssil_enabled = false
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
@@ -533,9 +529,6 @@ func _build_env() -> void:
 	env.fog_density = 0.0028
 	env.fog_sky_affect = 0.25
 	env.fog_aerial_perspective = 0.25
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.06
-	env.adjustment_contrast = 1.04
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -543,7 +536,7 @@ func _build_env() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_blur = 1.2
+	sun.shadow_blur = 1.7
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.2
 	add_child(sun)
@@ -555,11 +548,11 @@ func apply_gfx() -> void:
 	env.ssr_enabled = q >= 2
 	env.volumetric_fog_enabled = q >= 2
 	env.glow_enabled = q >= 1
-	sun.light_angular_distance = 0.5 if q >= 2 else 0.0
+	sun.light_angular_distance = 0.9 if q >= 2 else 0.0
 	sun.directional_shadow_max_distance = [70.0, 120.0, 160.0, 200.0][q]
 	# Ultra: stronger screen-space bounce light and sharper, longer-reaching shadows
 	env.ssil_intensity = 1.2 if q >= 3 else 0.8
-	env.ssao_intensity = 3.0 if q >= 3 else 2.6
+	env.ssao_intensity = 1.6 if q >= 3 else 1.4
 	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
@@ -619,7 +612,7 @@ func _update_sky() -> void:
 	if night:
 		sun_col = Color(0.55, 0.65, 0.95)
 	sun.light_color = sun_col
-	sun.light_energy = (lerpf(0.14, 1.45, day_f) + golden * 0.5 if not night else 0.16) * (1.0 - 0.6 * wet)
+	sun.light_energy = (lerpf(0.14, 1.32, day_f) + golden * 0.5 if not night else 0.16) * (1.0 - 0.6 * wet)
 	var top := Color("060c20").lerp(Color("3c83cf"), day_f).lerp(Color("5a5e9c"), dusk * 0.45).lerp(Color("6a6aa8"), golden * 0.3)
 	var hor := Color("152038").lerp(Color("c6deed"), day_f).lerp(Color("f2a670"), dusk * 0.65).lerp(Color("ffb070"), golden * 0.45)
 	var grey := Color("6f7a84").lerp(Color("a9b3ba"), day_f)
@@ -640,7 +633,7 @@ func _update_sky() -> void:
 	env.fog_density = 0.001 + wet * 0.005 + mist * 0.0012
 	env.fog_height = 1.2
 	env.fog_height_density = mist * 0.22
-	env.ambient_light_energy = lerpf(0.35, 1.0, day_f)
+	env.ambient_light_energy = lerpf(0.4, 1.22, day_f)
 	var puddles := {"rain": 1.0, "snow": 0.3, "cloud": 0.15}.get(G.weather, 0.0) as float
 	for pm in path_mats:
 		pm.set_shader_parameter("wet", puddles)
@@ -720,16 +713,16 @@ void fragment() {
 	float dry = smoothstep(0.56, 0.72, n4) * (1.0 - snow);
 	c = mix(c, c * vec3(1.1, 1.03, 0.76), dry * 0.35);
 	float lush = smoothstep(0.4, 0.24, n4) * (1.0 - snow);
-	c = mix(c, c * vec3(0.72, 0.86, 0.7), lush * 0.55);
-	c *= 0.86 + 0.28 * n2;
+	c = mix(c, c * vec3(0.80, 0.93, 0.82), lush * 0.5);
+	c *= 0.93 + 0.14 * n2;
 	// bare trampled earth showing through, with a crisp, noisy edge
 	float bare = smoothstep(0.6, 0.66, n2 * 0.55 + n3 * 0.3 + n5 * 0.15);
 	vec3 earth = mix(c * 0.8, dirt.rgb * (0.5 + 0.3 * n5), 0.55);
-	c = mix(c, earth, bare * 0.4 * (1.0 - snow));
-	c *= 0.93 + 0.14 * n3;
+	c = mix(c, earth, bare * 0.12 * (1.0 - snow));
+	c *= 0.97 + 0.06 * n3;
 	// darker clover drifts, then tiny wildflower specks scattered through them
 	float clover = smoothstep(0.62, 0.7, texture(noise_tex, wp.xz * 0.11 + vec2(0.13, 0.58)).r) * (1.0 - snow) * (1.0 - bare);
-	c = mix(c, c * vec3(0.78, 0.92, 0.8), clover * 0.6);
+	c = mix(c, c * vec3(0.78, 0.92, 0.8), clover * 0.45);
 	vec2 cell = floor(wp.xz * 2.2);
 	float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
 	float h2 = fract(sin(dot(cell, vec2(269.5, 183.3))) * 43758.5453);
@@ -742,18 +735,18 @@ void fragment() {
 	petal = mix(petal, vec3(0.86, 0.58, 0.12), 1.0 - smoothstep(0.012, 0.022, fr));
 	float fade = 1.0 - smoothstep(20.0, 38.0, length(wp - CAMERA_POSITION_WORLD));
 	// a touch less saturated than pure green: reads as real turf
-	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8);
+	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.9);
 	vec3 gt = texture(grass_tex, wp.xz * 0.35).rgb * texture(grass_tex, wp.xz * 0.083 + 0.37).rgb;
 	// neutral detail: the texture's own tint made the meadow lime
 	float gd = dot(gt, vec3(0.3, 0.5, 0.2)) / 0.78;
-	c *= mix(1.0, gd, 0.85 * (1.0 - snow));
-	c *= mix(0.74, 1.0, snow);
+	c *= mix(1.0, gd, 0.38 * (1.0 - snow));
+	c *= mix(0.90, 1.0, snow);
 	c = mix(c, vec3(0.92, 0.94, 0.97), snow * (0.82 + 0.18 * n3));
 	c = mix(c, petal, speck * fade);
 	ALBEDO = c;
 	NORMAL_MAP = mix(texture(detail_n, wp.xz * 0.3).rgb, texture(grass_n, wp.xz * 0.35).rgb, 0.6 * (1.0 - snow));
-	NORMAL_MAP_DEPTH = 0.8;
-	ROUGHNESS = mix(0.95, 0.88, lush);
+	NORMAL_MAP_DEPTH = 0.35;
+	ROUGHNESS = mix(0.97, 0.92, lush);
 	SPECULAR = 0.2;
 }
 """
@@ -2395,18 +2388,21 @@ func _build_people() -> void:
 	tractor.global_position = G.tractor_pos
 	tractor.heading = G.tractor_heading
 	tractor.rotation.y = G.tractor_heading
-	driver = B.person(tractor, "b5523b", "3f5f8a", "6b4a30")
+	driver = Folk.make(tractor, "farmer")
 	var dr: Node3D = driver["root"]
-	dr.position = Vector3(0, 0.75, -1.0)
+	dr.position = Vector3(0, 0.82, -1.0)
 	driver["leg_l"].rotation.x = -1.45
 	driver["leg_r"].rotation.x = -1.45
-	driver["arm_l"].rotation.x = -1.0
-	driver["arm_r"].rotation.x = -1.0
+	for limb in ["leg_l", "leg_r"]:
+		Folk.set_bend(driver, limb, 1.15)
+	for limb in ["arm_l", "arm_r"]:
+		driver[limb].rotation.x = -1.0
+		Folk.set_bend(driver, limb, -0.45)
 	dr.visible = false
 	var rn := Node3D.new()
 	add_child(rn)
-	rn.position = MARKET + Vector3(0, 0.5, -1.6)
-	rosa = B.person(rn, "b5523b", "4a3a5a", "3a2418", "c98f6a", false, "f3ead6", "3a6a4a")
+	rn.position = MARKET + Vector3(0, 0.68, -1.45)
+	rosa = Folk.make(rn, "rosa")
 	rosa["node"] = rn
 	dog = Node3D.new()
 	dog.set_script(AnimalScript)
@@ -3345,7 +3341,7 @@ func toggle_journal(start_tab: String = "") -> void:
 		showcase = true
 		yaw = player.face
 		pitch = 0.1
-		dist = 5.8
+		dist = 3.6
 		player.set_first_person(false)
 		fishing = {}
 		bobber.visible = false
@@ -3437,7 +3433,8 @@ func _process(delta: float) -> void:
 				bobber.visible = false
 		var run := Input.is_physical_key_pressed(KEY_SHIFT) or pad_jog
 		player.walk(dir, run, delta)
-		player.face = yaw + PI
+		if not showcase:
+			player.face = yaw + PI
 		player.rotation.y = player.face
 		player.update_viewmodel(dir.length() > 0.05, pitch)
 		var pp := player.global_position
@@ -3448,9 +3445,13 @@ func _process(delta: float) -> void:
 			highlight.global_position = hit["f"].cell_center(hit["i"])
 	_update_fishing(delta)
 	# Rosa idles
-	var rr: Node3D = rosa["root"]
-	rr.rotation.y = sin(now * 0.4) * 0.25
-	rosa["arm_r"].rotation.x = sin(now * 1.3) * 0.15 - 0.2
+	Folk.animate(rosa, delta, 0.0, false)
+	(rosa["root"] as Node3D).rotation.y = sin(now * 0.4) * 0.12
+	var at_stand: bool = player.global_position.distance_to(MARKET) < 9.0 and not driving
+	Folk.look_at(rosa, cam.global_position if at_stand else null, delta)
+	if driving:
+		driver["clock"] = float(driver["clock"]) + delta
+		Folk.face(driver, delta)
 	cur_inter = _find_interact()
 	if not fishing.is_empty():
 		hud.set_prompt(("Fishing...  %s to reel in" % G.k("E")) if fishing["state"] == "wait" else ("Bite!  Press %s or %s now!" % [G.k("E"), G.k("Space")]))
@@ -3473,7 +3474,7 @@ func _cam_apply(delta: float) -> void:
 	if started:
 		if showcase:
 			# the journal shows your farmer as a portrait behind the pages
-			rig.global_position = rig.global_position.lerp(player.global_position + Vector3(0, 1.2, 0), clampf(delta * 10.0, 0, 1))
+			rig.global_position = rig.global_position.lerp(player.global_position + Vector3(0, 0.92, 0), clampf(delta * 10.0, 0, 1))
 		elif driving:
 			rig.global_position = rig.global_position.lerp(tractor.global_position + Vector3(0, 2.4, 0), clampf(delta * 10.0, 0, 1))
 		else:

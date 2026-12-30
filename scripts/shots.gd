@@ -25,10 +25,15 @@ var only: Array = []
 func _shot(name: String) -> void:
 	if not only.is_empty() and not (name in only):
 		return
-	await _frames(25)
+	# let the world settle without drawing, then draw a few frames for the picture
+	RenderingServer.render_loop_enabled = false
+	await _frames(19)
+	RenderingServer.render_loop_enabled = true
+	await _frames(6)
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(out.path_join(name + ".png"))
 	print("saved ", name)
+	RenderingServer.render_loop_enabled = false
 
 const MARKET_VIEW := Vector3(28, 0, -19)
 
@@ -52,6 +57,7 @@ func _grow_field(id: String, crop: String, g: float) -> void:
 		c["w"] = true
 
 func _run() -> void:
+	RenderingServer.render_loop_enabled = false
 	await _frames(30)
 	await _shot("title")
 	if only.is_empty() or "title_settings" in only:
