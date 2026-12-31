@@ -201,63 +201,76 @@ func _find_label(k: String) -> String:
 			return "Cut holly sprigs"
 	return "Pick up the fallen branch"
 
+## The j-th of n spots spread over the outside of a wild bush.
+func _on_bush(j: int, n: int) -> Vector3:
+	var y := 0.92 - 1.1 * (j + 0.5) / n
+	var a := j * 2.39996
+	var q := sqrt(1.0 - y * y)
+	return Vector3(cos(a) * q * 0.45, 0.29 + y * 0.33, sin(a) * q * 0.4)
+
 func _build_find(n: Node3D, k: String) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = int(n.position.x * 31.0 + n.position.z * 17.0)
 	match k:
 		"mushroom":
-			var cap := B.mat(["8a5a36", "b07a4a", "9a6a40"][r.randi() % 3], 0.75)
-			var stem := B.mat("efe6d2", 0.8)
+			# a family of plump toadstools, spotted caps over round cream stalks
+			var hexes := ["d9705a", "e8a35c", "c98f5c"]
+			var cap := B.mat(hexes[r.randi() % 3], 0.6)
+			var stem := B.mat("fdf3dc", 0.85)
 			for j in range(5):
-				var p := Vector3(r.randf_range(-0.22, 0.22), 0, r.randf_range(-0.22, 0.22))
-				var h := r.randf_range(0.12, 0.24)
-				B.cyl(n, 0.03, 0.045, h, p + Vector3(0, h / 2.0, 0), stem, Vector3(r.randf_range(-0.15, 0.15), 0, r.randf_range(-0.15, 0.15)), 8)
-				var cr := r.randf_range(0.08, 0.13)
-				B.sphere(n, cr, p + Vector3(0, h, 0), cap, Vector3(1, 0.5, 1), 10)
-				B.cyl(n, cr * 0.85, cr * 0.85, 0.01, p + Vector3(0, h - 0.008, 0), B.mat("d8c8a8", 0.9), Vector3.ZERO, 10)
-			for j in range(6):
-				B.box(n, Vector3(0.08, 0.01, 0.05), Vector3(r.randf_range(-0.3, 0.3), 0.01, r.randf_range(-0.3, 0.3)), B.mat(["a0703a", "8a5a2a", "c08a40"][j % 3], 0.9), Vector3(0, r.randf() * TAU, 0))
+				var a := j * 2.4 + r.randf() * 0.5
+				var q := 0.0 if j == 0 else r.randf_range(0.16, 0.26)
+				var h := 0.24 if j == 0 else r.randf_range(0.09, 0.16)
+				var cr := 0.15 if j == 0 else r.randf_range(0.07, 0.1)
+				var t := Node3D.new()
+				t.position = Vector3(cos(a) * q, 0, sin(a) * q)
+				t.rotation = Vector3(sin(a) * q, 0, -cos(a) * q)
+				n.add_child(t)
+				B.mesh_inst(t, B.round_cyl(cr * 0.36, cr * 0.5, h + 0.03, 18), Vector3(0, h * 0.5, 0), stem)
+				B.sphere(t, cr, Vector3(0, h, 0), cap, Vector3(1, 0.72, 1), 26)
+				B.cyl(t, cr * 0.94, cr * 0.7, cr * 0.3, Vector3(0, h - cr * 0.16, 0), stem, Vector3.ZERO, 24)
+				for d in range(6):
+					var da := d * TAU / 5.0 + j
+					var lift := 1.45 if d == 5 else 0.62
+					var dir := Vector3(cos(da) * cos(lift), sin(lift), sin(da) * cos(lift))
+					B.sphere(t, cr * 0.17, Vector3(0, h, 0) + dir * cr * Vector3(0.97, 0.7, 0.97), stem, Vector3(1, 0.6, 1), 10)
 		"blackberry":
-			# a bramble: arching thorny canes with leaves and clusters of berries
-			var cane := B.mat("6a3a3a", 0.8)
-			var leaf := B.mat("3f6a2e", 0.85)
-			var leaf2 := B.mat("4f7a34", 0.85)
-			var ripe := B.mat("1e1426", 0.25)
-			var red := B.mat("a83030", 0.35)
-			for j in range(8):
-				var a := j * TAU / 8.0 + r.randf_range(-0.3, 0.3)
-				var piv := Node3D.new()
-				piv.rotation = Vector3(0, -a, 0)
-				n.add_child(piv)
-				var lean := r.randf_range(0.6, 1.0)
-				var ln := r.randf_range(0.6, 0.85)
-				var tip := Vector3(sin(lean) * ln, cos(lean) * ln, 0)
-				B.cyl(piv, 0.01, 0.018, ln, tip / 2.0, cane, Vector3(0, 0, -lean), 6)
-				for q in range(4):
-					var t := 0.3 + q * 0.2
-					var lp := tip * t + Vector3(0, 0.02, r.randf_range(-0.05, 0.05))
-					B.box(piv, Vector3(0.13, 0.012, 0.09), lp, leaf if q % 2 == 0 else leaf2, Vector3(r.randf_range(-0.4, 0.4), r.randf() * TAU, r.randf_range(-0.3, 0.3)))
-				for q in range(2):
-					var bp := tip * (0.55 + q * 0.35) + Vector3(0, -0.04, 0.03)
-					var is_ripe := r.randf() < 0.75
-					for d in range(5):
-						B.sphere(piv, 0.019, bp + Vector3(r.randf_range(-0.02, 0.02), r.randf_range(-0.025, 0.025), r.randf_range(-0.02, 0.02)), ripe if is_ripe else red, Vector3.ONE, 6)
+			# a leafy ball of a bush dotted with fat berries and a few white flowers
+			var leaf := Nature.puff_mat("puffleaf_a", 0.0, 0.8)
+			leaf.set_shader_parameter("tint", Color("5f9a48"))
+			B.mesh_inst(n, Nature.shrub_mesh(), Vector3.ZERO, leaf, Vector3(0, r.randf() * TAU, 0)).scale = Vector3(0.78, 0.8, 0.78)
+			var ripe := B.mat("4a2a5e", 0.3)
+			var red := B.mat("d8506a", 0.35)
+			for j in range(16):
+				var bp := _on_bush(j, 16)
+				if j % 5 == 4:
+					Nature.roses(n, bp, 0.01, 1, 0.05, ["fff6f8"])
+					continue
+				for d in range(7):
+					var da := d * 2.4
+					B.sphere(n, 0.029, bp + Vector3(cos(da) * 0.027, 0.03 - d * 0.01, sin(da) * 0.027), red if j % 4 == 1 else ripe, Vector3.ONE, 9)
 		"holly":
-			var dark := B.mat("1f4a2a", 0.4)
-			B.cyl(n, 0.015, 0.025, 0.45, Vector3(0, 0.22, 0), B.mat("5a4030"), Vector3.ZERO, 6)
-			for j in range(14):
-				var y := r.randf_range(0.15, 0.5)
-				var a := r.randf() * TAU
-				B.box(n, Vector3(0.14, 0.015, 0.06), Vector3(cos(a) * 0.1, y, sin(a) * 0.1), dark, Vector3(r.randf_range(-0.5, 0.5), -a, r.randf_range(-0.4, 0.4)))
-			for j in range(7):
-				B.sphere(n, 0.026, Vector3(r.randf_range(-0.08, 0.08), r.randf_range(0.3, 0.5), r.randf_range(-0.08, 0.08)), B.mat("c0202a", 0.3), Vector3.ONE, 6)
+			var leafy := Nature.puff_mat("puffleaf_a", 0.0, 0.8)
+			leafy.set_shader_parameter("tint", Color("3f8a58"))
+			B.mesh_inst(n, Nature.shrub_mesh(), Vector3.ZERO, leafy, Vector3(0, r.randf() * TAU, 0)).scale = Vector3(0.7, 0.85, 0.7)
+			for j in range(11):
+				var bp := _on_bush(j, 11)
+				for d in range(3):
+					B.sphere(n, 0.038, bp + Vector3(cos(d * 2.1) * 0.032, 0.02 * (d % 2), sin(d * 2.1) * 0.032), B.mat("e8453c", 0.3), Vector3.ONE, 12)
 		_:
-			var bark := B.tmat("bark", "6a5040", 1.0, 0.95)
-			B.cyl(n, 0.035, 0.055, 1.4, Vector3(0, 0.05, 0), bark, Vector3(0, 0, PI / 2.0), 8)
-			B.cyl(n, 0.012, 0.025, 0.5, Vector3(0.25, 0.06, 0.18), bark, Vector3(PI / 2.0, 0, 0.6), 6)
-			B.cyl(n, 0.01, 0.02, 0.35, Vector3(-0.35, 0.05, -0.12), bark, Vector3(PI / 2.0, 0, -0.9), 6)
-			for j in range(5):
-				B.box(n, Vector3(0.07, 0.008, 0.04), Vector3(r.randf_range(-0.6, 0.6), 0.01, r.randf_range(-0.2, 0.2)), B.mat(["b07a3a", "8a6a2a", "c09040"][j % 3], 0.9), Vector3(0, r.randf() * TAU, 0))
+			# a chunky fallen branch: pale cut end, two stubs and a sprig still in leaf
+			var bark := B.mat("a8764e", 0.9)
+			var pale := B.mat("f0d2a0", 0.85)
+			var br := Node3D.new()
+			br.position.y = 0.075
+			n.add_child(br)
+			B.mesh_inst(br, B.round_cyl(0.06, 0.085, 1.3, 18), Vector3.ZERO, bark, Vector3(0, 0, PI / 2.0))
+			B.cyl(br, 0.068, 0.068, 0.02, Vector3(0.65, 0, 0), pale, Vector3(0, 0, PI / 2.0), 18)
+			B.cyl(br, 0.042, 0.042, 0.022, Vector3(0.654, 0, 0), B.mat("d9a870", 0.85), Vector3(0, 0, PI / 2.0), 16)
+			B.mesh_inst(br, B.round_cyl(0.028, 0.042, 0.42, 14), Vector3(0.2, 0.08, 0.16), bark, Vector3(1.1, 0, -0.5))
+			B.mesh_inst(br, B.round_cyl(0.024, 0.036, 0.34, 14), Vector3(-0.3, 0.09, -0.1), bark, Vector3(-0.9, 0, 0.6))
+			for j in range(6):
+				B.sphere(br, 0.06, Vector3(0.12 - j * 0.02, 0.17 + 0.03 * (j % 3), 0.32 + 0.035 * (j - 3)), B.mat("8cc05c" if j % 2 else "6fa84a", 0.85), Vector3(1.0, 0.35, 0.6), 12).rotation = Vector3(j * 0.5, j * 1.1, 0.4)
 
 # ------------------------------------------------------------------ villagers
 func _build_villagers() -> void:
@@ -436,15 +449,24 @@ func _build_butterflies() -> void:
 		var col: String = cols[k % cols.size()]
 		var wm := B.mat(col, 0.7).duplicate() as StandardMaterial3D
 		wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var spot := B.mat(["f3cf7c", "fdf6e6", "fff2c9", "fdf6e6", "ffc2cb", "f0953c", "ffe9ef"][k % 7], 0.7)
 		var wings := []
 		for side in [-1.0, 1.0]:
 			var piv := Node3D.new()
 			b.add_child(piv)
-			B.box(piv, Vector3(0.08, 0.004, 0.07), Vector3(side * 0.042, 0, 0.012), wm)
-			B.box(piv, Vector3(0.06, 0.004, 0.05), Vector3(side * 0.034, 0, -0.035), wm)
+			# two round petals a side, each with a paler spot
+			B.sphere(piv, 0.05, Vector3(side * 0.05, 0, 0.026), wm, Vector3(1.0, 0.07, 0.85), 18).rotation.y = side * 0.5
+			B.sphere(piv, 0.036, Vector3(side * 0.04, 0, -0.032), wm, Vector3(1.0, 0.08, 0.95), 16).rotation.y = -side * 0.5
+			B.sphere(piv, 0.02, Vector3(side * 0.062, 0.002, 0.03), spot, Vector3(1.0, 0.14, 1.0), 12)
+			B.sphere(piv, 0.013, Vector3(side * 0.047, 0.002, -0.034), spot, Vector3(1.0, 0.18, 1.0), 10)
 			wings.append([piv, side])
-		B.box(b, Vector3(0.012, 0.012, 0.07), Vector3.ZERO, B.mat("2a2018"))
-		b.scale = Vector3.ONE * 1.8
+		var dark := B.mat("5a4038", 0.7)
+		B.capsule(b, 0.009, 0.085, Vector3.ZERO, dark, Vector3(PI / 2.0, 0, 0))
+		B.sphere(b, 0.013, Vector3(0, 0.002, 0.045), dark, Vector3.ONE, 12)
+		for side in [-1.0, 1.0]:
+			B.cyl(b, 0.0015, 0.0015, 0.04, Vector3(side * 0.012, 0.014, 0.062), dark, Vector3(0.9, 0, -side * 0.5), 5)
+			B.sphere(b, 0.004, Vector3(side * 0.022, 0.028, 0.078), dark, Vector3.ONE, 8)
+		b.scale = Vector3.ONE * 1.9
 		var home: Vector3 = homes[k % homes.size()]
 		butterflies.append({"node": b, "wings": wings, "home": home + Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(-3, 3)), "seed": rng.randf() * 100.0})
 
@@ -471,23 +493,31 @@ func _update_butterflies() -> void:
 func _bird_model(parent: Node3D, kind: int) -> Node3D:
 	var b := Node3D.new()
 	parent.add_child(b)
-	var body := B.mat(["7a5a3a", "8a7a60", "5a5a62"][kind], 0.8)
-	B.sphere(b, 0.07, Vector3(0, 0.08, 0), body, Vector3(0.9, 0.85, 1.3), 8)
-	if kind == 0:
-		B.sphere(b, 0.055, Vector3(0, 0.07, 0.05), B.mat("d8682a", 0.8), Vector3(0.9, 0.9, 0.8), 8)
-	B.sphere(b, 0.045, Vector3(0, 0.14, 0.07), body, Vector3.ONE, 8)
-	B.box(b, Vector3(0.015, 0.015, 0.04), Vector3(0, 0.135, 0.12), B.mat("3a3020"))
-	B.box(b, Vector3(0.05, 0.012, 0.08), Vector3(0, 0.1, -0.1), body, Vector3(0.35, 0, 0))
-	B.cyl(b, 0.004, 0.004, 0.05, Vector3(0.02, 0.02, 0), B.mat("5a4030"), Vector3.ZERO, 4)
-	B.cyl(b, 0.004, 0.004, 0.05, Vector3(-0.02, 0.02, 0), B.mat("5a4030"), Vector3.ZERO, 4)
+	# robin, bluebird, goldfinch: round as a dumpling, with a bright bib
+	var main: String = ["a8805c", "7fb0d8", "f3cf6a"][kind]
+	var bib: String = ["ee8a5c", "fdf3e4", "fdf6e6"][kind]
+	var body := B.mat(main, 0.85)
+	B.sphere(b, 0.085, Vector3(0, 0.1, 0), body, Vector3(0.95, 0.95, 1.12), 22)
+	B.sphere(b, 0.07, Vector3(0, 0.088, 0.034), B.mat(bib, 0.85), Vector3(0.95, 0.95, 0.95), 20)
+	B.sphere(b, 0.062, Vector3(0, 0.185, 0.045), body, Vector3.ONE, 20)
+	if kind == 2:
+		B.sphere(b, 0.045, Vector3(0, 0.215, 0.045), B.mat("5a4a48", 0.8), Vector3(1.05, 0.7, 1.05), 16)
+	for sd in [-1.0, 1.0]:
+		B.sphere(b, 0.011, Vector3(sd * 0.036, 0.195, 0.09), B.mat("2b1a16", 0.15), Vector3.ONE, 10)
+		B.sphere(b, 0.004, Vector3(sd * 0.034, 0.2, 0.1), B.mat("ffffff", 0.3), Vector3.ONE, 6)
+		B.sphere(b, 0.012, Vector3(sd * 0.044, 0.177, 0.082), B.mat("f7b3aa", 0.9), Vector3(0.6, 0.7, 0.5), 8)
+		B.cyl(b, 0.005, 0.005, 0.05, Vector3(sd * 0.026, 0.02, 0), B.mat("e0924a", 0.7), Vector3.ZERO, 6)
+		B.sphere(b, 0.013, Vector3(sd * 0.026, 0.004, 0.008), B.mat("e0924a", 0.7), Vector3(1, 0.4, 1.5), 8)
+	B.cyl(b, 0.0, 0.014, 0.036, Vector3(0, 0.183, 0.118), B.mat("f0953c", 0.6), Vector3(PI / 2.0, 0, 0), 10)
+	B.sphere(b, 0.045, Vector3(0, 0.13, -0.11), body, Vector3(0.6, 0.25, 1.3), 14).rotation.x = 0.35
 	# wings hinge at the shoulders: folded along the sides at rest, flapping in flight
-	var wing_m := B.mat(["5e4228", "6e604a", "44444c"][kind], 0.8)
+	var wing_m := B.mat(["8a6446", "5f92c0", "6a5a54"][kind], 0.85)
 	for sd in [-1.0, 1.0]:
 		var w := Node3D.new()
-		w.position = Vector3(sd * 0.055, 0.11, 0.0)
+		w.position = Vector3(sd * 0.066, 0.135, 0.0)
 		b.add_child(w)
-		B.box(w, Vector3(0.13, 0.01, 0.08), Vector3(sd * 0.065, 0, -0.01), wing_m)
-		B.box(w, Vector3(0.06, 0.008, 0.05), Vector3(sd * 0.15, 0, -0.025), wing_m, Vector3(0, sd * 0.3, 0))
+		B.sphere(w, 0.062, Vector3(sd * 0.06, 0, -0.012), wing_m, Vector3(1.15, 0.18, 0.8), 16)
+		B.sphere(w, 0.036, Vector3(sd * 0.125, 0, -0.03), wing_m, Vector3(1.15, 0.2, 0.8), 14)
 		w.rotation.z = sd * -1.25
 		b.set_meta("wl" if sd < 0.0 else "wr", w)
 	return b

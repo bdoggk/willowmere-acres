@@ -1514,7 +1514,7 @@ func pick_forage(i: int) -> void:
 	world_changed.emit()
 
 ## A friendly word with a villager visiting the market: once a day each, Fun +5.
-func chat_villager(id: String) -> void:
+func chat_villager(id: String) -> String:
 	var c: Dictionary = CUSTOMERS[id]
 	var lines: Array = c.get("chat", ["Lovely day for it."])
 	var line: String = lines[(day + id.length()) % lines.size()]
@@ -1523,9 +1523,10 @@ func chat_villager(id: String) -> void:
 		pass_time(10)
 		fun = minf(100, fun + 5)
 		befriend(id, FRIEND_CHAT)
-		say("%s: “%s”  Fun +5" % [c["name"], line])
+		say("A good natter with %s.  Fun +5, friendship +%d" % [c["name"], FRIEND_CHAT])
 	else:
 		say("%s: “%s”" % [c["name"], line])
+	return line
 
 # ---------------- save / load ----------------
 func has_save() -> bool:
@@ -1734,20 +1735,22 @@ func gift_options(id: String) -> Array:
 func can_gift(id: String) -> bool:
 	return int(gifted.get(id, 0)) != day
 
-func give_gift(id: String, item: String) -> void:
+func give_gift(id: String, item: String) -> String:
 	if not can_gift(id):
 		say("You've already given %s a gift today." % CUSTOMERS[id]["name"])
-		return
+		return ""
 	if not (item in gift_options(id)):
-		return
+		return ""
 	inv[item] = int(inv[item]) - 1
 	gifted[id] = day
 	befriend(id, FRIEND_GIFT)
 	fun = minf(100, fun + 3)
 	var lines := ["Oh, %s! You remembered.", "For me? I do love %s.", "You shouldn't have. I adore %s!"]
 	var nm := String(ITEMS[item]["name"]).to_lower()
-	say("%s: “%s”  Friendship +%d" % [CUSTOMERS[id]["name"], lines[(day + id.length()) % lines.size()] % nm, FRIEND_GIFT])
+	var line: String = lines[(day + id.length()) % lines.size()] % nm
+	say("%s loved the %s.  Friendship +%d" % [CUSTOMERS[id]["name"], nm, FRIEND_GIFT])
 	stats["gifts"] = int(stats.get("gifts", 0)) + 1
+	return line
 
 # ---------------- valley goals ----------------
 func goal_value(kind: String) -> float:

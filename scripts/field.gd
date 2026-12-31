@@ -263,22 +263,35 @@ func _build_sign() -> void:
 	sign_node = Node3D.new()
 	add_child(sign_node)
 	sign_node.position = Vector3(x0 + cw * G.CELL / 2.0, 0, z0 - 1.2)
-	var wood := B.mat("8a6a45")
-	B.box(sign_node, Vector3(0.15, 1.6, 0.15), Vector3(-1.0, 0.8, 0), wood)
-	B.box(sign_node, Vector3(0.15, 1.6, 0.15), Vector3(1.0, 0.8, 0), wood)
-	B.box(sign_node, Vector3(2.6, 1.0, 0.1), Vector3(0, 1.35, 0.05), B.mat("f3ead6"))
-	var lbl := Label3D.new()
-	lbl.text = "FOR SALE\n%s" % G.money_text(float(def["price"]))
-	lbl.font_size = 64
-	lbl.pixel_size = 0.0045
-	lbl.modulate = Color("8c3b2c")
-	lbl.outline_size = 0
-	lbl.position = Vector3(0, 1.35, 0.11)
-	sign_node.add_child(lbl)
-	var lbl2: Label3D = lbl.duplicate()
-	lbl2.position = Vector3(0, 1.35, -0.01)
-	lbl2.rotation.y = PI
-	sign_node.add_child(lbl2)
+	# a hanging board on a chunky honey-wood frame, with a red rosette and flowers at its feet
+	var wood := B.mat("c98f5c", 0.85)
+	for sx in [-1.0, 1.0]:
+		B.mesh_inst(sign_node, B.round_cyl(0.07, 0.085, 1.95, 20), Vector3(sx * 1.12, 0.95, 0), wood)
+		B.sphere(sign_node, 0.115, Vector3(sx * 1.12, 1.98, 0), B.mat("e0705e", 0.6), Vector3.ONE, 20)
+		Nature.wild(sign_node, Vector3(sx * 1.12, 0, 0.12), 0.24, 7, 0.26)
+		for z in [-0.03, 0.03]:
+			B.cyl(sign_node, 0.012, 0.012, 0.16, Vector3(sx * 0.78, 1.72, z), B.mat("f3cf7c", 0.5), Vector3.ZERO, 8)
+	B.mesh_inst(sign_node, B.round_cyl(0.05, 0.05, 2.3, 18), Vector3(0, 1.8, 0), wood, Vector3(0, 0, PI / 2.0))
+	B.mesh_inst(sign_node, B.round_box(Vector3(1.96, 0.92, 0.09), 0.044), Vector3(0, 1.2, 0), wood)
+	B.mesh_inst(sign_node, B.round_box(Vector3(1.8, 0.76, 0.12), 0.05), Vector3(0, 1.2, 0), B.mat("fdf6e6", 0.85))
+	for side in [1.0, -1.0]:
+		for row in [["For sale", 1.34, 62, "b5452f"], [G.money_text(float(def["price"])), 1.06, 74, "6a4a35"]]:
+			var lbl := Label3D.new()
+			lbl.font = B.font("Fredoka", 600)
+			lbl.text = row[0]
+			lbl.font_size = row[2]
+			lbl.pixel_size = 0.0042
+			lbl.modulate = Color(String(row[3]))
+			lbl.outline_size = 0
+			lbl.position = Vector3(0, row[1], 0.066 * side)
+			lbl.rotation.y = 0.0 if side > 0.0 else PI
+			sign_node.add_child(lbl)
+		# rosette on the top corner
+		var at := Vector3(0.82 * side, 1.5, 0.08 * side)
+		for k in range(9):
+			var an := k * TAU / 9.0
+			B.sphere(sign_node, 0.045, at + Vector3(cos(an) * 0.08, sin(an) * 0.08, 0), B.mat("e0705e", 0.7), Vector3(1, 1, 0.4), 12)
+		B.sphere(sign_node, 0.065, at + Vector3(0, 0, 0.012 * side), B.mat("f3cf7c", 0.6), Vector3(1, 1, 0.45), 16)
 
 func is_owned() -> bool:
 	return G.owned.get(fid, false)

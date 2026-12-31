@@ -38,6 +38,7 @@ func _skin(hex: String) -> StandardMaterial3D:
 	s.emission_enabled = true          # keeps it warm when the sun is behind you
 	s.emission = Color("c86a45")
 	s.emission_energy_multiplier = 0.07
+	s.disable_receive_shadows = true
 	return s
 
 ## A soft tapering tube through the points (one radius each), closed with round ends.

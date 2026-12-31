@@ -267,6 +267,46 @@ func _run() -> void:
 			Engine.time_scale = 0.35
 			await _fp_at(v[0], at + Vector3(0.9, 0, 2.3), at + Vector3(0, 1.45, 0))
 			Engine.time_scale = 1.0
+	if _want(["wild_finds", "wild_birds", "wild_flutter"]):
+		G.time = 10 * 60
+		var o := Vector3(3, 0, -16)
+		m.dog.set_process(false)
+		m.dog.global_position = Vector3(40, 0, 40)
+		var lf = m.life
+		var made := []
+		for k in ["mushroom", "blackberry", "holly", "branch"]:
+			var h := Node3D.new()
+			h.position = o + Vector3(-1.5 + made.size() * 1.0, 0, 0)
+			m.add_child(h)
+			lf._build_find(h, k)
+			made.append(h)
+		await _fp_at("wild_finds", o + Vector3(0, 0, 2.6), o + Vector3(0, 0.2, 0))
+		for h in made:
+			h.queue_free()
+		for k in range(3):
+			var b: Node3D = lf._bird_model(m, k)
+			b.scale = Vector3.ONE * 1.3
+			b.position = o + Vector3(-0.5 + k * 0.5, 0, 0.6)
+			b.rotation.y = -0.5 + k * 0.5
+		await _fp_at("wild_birds", o + Vector3(0, 0, 1.9), o + Vector3(0, 0.15, 0.6))
+		lf.set_process(false)
+		for k in range(7):
+			var b: Node3D = lf.butterflies[k]["node"]
+			b.visible = true
+			b.position = o + Vector3(-0.75 + k * 0.25, 1.35 + 0.12 * (k % 2), 0.4)
+			b.rotation = Vector3(0.9, 0.3 * (k % 3), 0)
+			for w in lf.butterflies[k]["wings"]:
+				(w[0] as Node3D).rotation.z = 0.35 * float(w[1])
+		await _fp_at("wild_flutter", o + Vector3(0, 0, 1.6), o + Vector3(0, 1.4, 0.4))
+		lf.set_process(true)
+		m.dog.set_process(true)
+	if _want(["fp_sale"]):
+		for f in m.fields:
+			if f.sign_node and float(f.def["price"]) > 0.0:
+				f.sign_node.visible = true
+				var o: Vector3 = f.sign_node.global_position
+				await _fp_at("fp_sale", o + Vector3(0.6, 0, 3.6 if f.z0 > o.z + 9.0 else -3.4), o + Vector3(0, 1.1, 0))
+				break
 	if _want(["fp_silo"]):
 		G.time = 10 * 60
 		await _fp_at("fp_silo", m.SILO + Vector3(-3, 0, 17), m.SILO + Vector3(1.5, 5.5, 0))
@@ -676,6 +716,22 @@ func _life_shots() -> void:
 		m.hud.villager_id = "bakery"
 		m.hud.open("villager")
 		await _shot("villager_menu")
+		m.hud.close_modal()
+	for id in ["chef", "weaver", "school"]:
+		if _want(["menu_" + id]):
+			m.hud.villager_id = id
+			G.vfriend[id] = 75
+			m.hud.open("villager")
+			m.hud.villager_line = G.chat_villager(id)
+			m.hud.booth.beam()
+			m.hud.refresh()
+			await _shot("menu_" + id)
+			m.hud.close_modal()
+	if _want(["menu_rosa"]):
+		m.hud.open("market", "Rosa")
+		m.hud.rosa_line = G.talk_rosa()
+		m.hud.refresh()
+		await _shot("menu_rosa")
 		m.hud.close_modal()
 	G.time = 10 * 60
 	G.forage = [{"k": "mushroom", "x": 8.6, "z": 5.8}, {"k": "blackberry", "x": 10.0, "z": 5.4}, {"k": "holly", "x": 11.6, "z": 5.9}, {"k": "branch", "x": 10.2, "z": 7.0}]

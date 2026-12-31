@@ -3441,6 +3441,7 @@ func start_game(load_save: bool) -> void:
 	leave_room()
 	started = true
 	hud.hide_title()
+	cam.h_offset = 0.0
 	hud.show_toast.call_deferred("%s: settings, controls and audio" % G.k("Esc"))
 	player.global_position = G.player_pos
 	tractor.global_position = G.tractor_pos
@@ -3861,11 +3862,12 @@ func _process(delta: float) -> void:
 	if not started:
 		title_t += delta
 		G.time = 7.5 * 60 + 0.0
-		var c := Vector3(-6, 0, -12)
+		var c := Vector3(0, 0, -20)
 		rig.global_position = c + Vector3(0, 6, 0)
-		yaw = title_t * 0.04 + 0.4
-		pitch = 0.32
-		dist = 42.0
+		yaw = 0.45 + sin(title_t * 0.05) * 0.7   # drifts to and fro past the front of the house
+		pitch = 0.2
+		dist = 30.0
+		cam.h_offset = -7.0      # keeps the farm clear of the menu
 		_cam_apply(delta)
 		_update_sky()
 		hud.update_hud(false, tool, tractor)

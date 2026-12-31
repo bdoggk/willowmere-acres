@@ -618,6 +618,8 @@ func open(kind: String, tab: String = "") -> void:
 	cur_kind = kind
 	cur_tab = tab
 	_last_page = ""
+	villager_line = ""
+	rosa_line = ""
 	if kind == "mail":
 		mail_open = -1
 	modal.visible = true
@@ -627,6 +629,8 @@ func open(kind: String, tab: String = "") -> void:
 
 func close_modal() -> void:
 	modal.visible = false
+	if booth:
+		booth.rest()
 	if title_scr.visible:
 		apply_focus()
 	if cur_kind == "report":
@@ -768,6 +772,8 @@ func _tabs(list: Array) -> void:
 
 func refresh() -> void:
 	var keep := _focus_index()
+	if booth:
+		booth.rest()
 	for c in content.get_children():
 		c.queue_free()
 	match cur_kind:
@@ -987,11 +993,9 @@ func _market() -> void:
 				_row("%s  ·  %d plots" % [f["name"], int(f["cw"]) * int(f["ch"])], "Owned" if own else "Look for the For Sale sign on the farm.",
 					[["Owned" if own else "Buy  " + G.money_text(float(f["price"])), func(): G.buy_field(id), not own]])
 		"Rosa":
-			_heading("Rosa  ·  %s  (%d / 100)" % [G.friend_label(), G.friend])
-			_text("Rosa runs the stand and knows everyone in the valley. Chat once a day to become friends. Friends get cheaper seeds, better prices and the odd gift.")
-			if rosa_line != "":
-				_text("“%s”" % rosa_line, 18, INK)
-			_row("Have a chat", "Takes 15 minutes. Fun +6.", [["Chat", func(): rosa_line = G.talk_rosa(), true]])
+			_person("rosa", "Rosa  ·  %s" % G.friend_label(), G.friend,
+				"Rosa runs the stand and knows everyone in the valley. Chat once a day to become friends. Friends get cheaper seeds, better prices and the odd gift.", rosa_line)
+			_row("Have a chat", "Takes 15 minutes. Fun +6.", [["Chat", func(): rosa_line = G.talk_rosa(); booth.beam(), true]])
 			_heading("Orders")
 			_text("Rosa pins orders from around the valley on the board beside the stand: %d up right now. Your reputation: %s." % [G.orders.size(), G.rep_name()])
 
@@ -1074,6 +1078,51 @@ func _fair() -> void:
 			_text(String(r))
 
 ## Talking to a villager: a chat once a day, and a gift of something they love.
+var villager_line := ""
+
+func _cap(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1)
+
+var booth: Portrait
+
+## Someone's living portrait beside their friendship hearts and what they just said.
+func _person(id: String, line1: String, pts: int, about: String, line: String) -> void:
+	if booth == null:
+		booth = Portrait.new()
+		add_child(booth)
+	booth.show_person(id)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 18)
+	hb.add_child(booth.framed(148))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(vb)
+	vb.add_child(_head(line1, 18, ACCENT_HI))
+	var hearts := HBoxContainer.new()
+	hearts.add_theme_constant_override("separation", 4)
+	for i in range(10):
+		# ten hearts for a hundred points; the one being earned is half coloured
+		var got := clampf((pts - i * 10) / 10.0, 0.0, 1.0)
+		hearts.add_child(UI.icon("heart", 22, UI.TRACK.lerp(UI.icon_col("heart"), 1.0 if got >= 1.0 else (0.45 if got > 0.0 else 0.0))))
+	var num := _label("  %d / 100" % pts, 14, SOFT)
+	num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hearts.add_child(num)
+	vb.add_child(hearts)
+	var said := line != ""
+	var l := _label(("“%s”" % line) if said else about, 17 if said else 15, INK if said else SOFT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if said:
+		var pc := PanelContainer.new()
+		pc.add_theme_stylebox_override("panel", _frame(UI.PAPER, UI.EDGE, 2, 16, 14))
+		pc.add_child(l)
+		vb.add_child(pc)
+	else:
+		vb.add_child(l)
+	content.add_child(hb)
+
 func _villager() -> void:
 	var c: Dictionary = G.CUSTOMERS.get(villager_id, {})
 	if c.is_empty():
@@ -1081,11 +1130,11 @@ func _villager() -> void:
 	modal_title.text = String(c["name"])
 	_tabs([])
 	var pts := int(G.vfriend.get(villager_id, 0))
-	_heading("%s  ·  %s" % [c.get("from", ""), G.friend_name(villager_id)])
-	_text("Friendship %d / 100. A chat each day and a gift they love bring you closer, and good friends write to you." % pts)
+	_person(villager_id, "%s  ·  %s" % [_cap(String(c.get("from", ""))), G.friend_name(villager_id)], pts,
+		"A chat each day and a gift they love bring you closer, and good friends write to you.", villager_line)
 	var chatted_today := int(G.chatted.get(villager_id, 0)) == G.day
 	_row("Have a chat", "Takes 10 minutes. Fun +5, friendship +%d." % G.FRIEND_CHAT if not chatted_today else "You've already caught up today.",
-		[["Chat", func(): G.chat_villager(villager_id), not chatted_today]])
+		[["Chat", func(): villager_line = G.chat_villager(villager_id); booth.beam(), not chatted_today]])
 	_heading("Give a gift")
 	var likes: Array = c.get("likes", [])
 	var names := likes.map(func(it): return String(G.ITEMS[it]["name"]).to_lower())
@@ -1099,7 +1148,7 @@ func _villager() -> void:
 	for it in opts:
 		var item: String = it
 		_row("Give %s" % String(G.ITEMS[item]["name"]).to_lower(), "You have %d. Friendship +%d, Fun +3." % [int(G.inv[item]), G.FRIEND_GIFT],
-			[["Give", func(): G.give_gift(villager_id, item), true]])
+			[["Give", func(): villager_line = G.give_gift(villager_id, item); booth.beam(), true]])
 
 ## The farmhouse mailbox: the open letter on top, then every letter, newest first.
 func _mail() -> void:
