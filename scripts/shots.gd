@@ -174,6 +174,46 @@ func _run() -> void:
 		G.third_person = true
 		await _fp("hand_third", Vector3(0, 0, -8), PI * 0.5, 0.12, 3)
 		G.third_person = false
+	if _want(["fp_fishing"]):
+		G.time = 10 * 60
+		m.player.global_position = m.POND + Vector3(2, 0, m.POND_R + 0.6)
+		m._start_fishing()
+		await _frames(30)
+		await _shot("fp_fishing")
+		m.fishing = {}
+		m.bobber.visible = false
+	if _want(["fp_petting"]):
+		G.time = 10 * 60
+		m.player.global_position = Vector3(3, 0, -12)
+		m.dog.global_position = Vector3(3.0, 0, -13.6)
+		m.yaw = 0.0
+		m.pitch = 0.2
+		await _frames(20)
+		m.dog.global_position = Vector3(2.9, 0, -13.5)
+		m._pet_dog()
+		await get_tree().create_timer(1.3).timeout
+		await _shot("fp_petting")
+	if _want(["fp_dock"]):
+		G.time = 10 * 60
+		await _fp_at("fp_dock", m.POND + Vector3(-m.POND_R - 2.5, 0, 3.5), m.POND + Vector3(-m.POND_R + 2.5, 0.3, -2.5))
+	if _want(["fp_house"]):
+		G.time = 10 * 60
+		await _fp_at("fp_house", m.HOUSE + Vector3(4, 0, 15.5), m.HOUSE + Vector3(-0.5, 3.0, 4))
+	for v in [["fp_autumn", 16, 15, "sun"], ["fp_winter", 23, 11, "snow"], ["fp_rain", 3, 14, "rain"], ["fp_sunset", 9, 18.4, "sun"]]:
+		if _want([v[0]]):
+			var day0: int = G.day
+			G.day = v[1]
+			G.weather = v[3]
+			G.time = float(v[2]) * 60.0
+			m._apply_all()
+			await _frames(30)
+			await _fp_at(v[0], Vector3(9, 0, -9), Vector3(-8, 2.4, -36))
+			await _fp_at(v[0] + "_c", m.HOUSE + Vector3(-7.0, 0, 16.0), m.HOUSE + Vector3(-3.5, 1.9, 8.0))
+			await _fp_at(v[0] + "_d", m.MARKET + Vector3(-9.5, 0, 8.5), m.MARKET + Vector3(-3.5, 1.2, 1.5))
+			await _fp_at(v[0] + "_b", Vector3(20, 0, -14), Vector3(45, 4.0, -38))
+			G.day = day0
+			G.weather = "sun"
+			m._apply_all()
 	if _want(["fp_silo"]):
 		G.time = 10 * 60
 		await _fp_at("fp_silo", m.SILO + Vector3(-3, 0, 17), m.SILO + Vector3(1.5, 5.5, 0))

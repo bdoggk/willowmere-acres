@@ -48,6 +48,18 @@ func _process(delta: float) -> void:
 			if target.distance_to(fp) > 2.9:
 				target = fp + Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
 			dest = target
+	if snug_t > 0.0 and kind == "dog" and follow:
+		# trots round to stand in front of you and look up
+		snug_t -= delta
+		wait = 0.0
+		spd = 4.5
+		var f := follow.global_basis.z
+		dest = follow.global_position + (f * 1.05 + follow.global_basis.x * -0.2)
+		dest.y = 0.0
+		target = dest
+		if dest.distance_to(position) < 0.3:
+			wait = 0.05
+			rotation.y = lerp_angle(rotation.y, atan2(f.x, f.z) + PI - 0.6, clampf(delta * 8.0, 0, 1))
 	var to := dest - position
 	to.y = 0
 	var moving := false
@@ -95,7 +107,13 @@ func _process(delta: float) -> void:
 				var wag := 10.0 if happy_t > 0 else 5.0
 				parts["tail"].rotation.y = sin(t * wag) * 0.6
 				happy_t = maxf(0, happy_t - delta)
-				parts["head"].rotation.x = -0.2 if happy_t > 0 else 0.0
+				parts["head"].rotation.x = -0.42 if snug_t > 0 and not moving else -0.2 if happy_t > 0 else 0.0
+
+## Comes in front of the player for a cuddle.
+var snug_t := 0.0
+func snuggle() -> void:
+	snug_t = 2.8
+	happy_t = 3.4
 
 func cheer() -> void:
 	happy_t = 3.0

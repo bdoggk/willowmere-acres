@@ -114,8 +114,10 @@ func _brush() -> void:
 		m.hud.open("barn")
 		return
 	G.brush_cows()
+	m.player.pet()
 	for c in herd:
 		c.set_meta("glad", 2.5)
+		m.hearts(c.global_position + Vector3(0, 1.7, 0.9), 3)
 
 func _loft(honey: Material, beam: Material) -> void:
 	# a shelf of hay over the stalls, reached by a ladder

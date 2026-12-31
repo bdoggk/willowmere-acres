@@ -146,7 +146,7 @@ func _signpost(post: Material, plank: Material) -> void:
 	for k in range(7):
 		var a := k * TAU / 7.0
 		B.mesh_inst(s, Nature.pebble(k), Vector3(cos(a) * 0.42, 0.04, sin(a) * 0.42), B.mat("d9cdb8", 0.9), Vector3(0, a, 0)).scale = Vector3(0.2, 0.13, 0.17)
-	Nature.posy(s, Vector3.ZERO, 0.32, 10, 0.4)
+	Nature.wild(s, Vector3.ZERO, 0.32, 10, 0.4)
 	var dests := [["Market", Vector3(28, 0, -27)], ["Woodlot", Vector3(-71, 0, 64)], ["Pond", Vector3(70, 0, 52)], ["Farmhouse", Vector3(0, 0, -32)]]
 	for k in range(dests.size()):
 		var target: Vector3 = dests[k][1]
@@ -245,7 +245,7 @@ func _scarecrow(p: Vector3, post: Material) -> void:
 	B.mesh_inst(s, B.round_cyl(0.52, 0.56, 0.07, 30), Vector3(0, 2.22, -0.02), hat, Vector3(-0.1, 0, 0.08))
 	B.mesh_inst(s, B.round_cyl(0.2, 0.31, 0.34, 26), Vector3(-0.02, 2.37, -0.04), hat, Vector3(-0.16, 0, 0.14))
 	B.cyl(s, 0.305, 0.32, 0.09, Vector3(0, 2.28, -0.03), B.mat("8fbfb0", 0.85), Vector3(-0.1, 0, 0.08), 26)
-	Nature.posy(s, Vector3(0.24, 2.26, 0.2), 0.05, 3, 0.16, "round", ["ff9fc4", "fff6e8", "ffd84f"])
+	Nature.wild(s, Vector3(0.24, 2.26, 0.2), 0.05, 3, 0.16, "round", ["ff9fc4", "fff6e8", "ffd84f"])
 	# a crow who isn't the least bit scared
 	var crow := B.mat("5a5470", 0.8)
 	B.sphere(s, 0.1, Vector3(-0.72, 1.79, 0), crow, Vector3(1.25, 0.95, 0.9), 16)

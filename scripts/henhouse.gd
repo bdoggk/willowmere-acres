@@ -105,8 +105,10 @@ func _cuddle() -> void:
 		m.hud.open("coop")
 		return
 	G.pet_hens()
+	m.player.pet()
 	for h in hens + sitters:
 		h.set_meta("glad", 2.0)
+		m.hearts(h.global_position + Vector3(0, 0.6, 0), 2)
 
 ## Up to five hens potter about; the rest sit on the perches.
 func arrive() -> void:

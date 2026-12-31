@@ -11,8 +11,13 @@ const SKIN := "ffc79c"
 const REST := Vector3(0.36, -0.33, -0.60)     # where the hand is held
 const ELBOW := Vector3(0.52, -0.50, 0.10)     # the sleeve leads back to here
 
+const PET_TIME := 2.4
+
 var pivot: Node3D
 var kind := -1
+var tip: Node3D                                # end of the fishing rod, where the line starts
+var petting := 0.0                             # seconds left of a gentle stroke
+var bite := 0.0                                # how hard the rod is twitching (0..1)
 var drop := 0.0                                # how far lowered while changing tools
 var skin: StandardMaterial3D
 
@@ -111,7 +116,7 @@ func _fist(at: Transform3D, rb: float) -> void:
 	_forearm(at * Vector3(rb + 0.022, 0.078, 0.004))
 
 ## An open, relaxed hand seen from behind: fingers a little curled, thumb to the left.
-func _open_hand(at: Transform3D) -> void:
+func _open_hand(at: Transform3D, curl: float = 1.0) -> void:
 	var h := Node3D.new()
 	h.transform = at
 	pivot.add_child(h)
@@ -119,7 +124,7 @@ func _open_hand(at: Transform3D) -> void:
 		var x := -0.036 + i * 0.0245
 		var ln: float = [0.92, 1.0, 0.95, 0.76][i]
 		var sp := (i - 1.5) * 0.012
-		_tube(h, [Vector3(x * 0.9, 0.002, 0.03), Vector3(x, 0.006, -0.018), Vector3(x + sp * 0.6, -0.002, -0.018 - 0.036 * ln), Vector3(x + sp, -0.024, -0.018 - 0.062 * ln), Vector3(x + sp * 1.1, -0.047, -0.018 - 0.07 * ln)],
+		_tube(h, [Vector3(x * 0.9, 0.002, 0.03), Vector3(x, 0.006, -0.018), Vector3(x + sp * 0.6, -0.002 * curl, -0.018 - 0.036 * ln), Vector3(x + sp, -0.024 * curl, -0.018 - lerpf(0.074, 0.062, curl) * ln), Vector3(x + sp * 1.1, -0.047 * curl, -0.018 - lerpf(0.105, 0.07, curl) * ln)],
 			[0.014, 0.0165, 0.0152, 0.0145, 0.013], skin)
 	B.sphere(h, 1.0, Vector3(0, -0.004, 0.018), skin, Vector3(0.052, 0.025, 0.053), 30).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_tube(h, [Vector3(-0.028, -0.006, 0.038), Vector3(-0.055, -0.01, 0.012), Vector3(-0.068, -0.016, -0.018), Vector3(-0.066, -0.025, -0.043)], [0.021, 0.0185, 0.0165, 0.0145], skin)
@@ -132,6 +137,7 @@ func _lit(hex: String, rough: float = 0.85, metal: float = 0.0) -> StandardMater
 	var key := "%s|%.2f|%.2f" % [hex, rough, metal]
 	if not _lits.has(key):
 		var mt := B.mat(hex, rough, metal).duplicate() as StandardMaterial3D
+		mt.disable_receive_shadows = true   # or your own shadow turns the hand grey
 		mt.emission_enabled = true
 		mt.emission = Color(hex)
 		mt.emission_energy_multiplier = 0.13
@@ -161,6 +167,7 @@ func _upright(pos: Vector3, lean: float, turn: float = 0.0) -> Transform3D:
 func hold(k: int) -> void:
 	kind = k
 	drop = 1.0
+	tip = null
 	for c in pivot.get_children():
 		c.queue_free()
 	var honey := _lit("d9a875", 0.65)
@@ -238,6 +245,24 @@ func hold(k: int) -> void:
 					var a := q * TAU / 8.0
 					B.sphere(tag, 0.006, Vector3(cos(a) * 0.031, sin(a) * 0.031, 0.011), _lit("f6c453", 0.7), Vector3(1, 1, 0.4), 8)
 			_fist(t.transform * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO), 0.021)
+		6:
+			# fishing rod: cork grip, a little brass reel and a long springy tip
+			var lean := 0.72
+			var at := _upright(REST + Vector3(-0.02, 0.03, 0.0), lean, 0.3)
+			t.transform = Transform3D(Basis(Vector3.UP, 0.3) * Basis(Vector3.RIGHT, -lean), at.origin)
+			_tube(t, [Vector3(0, -0.16, 0), Vector3(0, 0.0, 0), Vector3(0, 0.14, 0)], [0.022, 0.018, 0.017], _lit("e0b684"))
+			_tube(t, [Vector3(0, 0.13, 0), Vector3(0, 0.6, 0.0), Vector3(0, 1.05, -0.035), Vector3(0, 1.4, -0.11)], [0.011, 0.008, 0.006, 0.004], _lit("c9785c", 0.5), 12)
+			for y in [0.15, 0.55, 0.95]:
+				B.cyl(t, 0.014, 0.014, 0.022, Vector3(0, y, -0.005 if y < 0.9 else -0.025), _lit("fdf6e6"), Vector3.ZERO, 14)
+			B.mesh_inst(t, B.round_cyl(0.042, 0.042, 0.04, 26), Vector3(-0.012, 0.115, 0.055), _lit("f3cf7c", 0.4, 0.2), Vector3(0, 0, PI / 2.0), false)
+			B.cyl(t, 0.006, 0.006, 0.05, Vector3(-0.045, 0.135, 0.055), steel, Vector3(0, 0, PI / 2.0), 10)
+			B.sphere(t, 0.013, Vector3(-0.07, 0.135, 0.055), _lit("e0705e", 0.5), Vector3.ONE, 14)
+			tip = Node3D.new()
+			tip.position = Vector3(0, 1.4, -0.11)
+			t.add_child(tip)
+			_fist(at, 0.018)
+		7:
+			_open_hand(Transform3D(Basis(Vector3.UP, 0.3) * Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.BACK, 0.35), REST + Vector3(0.02, -0.05, 0.04)), 0.25)
 		_:
 			_open_hand(Transform3D(Basis(Vector3.UP, 0.3) * Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.BACK, 0.35), REST + Vector3(0.02, -0.05, 0.04)))
 
@@ -250,7 +275,14 @@ func pose(delta: float, walk_t: float, moving: bool, swing: float, look_pitch: f
 	pivot.position = Vector3(bob * 0.7, absf(bob) * 0.8 + sin(t * 1.4) * 0.0025 - ease_d * 0.28, 0)
 	# turn about the elbow, so the whole arm moves with the tool
 	var s := sin(swing * PI)
-	var tip := {1: 0.75, 5: 0.8, 3: 0.3, 2: 0.3, 4: 0.3}.get(kind, 0.35) as float
+	var tip := {1: 0.75, 5: 0.8, 6: 0.7, 3: 0.3, 2: 0.3, 4: 0.3}.get(kind, 0.35) as float
 	var b := Basis(Vector3.RIGHT, -s * tip * 0.6 + clampf(look_pitch, -0.4, 0.6) * -0.04) * Basis(Vector3.BACK, 0.02 * sin(walk_t * 0.5) if moving else 0.0)
 	pivot.basis = b
-	pivot.position += ELBOW - b * ELBOW + Vector3(-0.05, 0.1 if kind in [0, -1] else 0.03, -0.12) * s
+	# an empty hand reaches out to pick; a tool only leans in
+	pivot.position += ELBOW - b * ELBOW + (Vector3(-0.13, 0.17, -0.17) if kind == 0 else Vector3(-0.05, 0.03, -0.12)) * s
+	if petting > 0.0:
+		petting = maxf(0.0, petting - delta)
+		var into := smoothstep(0.0, 0.25, petting) * smoothstep(PET_TIME, PET_TIME - 0.3, petting)
+		pivot.position += Vector3(-0.235 + sin(t * 7.0) * 0.05, 0.2 + cos(t * 14.0) * 0.008, -0.17 + sin(t * 7.0) * 0.03) * into
+	if bite > 0.0 and kind == 6:
+		pivot.position += Vector3(sin(t * 31.0) * 0.004, sin(t * 47.0) * 0.007 - 0.012, 0.0) * bite

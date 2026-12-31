@@ -29,6 +29,7 @@ func _ready() -> void:
 ## the camera holding the current tool (see hands.gd).
 var hands: Hands
 var vm_kind := -1
+var rod_tip: Node3D       # end of the rod the body holds, for the fishing line
 var first_person := false
 
 func build_viewmodel(cam: Camera3D) -> void:
@@ -57,9 +58,14 @@ func set_tool_look(kind: int) -> void:
 	if first_person:
 		_shadows(parts["tool"], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 
+## A gentle stroke with an empty hand.
+func pet() -> void:
+	hands.petting = Hands.PET_TIME
+
 func _build_tool(t: Node3D, kind: int) -> void:
 	for c in t.get_children():
 		c.queue_free()
+	rod_tip = null
 	match kind:
 		1:
 			# hoe: turned ash handle, steel ferrule and swan neck, a slightly tilted blade
@@ -101,6 +107,13 @@ func _build_tool(t: Node3D, kind: int) -> void:
 			B.box(t, Vector3(0.24, 0.3, 0.13), Vector3(0, -0.13, 0.05), cloth)
 			B.box(t, Vector3(0.25, 0.06, 0.14), Vector3(0, 0.03, 0.06), cloth, Vector3(0.25, 0, 0))
 			B.box(t, Vector3(0.15, 0.1, 0.01), Vector3(0, -0.12, 0.118), B.mat("eee2c4", 0.8))
+		6:
+			B.cyl(t, 0.02, 0.022, 0.3, Vector3(0, 0, 0.0), B.mat("e0b684", 0.8), Vector3(PI / 2.0, 0, 0), 12)
+			B.cyl(t, 0.006, 0.012, 1.7, Vector3(0, 0.0, 0.98), B.mat("c9785c", 0.5), Vector3(PI / 2.0, 0, 0), 10)
+			B.cyl(t, 0.045, 0.045, 0.04, Vector3(0, -0.05, 0.12), B.mat("f3cf7c", 0.4), Vector3(0, 0, PI / 2.0), 18)
+			rod_tip = Node3D.new()
+			rod_tip.position = Vector3(0, 0, 1.83)
+			t.add_child(rod_tip)
 		5:
 			# axe: curved ash handle, steel head with a flared bit and a bright edge
 			var ash := B.mat("d9a875", 0.65)

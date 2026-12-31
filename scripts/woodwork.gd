@@ -430,12 +430,12 @@ func _build_site() -> void:
 	sg.rotation.y = PI / 2.0
 	site.add_child(sg)
 	B.box(sg, Vector3(0.1, 1.3, 0.1), Vector3(0, 0.65, 0), stake)
-	B.box(sg, Vector3(1.5, 0.75, 0.06), Vector3(0, 1.2, 0.05), B.mat("f3ead6"))
+	B.box(sg, Vector3(1.75, 0.8, 0.06), Vector3(0, 1.2, 0.05), B.mat("fdf6e6"))
 	var lbl := Label3D.new()
 	lbl.font = B.font("Fredoka", 600)
 	lbl.text = "GREENHOUSE\nSITE\nbuild at the woodshed"
 	lbl.font_size = 48
-	lbl.pixel_size = 0.0045
+	lbl.pixel_size = 0.0031
 	lbl.modulate = Color("6a4a35")
 	lbl.outline_size = 0
 	lbl.position = Vector3(0, 1.2, 0.09)
@@ -643,7 +643,7 @@ func _build_hives() -> Node3D:
 	for k in range(12):
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(1.5, 3.2)
-		Nature.posy(n, Vector3(cos(a) * r, 0, sin(a) * r * 0.7 + 0.6), 0.32, 6, rng.randf_range(0.35, 0.55), ["round", "tulip", "bell"][k % 3])
+		Nature.wild(n, Vector3(cos(a) * r, 0, sin(a) * r * 0.7 + 0.6), 0.32, 6, rng.randf_range(0.35, 0.55), ["round", "tulip", "bell"][k % 3])
 	B.solid(n, Vector3(5.0, 1.4, 0.8), Vector3(0, 0.7, 0))
 	return n
 
@@ -752,7 +752,7 @@ func _build_greenhouse() -> Node3D:
 		var tz: float = c.z + sg * (gap / 2.0 + 0.55)
 		B.cyl(n, 0.38, 0.29, 0.45, Vector3(x1 + 0.6, 0.23, tz), B.mat("e0906e", 0.8), Vector3.ZERO, 24)
 		B.cyl(n, 0.41, 0.41, 0.09, Vector3(x1 + 0.6, 0.43, tz), B.mat("e8a184", 0.8), Vector3.ZERO, 24)
-		Nature.posy(n, Vector3(x1 + 0.6, 0.45, tz), 0.3, 12, 0.45, "tulip" if sg < 0 else "round")
+		Nature.wild(n, Vector3(x1 + 0.6, 0.45, tz), 0.3, 12, 0.45, "tulip" if sg < 0 else "round")
 	# hanging baskets down the middle, with a swag of bulbs between
 	var bulb := StandardMaterial3D.new()
 	bulb.albedo_color = Color("ffeccb")

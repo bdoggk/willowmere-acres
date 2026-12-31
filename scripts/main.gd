@@ -344,6 +344,7 @@ var driver: Dictionary
 var highlight: Node3D
 var fishing := {}
 var bobber: Node3D
+var boat: Node3D            # bobs beside the dock
 var toast_cd := {}
 var unloading := false
 var fueling := false
@@ -612,10 +613,15 @@ func _update_sky() -> void:
 	if night:
 		sun_col = Color(0.68, 0.76, 1.0)
 	sun.light_color = sun_col
-	sun.light_energy = (lerpf(0.14, 1.32, day_f) + golden * 0.5 if not night else 0.5) * (1.0 - 0.6 * wet)
+	sun.light_energy = (lerpf(0.14, 1.32, day_f) + golden * 0.5 if not night else 0.5) * (1.0 - (0.35 if G.weather == "snow" else 0.5) * wet)
 	var top := Color("1d2a5c").lerp(Color("3c83cf"), day_f).lerp(Color("6b68b0"), dusk * 0.5).lerp(Color("8f8fd0"), golden * 0.55)
 	var hor := Color("5a6aa0").lerp(Color("c6deed"), day_f).lerp(Color("f7a98c"), dusk * 0.65).lerp(Color("ffc79c"), golden * 0.6)
-	var grey := Color("6f7a84").lerp(Color("a9b3ba"), day_f)
+	# rainy days are a soft slate blue, snowy ones a pale lilac
+	var grey := Color("6f7a84").lerp(Color("a9b8c6"), day_f)
+	if G.weather == "rain":
+		grey = Color("566a86").lerp(Color("9fbdd2"), day_f)
+	elif G.weather == "snow":
+		grey = Color("7480b0").lerp(Color("cfdcf4"), day_f)
 	top = top.lerp(grey * Color(0.9, 0.92, 0.95), wet * 0.85)
 	hor = hor.lerp(grey, wet * 0.8)
 	sky_mat.set_shader_parameter("top_col", top)
@@ -624,16 +630,16 @@ func _update_sky() -> void:
 	sky_mat.set_shader_parameter("sun_col", sun_col)
 	sky_mat.set_shader_parameter("night", clampf(1.0 - day_f * 1.6, 0.0, 1.0))
 	sky_mat.set_shader_parameter("cloud_cover", {"sun": 0.32, "cloud": 0.62, "rain": 0.85, "snow": 0.8}.get(G.weather, 0.35))
-	sky_mat.set_shader_parameter("cloud_dark", {"sun": 0.0, "cloud": 0.3, "rain": 0.7, "snow": 0.35}.get(G.weather, 0.0))
+	sky_mat.set_shader_parameter("cloud_dark", {"sun": 0.0, "cloud": 0.3, "rain": 0.45, "snow": 0.1}.get(G.weather, 0.0))
 	sky_mat.set_shader_parameter("time_off", Time.get_ticks_msec() * 0.0000025)
 	# denser light-catching haze at golden hour makes visible shafts of sunlight
 	env.volumetric_fog_density = 0.0004 + wet * 0.006 + dusk * 0.0015 + golden * 0.002 + mist * 0.004
 	env.volumetric_fog_albedo = Color(0.95, 0.95, 1.0).lerp(Color(1.0, 0.85, 0.7), dusk * 0.6)
 	env.fog_light_color = hor.lerp(top, 0.2).lerp(Color(0.9, 0.9, 0.9), mist * 0.3)
-	env.fog_density = 0.001 + wet * 0.005 + mist * 0.0012
+	env.fog_density = 0.001 + wet * (0.0018 if G.weather == "snow" else 0.0028) + mist * 0.0012
 	env.fog_height = 1.2
 	env.fog_height_density = mist * 0.22
-	env.ambient_light_energy = lerpf(1.0, 1.22, day_f) + golden * 0.55
+	env.ambient_light_energy = lerpf(1.0, 1.22, day_f) + wet * 0.12 + golden * 0.55
 	var puddles := {"rain": 1.0, "snow": 0.3, "cloud": 0.15}.get(G.weather, 0.0) as float
 	for pm in path_mats:
 		pm.set_shader_parameter("wet", puddles)
@@ -1110,6 +1116,11 @@ func _apply_season() -> void:
 	if is_inside_tree():
 		for n in get_tree().get_nodes_in_group("snowcap"):
 			(n as Node3D).visible = se == 3
+		for n in get_tree().get_nodes_in_group("autumn"):
+			(n as Node3D).visible = se == 2
+		for n in get_tree().get_nodes_in_group("bloom"):
+			(n as Node3D).visible = se != 3
+		snowman_body.collision_layer = B.LAYER_SOLID if se == 3 else 0
 	for pm in path_mats:
 		pm.set_shader_parameter("grass_col", ga.darkened(0.1) if se != 3 else Color("d8dde0"))
 	if bush_mm:
@@ -1186,6 +1197,11 @@ func _shutter(h: Node3D, p: Vector3) -> void:
 	for k in range(6):
 		B.box(h, Vector3(0.36, 0.14, 0.07), p + Vector3(0, -0.6 + k * 0.24, 0.045), B.mat("85b08d", 0.7), Vector3(-0.35, 0, 0))
 
+## The house paint, a little richer than its swatch so the shady side doesn't look grey.
+func _wall_col() -> Color:
+	var c := Color(G.paint)
+	return Color.from_hsv(c.h, minf(c.s * 1.7, 1.0), minf(c.v * 1.08, 1.0))
+
 func _build_buildings() -> void:
 	window_mat = StandardMaterial3D.new()
 	# bright, sky-blue panes with a soft diagonal gleam
@@ -1196,14 +1212,15 @@ func _build_buildings() -> void:
 	window_mat.emission = Color("ffcf7a")
 	window_mat.emission_energy_multiplier = 0.1
 	var white := B.mat("fbf6ea", 0.7)
-	var wood := B.wmat("planks", "c79a68", 0.5, 0.85, 1.0, 0.6)
+	var wood := B.wmat("planks", "dcb083", 0.5, 0.85, 0.8, 0.2)
 	var dark_wood := B.wmat("boards", "96694a", 1.0, 0.8, 1.0, 0.4)
 	# ---- farmhouse ----
 	var h := Node3D.new()
 	h.position = HOUSE
 	add_child(h)
-	wall_mat = B.wmat("siding", G.paint, 0.5, 0.8, 1.0, 0.8, 0.35, 0.0, "b0a898").duplicate()
-	B.box(h, Vector3(12.4, 0.6, 9.4), Vector3(0, 0.3, 0), B.wmat("stone", "c9bfae", 0.6, 0.9, 1.4, 0.8, 0.0, 1.0))
+	wall_mat = B.wmat("siding", G.paint, 0.5, 0.8, 0.8, 0.15).duplicate()
+	wall_mat.set_shader_parameter("col", _wall_col())
+	B.box(h, Vector3(12.4, 0.6, 9.4), Vector3(0, 0.3, 0), B.wmat("stone", "dccfb8", 0.6, 0.9, 1.1, 0.3, 0.0, 0.25))
 	B.box(h, Vector3(12, 4.4, 9), Vector3(0, 2.8, 0), wall_mat)
 	Roofs.gable(h, 12, 9, 3.6, 5.0, wall_mat, "5b93a0")
 	# chimney: a stout brick stack with a stone collar and two clay pots
@@ -1276,8 +1293,26 @@ func _build_buildings() -> void:
 				continue
 			B.box(h, Vector3(0.07, 0.75, 0.07), Vector3(bx, 0.72, 7.5), white)
 		B.box(h, Vector3(4.4, 0.1, 0.14), Vector3(side * 3.75, 1.12, 7.5), white)
+	# scallops along the porch eave, a swag of bulbs behind them and two flower baskets
+	for k in range(33):
+		B.cyl(h, 0.2, 0.2, 0.05, Vector3(-6.4 + k * 0.4, 3.46, 8.12), white if k % 2 == 0 else B.mat("8fb9c2", 0.8), Vector3(PI / 2.0, 0, 0), 18)
+	var fern_m := Nature.puff_mat("puffleaf_a", 0.0, 0.8)
+	fern_m.set_shader_parameter("tint", Color("7fb356"))
+	for bx in [-3.9, 3.9]:
+		B.cyl(h, 0.012, 0.012, 0.75, Vector3(bx, 3.05, 7.35), white, Vector3.ZERO, 6)
+		B.sphere(h, 0.26, Vector3(bx, 2.55, 7.35), B.mat("c98f5c", 0.85), Vector3(1, 0.75, 1), 22)
+		B.mesh_inst(h, Nature.shrub_mesh(), Vector3(bx, 2.5, 7.35), fern_m).scale = Vector3(0.75, 0.6, 0.75)
+		Nature.wild(h, Vector3(bx, 2.68, 7.35), 0.32, 14, 0.24, "round", ["ff9fc4", "fff6e8", "ffb48f"])
+	# climbing roses up the two middle posts and over the steps
+	for sx in [-2.0, 2.0]:
+		for k in range(6):
+			var ry := 0.75 + k * 0.5
+			var ra: float = k * 1.9 + sx
+			var rp := Vector3(sx + cos(ra) * 0.1, ry - 0.12, 7.5 + sin(ra) * 0.1)
+			B.mesh_inst(h, Nature.shrub_mesh(), rp, fern_m, Vector3(0, ra, 0)).scale = Vector3.ONE * (0.5 - k * 0.025)
+			Nature.wild(h, rp + Vector3(0, 0.03, 0), 0.26, 9, 0.3, "round", ["ff8fa3", "ffc2cb", "fff6e8"])
 	# gutters and downpipes
-	var tin := B.mat("8d9298", 0.45, 0.6)
+	var tin := B.mat("fdf6e6", 0.6)
 	for gz in [-4.95, 4.95]:
 		B.cyl(h, 0.09, 0.09, 13.0, Vector3(0, 4.95, gz), tin, Vector3(0, 0, PI / 2.0), 10)
 	for dx in [-6.25, 6.25]:
@@ -1350,6 +1385,8 @@ func _build_buildings() -> void:
 	_grain_tower(SILO, 3.8, 13.0, "fdf3dc", "f7e6c2", "e0705e")
 	_grain_tower(SILO + Vector3(9, 0, -1), 3.0, 6.4, "b9dccf", "a5cfc0", "f0b45a")
 	_silo_details()
+	_build_winter()
+	_build_autumn()
 	B.solid_cyl(self, 3.9, 16, SILO + Vector3(0, 8, 0))
 	B.solid_cyl(self, 3.1, 10, SILO + Vector3(9, 5, -1))
 	# ---- fuel pump & tank ----
@@ -1415,7 +1452,7 @@ func _build_buildings() -> void:
 	# a flower tub to soften the corner
 	B.cyl(p, 0.4, 0.31, 0.46, Vector3(-4.75, 0.23, 0.9), oak, Vector3.ZERO, 24)
 	B.cyl(p, 0.42, 0.42, 0.07, Vector3(-4.75, 0.4, 0.9), ivy, Vector3.ZERO, 24)
-	Nature.posy(p, Vector3(-4.75, 0.44, 0.9), 0.32, 11, 0.42)
+	Nature.wild(p, Vector3(-4.75, 0.44, 0.9), 0.32, 11, 0.42)
 	B.solid(p, Vector3(5, 3, 2.2), Vector3(-1.5, 1.5, 0))
 	# ---- market stand ----
 	var m := Node3D.new()
@@ -1676,7 +1713,132 @@ func _grain_tower(at: Vector3, r: float, h: float, c1: String, c2: String, cap: 
 		var a := k * TAU / sn
 		B.cyl(g, 0.5, 0.5, 0.12, Vector3(sin(a) * (r + 0.32), h - 0.02, cos(a) * (r + 0.32)), cm if k % 2 == 0 else B.mat("fdf6e6", 0.75), Vector3(PI / 2.0, a, 0), 22)
 	B.cyl(g, 0.3, 0.42, 0.4, Vector3(0, h + (r + 0.34) * 0.62, 0), B.mat("fdf6e6", 0.7), Vector3.ZERO, 22)
+	_snow(g, B.sphere(g, r + 0.36, Vector3(0, h + 0.28, 0), B.mat("f7faff", 0.85), Vector3(0.95, 0.62, 0.95), 48))
 	B.sphere(g, 0.42, Vector3(0, h + (r + 0.34) * 0.62 + 0.5, 0), B.mat("f3cf6a", 0.4, 0.2), Vector3.ONE, 24)
+
+## Marks something as only there in winter.
+func _snow(_g: Node3D, n: Node3D) -> void:
+	n.visible = G.season() == 3
+	n.add_to_group("snowcap")
+
+var snowman_body: StaticBody3D
+
+## Winter company in the front yard: a snowman in a straw hat and a scarf, a wreath on the
+## door and drifts of snow along the fence.
+func _build_winter() -> void:
+	var w := Node3D.new()
+	w.position = HOUSE + Vector3(-4.6, 0, 10.6)
+	w.rotation.y = 0.35
+	add_child(w)
+	_snow(self, w)
+	var sn := B.mat("f7faff", 0.9)
+	B.sphere(w, 0.62, Vector3(0, 0.45, 0), sn, Vector3(1.05, 0.9, 1), 32)
+	B.sphere(w, 0.46, Vector3(0, 1.18, 0), sn, Vector3(1, 0.93, 1), 32)
+	B.sphere(w, 0.36, Vector3(0, 1.8, 0), sn, Vector3(1.05, 0.97, 1), 32)
+	B.sphere(w, 1.1, Vector3(0, -0.02, 0), sn, Vector3(1.1, 0.12, 0.95), 28)
+	var coal := B.mat("5a4a48", 0.7)
+	for ex in [-0.13, 0.13]:
+		B.sphere(w, 0.045, Vector3(ex, 1.87, 0.33), coal, Vector3(1, 1.2, 0.6), 14)
+		B.sphere(w, 0.055, Vector3(ex * 1.65, 1.76, 0.29), B.mat("f7b3aa", 0.9), Vector3(1, 0.7, 0.4), 14)
+	for k in range(6):
+		var a := lerpf(-0.8, 0.8, k / 5.0)
+		B.sphere(w, 0.02, Vector3(sin(a) * 0.15, 1.74 - cos(a) * 0.08, 0.345), coal, Vector3.ONE, 10)
+	for k in range(3):
+		B.sphere(w, 0.045, Vector3(0, 1.36 - k * 0.17, 0.42 + 0.03 * (1 - absi(k - 1))), B.mat("e0705e", 0.6), Vector3(1, 1, 0.6), 14)
+	B.cyl(w, 0.0, 0.055, 0.32, Vector3(0, 1.79, 0.48), B.mat("f0953c", 0.75), Vector3(PI / 2.0 - 0.1, 0, 0), 16)
+	# scarf: a fat ring and two tails
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.22
+	ring.outer_radius = 0.4
+	B.mesh_inst(w, ring, Vector3(0, 1.5, 0), B.mat("8fbfb0", 0.95))
+	B.mesh_inst(w, B.round_box(Vector3(0.17, 0.5, 0.07), 0.03), Vector3(0.2, 1.24, 0.38), B.mat("8fbfb0", 0.95), Vector3(-0.1, 0, 0.12))
+	B.mesh_inst(w, B.round_box(Vector3(0.17, 0.09, 0.075), 0.03), Vector3(0.225, 1.05, 0.4), B.mat("fdf6e6", 0.95), Vector3(-0.1, 0, 0.12))
+	var hat := B.tmat("straw", "ecc264", 3.0, 0.95)
+	B.mesh_inst(w, B.round_cyl(0.55, 0.58, 0.07, 30), Vector3(0, 2.07, -0.03), hat, Vector3(-0.12, 0, 0.1))
+	B.mesh_inst(w, B.round_cyl(0.22, 0.32, 0.32, 26), Vector3(-0.02, 2.22, -0.05), hat, Vector3(-0.16, 0, 0.14))
+	B.cyl(w, 0.32, 0.33, 0.09, Vector3(0, 2.14, -0.04), B.mat("e0705e", 0.85), Vector3(-0.12, 0, 0.1), 26)
+	for sx in [-1.0, 1.0]:
+		var arm_n := Node3D.new()
+		arm_n.position = Vector3(sx * 0.4, 1.28, 0)
+		arm_n.rotation.z = -sx * 1.05
+		w.add_child(arm_n)
+		B.cyl(arm_n, 0.02, 0.032, 0.7, Vector3(0, 0.35, 0), B.mat("8a6a4a", 0.9), Vector3.ZERO, 10)
+		for tw_ in [-0.6, 0.5]:
+			B.cyl(arm_n, 0.012, 0.018, 0.2, Vector3(tw_ * 0.12, 0.68, 0), B.mat("8a6a4a", 0.9), Vector3(0, 0, -tw_), 8)
+	snowman_body = B.solid_cyl(self, 0.7, 2.0, w.position + Vector3(0, 1, 0))
+	snowman_body.collision_layer = 0
+	# wreath on the door
+	var wr := Node3D.new()
+	wr.position = HOUSE + Vector3(0, 2.5, 4.72)
+	add_child(wr)
+	_snow(self, wr)
+	for k in range(14):
+		var a := k * TAU / 14.0
+		B.sphere(wr, 0.13, Vector3(cos(a) * 0.34, sin(a) * 0.34, 0), B.mat("6fa36a" if k % 2 else "86b87a", 0.95), Vector3(1, 1, 0.7), 14)
+		if k % 3 == 0:
+			B.sphere(wr, 0.05, Vector3(cos(a) * 0.35, sin(a) * 0.35, 0.09), B.mat("e0705e", 0.45), Vector3.ONE, 12)
+	for sx in [-1.0, 1.0]:
+		B.sphere(wr, 0.11, Vector3(sx * 0.1, -0.36, 0.09), B.mat("f3cf7c", 0.7), Vector3(1.1, 0.7, 0.5), 14).rotation.z = sx * 0.35
+	# pillowy drifts by the porch and round the market
+	var drifts := Node3D.new()
+	add_child(drifts)
+	_snow(self, drifts)
+	for q in [[HOUSE + Vector3(-7.6, 0, 6.0), 1.3], [HOUSE + Vector3(7.7, 0, 5.2), 1.5], [MARKET + Vector3(-4.6, 0, -0.6), 1.2], [MARKET + Vector3(5.2, 0, -1.4), 1.1], [BARN + Vector3(7.8, 0, 5.2), 1.7], [BARN + Vector3(-7.8, 0, 4.0), 1.6], [COOP + Vector3(3.6, 0, 1.6), 1.2], [SILO + Vector3(-4.2, 0, 2.4), 1.5]]:
+		for k in range(3):
+			B.sphere(drifts, q[1], q[0] + Vector3(sin(k * 2.4) * 0.9, -0.05, cos(k * 2.4) * 0.9), sn, Vector3(1.0 - k * 0.15, 0.32 - k * 0.05, 0.85), 24)
+
+## Autumn dressing: pumpkins on the porch steps and at the market, and raked leaf piles.
+func _build_autumn() -> void:
+	var g := Node3D.new()
+	g.visible = G.season() == 2
+	g.add_to_group("autumn")
+	add_child(g)
+	for p in [[HOUSE + Vector3(-1.45, 0.36, 7.0), 0.3, "f0953c"], [HOUSE + Vector3(-1.75, 0, 8.35), 0.38, "ee8a34"], [HOUSE + Vector3(-1.2, 0, 8.75), 0.22, "f3cf7c"], [HOUSE + Vector3(1.75, 0, 8.4), 0.33, "f3a24c"], [HOUSE + Vector3(1.4, 0.36, 7.0), 0.2, "fdf0d8"],
+			[MARKET + Vector3(-3.6, 0, 2.6), 0.36, "ee8a34"], [MARKET + Vector3(-3.05, 0, 2.95), 0.22, "f3cf7c"], [MARKET + Vector3(3.7, 0, 2.7), 0.3, "f0953c"]]:
+		_pumpkin(g, p[0], p[1], p[2])
+	var leaf := B.box_mesh(Vector3(0.17, 0.012, 0.12))
+	var list := []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1031
+	var cols := ["ef9436", "e06a3c", "f2ba48", "d97a3a", "c8553a"]
+	for q in [HOUSE + Vector3(-9.6, 0, 9.4), HOUSE + Vector3(9.4, 0, 11.6), MARKET + Vector3(-7.6, 0, 2.4), BARN + Vector3(9.2, 0, 7.0)]:
+		B.sphere(g, 0.95, q + Vector3(0, -0.05, 0), B.mat("d98238", 0.95), Vector3(1, 0.5, 1), 24)
+		for k in range(230):
+			var a := rng.randf() * TAU
+			var far := rng.randf() < 0.2
+			var u := rng.randf()
+			var rr := rng.randf_range(1.0, 2.2) if far else 0.97 * sqrt(u)
+			var y := 0.03 if far else 0.485 * sqrt(maxf(1.0 - rr * rr / 0.9, 0.0)) - 0.03
+			var tilt := 0.15 if far else 0.7
+			list.append([Transform3D(Basis.from_euler(Vector3(rng.randf_range(-tilt, tilt), rng.randf() * TAU, rng.randf_range(-tilt, tilt))), q + Vector3(cos(a) * rr, maxf(y, 0.03), sin(a) * rr)), Color(cols[rng.randi() % 5])])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = leaf
+	mm.instance_count = list.size()
+	for i in range(list.size()):
+		mm.set_instance_transform(i, list[i][0])
+		mm.set_instance_color(i, list[i][1])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var lm := StandardMaterial3D.new()
+	lm.vertex_color_use_as_albedo = true
+	lm.vertex_color_is_srgb = true
+	lm.roughness = 0.9
+	mi.material_override = lm
+	g.add_child(mi)
+
+## A plump ribbed pumpkin with a curly stalk.
+func _pumpkin(parent: Node3D, at: Vector3, r: float, hex: String) -> void:
+	var p := Node3D.new()
+	p.position = at
+	p.rotation.y = at.x * 3.0
+	parent.add_child(p)
+	var c := B.mat(hex, 0.6)
+	for k in range(9):
+		var a := k * TAU / 9.0
+		B.sphere(p, r * 0.62, Vector3(cos(a) * r * 0.55, r * 0.68, sin(a) * r * 0.55), c, Vector3(1, 1.15, 1), 20)
+	B.cyl(p, r * 0.1, r * 0.17, r * 0.5, Vector3(r * 0.04, r * 1.5, 0), B.mat("86a55c", 0.85), Vector3(0, 0, -0.25), 12)
 
 func _silo_details() -> void:
 	var honey := B.mat("d9a875", 0.75)
@@ -2006,7 +2168,7 @@ func _flower_beds() -> void:
 func _apply_decor() -> void:
 	for k in decor_nodes:
 		decor_nodes[k].visible = G.decor.get(k, false)
-	wall_mat.set_shader_parameter("col", Color(G.paint))
+	wall_mat.set_shader_parameter("col", _wall_col())
 
 # =====================================================================
 # Fences, pond
@@ -2138,8 +2300,8 @@ func _build_sty() -> void:
 	B.mesh_inst(hut, B.round_box(Vector3(0.285, 0.285, 0.11), 0.03), Vector3(0, 2.46, 2.24), B.mat("e0705e", 0.7), Vector3(0, 0, PI / 4.0))
 	for sx in [-1.7, 1.7]:
 		B.mesh_inst(hut, B.round_box(Vector3(1.0, 0.24, 0.3), 0.07), Vector3(sx, 0.95, 2.24), B.mat("d9a875", 0.75))
-		Nature.posy(hut, Vector3(sx - 0.22, 1.03, 2.24), 0.14, 5, 0.32, "tulip")
-		Nature.posy(hut, Vector3(sx + 0.22, 1.03, 2.24), 0.14, 5, 0.32)
+		Nature.wild(hut, Vector3(sx - 0.22, 1.03, 2.24), 0.14, 5, 0.32, "tulip")
+		Nature.wild(hut, Vector3(sx + 0.22, 1.03, 2.24), 0.14, 5, 0.32)
 	B.solid(self, Vector3(5.0, 3.0, 4.2), hut.position + Vector3(0, 1.5, 0))
 	# straw bedding inside the hut, spilling out of the doorway
 	var srng2 := RandomNumberGenerator.new()
@@ -2316,41 +2478,86 @@ func _build_pond() -> void:
 	dock.position = POND + Vector3(-POND_R + 1.0, 0, -4.0)
 	dock.rotation.y = -0.4
 	add_child(dock)
-	# weathered deck boards laid across two stringers, on round piles
-	var drng := RandomNumberGenerator.new()
-	drng.seed = 88
-	var boards := []
-	for k in range(20):
-		var bx := -1.9 + k * 0.2
-		var tone := Color("a8845a").lerp(Color("8a7458"), drng.randf()).darkened(drng.randf() * 0.12)
-		boards.append([B.box_mesh(Vector3(0.18, 0.05, 1.6 + drng.randf_range(-0.04, 0.04))), B.xf(Vector3(bx, 0.4, 1.0 + drng.randf_range(-0.03, 0.03)), Vector3(0, drng.randf_range(-0.015, 0.015), drng.randf_range(-0.01, 0.01))), tone])
+	# plump honey boards on round, white-capped piles
+	for k in range(17):
+		var tone: String = ["e0b684", "d9a875", "e6c090"][k * 5 % 3]
+		B.mesh_inst(dock, B.round_box(Vector3(0.235, 0.08, 1.66 + 0.04 * (k % 2)), 0.03), Vector3(-1.94 + k * 0.243, 0.4, 1.0), B.mat(tone, 0.8), Vector3(0, sin(k * 2.7) * 0.012, 0))
+	var pile := B.mat("c98f5c", 0.85)
+	var cap := B.mat("fdf6e6", 0.7)
 	for sz in [0.35, 1.65]:
-		boards.append([B.box_mesh(Vector3(4.0, 0.12, 0.1)), B.xf(Vector3(0, 0.31, sz)), Color("6a5038")])
-	var dm := StandardMaterial3D.new()
-	dm.vertex_color_use_as_albedo = true
-	dm.vertex_color_is_srgb = true
-	dm.roughness = 0.85
-	B.mesh_inst(dock, B.merge(boards), Vector3.ZERO, dm)
-	var pile := B.tmat("bark", "6a5442", 1.2, 0.95)
-	for p in [Vector3(-1.9, 0.15, 0.25), Vector3(1.9, 0.05, 0.25), Vector3(-1.9, 0.15, 1.75), Vector3(1.9, 0.05, 1.75), Vector3(0.0, 0.1, 0.25), Vector3(0.0, 0.1, 1.75)]:
-		B.cyl(dock, 0.08, 0.09, 0.8, p, pile, Vector3.ZERO, 10)
-	# a taller mooring post at the end, with a coil of rope on the boards
-	B.cyl(dock, 0.09, 0.1, 1.4, Vector3(1.95, 0.55, 1.75), pile, Vector3.ZERO, 10)
-	B.cyl(dock, 0.1, 0.1, 0.03, Vector3(1.95, 1.25, 1.75), B.mat("5a4636", 0.9), Vector3.ZERO, 10)
-	var rope := B.mat("c9b48a", 0.95)
+		B.mesh_inst(dock, B.round_box(Vector3(4.1, 0.13, 0.12), 0.04), Vector3(0, 0.3, sz), pile)
+	for p in [Vector3(-1.95, 0, 0.12), Vector3(1.95, 0, 0.12), Vector3(-1.95, 0, 1.88), Vector3(1.95, 0, 1.88), Vector3(0.0, 0, 0.12), Vector3(0.0, 0, 1.88)]:
+		var tall := 1.0 if p.x < 1.0 else 1.25
+		B.mesh_inst(dock, B.round_cyl(0.1, 0.12, tall, 16), p + Vector3(0, tall * 0.5 - 0.25, 0), pile)
+		B.sphere(dock, 0.12, p + Vector3(0, tall - 0.24, 0), cap, Vector3(1, 0.6, 1), 18)
+	var rope := B.mat("e8cf9f", 0.95)
 	for k in range(3):
 		var tor := TorusMesh.new()
 		tor.inner_radius = 0.13 - k * 0.025
-		tor.outer_radius = 0.16 - k * 0.025
-		tor.rings = 16
-		tor.ring_segments = 6
-		B.mesh_inst(dock, tor, Vector3(1.45, 0.44 + k * 0.025, 0.55), rope)
-	var wrap := TorusMesh.new()
-	wrap.inner_radius = 0.095
-	wrap.outer_radius = 0.125
-	wrap.rings = 14
-	wrap.ring_segments = 6
-	B.mesh_inst(dock, wrap, Vector3(1.95, 0.95, 1.75), rope)
+		tor.outer_radius = 0.17 - k * 0.025
+		tor.rings = 24
+		tor.ring_segments = 10
+		B.mesh_inst(dock, tor, Vector3(1.3, 0.46 + k * 0.03, 0.55), rope)
+	# a bucket for the catch
+	B.cyl(dock, 0.17, 0.13, 0.26, Vector3(-1.3, 0.57, 1.45), B.mat("8fbfb0", 0.55), Vector3.ZERO, 22)
+	B.cyl(dock, 0.18, 0.18, 0.03, Vector3(-1.3, 0.69, 1.45), cap, Vector3.ZERO, 22)
+	B.cyl(dock, 0.15, 0.15, 0.01, Vector3(-1.3, 0.695, 1.45), B.mat("7fc6d8", 0.08), Vector3.ZERO, 22)
+	_rowboat(dock, Vector3(2.5, 0.02, 3.1))
+
+## A little coral rowing boat, tied up beside the dock.
+func _rowboat(parent: Node3D, at: Vector3) -> void:
+	var b := Node3D.new()
+	b.position = at
+	b.rotation.y = 0.12
+	parent.add_child(b)
+	boat = b
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ns := 18
+	var nr := 10
+	for i in range(ns + 1):
+		var t := i / float(ns) * 2.0 - 1.0
+		# half-width, keel depth and sheer along the length
+		var wd := 0.62 * pow(maxf(1.0 - absf(t) * absf(t) * absf(t), 0.0), 0.6) * (1.0 if t < 0.0 else 1.0 - t * 0.1)
+		var top := 0.42 + t * t * 0.2
+		var dp := 0.5 * (1.0 - 0.55 * t * t)
+		for k in range(nr + 1):
+			var a := k / float(nr) * PI
+			st.set_uv(Vector2(i, k))
+			st.set_smooth_group(0)
+			st.add_vertex(Vector3(t * 1.45, top - sin(a) * dp - (0.0 if k in [0, nr] else 0.0), cos(a) * wd))
+	for i in range(ns):
+		for k in range(nr):
+			var a := i * (nr + 1) + k
+			for q in [a, a + 1, a + nr + 1, a + 1, a + nr + 2, a + nr + 1]:
+				st.add_index(q)
+	st.generate_normals()
+	var hull := B.mat("e0705e", 0.6).duplicate() as StandardMaterial3D
+	hull.cull_mode = BaseMaterial3D.CULL_DISABLED
+	B.mesh_inst(b, st.commit(), Vector3.ZERO, hull)
+	# cream gunwale following the rim
+	var cream := B.mat("fdf6e6", 0.7)
+	for sd in [-1.0, 1.0]:
+		var last := Vector3.ZERO
+		for i in range(ns + 1):
+			var t := i / float(ns) * 2.0 - 1.0
+			var wd := 0.62 * pow(maxf(1.0 - absf(t) * absf(t) * absf(t), 0.0), 0.6) * (1.0 if t < 0.0 else 1.0 - t * 0.1)
+			var p := Vector3(t * 1.45, 0.42 + t * t * 0.2, sd * wd)
+			if i > 0:
+				var bit := B.cyl(b, 0.04, 0.04, last.distance_to(p) + 0.03, (last + p) * 0.5, cream, Vector3.ZERO, 12)
+				bit.basis = Basis(Quaternion(Vector3.UP, (p - last).normalized()))
+			last = p
+	var honey := B.mat("d9a875", 0.75)
+	for x in [-0.7, 0.15, 0.85]:
+		B.mesh_inst(b, B.round_box(Vector3(0.26, 0.06, 1.05 if x < 0.5 else 0.8), 0.025), Vector3(x, 0.34, 0), honey)
+	B.mesh_inst(b, B.round_box(Vector3(0.42, 0.12, 0.42), 0.05), Vector3(0.15, 0.42, 0), B.mat("f3cf7c", 0.95))
+	for sd in [-1.0, 1.0]:
+		var oar := Node3D.new()
+		oar.position = Vector3(0.0, 0.47, sd * 0.3)
+		oar.rotation = Vector3(0, sd * 0.1, 0.04)
+		b.add_child(oar)
+		B.cyl(oar, 0.025, 0.025, 1.7, Vector3.ZERO, honey, Vector3(0, 0, PI / 2.0), 12)
+		B.mesh_inst(oar, B.round_box(Vector3(0.42, 0.03, 0.17), 0.013), Vector3(-0.95, 0, 0), cream)
 
 ## Cattail clumps round the bank, notched lily pads with flowers, and stones at the waterline.
 func _pond_plants(rng: RandomNumberGenerator) -> void:
@@ -2721,12 +2928,82 @@ func _pet_dog() -> void:
 	var now_min := G.day * 1440.0 + G.time
 	if now_min - dog_pet_time < 60:
 		G.say("Biscuit is still wagging from the last pet.")
-		dog.cheer()
+		_cuddle_dog()
 		return
 	dog_pet_time = now_min
 	G.fun = minf(100, G.fun + 10)
-	dog.cheer()
+	_cuddle_dog()
 	G.say("Biscuit rolls over for belly rubs. Fun +10")
+
+## Biscuit comes to you, you look down at him, and he gets a good stroke.
+func _cuddle_dog() -> void:
+	player.pet()
+	if indoors:
+		dog.cheer()
+		hearts(dog.global_position + Vector3(0, 0.7, 0), 4)
+		return
+	dog.snuggle()
+	if not G.third_person:
+		create_tween().tween_property(self, "pitch", 0.62, 0.45).set_trans(Tween.TRANS_SINE)
+	get_tree().create_timer(0.55).timeout.connect(func(): hearts(dog.global_position + Vector3(0, 0.75, 0)))
+
+static var _heart_tex: ImageTexture
+
+## A few hearts drift up from a happy animal.
+func hearts(at: Vector3, n: int = 5) -> void:
+	if _heart_tex == null:
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in range(64):
+			for x in range(64):
+				var u := (x - 31.5) / 25.0
+				var v := (35.0 - y) / 25.0
+				var f := pow(u * u + v * v - 0.62, 3.0) - u * u * v * v * v
+				var c := Color("ff8fa3").lerp(Color("ffc2cb"), clampf(v * 0.6 - u * 0.4, 0.0, 1.0))
+				c.a = clampf(0.5 - f * 30.0, 0.0, 1.0)
+				img.set_pixel(x, y, c)
+		img.generate_mipmaps()
+		_heart_tex = ImageTexture.create_from_image(img)
+	for k in range(n):
+		var sp := Sprite3D.new()
+		sp.texture = _heart_tex
+		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sp.pixel_size = 0.0019 + 0.0005 * (k % 3)
+		sp.modulate.a = 0.0
+		add_child(sp)
+		sp.global_position = at + Vector3(randf_range(-0.35, 0.35), randf_range(-0.1, 0.15), randf_range(-0.35, 0.35))
+		var tw := create_tween()
+		tw.tween_interval(k * 0.16)
+		tw.tween_property(sp, "modulate:a", 1.0, 0.15)
+		tw.parallel().tween_property(sp, "global_position", sp.global_position + Vector3(randf_range(-0.15, 0.15), 0.8, 0), 1.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(sp, "modulate:a", 0.0, 0.35)
+		tw.tween_callback(sp.queue_free)
+
+## The line from the tip of the rod to the bobber: a sagging run of thin cylinders.
+var line_bits: Array = []
+
+func _draw_line() -> void:
+	var from: Node3D = player.hands.tip if player.hands.visible else player.rod_tip
+	var on := not fishing.is_empty() and from != null and is_instance_valid(from)
+	if on and line_bits.is_empty():
+		for k in range(8):
+			var bit := B.cyl(self, 0.004, 0.004, 1.0, Vector3.ZERO, B.mat("fffaf0", 0.6), Vector3.ZERO, 5)
+			bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			line_bits.append(bit)
+	for bit in line_bits:
+		bit.visible = on
+	if not on:
+		return
+	var a := from.global_position
+	var e := bobber.global_position + Vector3(0, 0.1, 0)
+	var sag := 0.08 if fishing["state"] == "bite" else 0.45
+	var last := a
+	for k in range(line_bits.size()):
+		var t := float(k + 1) / line_bits.size()
+		var p := a.lerp(e, t) - Vector3(0, sin(t * PI) * sag, 0)
+		var d := p - last
+		var ln := maxf(d.length(), 0.001)
+		line_bits[k].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d / ln)) * Basis.from_scale(Vector3(1, ln, 1)), (p + last) * 0.5)
+		last = p
 
 func _sit_bench() -> void:
 	G.pass_time(30)
@@ -3628,6 +3905,11 @@ func _process(delta: float) -> void:
 		elif face_hold > 0.0:
 			player.face = lerp_angle(player.face, yaw + PI, clampf(delta * 18.0, 0, 1))
 		player.rotation.y = player.face
+		# what's in hand: the rod while fishing, a bare hand to pet, the axe while chopping
+		var look := 6 if not fishing.is_empty() else (7 if player.hands.petting > 0.0 else (5 if woodwork.axe_t > 0.0 else tool))
+		if player.vm_kind != look:
+			player.set_tool_look(look)
+		player.hands.bite = 1.0 if fishing.get("state", "") == "bite" else 0.0
 		player.hands.pose(delta, player.walk_t, dir.length() > 0.05, player.swing, pitch)
 		var pp := player.global_position
 		player.global_position = room.keep_in(pp) if indoors else Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
@@ -3635,6 +3917,8 @@ func _process(delta: float) -> void:
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
 		if highlight.visible:
 			highlight.global_position = hit["f"].cell_center(hit["i"])
+	boat.position.y = 0.02 + sin(now * 1.1) * 0.025
+	boat.rotation.x = sin(now * 0.9) * 0.03
 	if not paused:
 		_update_fishing(delta)   # the fish wait while a menu is open
 	# Rosa idles
@@ -3655,6 +3939,7 @@ func _process(delta: float) -> void:
 	else:
 		hud.set_prompt("")
 	_cam_apply(delta)
+	_draw_line()
 	_update_sky()
 	var cp := rig.global_position
 	rain.global_position = cp + Vector3(0, 22, 0)
