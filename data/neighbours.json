@@ -17,7 +17,7 @@
   {
    "key": "loom", "name": "Loomfield", "host": "weaver", "icon": "lavender", "count": 4, "pay": 45, "goods": {"wool": 2}, "food": 15, "friend": 3,
    "outfit": "poncho", "present": "a poncho off her very own loom",
-   "desc": "Rows of lavender, wool drying in the wind, and four lambs who never stay where they're put.",
+   "desc": "Rows of lavender, wool drying in the wind, and four runaway lambs.",
    "job": [
     {"short": "Lost lambs", "label": "Call the lamb", "ask": "Find the 4 lost lambs, call them, and lead them home to the pen.", "each": "Home again! Mum is very relieved."}
    ],
@@ -26,7 +26,7 @@
   {
    "key": "kitchen", "name": "Quint's Kitchen Garden", "host": "chef", "icon": "pot", "count": 6, "pay": 55, "goods": {"tomato": 2, "strawberry": 1}, "food": 35, "friend": 3,
    "outfit": "whites", "present": "a set of cook's whites, freshly ironed",
-   "desc": "Everything Arlo cooks comes out of these six beds. He is very particular about it.",
+   "desc": "Everything Arlo cooks comes out of these six beds, and only on the right day.",
    "job": [
     {"short": "Arlo's list", "label": "", "ask": "Pick exactly what's chalked on Arlo's slate: 6 things, and no surprises.", "each": "Just what Arlo asked for."}
    ],

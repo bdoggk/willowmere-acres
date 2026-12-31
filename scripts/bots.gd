@@ -682,6 +682,9 @@ func _check_state() -> void:
 		var p: Vector3 = nd.global_position
 		if _bad(p.x) or _bad(p.z):
 			_issue("pos_nan", "bug", "%s position is not a number" % nd.name)
+		elif nd == m.player and m.neighbours.here != "":
+			if m.neighbours.keep_in(p).distance_to(Vector3(p.x, 0, p.z)) > 0.6:
+				_issue("out_of_bounds", "bug", "Wandered off from %s at (%d, %d)" % [m.neighbours.here, int(p.x), int(p.z)])
 		elif absf(p.x) > m.BOUND + 0.6 or absf(p.z) > m.BOUND + 0.6:
 			_issue("out_of_bounds", "bug", "%s is outside the farm at (%d, %d)" % [nd.name, int(p.x), int(p.z)])
 		var ground: float = m.room.position.y if m.indoors and nd in [m.player, m.dog] else 0.0
@@ -1476,8 +1479,9 @@ func _visit_neighbour(key: String) -> void:
 		await _close_all()
 		return
 	var c: Vector3 = nb.centre(key)
+	await _walk_to(c + Vector3(0, 0, 22.0), 1.2, 30.0)   # in through the gateway
 	var tries := 0
-	while not G.help_state(key)["won"] and nb.here == key and G.energy > 8.0 and tries < 9:
+	while not G.help_state(key)["won"] and nb.here == key and G.energy > 8.0 and tries < 18:
 		tries += 1
 		var spot := Vector3.ZERO
 		for s in nb.spots():

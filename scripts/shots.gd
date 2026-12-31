@@ -993,11 +993,16 @@ func _farm_shots() -> void:
 		for v in views[key]:
 			for t in ["", "_night", "_autumn", "_winter"]:
 				names.append("nb_" + key + v[0] + t)
-	names.append_array(["nb_sign", "nb_menu"])
+	names.append_array(["nb_sign", "nb_menu", "nb_clothes"])
 	if not _want(names):
 		return
 	m.sfx.music.p.stop()
 	G.weather = "sun"
+	if _want(["nb_clothes"]):
+		G.keepsakes = ["smock"]
+		m.hud.open("look", "Clothes")
+		await _shot("nb_clothes")
+		m.hud.close_modal()
 	if _want(["nb_sign", "nb_menu"]):
 		await _event_day(2, 10.0)
 		await _fp_at("nb_sign", m.neighbours.SIGN + Vector3(-1.2, 0, 5.0), m.neighbours.SIGN + Vector3(0.2, 1.9, 0))
