@@ -1,0 +1,104 @@
+extends Node
+## The band. Picks a tune for the season, the weather, the hour and where you are, plays it
+## once through, then leaves a while for birdsong before the next one.
+## The tunes are written in tools/audio/music.py.
+
+const SEASON := ["spring", "summer", "autumn", "winter"]
+const LEVEL := -3.0
+
+var m: Node
+var p: AudioStreamPlayer
+var cur := ""               # the tune playing now ("" between tunes)
+var rest := 1.5             # seconds of quiet left
+var fading := false
+var kept := []              # the outdoor tune you left at the door: [name, seconds in]
+var played := 0
+var hush := 0.0             # seconds to keep quiet for a jingle
+
+func _ready() -> void:
+	p = AudioStreamPlayer.new()
+	p.bus = "Music"
+	add_child(p)
+
+## What suits this moment.
+func wanted() -> String:
+	if not m.started:
+		return "title"
+	if m.indoors and m.room == m.home:
+		return "home"
+	if G.fair_open() and m.player.global_position.distance_to(m.FAIR_AT) < 32.0:
+		return "fair"
+	var hour := G.time / 60.0
+	if G.weather == "rain":
+		return "rain"
+	if hour >= 18.75 or hour < 5.5:
+		return "evening"
+	# the Willowmere tune comes round again every third time
+	return "title" if played % 3 == 2 else SEASON[G.season()]
+
+## Whether changing from a to b shouldn't wait for the tune to end.
+func _at_once(a: String, b: String) -> bool:
+	if a == b:
+		return false
+	return b in ["home", "fair"] or a in ["home", "fair"] or (a == "title" and played == 0)
+
+func start(name: String, from: float = 0.0) -> void:
+	cur = name
+	fading = false
+	p.stream = load("res://audio/music_%s.ogg" % name)
+	p.volume_db = LEVEL if from <= 0.0 else -40.0
+	p.play(from)
+
+func _process(delta: float) -> void:
+	var want := wanted()
+	hush = maxf(0.0, hush - delta)
+	if cur != "" and not p.playing:
+		# finished: a breather, longer out in the fields than at the fair
+		if cur == "title" and not m.started:
+			rest = 5.0
+		else:
+			rest = {"home": 9.0, "fair": 4.0}.get(cur, randf_range(16.0, 38.0))
+			if cur != "home" and cur != "fair":
+				played += 1
+		cur = ""
+	if cur == "":
+		rest -= delta
+		if want in ["home", "fair"] and rest > 9.0:
+			rest = 1.0
+		if rest <= 0.0 and hush <= 0.0:
+			if not kept.is_empty() and want != "home" and want != "fair":
+				start(kept[0], kept[1])
+				kept = []
+			else:
+				start(want)
+		return
+	if not fading and _at_once(cur, want):
+		fading = true
+	if fading:
+		p.volume_db = move_toward(p.volume_db, -50.0, delta * 24.0)
+		if p.volume_db <= -49.0:
+			if cur in SEASON + ["rain", "evening"] or (cur == "title" and m.started and played > 0):
+				kept = [cur, p.get_playback_position()]
+			elif cur == "title":
+				played = 1
+				rest = 6.0
+			if cur != "title" or played > 1:
+				rest = 0.6
+			p.stop()
+			cur = ""
+			fading = false
+		return
+	p.volume_db = move_toward(p.volume_db, -26.0 if hush > 0.0 else LEVEL, delta * 14.0)
+
+## A jingle is playing: the band drops back.
+func duck(secs: float) -> void:
+	hush = maxf(hush, secs)
+
+## A new day starts with a clean sheet: nothing from last night carries on.
+func new_day() -> void:
+	kept = []
+	hush = 5.0
+	if cur != "" and cur != "home":
+		p.stop()
+		cur = ""
+		rest = 6.0

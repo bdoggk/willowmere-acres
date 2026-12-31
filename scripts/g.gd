@@ -4,6 +4,7 @@ extends Node
 signal toast(msg: String)
 signal world_changed
 signal look_changed
+signal sound(name: String)     # something worth hearing happened (see sfx.gd)
 
 const SAVE_PATH := "user://willowmere_save.json"
 const CELL := 3.0
@@ -276,6 +277,7 @@ var gfx := 3
 var vol_master := 80
 var vol_amb := 70
 var vol_sfx := 80
+var vol_music := 65
 var fullscreen := false
 var vsync := true
 ## Minutes between autosaves (0 = off).
@@ -403,6 +405,7 @@ func load_settings() -> void:
 		vol_master = clampi(int(cf.get_value("audio", "master", 80)), 0, 100)
 		vol_amb = clampi(int(cf.get_value("audio", "ambience", 70)), 0, 100)
 		vol_sfx = clampi(int(cf.get_value("audio", "effects", 80)), 0, 100)
+		vol_music = clampi(int(cf.get_value("audio", "music", 65)), 0, 100)
 
 func save_settings() -> void:
 	var cf := ConfigFile.new()
@@ -414,6 +417,7 @@ func save_settings() -> void:
 	cf.set_value("audio", "master", vol_master)
 	cf.set_value("audio", "ambience", vol_amb)
 	cf.set_value("audio", "effects", vol_sfx)
+	cf.set_value("audio", "music", vol_music)
 	cf.save(SETTINGS_PATH)
 
 func _ready() -> void:
@@ -668,8 +672,10 @@ func say(msg: String) -> void:
 func spend(amount: float) -> bool:
 	if money + 0.001 < amount:
 		say("Not enough money. You need %s." % money_text(amount))
+		sound.emit("nope")
 		return false
 	money -= amount
+	sound.emit("buy")
 	return true
 
 # ---------------- needs ----------------
@@ -689,6 +695,7 @@ func tick_needs(minutes: float, working: bool) -> void:
 func use_energy(v: float) -> bool:
 	if energy < 3:
 		say("You're too tired. Head home for a nap or some sleep.")
+		sound.emit("nope")
 		return false
 	energy = maxf(0, energy - v)
 	return true
@@ -708,6 +715,7 @@ func sell(item: String, n: int) -> void:
 	stats["earned"] = float(stats["earned"]) + v
 	gain_xp(v / 25.0)
 	say("Sold %d %s for %s" % [n, ITEMS[item]["name"].to_lower(), money_text(v)])
+	sound.emit("coin")
 
 ## How many of each item the open board orders ask for, so "Sell everything" can keep them.
 func order_reserve() -> Dictionary:
@@ -734,6 +742,7 @@ func sell_everything() -> void:
 		stats["earned"] = float(stats["earned"]) + total
 		gain_xp(total / 25.0)
 		say("Sold everything for %s" % money_text(total))
+		sound.emit("coin")
 
 func seed_price(crop: String) -> float:
 	return float(CROPS[crop]["seed"]) * (1.0 - friend / 400.0)
@@ -800,6 +809,7 @@ func collect_truffles() -> void:
 	inv["truffle"] += truffle_wait
 	gain_xp(truffle_wait * 6.0)
 	say("Collected %d truffles. The pigs look very proud." % truffle_wait)
+	sound.emit("pickup")
 	truffle_wait = 0
 
 func wool_ready() -> int:
@@ -818,6 +828,7 @@ func shear_sheep() -> void:
 	pass_time(30)
 	gain_xp(n * 4.0)
 	say("Sheared %d bags of wool" % n)
+	sound.emit("shears")
 
 func scratch_pigs() -> void:
 	if pigs_day == day:
@@ -930,6 +941,7 @@ func cook(r: Dictionary) -> void:
 	fun = minf(100, fun + float(r["fun"]))
 	gain_xp(6)
 	say("Mmm, %s. Hunger +%d" % [r["name"].to_lower(), int(hg)])
+	sound.emit("cook")
 
 func pantry_snack() -> void:
 	if pantry_day == day:
@@ -939,6 +951,7 @@ func pantry_snack() -> void:
 	pass_time(10)
 	hunger = minf(100, hunger + 22)
 	say("Bread and jam from the pantry. Hunger +22")
+	sound.emit("eat")
 
 func nap() -> void:
 	if time + 120.0 >= PASS_OUT:
@@ -947,6 +960,7 @@ func nap() -> void:
 	pass_time(120)
 	energy = minf(100, energy + 28)
 	say("A cozy nap. Energy +28")
+	sound.emit("sleep")
 
 func read_book() -> void:
 	if time + 60.0 >= PASS_OUT:
@@ -955,6 +969,7 @@ func read_book() -> void:
 	pass_time(60)
 	fun = minf(100, fun + 25)
 	say("You read a few chapters by the window. Fun +25")
+	sound.emit("paper")
 
 # ---------------- animals ----------------
 func collect_eggs() -> void:
@@ -964,6 +979,7 @@ func collect_eggs() -> void:
 	inv["egg"] += eggs_wait
 	gain_xp(eggs_wait * 2.0)
 	say("Collected %d eggs" % eggs_wait)
+	sound.emit("pickup")
 	eggs_wait = 0
 
 func collect_milk() -> void:
@@ -973,6 +989,7 @@ func collect_milk() -> void:
 	inv["milk"] += milk_wait
 	gain_xp(milk_wait * 3.0)
 	say("Collected %d bottles of milk" % milk_wait)
+	sound.emit("pickup")
 	milk_wait = 0
 
 func pet_hens() -> void:
@@ -1199,6 +1216,7 @@ func deliver_order(i: int) -> void:
 		inv[it] = int(inv[it]) - int(o["items"][it])
 	var reward := float(o["reward"])
 	money += reward
+	sound.emit("coin")
 	stats["earned"] = float(stats["earned"]) + reward
 	stats["orders"] = int(stats.get("orders", 0)) + 1
 	var tier0 := rep_tier()
@@ -1413,6 +1431,7 @@ func build(id: String) -> void:
 			if int(c["s"]) == 0:
 				c["s"] = 1
 	say("You built the %s!" % String(pr["name"]).to_lower())
+	sound.emit("built")
 	world_changed.emit()
 
 ## A tree in the woodlot comes down: returns the lumber it gave.
@@ -1435,6 +1454,7 @@ func sell_wood(n: int) -> void:
 	money += v
 	stats["earned"] = float(stats["earned"]) + v
 	say("Sold %d firewood for %s" % [n, money_text(v)])
+	sound.emit("coin")
 	world_changed.emit()
 
 func collect_honey() -> void:
@@ -1443,6 +1463,7 @@ func collect_honey() -> void:
 		return
 	inv["honey"] = int(inv["honey"]) + honey_wait
 	say("You collected %d jars of honey." % honey_wait)
+	sound.emit("pickup")
 	gain_xp(honey_wait * 1.5)
 	honey_wait = 0
 	world_changed.emit()
@@ -1453,6 +1474,7 @@ func collect_compost() -> void:
 		return
 	ferts["basic"] = int(ferts.get("basic", 0)) + compost_wait
 	say("You shovelled out %d bags of compost (basic fertilizer)." % compost_wait)
+	sound.emit("fert")
 	compost_wait = 0
 	world_changed.emit()
 
@@ -1515,6 +1537,7 @@ func pick_forage(i: int) -> void:
 	stats["foraged"] = int(stats.get("foraged", 0)) + 1
 	gain_xp(3)
 	fun = minf(100, fun + 2)
+	sound.emit("pickup")
 	if k == "branch":
 		wood += 2
 		say("You picked up a fallen branch: +2 lumber.")
@@ -1763,6 +1786,7 @@ func give_gift(id: String, item: String) -> String:
 	var nm := String(ITEMS[item]["name"]).to_lower()
 	var line: String = lines[(day + id.length()) % lines.size()] % nm
 	say("%s loved the %s.  Friendship +%d" % [CUSTOMERS[id]["name"], nm, FRIEND_GIFT])
+	sound.emit("friend")
 	stats["gifts"] = int(stats.get("gifts", 0)) + 1
 	return line
 
@@ -1846,6 +1870,7 @@ func enter_fair() -> void:
 	fair_entered = day
 	var prize := float(tier["prize"])
 	money += prize
+	sound.emit("built")
 	stats["earned"] = float(stats["earned"]) + prize
 	fun = minf(100, fun + float(FAIRS.get("fun", 10)))
 	var rib: Array = stats.get("ribbons", [])
@@ -1909,6 +1934,7 @@ func read_letter(i: int) -> void:
 	if i < 0 or i >= mail.size():
 		return
 	var l: Dictionary = mail[i]
+	sound.emit("paper" if l["read"] else "letter")
 	l["read"] = true
 	if l["taken"]:
 		return

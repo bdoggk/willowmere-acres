@@ -90,8 +90,12 @@ func full_length(close: bool) -> void:
 func turn(a: float) -> void:
 	_holder.create_tween().tween_property(_holder, "rotation:y", _holder.rotation.y + a, 0.3).set_trans(Tween.TRANS_SINE)
 
+signal spoke(id: String)
+
 func beam(words: bool = true) -> void:
 	if not parts.is_empty():
+		if words:
+			spoke.emit(who)
 		parts["joy"] = 1.8
 		parts["talk"] = 2.0 if words else 0.0
 

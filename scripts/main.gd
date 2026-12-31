@@ -24,6 +24,7 @@ const PUMP := Vector3(40, 0, -33)
 const MARKET := Vector3(28, 0, -27)
 const POND := Vector3(70, 0, 52)
 const POND_R := 10.0
+const FAIR_AT := Vector3(18.4, 0, -27.6)
 const COW_PEN := Rect2(-70, -78, 34, 26)
 const PIG_PEN := Rect2(-30, -80, 20, 18)
 const SHEEP_PEN := Rect2(-2, -86, 34, 28)
@@ -464,7 +465,6 @@ func _ready() -> void:
 	G.look_changed.connect(_dress_farmer)
 	sfx = SfxScript.new()
 	add_child(sfx)
-	G.toast.connect(func(_m): sfx.play_blip())
 	_register_interactables()
 	woodwork.register(interactables)
 	life.register(interactables)
@@ -834,7 +834,16 @@ void fragment() {
 var _path_shader: Shader
 var path_mats: Array = []
 
+var path_rects: Array[Rect2] = []
+
+func on_path(p: Vector3) -> bool:
+	for r in path_rects:
+		if r.has_point(Vector2(p.x, p.z)):
+			return true
+	return false
+
 func _path(rect: Rect2, col: String = "e6d6b8", kind: String = "soil") -> void:
+	path_rects.append(rect)
 	var grow := 1.2
 	var r := rect.grow(grow)
 	var pm := PlaneMesh.new()
@@ -3021,7 +3030,7 @@ func _find_interact() -> Dictionary:
 		if ang > 1.0 and d > 1.4:
 			continue
 		var score := d * (1.0 + ang)
-		if String(c[2]["label"]).begins_with("Pet ") and ang > 0.3:
+		if String(c[2]["label"]).begins_with("Pet ") and ang > (0.12 if indoors else 0.3):
 			score += 5.0   # he wanders about: only first choice when you look right at him
 		if score < bs:
 			bs = score
@@ -3069,8 +3078,8 @@ func _pet_animal(pal: Dictionary) -> void:
 		return
 	player.pet()
 	a.cheer()
+	sfx.cry(pal["kind"], a.global_position + Vector3(0, 0.7, 0), a in babies[pal["kind"]])
 	hearts(a.global_position + Vector3(0, {"cow": 1.6, "pig": 0.95, "sheep": 1.15, "chicken": 0.85}[pal["kind"]] * a.scale.y, 0))
-	sfx.play_pop()
 	match pal["kind"]:
 		"cow":
 			if G.cows_day != G.day:
@@ -3088,6 +3097,7 @@ func _pet_animal(pal: Dictionary) -> void:
 ## Biscuit comes to you, you look down at him, and he gets a good stroke.
 func _cuddle_dog() -> void:
 	player.pet()
+	sfx.at(["pant", "bark"][randi() % 2], dog.global_position + Vector3(0, 0.6, 0), 1.0)
 	if indoors:
 		dog.cheer()
 		hearts(dog.global_position + Vector3(0, 0.7, 0), 4)
@@ -3101,6 +3111,7 @@ static var _heart_tex: ImageTexture
 
 ## A few hearts drift up from a happy animal.
 func hearts(at: Vector3, n: int = 5) -> void:
+	sfx.play("hearts", -4.0, 0.02)
 	if _heart_tex == null:
 		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 		for y in range(64):
@@ -3173,6 +3184,7 @@ func _use_swing() -> void:
 func _enter_tractor() -> void:
 	driving = true
 	tractor.running = true
+	sfx.play("engine_start")
 	player.visible = false
 	player.collision_layer = 0
 	player.collision_mask = 0
@@ -3209,6 +3221,7 @@ func _exit_tractor() -> void:
 		G.say("Slow down before hopping out.")
 		return
 	driving = false
+	sfx.play("lever", -4.0)
 	tractor.running = false
 	tractor.lowered = false
 	tractor.imp_y = 0.55   # lift the implement clear of the ground
@@ -3237,12 +3250,15 @@ func _start_fishing() -> void:
 	bobber.global_position = player.global_position + to.normalized() * 4.5 + Vector3(0, 0.08, 0)
 	bobber.visible = true
 	sparks.burst("water", bobber.global_position - Vector3(0, 0.8, 0))
+	sfx.play("cast")
+	get_tree().create_timer(0.45).timeout.connect(func(): sfx.play("splash", -5.0))
 	fishing = {"state": "wait", "t": randf_range(2.5, 7.0) * (0.5 if G.has_skill("angler") else 1.0)}
 
 func _reel() -> void:
 	hud.drop_toast("Something's biting")
 	if fishing.get("state", "") == "bite":
 		var k := G.roll_fish()
+		sfx.play("catch")
 		G.inv[k] = int(G.inv.get(k, 0)) + 1
 		G.stats["fish"] = int(G.stats["fish"]) + 1
 		G.gain_xp(40 if k == "golden_carp" else 8)
@@ -3266,12 +3282,14 @@ func _update_fishing(delta: float) -> void:
 		bobber.position.y = 0.08 + sin(t * 2.0) * 0.03
 		if fishing["t"] <= 0:
 			fishing = {"state": "bite", "t": 1.2}
+			sfx.play("nibble", 3.0)
 			G.say("Something's biting! Press %s or %s!" % [G.k("E"), G.k("Space")])
 	else:
 		bobber.position.y = -0.05 + sin(t * 25.0) * 0.06
 		if fishing["t"] <= 0:
 			hud.drop_toast("Something's biting")
 			G.say("It got away...")
+			sfx.play("splash", -4.0)
 			fishing = {}
 			bobber.visible = false
 
@@ -3362,7 +3380,7 @@ func _use_tool() -> void:
 				G.use_energy(0.5)
 	if r == "ok":
 		G.pass_time(1)
-		sfx.play_pop()
+		sfx.play(["harvest", "hoe", "seeds", "water", "fert"][tool])
 		var at: Vector3 = f.cell_center(i)
 		sparks.burst(["leaf", "soil", "seed", "water", "fert"][tool], at)
 		if tool == 0:
@@ -3495,6 +3513,7 @@ func enter_room(r: Room) -> void:
 	fishing = {}
 	bobber.visible = false
 	room = r
+	sfx.play("door_open")
 	room.visible = true
 	room.arrive()
 	player.global_position = room.door_pos()
@@ -3510,6 +3529,8 @@ func leave_room() -> void:
 		return
 	var was := room
 	room = null
+	if started:
+		sfx.play("door_close")
 	was.visible = false
 	was.depart()
 	player.global_position = _doorstep(was.outside)
@@ -3540,6 +3561,9 @@ func _new_day(passed_out: bool) -> void:
 	pitch = 0.12
 	store_positions()
 	var rep: Array = G.new_day(passed_out)
+	sfx.music.new_day()
+	sfx.play("sleep", 0.0, 0.0)
+	get_tree().create_timer(3.4).timeout.connect(func(): sfx.play("morning", 0.0, 0.0))
 	_apply_all()
 	hud.report_lines = rep
 	hud.open("report")
@@ -3984,6 +4008,7 @@ func _primary() -> void:
 		_reel()
 	elif driving:
 		tractor.lowered = not tractor.lowered
+		sfx.play("lever")
 	else:
 		_face_work()
 		_use_tool()
@@ -4081,6 +4106,10 @@ func _process(delta: float) -> void:
 			player.set_tool_look(look)
 		player.hands.bite = 1.0 if fishing.get("state", "") == "bite" else 0.0
 		player.hands.pose(delta, player.walk_t, dir.length() > 0.05, player.swing, pitch)
+		if int(player.walk_t / PI) != sfx.step_n:
+			sfx.step_n = int(player.walk_t / PI)
+			if dir.length() > 0.05:
+				sfx.step(player.global_position, Input.is_key_pressed(KEY_SHIFT))
 		var pp := player.global_position
 		player.global_position = room.keep_in(pp) if indoors else Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
 		var hit := _cell_at(aim_point())
@@ -4102,6 +4131,7 @@ func _process(delta: float) -> void:
 		rosa_wave = 2.0
 		rosa["joy"] = 1.6
 		rosa["talk"] = 1.4
+		sfx.speak("rosa", 1.1, MARKET + Vector3(0, 1.6, -1.4))
 		Folk.say(rosa_bub, ["Fresh today!", "There you are!", "Hello, sunshine!", "Come and see!"][G.day % 4], 3.2)
 	Folk.update_bubble(rosa_bub, delta)
 	rosa["busy_r"] = rosa_wave > 0.0

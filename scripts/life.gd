@@ -67,6 +67,7 @@ func _talk(v: Dictionary) -> void:
 	m.hud.open("villager")
 	v["wave"] = 1.6
 	v["parts"]["talk"] = 2.6
+	m.sfx.speak(String(v["id"]), 1.5)
 	v["parts"]["joy"] = 1.4
 	v["hello"] = G.day
 
@@ -388,6 +389,7 @@ func _update_villagers(delta: float) -> void:
 			v["wave"] = 2.2
 			parts["joy"] = 1.6
 			parts["talk"] = 1.6
+			m.sfx.speak(String(v["id"]), 1.2, node.global_position + Vector3(0, 1.5, 0))
 			Folk.say(v["bub"], _greeting(villagers.find(v) + G.day), 3.4)
 		(v["bub"]["node"] as Node3D).position.y = (2.52 if v["id"] == "chef" else 2.29) + (0.42 if (parts["brolly"] as Node3D).visible else 0.0)
 		Folk.update_bubble(v["bub"], delta)

@@ -634,12 +634,16 @@ func open(kind: String, tab: String = "") -> void:
 	rosa_line = ""
 	if kind == "mail":
 		mail_open = -1
+	if main.sfx and not modal.visible:
+		main.sfx.play("open", 0.0, 0.02)
 	modal.visible = true
 	root.move_child(modal, -1)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	refresh()
 
 func close_modal() -> void:
+	if main.sfx and modal.visible:
+		main.sfx.play("close", 0.0, 0.02)
 	modal.visible = false
 	if booth:
 		booth.rest()
@@ -1142,6 +1146,7 @@ func _person(id: String, line1: String, pts: int, about: String, line: String) -
 	if booth == null:
 		booth = Portrait.new()
 		add_child(booth)
+		booth.spoke.connect(func(id: String): main.sfx.speak(id, 1.5))
 	booth.show_person(id)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 18)
@@ -1627,7 +1632,7 @@ func _menu_game() -> void:
 	_row("Save now", when + ("" if G.pad else "  Shortcut: F5."), [["Save", func(): main.save_now(), main.started and not title_scr.visible]])
 
 func _menu_audio() -> void:
-	for a in [["Master", "vol_master", "Everything"], ["Ambience", "vol_amb", "Wind, rain, birds and crickets"], ["Effects", "vol_sfx", "Tractor engine, menus and pickups"]]:
+	for a in [["Master", "vol_master", "Everything"], ["Music", "vol_music", "The band: a tune for every season"], ["Ambience", "vol_amb", "Wind, rain, birds, frogs and crickets"], ["Effects", "vol_sfx", "Footsteps, tools, animals, voices and menus"]]:
 		var pc := PanelContainer.new()
 		var rs := _frame(UI.PAPER, UI.EDGE, 2, 16, 14)
 		pc.add_theme_stylebox_override("panel", rs)

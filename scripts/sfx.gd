@@ -1,183 +1,327 @@
 extends Node
-## Procedurally generated ambience and sound effects (no audio files needed).
+## Everything you hear but the music (that's music.gd): footsteps, tools, animals, people,
+## the menus, the tractor and the weather. The sounds are made by tools/audio/effects.py.
 
-const RATE := 22050
+const JINGLES := ["level", "morning", "sleep", "built", "letter", "friend"]
+const READY := ["step_grass", "step_dirt", "step_wood", "step_snow", "hoe", "seeds", "water", "harvest", "fert", "chop", "tap", "tool", "toast", "open", "close", "coin", "buy", "nope", "pickup",
+	"talk", "bird", "moo", "oink", "baa", "cluck", "quack", "peep", "bark", "pant", "hearts", "engine_start", "lever", "door_open", "door_close", "rooster", "owl", "frog"]
+const DIR := "res://audio/"
+const STEREO := 10          # how many plain sounds can play at once
+const PLACED := 12          # and how many that come from somewhere in the world
 
+var m: Node
+var music: Node
+var rng := RandomNumberGenerator.new()
+var streams := {}           # name -> its takes
+var last_take := {}
+var flat: Array[AudioStreamPlayer] = []
+var spots: Array[AudioStreamPlayer3D] = []
 var engine: AudioStreamPlayer
 var rain: AudioStreamPlayer
 var wind: AudioStreamPlayer
 var crickets: AudioStreamPlayer
-var chirps: Array = []
-var blip: AudioStreamPlayer
-var pop: AudioStreamPlayer
-var chop: AudioStreamPlayer
-var thud: AudioStreamPlayer
+var lake: AudioStreamPlayer3D
+var fire: AudioStreamPlayer3D
+var muffle: AudioEffectLowPassFilter
 var bird_t := 2.0
-var rng := RandomNumberGenerator.new()
+var night_t := 8.0
+var beast_t := 4.0
+var odd_t := 30.0
+var step_n := 0
+var crowed := 0
+var later := ""             # a small sound to play if nothing better comes along this frame
+var busy_at := -10.0        # when the last proper sound played
+var babble: Array = []      # people speaking: {who, left, t, at}
+
+## How each person sounds: pitch, and how quickly they chatter.
+const VOICES := {"farmer": [1.12, 1.0], "rosa": [1.10, 1.1], "bakery": [0.98, 0.9], "inn": [1.28, 1.25], "chef": [0.66, 0.95], "weaver": [1.02, 0.8], "school": [0.74, 0.9]}
+const CRY := {"cow": "moo", "pig": "oink", "sheep": "baa", "chicken": "cluck", "duck": "quack", "dog": "bark"}
 
 func _ready() -> void:
-	for bn in ["Ambience", "Effects"]:
+	m = get_parent()
+	for bn in ["Ambience", "Effects", "Music"]:
 		if AudioServer.get_bus_index(bn) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bn)
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
-	engine = _player(_engine_wav(), -60.0, true, "Effects")
-	rain = _player(_noise_wav(2.0, 0.55, 0.35), -60.0, true, "Ambience")
-	wind = _player(_noise_wav(3.0, 0.97, 0.25), -24.0, true, "Ambience")
-	crickets = _player(_cricket_wav(), -60.0, true, "Ambience")
-	for i in range(3):
-		chirps.append(_player(_chirp_wav(i), -14.0, false, "Ambience"))
-	blip = _player(_blip_wav(660.0, 0.07), -16.0, false, "Effects")
-	pop = _player(_blip_wav(420.0, 0.12), -12.0, false, "Effects")
-	chop = _player(_knock_wav(0.16, 210.0, 0.55), -6.0, false, "Effects")
-	thud = _player(_knock_wav(0.7, 70.0, 0.9), -4.0, false, "Effects")
+	# the outdoors through the walls of a house
+	muffle = AudioEffectLowPassFilter.new()
+	muffle.cutoff_hz = 20000.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Ambience"), muffle)
+	for i in range(STEREO):
+		var p := AudioStreamPlayer.new()
+		p.bus = "Effects"
+		add_child(p)
+		flat.append(p)
+	for i in range(PLACED):
+		spots.append(_placed("Effects", 6.0, 60.0))
+	engine = _loop("engine", "Effects")
+	rain = _loop("rain", "Ambience")
+	wind = _loop("wind", "Ambience")
+	crickets = _loop("crickets", "Ambience")
+	lake = _placed("Ambience", 9.0, 55.0)
+	lake.stream = _looped("lake")
+	lake.position = m.POND + Vector3(0, 0.5, 0)
+	fire = _placed("Effects", 2.2, 14.0)
+	fire.stream = _looped("fire")
+	# nothing may ever crackle, however much happens at once
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, lim)
+	music = preload("res://scripts/music.gd").new()
+	music.m = m
+	add_child(music)
+	# in memory before play starts, so nothing hitches the first time it's heard
+	for n in READY:
+		_take(n)
 	apply_volumes()
+	G.toast.connect(func(_t): soft("toast"))
+	G.sound.connect(func(n: String): play(n))
+	G.leveled.connect(func(_lv): play("level", -2.0, 0.0))
+	get_tree().node_added.connect(_on_node)
+
+## Every button in every menu taps softly.
+func _on_node(n: Node) -> void:
+	if n is BaseButton:
+		n.pressed.connect(func(): soft("tap"))
 
 ## Applies the volume sliders from the settings menu (0-100 each).
 func apply_volumes() -> void:
-	for pair in [["Master", G.vol_master], ["Ambience", G.vol_amb], ["Effects", G.vol_sfx]]:
+	for pair in [["Master", G.vol_master], ["Ambience", G.vol_amb], ["Effects", G.vol_sfx], ["Music", G.vol_music]]:
 		var i := AudioServer.get_bus_index(pair[0])
 		var v: float = pair[1] / 100.0
 		AudioServer.set_bus_mute(i, v <= 0.001)
-		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, 0.0001)) + 4.0 * (1.0 - v) if v < 1.0 else 0.0)
 
-func _player(wav: AudioStreamWAV, vol: float, autoplay: bool = true, bus: String = "Master") -> AudioStreamPlayer:
-	var p := AudioStreamPlayer.new()
-	p.stream = wav
-	p.volume_db = vol
+func _placed(bus: String, near: float, far: float) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
 	p.bus = bus
+	p.unit_size = near
+	p.max_distance = far
+	p.attenuation_filter_cutoff_hz = 9000.0
+	p.panning_strength = 0.7
 	add_child(p)
-	if autoplay:
-		p.play()
 	return p
 
-func _to_wav(samples: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
-	var data := PackedByteArray()
-	data.resize(samples.size() * 2)
-	for i in range(samples.size()):
-		data.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32000.0))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = RATE
-	w.stereo = false
-	w.data = data
-	if loop:
-		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		w.loop_begin = 0
-		w.loop_end = samples.size()
-	return w
+func _looped(name: String) -> AudioStream:
+	var s := load(DIR + "loop_%s.ogg" % name) as AudioStreamOggVorbis
+	s.loop = true
+	return s
 
-func _engine_wav() -> AudioStreamWAV:
-	var n := RATE
-	var s := PackedFloat32Array()
-	s.resize(n)
-	var lp := 0.0
-	for i in range(n):
-		var t := float(i) / RATE
-		var base := 48.0
-		var v := sin(TAU * base * t) * 0.5 + sin(TAU * base * 2.0 * t) * 0.3 + sin(TAU * base * 3.0 * t) * 0.15
-		var pulse := 0.6 + 0.4 * sin(TAU * 12.0 * t)
-		lp = lp * 0.9 + rng.randf_range(-1, 1) * 0.1
-		s[i] = (v * pulse + lp * 0.6) * 0.5
-	return _to_wav(s, true)
+func _loop(name: String, bus: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = _looped(name)
+	p.volume_db = -60.0
+	p.bus = bus
+	add_child(p)
+	return p
 
-func _noise_wav(seconds: float, smooth: float, amp: float) -> AudioStreamWAV:
-	var n := int(RATE * seconds)
-	var s := PackedFloat32Array()
-	s.resize(n)
-	var lp := 0.0
-	for i in range(n):
-		lp = lp * smooth + rng.randf_range(-1, 1) * (1.0 - smooth)
-		s[i] = lp * amp / maxf(1.0 - smooth, 0.08)
-	# crossfade the ends so the loop is seamless
-	var fade := int(RATE * 0.2)
-	for i in range(fade):
-		var k := float(i) / fade
-		s[i] = s[i] * k + s[n - fade + i] * (1.0 - k)
-	s.resize(n - fade)
-	return _to_wav(s, true)
+## One of the takes of a sound, never the same one twice running.
+func _take(name: String) -> AudioStream:
+	if not streams.has(name):
+		var list := []
+		if ResourceLoader.exists(DIR + name + ".ogg"):
+			list.append(load(DIR + name + ".ogg"))
+		var i := 1
+		while ResourceLoader.exists(DIR + "%s_%d.ogg" % [name, i]):
+			list.append(load(DIR + "%s_%d.ogg" % [name, i]))
+			i += 1
+		if list.is_empty():
+			push_error("ISSUE no such sound: " + name)
+		streams[name] = list
+	var l: Array = streams[name]
+	if l.is_empty():
+		return null
+	var k := rng.randi() % l.size()
+	if l.size() > 1 and k == int(last_take.get(name, -1)):
+		k = (k + 1) % l.size()
+	last_take[name] = k
+	return l[k]
 
-func _cricket_wav() -> AudioStreamWAV:
-	var n := RATE * 2
-	var s := PackedFloat32Array()
-	s.resize(n)
-	for i in range(n):
-		var t := float(i) / RATE
-		var gate := 1.0 if fmod(t, 0.5) < 0.12 and fmod(t * 30.0, 1.0) < 0.6 else 0.0
-		var gate2 := 1.0 if fmod(t + 0.21, 0.66) < 0.1 and fmod(t * 34.0, 1.0) < 0.5 else 0.0
-		s[i] = sin(TAU * 4400.0 * t) * gate * 0.12 + sin(TAU * 3900.0 * t) * gate2 * 0.08
-	return _to_wav(s, true)
+func _free(list: Array) -> Node:
+	var best: Node = list[0]
+	for p in list:
+		if not p.playing:
+			return p
+		if p.get_playback_position() > best.get_playback_position():
+			best = p
+	return best
 
-func _chirp_wav(kind: int) -> AudioStreamWAV:
-	var notes: Array = [[2800.0, 3600.0, 0.09, 3], [3400.0, 2400.0, 0.12, 2], [2200.0, 4200.0, 0.06, 5]][kind]
-	var s := PackedFloat32Array()
-	var phase := 0.0
-	for r in range(int(notes[3])):
-		var len := int(RATE * float(notes[2]))
-		for i in range(len):
-			var k := float(i) / len
-			var f := lerpf(notes[0], notes[1], k)
-			phase += TAU * f / RATE
-			s.append(sin(phase) * sin(PI * k) * 0.35)
-		for i in range(int(RATE * 0.05)):
-			s.append(0.0)
-	return _to_wav(s, false)
+## Plays a sound. wobble: how much its pitch may vary, so repeats don't sound like a machine.
+func play(name: String, vol: float = 0.0, wobble: float = 0.05, pitch: float = 1.0) -> void:
+	var s := _take(name)
+	if s == null:
+		return
+	var p: AudioStreamPlayer = _free(flat)
+	p.stream = s
+	p.volume_db = vol
+	p.pitch_scale = pitch * rng.randf_range(1.0 - wobble, 1.0 + wobble)
+	p.play()
+	if name in JINGLES:
+		music.duck(s.get_length() - 0.5)
+	if not name.begins_with("step") and not name.begins_with("bird"):
+		busy_at = Time.get_ticks_msec() / 1000.0
+		later = ""
 
-func _blip_wav(freq: float, dur: float) -> AudioStreamWAV:
-	var n := int(RATE * dur)
-	var s := PackedFloat32Array()
-	s.resize(n)
-	for i in range(n):
-		var k := float(i) / n
-		s[i] = sin(TAU * freq * (1.0 + k * 0.5) * float(i) / RATE) * (1.0 - k) * 0.4
-	return _to_wav(s, false)
+## Plays a sound from a place in the world.
+func at(name: String, pos: Vector3, vol: float = 0.0, pitch: float = 1.0, bus: String = "Effects") -> void:
+	var s := _take(name)
+	if s == null:
+		return
+	var p: AudioStreamPlayer3D = _free(spots)
+	p.stream = s
+	p.bus = bus
+	p.volume_db = vol
+	p.pitch_scale = pitch * rng.randf_range(0.95, 1.05)
+	p.global_position = pos
+	p.play()
 
-## A woody knock: a short burst of filtered noise over a falling low tone.
-func _knock_wav(dur: float, freq: float, body: float) -> AudioStreamWAV:
-	var n := int(RATE * dur)
-	var s := PackedFloat32Array()
-	s.resize(n)
-	var lp := 0.0
-	var ph := 0.0
-	for i in range(n):
-		var k := float(i) / n
-		lp = lp * 0.6 + rng.randf_range(-1, 1) * 0.4
-		ph += TAU * freq * (1.0 - k * 0.45) / RATE
-		var env := exp(-k * 7.0)
-		s[i] = (lp * (1.0 - body) * exp(-k * 18.0) + sin(ph) * body * env) * 0.8
-	return _to_wav(s, false)
+## A little tap or chime that steps aside when something louder answers the same press.
+func soft(name: String) -> void:
+	if later == "" or name == "toast":
+		later = name
 
+## An animal says something. Little ones are higher and quieter.
+func cry(kind: String, pos: Vector3, young: bool = false, vol: float = 0.0) -> void:
+	if kind == "chicken" and young:
+		at("peep", pos, vol)
+	else:
+		at(CRY[kind], pos, vol - (3.0 if young else 0.0), (1.55 if young else 1.0) * rng.randf_range(0.95, 1.06))
+
+## Someone murmurs away for a while. pos: a place in the world, or null when they're in a menu.
+func speak(who: String, secs: float, pos: Variant = null) -> void:
+	for b in babble:
+		if b["who"] == who:
+			b["left"] = secs
+			b["at"] = pos
+			return
+	babble.append({"who": who, "left": secs, "t": 0.0, "at": pos, "sung": 0})
+
+func _babbling(delta: float) -> void:
+	for b in babble.duplicate():
+		b["left"] -= delta
+		b["t"] -= delta
+		if b["t"] > 0.0:
+			continue
+		if b["left"] < 0.0:
+			babble.erase(b)
+			continue
+		var v: Array = VOICES.get(b["who"], [1.0, 1.0])
+		b["sung"] += 1
+		# up and down like a sentence, with a breath now and then
+		var lilt := 1.0 + 0.10 * sin(b["sung"] * 1.9) + (0.10 if b["left"] < 0.2 else 0.0)
+		if b["at"] == null:
+			play("talk", -3.0, 0.05, v[0] * lilt)
+		else:
+			at("talk", b["at"], 0.0, v[0] * lilt)
+		b["t"] = (0.125 if b["sung"] % 6 != 0 else 0.27) / float(v[1]) * rng.randf_range(0.9, 1.15)
+
+## What's underfoot at p.
+func ground(p: Vector3) -> String:
+	if m.indoors:
+		return "wood"
+	if G.season() == 3 and G.weather != "rain":
+		return "snow"
+	if m.on_path(p) or not m._cell_at(p).is_empty():
+		return "dirt"
+	return "grass"
+
+func step(p: Vector3, quick: bool) -> void:
+	play("step_" + ground(p), (2.0 if quick else 0.0) - 1.0, 0.08)
+
+# ---------------------------------------------------------------- old friends
 func play_chop() -> void:
-	chop.pitch_scale = rng.randf_range(0.85, 1.1)
-	chop.play()
+	play("chop", 0.0, 0.08)
 
 func play_thud() -> void:
-	thud.pitch_scale = rng.randf_range(0.9, 1.05)
-	thud.play()
-
-func play_blip() -> void:
-	blip.pitch_scale = rng.randf_range(0.9, 1.15)
-	blip.play()
+	play("thud", 4.0)
 
 func play_pop() -> void:
-	pop.pitch_scale = rng.randf_range(0.85, 1.2)
-	pop.play()
+	play("tool")
 
-func _fade(p: AudioStreamPlayer, target: float, delta: float) -> void:
+func _fade(p: Node, target: float, delta: float) -> void:
 	p.volume_db = move_toward(p.volume_db, target, delta * 30.0)
+	if p.volume_db > -55.0 and not p.playing:
+		p.play()
+	elif p.volume_db <= -59.0 and p.playing:
+		p.stop()
 
 func update(delta: float, driving: bool, speed: float, day_f: float, weather: String, active: bool) -> void:
 	var on := active
-	_fade(engine, (-14.0 + minf(absf(speed), 10.0) * 0.5) if (driving and on) else -60.0, delta)
-	engine.pitch_scale = 0.8 + minf(absf(speed), 11.0) * 0.06
-	_fade(rain, -10.0 if (weather == "rain" and on) else -60.0, delta)
-	_fade(wind, (-20.0 if weather in ["rain", "snow", "cloud"] else -26.0) if on else -40.0, delta)
-	_fade(crickets, -22.0 if (day_f < 0.3 and on and weather != "snow" and weather != "rain") else -60.0, delta)
-	if on and day_f > 0.5 and weather == "sun" or (on and day_f > 0.5 and weather == "cloud" and rng.randf() < 0.3):
-		bird_t -= delta
-		if bird_t <= 0:
-			bird_t = rng.randf_range(1.5, 6.0)
-			var p: AudioStreamPlayer = chirps[rng.randi() % chirps.size()]
-			p.pitch_scale = rng.randf_range(0.85, 1.2)
-			p.volume_db = rng.randf_range(-22.0, -12.0)
-			p.play()
+	var now := Time.get_ticks_msec() / 1000.0
+	if later != "":
+		if now - busy_at > 0.12:
+			play(later, 0.0, 0.03)
+		later = ""
+	_babbling(delta)
+	var inside: bool = m.started and m.indoors
+	var hour := G.time / 60.0
+	muffle.cutoff_hz = lerpf(muffle.cutoff_hz, 900.0 if inside else 20000.0, clampf(delta * 5.0, 0.0, 1.0))
+	_fade(engine, -10.0 + minf(absf(speed), 10.0) * 0.35 if (driving and on) else -60.0, delta * 3.0)
+	engine.pitch_scale = 0.85 + minf(absf(speed), 11.0) * 0.075
+	_fade(rain, (0.0 if not inside else -3.0) if (weather == "rain" and on) else -60.0, delta)
+	_fade(wind, ((0.0 if weather in ["rain", "snow", "cloud"] else -6.0) - (6.0 if inside else 0.0)) if on else -60.0, delta)
+	var dark := day_f < 0.3
+	var warm: bool = G.season() != 3 and weather != "snow"
+	_fade(crickets, (-2.0 if G.season() == 1 else -6.0) if (dark and on and warm and weather != "rain") else -60.0, delta)
+	_fade(lake, 2.0 if m.started and not inside and G.season() != 3 else -60.0, delta)
+	if inside and m.room == m.home:
+		fire.global_position = m.home.global_transform * Vector3(0, 0.5, 0.6 - m.home.HALF.y)
+		_fade(fire, 5.0, delta)
+	else:
+		_fade(fire, -60.0, delta * 3.0)
+	if not on or inside:
+		return
+	# birdsong by day: a lively dawn, a quiet winter
+	if day_f > 0.4 and weather in ["sun", "cloud"]:
+		bird_t -= delta * (2.0 if hour < 9.0 else 1.0) * (0.35 if G.season() == 3 else 1.0) * (0.5 if weather == "cloud" else 1.0)
+		if bird_t <= 0.0:
+			bird_t = rng.randf_range(2.0, 8.0)
+			var a := rng.randf() * TAU
+			at("bird", m.rig.global_position + Vector3(cos(a) * 14.0, 6.0, sin(a) * 14.0), rng.randf_range(0.0, 7.0), 1.0, "Ambience")
+	if not m.started:
+		return
+	odd_t -= delta
+	if odd_t <= 0.0:
+		odd_t = rng.randf_range(35.0, 80.0)
+		if weather == "rain":
+			play("thunder", rng.randf_range(-6.0, 0.0), 0.15)
+		elif day_f > 0.6 and G.season() == 0 and hour < 12.0:
+			play("cuckoo", -2.0, 0.01)
+		elif day_f > 0.6 and G.season() in [0, 1] and weather == "sun":
+			at("bee", m.player.global_position + Vector3(rng.randf_range(-2, 2), 1.0, rng.randf_range(-2, 2)), 2.0, 1.0, "Ambience")
+	if dark and weather != "rain":
+		night_t -= delta
+		if night_t <= 0.0:
+			night_t = rng.randf_range(9.0, 26.0)
+			if warm and G.season() < 2 and m.player.global_position.distance_to(m.POND) < 45.0:
+				at("frog", m.POND + Vector3(rng.randf_range(-8, 8), 0.3, rng.randf_range(-8, 8)), 6.0, 1.0, "Ambience")
+			elif rng.randf() < 0.45:
+				play("owl", -1.0, 0.04)
+	# the cockerel, once each morning, from the coop
+	if crowed != G.day and G.chickens > 0 and hour >= 6.05 and hour < 9.0:
+		crowed = G.day
+		if hour < 7.5:
+			at("rooster", m.COOP + Vector3(0, 2.0, 0), 8.0)
+	# now and then an animal near you has something to say
+	beast_t -= delta
+	if beast_t <= 0.0:
+		beast_t = rng.randf_range(4.0, 11.0)
+		_chatter(hour)
+
+func _chatter(hour: float) -> void:
+	var near := []
+	var pp: Vector3 = m.player.global_position
+	if hour > 5.6 and hour < 20.4:
+		for set_ in [["cow", m.cows], ["pig", m.pigs], ["sheep", m.flock], ["chicken", m.hens], ["duck", m.life.ducks]]:
+			for a in set_[1]:
+				if is_instance_valid(a) and a.is_visible_in_tree() and a.global_position.distance_to(pp) < 26.0:
+					near.append([set_[0], a, false])
+		for k in m.babies:
+			for a in m.babies[k]:
+				if is_instance_valid(a) and a.global_position.distance_to(pp) < 20.0:
+					near.append([k, a, true])
+	if near.is_empty():
+		return
+	var c: Array = near[rng.randi() % near.size()]
+	cry(c[0], c[1].global_position + Vector3(0, 0.7, 0), c[2], -2.0)

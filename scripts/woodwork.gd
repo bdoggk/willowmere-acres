@@ -167,6 +167,7 @@ func _fell(i: int) -> void:
 	var away := _away(i)
 	var n := G.fell_tree(i)
 	refresh_trees()
+	m.sfx.play("tree_fall")
 	# a copy of the tree topples away from you, then settles into the ground
 	var pivot := Node3D.new()
 	add_child(pivot)
