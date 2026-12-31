@@ -4,7 +4,7 @@ extends Node
 
 const JINGLES := ["level", "morning", "sleep", "built", "letter", "friend", "cheers"]
 const READY := ["step_grass", "step_dirt", "step_wood", "step_snow", "hoe", "seeds", "water", "harvest", "fert", "chop", "tap", "tool", "toast", "open", "close", "coin", "buy", "nope", "pickup",
-	"talk", "bird", "moo", "oink", "baa", "cluck", "quack", "peep", "bark", "pant", "hearts", "engine_start", "lever", "door_open", "door_close", "rooster", "owl", "frog", "rocket", "boom", "crackle", "carve", "roll", "bells"]
+	"talk", "bird", "moo", "oink", "baa", "cluck", "quack", "peep", "bark", "pant", "hearts", "engine_start", "lever", "door_open", "door_close", "rooster", "owl", "frog", "rocket", "boom", "crackle", "carve", "roll", "bells", "hoof", "snort", "neigh"]
 const DIR := "res://audio/"
 const STEREO := 10          # how many plain sounds can play at once
 const PLACED := 12          # and how many that come from somewhere in the world
@@ -35,7 +35,7 @@ var babble: Array = []      # people speaking: {who, left, t, at}
 
 ## How each person sounds: pitch, and how quickly they chatter.
 const VOICES := {"farmer": [1.12, 1.0], "rosa": [1.10, 1.1], "bakery": [0.98, 0.9], "inn": [1.28, 1.25], "chef": [0.66, 0.95], "weaver": [1.02, 0.8], "school": [0.74, 0.9]}
-const CRY := {"cow": "moo", "pig": "oink", "sheep": "baa", "chicken": "cluck", "duck": "quack", "dog": "bark"}
+const CRY := {"cow": "moo", "pig": "oink", "sheep": "baa", "chicken": "cluck", "duck": "quack", "dog": "bark", "horse": "neigh"}
 
 func _ready() -> void:
 	m = get_parent()

@@ -1,5 +1,5 @@
 {
- "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills, teas, parties, wants) up to 'target', and pays 'reward' the next morning after you reach it.",
+ "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills, teas, parties, wants, clear_rounds, horse_hearts) up to 'target', and pays 'reward' the next morning after you reach it.",
  "goals": [
   {
    "id": "first_harvest",
@@ -122,6 +122,30 @@
    "kind": "earned",
    "target": 15000,
    "reward": 1000
+  },
+  {
+   "id": "horse_friend",
+   "title": "Four-legged friend",
+   "desc": "Reach three hearts with your horse.",
+   "kind": "horse_hearts",
+   "target": 3,
+   "reward": 300
+  },
+  {
+   "id": "clear_rounds",
+   "title": "Over the poles",
+   "desc": "Ride 5 clear rounds of the west meadow jumps.",
+   "kind": "clear_rounds",
+   "target": 5,
+   "reward": 400
+  },
+  {
+   "id": "home_pieces",
+   "title": "A place for everything",
+   "desc": "Put out 10 more pieces of furniture at home.",
+   "kind": "home_pieces",
+   "target": 10,
+   "reward": 500
   }
  ]
 }

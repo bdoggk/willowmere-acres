@@ -150,6 +150,8 @@ func _run() -> void:
 		m._apply_all()
 	await _event_shots()
 	await _farm_shots()
+	await _furniture_shots()
+	await _horse_shots()
 	await _town_shots()
 	await _woodwork_shots()
 	await _life_shots()
@@ -1283,3 +1285,156 @@ func _town_shots() -> void:
 		await _shot("page_quiz")
 		m.hud.close_modal()
 		m.neighbours.leave(true)
+
+## The paddock, riding through both kinds of eyes, the jumps, and the stable's pages.
+func _horse_shots() -> void:
+	var names := ["horse_paddock", "horse_stable", "horse_near", "horse_ride", "horse_gallop", "horse_jump", "horse_first", "horse_course", "horse_arch", "horse_village", "page_horse_new", "page_horse_care", "page_horse_colours", "page_horse_jumps"]
+	if not only.is_empty() and names.filter(func(n): return n in only).is_empty():
+		return
+	var h: Node3D = m.horse
+	m.hud.close_modal()
+	G.weather = "sun"
+	G.visit = {}
+	await _event_day(3, 10.0)
+	G.time = 10.0 * 60.0
+	G.money = 5000.0
+	G.horse = {}
+	h.refresh()
+	if _want(["page_horse_new"]):
+		m.hud.open("horse")
+		await _shot("page_horse_new")
+		m.hud.close_modal()
+	G.buy_horse(0, "Clover")
+	for i in ["carrot", "corn", "blackberry"]:
+		G.inv[i] = 5
+	G.horse["bond"] = 64
+	G.horse["best"] = 24.6
+	for tab in [["care", "Care"], ["colours", "Colours"], ["jumps", "The jumps"]]:
+		if _want(["page_horse_" + tab[0]]):
+			m.hud.open("horse", tab[1])
+			await _shot("page_horse_" + tab[0])
+			m.hud.close_modal()
+	h.body.position = Vector3(-77, 0, -36.5)
+	h.body.rotation.y = 0.9
+	h.wait = 99.0
+	h.nap = 0.0
+	if _want(["horse_paddock"]):
+		await _fp_at("horse_paddock", Vector3(-72, 0, -24.5), Vector3(-79, 1.6, -44))
+	if _want(["horse_stable"]):
+		await _fp_at("horse_stable", Vector3(-80, 0, -35.5), Vector3(-80, 1.8, -44))
+	if _want(["horse_near"]):
+		await _fp_at("horse_near", Vector3(-74.6, 0, -35.4), Vector3(-76.6, 1.4, -36.2))
+	if _want(["horse_course"]):
+		await _fp_at("horse_course", Vector3(-81, 0, 33), Vector3(-81, 0.6, 5))
+	if _want(["horse_arch"]):
+		var a: Transform3D = h._oval(h.START)
+		await _fp_at("horse_arch", a.origin - a.basis.z * 7.0, a.origin + Vector3(0, 1.6, 0))
+	G.horse["mane"] = 2
+	G.world_changed.emit()
+	m.dog.position = Vector3(-55, 0, -16)
+	h.mount()
+	for v in [["horse_ride", 6.5, 0.7, true, 0.0], ["horse_gallop", 11.4, 2.2, true, 0.0], ["horse_jump", 11.0, 1.35, true, 0.8], ["horse_first", 7.0, 0.0, false, 0.0]]:
+		if not _want([v[0]]):
+			continue
+		m.set_third_person(v[3])
+		var at: Transform3D = h._oval(h.JUMPS[1] if v[0] in ["horse_jump", "horse_first"] else -0.4)
+		m.player.global_position = at.origin - at.basis.z * (5.0 if v[0] == "horse_first" else 0.3)
+		h.heading = at.basis.get_euler().y
+		m.set_process(false)
+		h.set_process(false)
+		m.yaw = h.heading + PI + v[2]
+		m.pitch = 0.12
+		h.speed = v[1]
+		h.hop = v[4]
+		h.vy = 0.5 if v[4] > 0.0 else 0.0
+		h.gait = 0.8
+		for i in range(30):
+			h._place(0.03)
+			h.gait = 0.8
+			m._cam_apply(0.05)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		m._cam_apply(0.05)
+		await _shot(v[0])
+		m.set_process(true)
+		h.set_process(true)
+		h.hop = 0.0
+		h.vy = 0.0
+	m.set_third_person(true)
+	if _want(["horse_village"]):
+		h.speed = 0.0
+		m.neighbours.go("town")
+		await _frames(10)
+		m.yaw = 0.5
+		m.pitch = 0.1
+		await _shot("horse_village")
+		m.neighbours.leave(true)
+	h.reset()
+	m.set_third_person(false)
+
+## The farmhouse as you move in, moving a chair, a room full of new things, and the catalogue.
+func _furniture_shots() -> void:
+	var names := ["furn_start", "furn_hold", "furn_bad", "furn_wall", "furn_full", "furn_full2", "furn_full3", "furn_night", "furn_third", "page_furniture", "page_furniture_walls"]
+	if not only.is_empty() and names.filter(func(n): return n in only).is_empty():
+		return
+	var h: Node3D = m.home
+	var a: Arrange = h.arrange
+	m.hud.close_modal()
+	await _event_day(3, 11.0)
+	G.money = 5000.0
+	G._load_home({})
+	h.furnish()
+	m.enter_room(h)
+	await _frames(20)
+	var o: Vector3 = h.position
+	if _want(["furn_start"]):
+		await _fp_at("furn_start", o + Vector3(1.4, 0, 2.7), o + Vector3(-2.2, 0.9, -2.0))
+	if _want(["furn_hold", "furn_bad", "furn_wall"]):
+		G.attic = [{"id": "sofa", "c": 1}, {"id": "landscape", "c": 0}]
+		a.fetch(0)
+		for i in range(8):
+			await _fp_at("" if i < 7 else "furn_hold", o + Vector3(1.2, 0, 2.4), o + Vector3(-1.0, 0.0, 0.4))
+		await _fp_at("furn_bad", o + Vector3(1.2, 0, 2.4), o + Vector3(3.0, 0.0, 0.6))
+		a.cancel()
+		a.fetch(0)
+		await _fp_at("furn_wall", o + Vector3(1.6, 0, 0.6), o + Vector3(5.6, 1.9, 1.2))
+		a.stop()
+	if _want(["furn_full", "furn_full2", "furn_full3", "furn_night", "furn_third"]):
+		G._load_home({"home": [
+			{"id": "bed", "x": -4.15, "z": -2.45, "t": 0, "c": 2}, {"id": "night", "x": -5.18, "z": -1.05, "t": 0, "c": 2}, {"id": "mirror", "x": -2.1, "z": 3.7, "t": 4, "c": 2},
+			{"id": "dogbed", "x": 1.9, "z": -2.6, "t": 0, "c": 1}, {"id": "hearthrug", "x": 0, "z": -1.15}, {"id": "ovalrug", "x": -2.35, "z": -0.75, "t": 0, "c": 1}, {"id": "runner", "x": 0, "z": 1.7, "t": 2, "c": 1},
+			{"id": "sofa", "x": -1.6, "z": -0.6, "t": 2, "c": 1}, {"id": "rocker", "x": 1.7, "z": -1.2, "t": 6, "c": 2}, {"id": "sidetable", "x": -2.0, "z": 0.9, "t": 0, "c": 2}, {"id": "floorlamp", "x": -2.3, "z": -3.6, "t": 0, "c": 1},
+			{"id": "table", "x": 3.6, "z": 0.7, "t": 2, "c": 1}, {"id": "piano", "x": 5.2, "z": 2.9, "t": 6, "c": 2}, {"id": "gramophone", "x": 3.2, "z": 3.8, "t": 4, "c": 1}, {"id": "clock", "x": -5.33, "z": 2.9, "t": 2, "c": 2}, {"id": "tank", "x": -3.5, "z": 3.85, "t": 4, "c": 3},
+			{"id": "tree", "x": -5.1, "z": 3.75, "t": 0, "c": 4}, {"id": "rockinghorse", "x": -3.2, "z": 1.9, "t": 1, "c": 0}, {"id": "easel", "x": 4.2, "z": 3.4, "t": 4, "c": 2}, {"id": "roundrug", "x": -3.4, "z": 1.7, "t": 0, "c": 1},
+			{"id": "landscape", "w": 3, "x": 1.0, "z": 2.0, "c": 1}, {"id": "cuckoo", "w": 1, "x": -1.6, "z": 2.3, "c": 0}, {"id": "bunting", "w": 1, "x": -3.7, "z": 2.9, "c": 0}, {"id": "shelf", "w": 2, "x": 3.3, "z": 2.75, "c": 2}, {"id": "sconce", "w": 0, "x": -2.1, "z": 2.0, "c": 1}, {"id": "hen", "w": 2, "x": -2.45, "z": 2.5, "c": 2}]})
+		h.furnish()
+		await _frames(8)
+		for v in [["furn_full", Vector3(1.6, 0, 2.6), Vector3(-2.2, 0.9, -1.8)], ["furn_full2", Vector3(0.6, 0, -0.9), Vector3(-3.6, 1.0, 3.6)], ["furn_full3", Vector3(-0.6, 0, -1.4), Vector3(4.4, 0.9, 2.4)]]:
+			if _want([v[0]]):
+				await _fp_at(v[0], o + v[1], o + v[2])
+		if _want(["furn_night"]):
+			G.time = 21.0 * 60.0
+			await _fp_at("furn_night", o + Vector3(1.6, 0, 2.6), o + Vector3(-2.2, 0.9, -1.8))
+			G.time = 11.0 * 60.0
+		if _want(["furn_third"]):
+			G.attic = [{"id": "armchair", "c": 3}]
+			m.set_third_person(true)
+			m.player.global_position = o + Vector3(1.0, 0, 2.2)
+			m.yaw = 0.35
+			m.pitch = 0.35
+			a.fetch(0)
+			await _frames(30)
+			await _shot("furn_third")
+			a.stop()
+			m.set_third_person(false)
+	for p in [["page_furniture", 0], ["page_furniture_walls", 100000]]:
+		if _want([p[0]]):
+			G.attic = [{"id": "sofa", "c": 1}, {"id": "tank", "c": 0}]
+			m.hud.open("home", "Furniture")
+			await _frames(4)
+			m.hud.scroll.scroll_vertical = p[1]
+			await _shot(p[0])
+			m.hud.close_modal()
+	G._load_home({})
+	h.furnish()
+	m.leave_room()

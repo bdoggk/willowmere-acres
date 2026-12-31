@@ -59,8 +59,10 @@ var NEIGHBOURS := {}        # the neighbours' farms and what there is to help wi
 var TOWN := {}              # Willowmere village: its shops, treats, questions and home styles
 var FAIRS := {}             # the seasonal fair and its basket contest
 var GOALS: Array = []       # long-term valley goals shown in the journal
-const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas", "parties", "wants"]
+const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas", "parties", "wants", "clear_rounds", "horse_hearts", "home_pieces"]
 var PROJECTS: Array = []
+var FURNITURE := {}         # the furniture catalogue, and how the farmhouse starts out
+var HORSE := {}             # the riding horse: price, coats, treats and the jumping course
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
 ## True when a data file couldn't be read at all (the game can't start).
@@ -183,6 +185,11 @@ func load_data() -> void:
 		for it in TOWN["shops"][k]["buys"]:
 			if not ITEMS.has(it):
 				data_errors.append("town.json: \"%s\" buys \"%s\", which isn't in items.json" % [k, it])
+	FURNITURE = _read("furniture.json")
+	HORSE = _read("horse.json", ["price", "brush_bond", "pet_bond", "ride_bond", "gold", "silver", "fault", "pay"])
+	for it in HORSE["treats"]:
+		if not ITEMS.has(it):
+			data_errors.append("horse.json: treat \"%s\" isn't in items.json" % it)
 	FAIRS = _read("festivals.json", ["open", "close"])
 	GOALS = _read("goals.json", []).get("goals", [])
 	for gl in GOALS:
@@ -287,6 +294,10 @@ var next_chatter := 4         # the day the next chatty letter is due
 var vfriend := {}             # villager id -> friendship points (0..100)
 var event_log := {}           # today's celebration: how far you've got (see event_state)
 var help_log := {}            # helping the neighbours: farm -> {day, done, won, times}
+var horse := {}               # your riding horse, empty until you bring one home (see _load_horse)
+var home: Array = []          # the furniture that's out: {id, c, x, z, t} or, on a wall, {id, c, w, x, z}
+var attic: Array = []         # furniture put away: {id, c}
+var enjoyed := {}             # piece of furniture -> the day it last cheered you up
 var town_log := {}            # today in the village: {day, sold: {shop: n}, ate, wish, quiz, song, fire}
 var style := {}               # how the farmhouse is done up: {paper, rug, quilt}
 var styles: Array = []        # "paper/seaside" and so on: what you've bought
@@ -328,7 +339,7 @@ var pad := false
 
 ## The controller button for a keyboard key, in Xbox-style names (A is the bottom
 ## face button). Returns the key itself when playing with keyboard and mouse.
-const PAD_NAMES := {"E": "X", "Space": "A", "Q": "Y", "K": "Select", "Esc": "Start", "Tab": "LT", "Enter": "A", "H": "D-pad up"}
+const PAD_NAMES := {"Shift": "Click the left stick", "R": "D-pad down", "E": "X", "Space": "A", "Q": "Y", "K": "Select", "Esc": "Start", "Tab": "LT", "Enter": "A", "H": "D-pad up", "X": "D-pad up"}
 ## The clock that things sway and bob to. When a lesson is being filmed it follows the film.
 var film_ms := -1.0
 func ticks() -> int:
@@ -571,6 +582,8 @@ func new_game() -> void:
 	fair_entered = 0
 	event_log = {}
 	help_log = {}
+	horse = {}
+	_load_home({})
 	town_log = {}
 	style = {"paper": "", "rug": "", "quilt": ""}
 	styles = []
@@ -626,7 +639,7 @@ func mood() -> float:
 	return (energy + hunger + fun) / 3.0
 
 func comfort() -> int:
-	return decor.size() * (2 if has_skill("cozy_home") else 1) + (2 if built.get("stove", false) else 0)
+	return decor.size() * (2 if has_skill("cozy_home") else 1) + (2 if built.get("stove", false) else 0) + mini(home_extra() / int(FURNITURE["per_comfort"]), int(FURNITURE["max_comfort"]))
 
 func mood_label() -> String:
 	var m := mood()
@@ -1730,7 +1743,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "town_log": town_log, "style": style, "styles": styles, "fish_log": fish_log, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "town_log": town_log, "horse": horse, "home": home, "attic": attic, "enjoyed": enjoyed, "style": style, "styles": styles, "fish_log": fish_log, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -2106,7 +2119,7 @@ func give_gift(id: String, item: String) -> String:
 # ---------------- valley goals ----------------
 func goal_value(kind: String) -> float:
 	match kind:
-		"harvested", "orders", "fish", "wood", "foraged", "teas", "parties", "wants":
+		"harvested", "orders", "fish", "wood", "foraged", "teas", "parties", "wants", "clear_rounds":
 			return float(stats.get(kind, 0))
 		"earned":
 			return float(stats.get("earned", 0.0))
@@ -2122,6 +2135,10 @@ func goal_value(kind: String) -> float:
 			return float(FIELDS.filter(func(f): return not f.get("greenhouse", false) and owned.get(f["id"], false)).size())
 		"animals":
 			return float(chickens + cows + pigs + sheep)
+		"home_pieces":
+			return float(home_extra())
+		"horse_hearts":
+			return float(horse_hearts())
 		"skills":
 			return float(skills.size())
 	return 0.0
@@ -2205,8 +2222,182 @@ func help_do(key: String, i: int) -> bool:
 		say("And a present: %s! Try it on at the mirror at home." % f["present"])
 	return true
 
+# ---------------- your horse (horse.gd) ----------------
+func _load_horse(h: Variant) -> void:
+	horse = {}
+	if not h is Dictionary or not h.has("coat"):
+		return
+	horse = {
+		"name": str(h.get("name", HORSE["names"][0])).left(16), "coat": clampi(int(h["coat"]), 0, HORSE["coats"].size() - 1),
+		"cloth": clampi(int(h.get("cloth", 0)), 0, HORSE["cloths"].size() - 1), "mane": clampi(int(h.get("mane", 0)), 0, HORSE["manes"].size() - 1),
+		"bond": clampi(int(h.get("bond", 0)), 0, 100), "brushed": int(h.get("brushed", 0)), "fed": int(h.get("fed", 0)), "petted": int(h.get("petted", 0)),
+		"ridden": int(h.get("ridden", 0)), "won": int(h.get("won", 0)), "best": maxf(0.0, float(h.get("best", 0.0))),
+	}
+
+# ---------------- the farmhouse furniture ----------------
+func furniture(id: String) -> Dictionary:
+	for f in FURNITURE["pieces"]:
+		if f["id"] == id:
+			return f
+	return {}
+
+func _piece(v: Variant, out: bool) -> Dictionary:
+	if not v is Dictionary:
+		return {}
+	var d := furniture(str(v.get("id", "")))
+	if d.is_empty():
+		return {}
+	var it := {"id": d["id"], "c": clampi(int(v.get("c", 0)), 0, maxi(0, d["cols"].size() - 1))}
+	if out:
+		it.merge({"x": clampf(float(v.get("x", 0.0)), -5.6, 5.6), "z": clampf(float(v.get("z", 0.0)), -4.2, 4.2), "t": posmod(int(v.get("t", 0)), 8), "w": clampi(int(v.get("w", 0)), 0, 3)})
+	return it
+
+## The room as saved, or as it was when you moved in.
+func _load_home(d: Dictionary) -> void:
+	home = []
+	attic = []
+	enjoyed = {}
+	var start := []
+	for s in FURNITURE["start"]:
+		var wall: bool = furniture(s[0])["kind"] == "wall"
+		start.append({"id": s[0], "x": s[1], "z": s[2], "t": 0 if wall else s[3], "w": s[3] if wall else 0, "c": s[4]})
+	for v in (d["home"] if d.get("home") is Array else start):
+		var it := _piece(v, true)
+		if not it.is_empty() and home.size() < int(FURNITURE["full"]):
+			home.append(it)
+	if d.get("attic") is Array:
+		for v in d["attic"]:
+			var it := _piece(v, false)
+			if not it.is_empty():
+				attic.append(it)
+	if d.get("enjoyed") is Dictionary:
+		for k in d["enjoyed"]:
+			enjoyed[str(k)] = int(d["enjoyed"][k])
+	# the bed, the mirror and the easel are always there
+	for s in start:
+		if furniture(s["id"]).get("keep", false) and not home.any(func(x): return x["id"] == s["id"]):
+			home.append(_piece(s, true))
+
+## How many more pieces are out than you moved in with.
+func home_extra() -> int:
+	return maxi(0, home.size() - FURNITURE["start"].size())
+
+## Orders a piece: it goes to the attic, ready to be carried down.
+func buy_furniture(id: String) -> bool:
+	if attic.size() >= 60:
+		say("The attic is full to the rafters.")
+		return false
+	if not spend(float(furniture(id)["price"])):
+		return false
+	attic.append({"id": id, "c": 0})
+	gain_xp(6)
+	world_changed.emit()
+	return true
+
+## Using a piece at home. It only lifts your spirits once a day.
+func enjoy(id: String) -> void:
+	var u: Dictionary = furniture(id)["use"]
+	var mins := float(u.get("minutes", 0))
+	if time + mins >= PASS_OUT:
+		say("It's late. Time for bed.")
+		return
+	if int(enjoyed.get(id, 0)) == day:
+		say(u["again"])
+		return
+	enjoyed[id] = day
+	pass_time(mins)
+	var bits: Array[String] = []
+	for k in ["fun", "energy"]:
+		if u.has(k):
+			set(k, minf(100, float(get(k)) + float(u[k])))
+			bits.append("%s +%d" % [String(k).capitalize(), int(u[k])])
+	say("%s %s" % [u["say"], ", ".join(bits)])
+
+func buy_horse(coat: int, called: String) -> bool:
+	if not horse.is_empty() or not spend(float(HORSE["price"])):
+		return false
+	_load_horse({"coat": coat, "name": called})
+	gain_xp(40)
+	fun = minf(100, fun + 15)
+	say("Welcome home, %s!  Fun +15" % horse["name"])
+	sound.emit("neigh")
+	world_changed.emit()
+	return true
+
+## Full hearts, 0 to 5.
+func horse_hearts() -> int:
+	return int(horse.get("bond", 0)) / 20
+
+func _bond(n: int) -> void:
+	var was := horse_hearts()
+	horse["bond"] = mini(100, int(horse["bond"]) + n)
+	if horse_hearts() > was:
+		say("%s and you: %s. Your horse is a little quicker now!" % [horse["name"], String(HORSE["ranks"][horse_hearts()]).to_lower()])
+		sound.emit("friend")
+
+## A good brush, once a day.
+func brush_horse() -> void:
+	if horse.is_empty() or int(horse["brushed"]) == day:
+		return
+	horse["brushed"] = day
+	pass_time(10)
+	fun = minf(100, fun + 10)
+	gain_xp(5)
+	say("%s's coat shines like a conker.  Fun +10" % horse["name"])
+	sound.emit("snort")
+	_bond(int(HORSE["brush_bond"]))
+	world_changed.emit()
+
+## Something nice from your storage, once a day.
+func treat_horse(item: String) -> void:
+	if horse.is_empty() or int(horse["fed"]) == day or int(inv.get(item, 0)) < 1 or not HORSE["treats"].has(item):
+		return
+	inv[item] -= 1
+	horse["fed"] = day
+	say("Crunch! %s nuzzles your pocket for more." % horse["name"])
+	sound.emit("eat")
+	_bond(int(HORSE["treats"][item]))
+
+## True the first time each day, when it counts towards your bond.
+func horse_once(what: String) -> bool:
+	if horse.is_empty() or int(horse[what]) == day:
+		return false
+	horse[what] = day
+	_bond(int(HORSE["pet_bond" if what == "petted" else "ride_bond"]))
+	return true
+
+## The end of a round over the jumps. Returns what to say.
+func horse_round(secs: float, knocked: int) -> String:
+	var c: Dictionary = HORSE["course"]
+	var total := secs + knocked * float(c["fault"])
+	var best := float(horse["best"])
+	var record := best <= 0.0 or total < best
+	if record:
+		horse["best"] = snappedf(total, 0.1)
+	var rosette := horse_rosette(total)
+	var out := "%.1f seconds%s%s" % [total, (", with %d pole%s down" % [knocked, "" if knocked == 1 else "s"]) if knocked > 0 else ", a clear round", ". Your best yet!" if record else "."]
+	if rosette != "":
+		out += "  %s rosette!" % rosette
+	fun = minf(100, fun + 12)
+	if knocked == 0:
+		stats["clear_rounds"] = int(stats.get("clear_rounds", 0)) + 1
+		if int(horse["won"]) != day:
+			horse["won"] = day
+			money += float(c["pay"])
+			gain_xp(20)
+			out += "  +%s" % money_text(float(c["pay"]))
+			_bond(int(HORSE["ride_bond"]))
+	return out
+
+func horse_rosette(secs: float) -> String:
+	if secs <= 0.0:
+		return ""
+	return "Gold" if secs <= float(HORSE["course"]["gold"]) else ("Silver" if secs <= float(HORSE["course"]["silver"]) else "Bronze")
+
 # ---------------- the village (town.gd, shop.gd) ----------------
 func _load_town(d: Dictionary) -> void:
+	_load_horse(d.get("horse"))
+	_load_home(d)
 	town_log = {}
 	var t: Variant = d.get("town_log")
 	if t is Dictionary and int(t.get("day", 0)) == day:
@@ -2803,6 +2994,9 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 	if day >= 2 and not ("village" in mail_sent) and TOWN.has("letter"):
 		mail_sent.append("village")
 		post_letter("village", TOWN["letter"])
+	if day >= 4 and not ("horse" in mail_sent) and horse.is_empty() and HORSE.has("letter"):
+		mail_sent.append("horse")
+		post_letter("horse", HORSE["letter"])
 	var fr: Dictionary = LETTERS.get("friends", {})
 	for id in fr:
 		for l in fr[id]:

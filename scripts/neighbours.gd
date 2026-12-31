@@ -115,6 +115,7 @@ func go(key: String) -> void:
 		_build_farm(key)
 	G.pass_time(_walk(key))
 	here = key
+	m.horse.abroad = m.horse.ridden
 	shown_state = ""
 	var f: Dictionary = farms[key]
 	f["node"].visible = true
@@ -145,11 +146,16 @@ func leave(quiet: bool = false) -> void:
 	if quiet:
 		return
 	G.pass_time(walk)
+	var along: bool = m.horse.abroad
+	m.horse.abroad = false
 	_place_you(m._doorstep(SIGN + Vector3(-0.8, 0, 2.2)), PI * 0.5)
+	if along and not m.horse.ridden:
+		m.horse.body.position = SIGN + Vector3(-3.4, 0, 3.2)   # it walks home beside you
 	_blink()
 
+## Minutes on the road: half as long on horseback.
 func _walk(key: String) -> float:
-	return float(G.TOWN["walk"] if key == "town" else G.NEIGHBOURS["walk"])
+	return (0.5 if m.horse.ridden else 1.0) * float(G.TOWN["walk"] if key == "town" else G.NEIGHBOURS["walk"])
 
 func _solid(f: Dictionary, on: bool) -> void:
 	for b in (f["node"] as Node3D).find_children("*", "StaticBody3D", true, false):
@@ -160,6 +166,8 @@ func _place_you(p: Vector3, yaw: float) -> void:
 	m.yaw = yaw
 	m.pitch = 0.10
 	m.player.face = yaw + PI
+	m.horse.heading = wrapf(yaw + PI, -PI, PI)
+	m.horse.speed = 0.0
 	m.rig.global_position = p + Vector3(0, m.EYE, 0)
 	m.dog.position = p + Vector3(1.4, 0, 0.8)
 	m.dog.target = m.dog.position
@@ -171,6 +179,9 @@ func _blink() -> void:
 	tw.tween_interval(0.25)
 	tw.tween_property(fade, "modulate:a", 0.0, 0.7)
 	tw.tween_callback(func(): fade.visible = false)
+
+func gate() -> Vector3:
+	return centre(here) + GATE
 
 func keep_in(p: Vector3) -> Vector3:
 	var c := centre(here)

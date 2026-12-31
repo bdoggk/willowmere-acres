@@ -9,6 +9,12 @@ var stroke := 0.0          # seconds left of petting someone small
 var sitting := false
 var bow := 0.0             # how far leant over (0..1)
 
+## The shape you bump into things with (horse.gd makes it wider while you ride).
+func capsule() -> CapsuleShape3D:
+	return shape
+
+var shape: CapsuleShape3D
+
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = B.LAYER_SOLID | 4
@@ -17,6 +23,7 @@ func _ready() -> void:
 	cap.radius = 0.38
 	cap.height = 1.9
 	cs.shape = cap
+	shape = cap
 	cs.position.y = 0.95
 	add_child(cs)
 	parts = Folk.make(self, "farmer")

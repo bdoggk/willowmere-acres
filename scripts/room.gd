@@ -131,8 +131,8 @@ func _pot_plant(pos: Vector3, s: float, pot: String, leaf: String) -> void:
 	lm.set_shader_parameter("tint", Color(leaf))
 	B.mesh_inst(g, Nature.shrub_mesh(), Vector3(0, 0.24, 0), lm).scale = Vector3(0.75, 0.95, 0.75)
 
-func _picture(pos: Vector3, rot_y: float, w: float, h: float, bg: String, kind: int) -> void:
-	var g := _group(pos, rot_y)
+func _picture(pos: Vector3, rot_y: float, w: float, h: float, bg: String, kind: int, on: Node3D = null) -> void:
+	var g := _group(pos, rot_y, on)
 	_soft(g, Vector3(w + 0.12, h + 0.12, 0.05), Vector3.ZERO, B.mat("b98955", 0.6), 0.025)
 	_soft(g, Vector3(w, h, 0.02), Vector3(0, 0, 0.022), B.mat(bg, 0.9), 0.006)
 	match kind:

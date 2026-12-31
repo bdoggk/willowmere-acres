@@ -26,7 +26,7 @@ func wanted() -> String:
 	if not m.started:
 		return "title"
 	if m.indoors and m.room == m.home:
-		return "home"
+		return record if record != "" and G.home.any(func(x): return x["id"] == "gramophone") else "home"
 	if m.neighbours.here == "town":
 		if m.indoors and m.room.get("kind") == "inn" and G.song_time():
 			return "inn"
@@ -52,6 +52,20 @@ func _at_once(a: String, b: String) -> bool:
 		return false
 	return b in PLACES or a in PLACES or (a == "title" and played == 0)
 
+const RECORDS := [["", "The house tune"], ["spring", "Spring in the valley"], ["summer", "Long summer days"], ["autumn", "Falling leaves"], ["winter", "First snow"], ["rain", "Rain on the roof"], ["evening", "Fireflies"], ["village", "The village green"], ["inn", "The song at the inn"], ["fair", "Fair day"], ["title", "The Willowmere tune"]]
+var spun := ""              # the tune playing, if it is a record
+var record := ""            # what's on the gramophone
+
+## The next record on the pile goes on the gramophone.
+func next_record() -> void:
+	var k := 0
+	for i in range(RECORDS.size()):
+		if RECORDS[i][0] == record:
+			k = (i + 1) % RECORDS.size()
+	record = RECORDS[k][0]
+	rest = 0.4
+	G.say("On the gramophone: %s" % RECORDS[k][1])
+
 func start(name: String, from: float = 0.0) -> void:
 	cur = name
 	fading = false
@@ -61,6 +75,7 @@ func start(name: String, from: float = 0.0) -> void:
 
 func _process(delta: float) -> void:
 	var want := wanted()
+	var disc: bool = want == record and m.indoors and m.room == m.home       # a record plays on and on
 	hush = maxf(0.0, hush - delta)
 	if cur != "" and not p.playing:
 		# finished: a breather, longer out in the fields than at the fair
@@ -73,21 +88,24 @@ func _process(delta: float) -> void:
 		cur = ""
 	if cur == "":
 		rest -= delta
-		if want in PLACES and rest > 9.0:
+		if (want in PLACES or disc) and rest > (2.0 if disc else 9.0):
 			rest = 1.0
 		if rest <= 0.0 and hush <= 0.0:
-			if not kept.is_empty() and not want in PLACES:
+			if not kept.is_empty() and not want in PLACES and not disc:
 				start(kept[0], kept[1])
 				kept = []
 			else:
 				start(want)
+				spun = want if disc else ""
 		return
-	if not fading and _at_once(cur, want):
+	if not fading and (_at_once(cur, want) or cur != want and (disc or spun == cur)):
 		fading = true
 	if fading:
 		p.volume_db = move_toward(p.volume_db, -50.0, delta * 24.0)
 		if p.volume_db <= -49.0:
-			if cur in SEASON + ["rain", "evening", "pumpkin"] or (cur == "title" and m.started and played > 0):
+			if spun == cur:
+				rest = 0.6
+			elif cur in SEASON + ["rain", "evening", "pumpkin"] or (cur == "title" and m.started and played > 0):
 				kept = [cur, p.get_playback_position()]
 			elif cur == "title":
 				played = 1

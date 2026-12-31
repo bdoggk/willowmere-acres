@@ -344,6 +344,53 @@ def moo(i):
     return air(band(y, 80, 3500), .9, .16)
 
 
+@takes("neigh", 2)
+def neigh(i):
+    """A whinny: it leaps up, then shakes its way down through the nose."""
+    p, d = (1.0, 1.14)[i], (1.7, 1.35)[i]
+
+    def f(t):
+        k = t / d
+        shake = 1 + .085 * np.sin(TAU * (8.5 + 2.5 * k) * t) * np.clip((k - .12) / .15, 0, 1)
+        return p * np.interp(k, [0, .10, .30, .75, 1], [330, 640, 720, 430, 250]) * shake
+    y = throat(f, [([(0, 700), (.2, 1150), (1, 720)], 260, 1), ([(0, 1700), (.2, 2300), (1, 1700)], 380, .7), (3400, 600, .3)], d, [(0, 0), (.08, .8), (.35, 1), (.8, .55), (1, 0)], .10, .5, .8, 40 + i)
+    t = np.arange(len(y)) / SR
+    y = y * (1 - .42 * (.5 + .5 * np.sin(TAU * 10 * t)) * np.clip(t / .3, 0, 1))
+    return air(y, .8, .16)
+
+
+@sound("whistle")
+def whistle(i):
+    """Two fingers and a deep breath: up, then a long call that dips at the end."""
+    out, t = [], 0
+    for f0, f1, d in ((1500, 2350, .16), (2350, 2300, .10), (1750, 2700, .22), (2700, 1900, .34)):
+        n = int(SR * d)
+        k = np.linspace(0, 1, n)
+        ph = TAU * np.cumsum(f0 + (f1 - f0) * k ** .7 + 14 * np.sin(TAU * 6 * k * d)) / SR
+        out.append((t, (np.sin(ph) + .05 * np.sin(2 * ph) + .10 * band(noise(n), 1500, 5000)) * np.sin(np.pi * np.clip(k * 1.0, 0, 1)) ** .5))
+        t += d + (.02 if d != .10 else .06)
+    return air(place(out, t + .1), 1.0, .22)
+
+
+@takes("snort", 2)
+def snort(i):
+    """A soft blow through loose lips."""
+    d = (.62, .48)[i]
+    t = T(d)
+    flap = .45 + .55 * np.maximum(0, np.sin(TAU * (19 + 9 * t / d) * t)) ** 1.5
+    y = band(noise(len(t)), 220, 2600) * flap * curve([(0, 0), (.12, 1), (.5, .7), (1, 0)], len(t))
+    y += .5 * band(noise(len(t)), 90, 420) * flap * curve([(0, 0), (.15, 1), (1, 0)], len(t))
+    return air(y, .4, .1)
+
+
+@takes("hoof", 4)
+def hoof(i):
+    """One hoof coming down: a hollow clop over a soft thud."""
+    p = (1.0, 1.10, .92, 1.05)[i]
+    clop = place([(0, tone(620 * p, 410 * p, .11, .022, harm=(1, .35, .12))), (0, .6 * tone(1180 * p, 900 * p, .06, .010))], .12)
+    return air(place([(0, .8 * clop), (0, .9 * tone(120 * p, 62, .14, .035)), (.002, puff(.09, 300, 2400, .001, .016, .35))], .2), .25, .06)
+
+
 @takes("oink", 3)
 def oink(i):
     r = np.random.default_rng(100 + i)
@@ -611,6 +658,28 @@ def roll(i):
     return place(x + [(.92, tone(130, 70, .2, .05, v=.9)), (.92, puff(.14, 400, 2500, .004, .03, .7))], 1.2)
 
 
+@sound("bong")
+def bong(i):
+    b = lambda v: S._partials(262, 1.6, v, [(1, 1, .9), (2.0, .55, .6), (2.76, .35, .35), (5.4, .2, .12)], .002, .5)
+    return air(place([(0, b(.8)), (.95, b(.65))], 2.8), 1.6, .25)
+
+
+@sound("piano")
+def piano(i):
+    # sixteen bars' worth of cheer in seven seconds: a little waltz
+    hz = lambda n: 440 * 2 ** ((n - 69) / 12)
+    b = .27
+    out = []
+    for k, (lo, ch) in enumerate([(48, (64, 67)), (45, (60, 64)), (50, (62, 65)), (43, (59, 65)), (48, (64, 67)), (53, (57, 60)), (43, (59, 65)), (48, (60, 64))]):
+        out.append((k * 3 * b, S.piano(hz(lo), 1.0, .42)))
+        for j in (1, 2):
+            for n in ch:
+                out.append(((k * 3 + j) * b, S.piano(hz(n), .45, .22)))
+    for t, n, d in [(0, 76, 2), (2, 79, 1), (3, 84, 3), (6, 81, 1), (7, 79, 1), (8, 77, 1), (9, 74, 3), (12, 76, 2), (14, 79, 1), (15, 77, 1), (16, 76, 1), (17, 74, 1), (18, 71, 2), (20, 74, 1), (21, 72, 3)]:
+        out.append((t * b, S.piano(hz(n), d * b + .4, .6)))
+    return air(place(out, 24 * b + 1.2), 1.4, .18)
+
+
 @sound("bells")
 def bells(i):
     r = np.random.default_rng(240)
@@ -619,8 +688,8 @@ def bells(i):
 
 
 # how loud each family sits, before the game's own mixing
-LEVEL = {"rocket": -27, "boom": -20, "crackle": -27, "carve": -24, "roll": -25, "bells": -27, "step": -30, "tap": -27, "tool": -26, "open": -27, "close": -28, "toast": -27, "nope": -25, "paper": -28, "peep": -26, "pant": -28, "loop_wind": -30, "loop_crickets": -32, "loop_rain": -27, "loop_lake": -30, "loop_fire": -31,
-         "bird": -26, "cuckoo": -30, "owl": -28, "frog": -27, "bee": -29, "talk": -25, "loop_engine": -26, "thunder": -30, "hearts": -25, "seeds": -27}
+LEVEL = {"whistle": -26, "neigh": -25, "snort": -28, "hoof": -29, "rocket": -27, "boom": -20, "crackle": -27, "carve": -24, "roll": -25, "bells": -27, "step": -30, "tap": -27, "tool": -26, "open": -27, "close": -28, "toast": -27, "nope": -25, "paper": -28, "peep": -26, "pant": -28, "loop_wind": -30, "loop_crickets": -32, "loop_rain": -27, "loop_lake": -30, "loop_fire": -31,
+         "bird": -26, "cuckoo": -30, "bong": -27, "piano": -22, "owl": -28, "frog": -27, "bee": -29, "talk": -25, "loop_engine": -26, "thunder": -30, "hearts": -25, "seeds": -27}
 
 if __name__ == "__main__":
     out = sys.argv[1]

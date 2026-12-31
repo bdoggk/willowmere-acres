@@ -72,6 +72,24 @@
 			"say": "People in the valley pin up what they need. They pay more than I do, and a good name brings better prices. Selling everything keeps back what your orders need.",
 			"keys": [["E", "Read the board"]], "pad": [["X", "Read the board"]],
 			"at": [22.4, -25.8], "hint": 5},
+  "ride": {
+   "title": "Riding your horse",
+   "icon": "heart",
+   "video": "ride",
+   "say": "Bring a horse home from the empty stable west of the barn. Whistle with {R} and it comes to you. Hold {Shift} to gallop, press {Space} to jump, and {E} to hop down. A slow horse can't clear a pole!",
+   "keys": [["R", "Whistle"], ["Shift", "Gallop"], ["Space", "Jump"], ["E", "Hop on or off"]],
+   "pad": [["D-pad down", "Whistle"], ["Click the left stick", "Gallop"], ["A", "Jump"], ["X", "Hop on or off"]],
+   "at": [-80, -40],
+   "hint": 9
+  },
+  "furnish": {
+   "title": "Arranging your home",
+   "icon": "house",
+   "video": "furnish",
+   "say": "Use the easel by your front door. Choose something from the catalogue, or press Start to move what you have. Green means it fits. What you don't need waits in the attic.",
+   "keys": [["E", "Pick up, put down"], ["R", "Turn"], ["Q", "Colour"], ["X", "To the attic"]],
+   "pad": [["X", "Pick up, put down"], ["D-pad down", "Turn"], ["Y", "Colour"], ["D-pad up", "To the attic"]]
+  },
 		"friends": {"title": "Friends and gifts", "icon": "heart", "video": "friends",
 			"say": "Neighbours drop by during the day. Have a chat and bring them something they love. Good friends write letters and send presents. Look out for fairs, celebrations and their farms down the lane.",
 			"keys": [["E", "Talk"]], "pad": [["X", "Talk"]]}

@@ -238,7 +238,68 @@ def rabbit():
     return B
 
 
-ALL = dict(dog=dog, chicken=chicken, cow=cow, pig=pig, sheep=sheep, duck=duck, rabbit=rabbit)
+def horse():
+    """A sturdy little cob: big soft head, thick arched neck, feathered feet. The neck belongs to the
+    head, so the whole of it dips down to graze. Saddle, girth and bridle are slots of their own."""
+    H = A([0, 1.93, 1.02])
+    B = Beast("horse", {"head": [0, 1.30, .60], "tail": [0, 1.40, -.86], **{"leg%d" % i: [(-1, 1)[i % 2] * .20, .80, (.50, -.56)[i // 2]] for i in range(4)}})
+    body = su(.20, ell((0, 1.14, .38), (.335, .390, .400)), ell((0, 1.12, -.08), (.360, .365, .520)), ell((0, 1.18, -.56), (.365, .385, .370)), rc((0, 1.26, .50), (0, 1.40, .66), .250, .225))
+    white = near(un(ell((.32, 1.30, -.62), (.24, .26, .28)), ell((-.32, 1.15, -.02), (.22, .28, .26)), ell((.30, .98, .34), (.20, .22, .22)), ell((-.26, 1.42, -.60), (.20, .20, .20))), .035)
+    pin = lambda P: white(P + .03 * np.sin(P[:, [1, 2, 0]] * 11))
+    B.add("body", "hide", body, (-.48, .60, -1.02), (.48, 1.76, 1.00), .026, pin, .5)
+    neck = rc((0, 1.32, .58), (0, 1.80, .88), .245, .165)
+    skull = su(.09, ell(H + [0, .02, -.02], (.180, .190, .195)), rc(H + [0, -.04, .08], H + [0, -.16, .30], .150, .118), mir(ell(H + [.085, -.045, .015], (.095, .115, .125))))
+    muz = su(.05, ell(H + [0, -.185, .345], (.130, .115, .125)), ell(H + [0, -.235, .305], (.098, .072, .100)))
+    head = su(.13, neck, su(.06, skull, muz))
+    smile = lambda P: np.maximum(np.hypot(head(P), P[:, 1] - (H[1] - .243 + 3.0 * P[:, 0] ** 2)) - .0068, np.maximum(np.abs(P[:, 0]) - .088, H[2] + .30 - P[:, 2]))
+    blaze = near(un(ell(H + [0, .10, .16], (.045, .13, .12)), ell(H + [0, -.05, .30], (.040, .13, .16)), ell(H + [0, -.18, .45], (.075, .06, .06))), .03)
+    B.add("head", "coat", head, (-.32, 1.02, .30), (.32, H[1] + .27, H[2] + .54), .0185, blaze, .5)
+    B.add("head", "nose", mir(ell(H + [.062, -.150, .447], (.022, .017, .017), rot(0, 0, .5))), H + [-.12, -.20, .40], H + [.12, -.10, .49], .007)
+    B.add("head", "nose", smile, H + [-.10, -.27, .28], H + [.10, -.19, .50], .0052)
+    ear = si(.012, ell(H + [.098, .245, -.045], (.052, .125, .040), rot(-.12, .0, -.22)), lambda P: -(P[:, 1] - (H[1] + .10)))
+    B.add("head", "coat", mir(ear), H + [-.20, .08, -.14], H + [.20, .40, .05], .011)
+    # mane: fat overlapping locks falling to one side, and a fringe between the ears
+    mane = []
+    for k in range(8):
+        t = k / 7
+        top = A([0, 1.50, .46]) * (1 - t) + A([0, 2.13, .86]) * t
+        x = .150 - .025 * t
+        mane.append(lock([top + [-.02, .0, .02], top + [x * .85, .0, -.03], top + [x + .075, -.15, -.02], top + [x + .080, -.29 + .04 * (k % 2), .035]], .078, .020, .050))
+    mane.append(rc((0, 1.50, .45), (0, 2.12, .88), .070, .055))
+    B.add("head", "mane", su(.022, *mane), (-.14, 1.02, .30), (.36, 2.28, 1.06), .0155, None, .5)
+    fr = su(.014, *[lock([H + [x * .4, .185, -.05], H + [x, .215, .085], H + [x * 1.6, .055 + abs(x) * .6, .215]], .052, .012, .040) for x in (-.075, -.025, .030, .080)])
+    B.add("head", "mane", fr, H + [-.18, -.02, -.14], H + [.18, .30, .27], .012)
+    B.eyes("head", .118, H[1] + .020, .054)
+    leg = lambda z, r: su(.09, rc((.200, .86, z), (.190, .44, z), r, .088), ell((.190, .43, z + .005), (.092, .085, .092)), rc((.190, .43, z), (.190, .16, z), .082, .088))
+    sock = lambda P: np.clip((.36 - P[:, 1]) * 26, 0, 1)
+    B.legs("coat", leg(.50, .150), leg(-.56, .175), [(.0, .07, .28), (.0, .07, -.80)], [(.40, 1.02, .72), (.40, 1.02, -.33)], .020, sock)
+    feather = lambda z: su(.018, *[lock([(.19 + np.sin(a) * .070, .23, z + np.cos(a) * .070), (.19 + np.sin(a) * .115, .15, z + np.cos(a) * .115), (.19 + np.sin(a) * .135, .065, z + np.cos(a) * .135)], .046, .014, .042) for a in np.linspace(0, 2 * np.pi, 9)[:-1]])
+    B.legs("feather", feather(.50), feather(-.56), [(.02, .02, .30), (.02, .02, -.76)], [(.36, .32, .70), (.36, .32, -.36)], .013)
+    hoof = lambda z: si(.02, rc((.19, .12, z + .004), (.19, .06, z + .028), .098, .118), lambda P: .002 - P[:, 1], lambda P: P[:, 1] - .13)
+    B.legs("hoof", hoof(.50), hoof(-.56), [(.03, -.02, .30), (.03, -.02, -.76)], [(.36, .16, .70), (.36, .16, -.36)], .014)
+    tail = [lock([(x * .3, 1.40, -.84), (x, 1.40, -1.00), (x * 2.1, 1.10, -1.14 - abs(x) * .2), (x * 1.7, .60 + abs(x) * .9, -1.02)], .070, .022, .105) for x in (-.075, -.035, .0, .035, .075)]
+    B.add("tail", "mane", su(.03, *tail), (-.30, .60, -1.26), (.30, 1.52, -.72), .0165, None, .5)
+    # tack: quilted cloth, saddle, girth, stirrups; collar band, noseband and cheek straps
+    slab = lambda g, *cuts: si(.016, off(body, g), lambda P: -(body(P) + .012), *cuts)
+    B.add("body", "cloth", slab(.026, lambda P: np.abs(P[:, 2] + .06) - .33, lambda P: .98 - P[:, 1]), (-.46, .93, -.45), (.46, 1.62, .33), .0145)
+    hem = lambda P: np.hypot(body(P) - .018, np.minimum(np.abs(np.abs(P[:, 2] + .06) - .315) + 9 * np.maximum(0, .985 - P[:, 1]), np.abs(P[:, 1] - .995) + 9 * np.maximum(0, np.abs(P[:, 2] + .06) - .325))) - .017
+    B.add("body", "hem", hem, (-.47, .93, -.46), (.47, 1.63, .34), .0125)
+    seat = su(.05, ell((0, 1.535, -.06), (.200, .060, .270)), ell((0, 1.585, -.285), (.185, .080, .075)), ell((0, 1.600, .160), (.095, .085, .070)))
+    B.add("body", "saddle", su(.03, seat, slab(.052, ell((0, 1.24, .0), (.6, .28, .195)), lambda P: 1.02 - P[:, 1])), (-.48, .98, -.42), (.48, 1.74, .30), .0145)
+    B.add("body", "strap", slab(.030, lambda P: np.abs(P[:, 2] - .02) - .055, lambda P: P[:, 1] - 1.10), (-.46, .68, -.10), (.46, 1.16, .14), .012)
+    B.add("body", "strap", mir(rc((.408, 1.20, .02), (.420, .93, .03), .017, .017)), (-.46, .88, -.03), (.46, 1.25, .08), .010)
+    B.add("body", "brass", mir(sd(.004, su(.01, tor((.425, .862, .035), .062, .013, rot(np.pi / 2, 0, 0)), rbox((.425, .800, .035), (.030, .012, .062), .008)))), (-.50, .76, -.05), (.50, .96, .13), .0075)
+    hd = su(.13, neck, su(.06, skull, muz))
+    # the bridle is cord lying on the skin along flat cuts through the head
+    cord = lambda c, n, r: (lambda P: np.hypot(hd(P) - .004, (P - (H + c)) @ (A(n) / np.linalg.norm(n))) - r)
+    B.add("head", "bridle", cord(A([0, -.12, .25]), (0, -.40, .92), .019), H + [-.22, -.36, .04], H + [.22, .12, .46], .009)
+    B.add("head", "bridle", cord(A([0, .06, -.075]), (0, .42, .91), .016), H + [-.24, -.28, -.26], H + [.24, .26, .14], .009)
+    B.add("head", "brass", mir(tor(H + [.150, -.118, .245], .024, .008, rot(0, 0, np.pi / 2))), H + [-.20, -.17, .19], H + [.20, -.07, .30], .005)
+    B.shorten(0.16)
+    return B
+
+
+ALL = dict(dog=dog, chicken=chicken, cow=cow, pig=pig, sheep=sheep, duck=duck, rabbit=rabbit, horse=horse)
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)

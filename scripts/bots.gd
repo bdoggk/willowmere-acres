@@ -1416,8 +1416,88 @@ func _day_life() -> void:
 				await _menu_press(String(r["name"]), "Cook")
 				break
 		await _close_all()
+	await _furnish()
+	await _ride()
 	await _wait_until(19 * 60)
 	await _evening_event()
+
+## Orders something for the house, finds it a place, then picks up another piece and puts it back.
+func _furnish() -> void:
+	cur_task = "arranging the furniture"
+	if not await _room_spot("Go inside your home", "Decorate your home"):
+		return
+	await _close_all()
+	var a: Arrange = m.home.arrange
+	for d in G.FURNITURE["pieces"]:
+		if int(d["price"]) > 0 and G.money > float(d["price"]) + 400 and G.home_extra() < 12 and not G.home.any(func(x): return x["id"] == d["id"]):
+			if G.buy_furniture(d["id"]):
+				a.fetch(G.attic.size() - 1)
+				break
+	if a.held.is_empty():
+		a.start()
+	var had: int = G.home.size() + G.attic.size() + (0 if a.held.is_empty() else 1)
+	for i in range(26):
+		if not a.held.is_empty() and a.ok or a.held.is_empty() and a.hover >= 0 and i > 12:
+			await _press(JOY_BUTTON_A)
+			if i > 12 and a.held.is_empty():
+				break
+		elif i % 5 == 4:
+			await _press(JOY_BUTTON_DPAD_DOWN)
+		m.yaw += 0.55
+		m.pitch = 0.3 if i % 2 else 0.55
+		await _frames(6)
+	await _shot("arranging", "Arranging the furniture")
+	if not a.held.is_empty():
+		await _press(JOY_BUTTON_B)
+	await _press(JOY_BUTTON_B)
+	await _frames(3)
+	if a.on:
+		_issue("furniture", "bug", "Pressed B but still rearranging")
+		a.stop()
+	if G.home.size() + G.attic.size() != had:
+		_issue("furniture", "bug", "Had %d pieces, now %d" % [had, G.home.size() + G.attic.size()])
+	if not a.reachable(G.home, a.floor_plan(G.home)):
+		_issue("furniture", "bug", "The room can't be walked through any more")
+	_log("furniture: %d out, %d in the attic" % [G.home.size(), G.attic.size()])
+	await _go_out()
+
+## Brings a horse home when there's money, whistles, rides a little way and hops down.
+func _ride() -> void:
+	cur_task = "riding"
+	var h: Node3D = m.horse
+	if G.horse.is_empty():
+		G.money += float(G.HORSE["price"])      # a present, so there's always a ride to test
+		if not G.buy_horse(G.day % 6, "Clover"):
+			_issue("horse", "bug", "Couldn't bring a horse home")
+			return
+	if G.time > 17.5 * 60.0:
+		return
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	var t := 0.0
+	while t < 25.0 and h.body.position.distance_to(m.player.global_position) > 3.4:
+		await _wait(0.5)
+		t += 0.5
+	if t >= 25.0:
+		_issue("horse", "possible", "Whistled, but the horse was still %d m away after 25 s" % int(h.body.position.distance_to(m.player.global_position)))
+		return
+	await _face(h.body.position)
+	await _wait(0.4)
+	h.mount()
+	if not h.ridden:
+		_issue("horse", "bug", "Couldn't get on the horse")
+		return
+	var p0: Vector3 = m.player.global_position
+	await _walk_to(Vector3(-50, 0, -17), 3.0, 25.0)
+	await _press(JOY_BUTTON_A)
+	await _shot("riding", "Out for a ride")
+	_lstick(Vector2.ZERO)
+	await _wait(1.5)
+	await _press(JOY_BUTTON_X)
+	await _frames(5)
+	if h.ridden:
+		_issue("horse", "possible", "Pressed X but still in the saddle (prompt '%s')" % m.hud.prompt_lbl.text)
+		h.dismount()
+	_log("rode %d m" % int(p0.distance_to(m.player.global_position)))
 
 ## Walks to the woodlot and fells up to n grown trees, like a player with the axe.
 

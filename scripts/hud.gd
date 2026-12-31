@@ -38,6 +38,7 @@ var slots := []
 var prompt_panel: PanelContainer
 var prompt_lbl: Label
 var prompt_key: PanelContainer
+var keys_panel: PanelContainer
 var toasts: VBoxContainer
 var trac_panel: PanelContainer
 var trac_lbl: Label
@@ -526,8 +527,11 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	var at: String = main.neighbours.here
 	var call: String = main.visits.tag()
 	var bash := G.birthday() != "" and G.time < float(G.BDAYS["close"]) * 60.0
-	event_tag.visible = ev or at != "" or call != "" or bash
-	if at == "town":
+	var race: String = main.horse.tag()
+	event_tag.visible = race != "" or ev or at != "" or call != "" or bash
+	if race != "":
+		event_lbl.text = race
+	elif at == "town":
 		event_lbl.text = "In the village"
 	elif at != "":
 		event_lbl.text = "%s  %d/%d" % [G.help_job(at)["short"], G.help_count(at), int(G.neighbour(at)["count"])] if not G.help_state(at)["won"] else "All done here"
@@ -577,7 +581,32 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 				_hand_icon(TOOL_ICONS[tool])
 				hand_name.text = TOOL_NAMES[tool]
 				hand_sub.text = ["Harvest · pet animals", "Till the soil", "", "Water your crops", ""][tool]
-	hot.get_parent().visible = not wheel.visible
+	hot.get_parent().visible = not wheel.visible and not (keys_panel and keys_panel.visible) and not main.horse.ridden
+
+## A strip of keys and what they do, while you're moving furniture. An empty list puts it away.
+func set_keys(list: Array) -> void:
+	if keys_panel == null:
+		keys_panel = PanelContainer.new()
+		keys_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		keys_panel.add_theme_stylebox_override("panel", UI.card(18, 14, 7))
+		bottom_center.add_child(keys_panel)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		keys_panel.add_child(h)
+	var hb: HBoxContainer = keys_panel.get_child(0)
+	for c in hb.get_children():
+		c.queue_free()
+	for q in list:
+		var pc := PanelContainer.new()
+		pc.add_theme_stylebox_override("panel", UI.keycap())
+		pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pc.add_child(_head(G.k(q[0]), 15, INK))
+		hb.add_child(pc)
+		var l := _head(q[1], 16, INK)
+		l.custom_minimum_size.x = l.get_minimum_size().x + 10
+		hb.add_child(l)
+	keys_panel.visible = not list.is_empty()
+	hot.get_parent().visible = list.is_empty()
 
 func set_prompt(text: String) -> void:
 	prompt_panel.visible = text != "" and not modal.visible and not title_scr.visible and not wheel.visible
@@ -829,7 +858,7 @@ func _tabs(list: Array) -> void:
 
 ## The little picture beside each window's title.
 const PAGE_ICON := {"market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
-	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "shop": "heart", "quiz": "star", "tour": "sun", "toured": "star", "lesson": "leaf"}
+	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "shop": "heart", "quiz": "star", "horse": "heart", "tour": "sun", "toured": "star", "lesson": "leaf"}
 
 func refresh() -> void:
 	var keep := _focus_index()
@@ -877,6 +906,8 @@ func refresh() -> void:
 			_shop()
 		"quiz":
 			_quiz()
+		"horse":
+			_horse()
 		"event":
 			_event()
 		"carve":
@@ -1316,6 +1347,97 @@ func _styles(kind: String) -> void:
 		hb.add_child(strip)
 		hb.move_child(strip, 0)
 
+var horse_coat := 0
+var horse_name := 0
+
+## A row of picks shown as round colour buttons.
+func _dots(sets: Array, now: int, pick: Callable) -> void:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 9)
+	for i in range(sets.size()):
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.text = sets[i]["name"]
+		var cols: Array = sets[i].get("cols", [])
+		var bg := Color(cols[0]) if cols.size() > 0 else UI.PAPER
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, _frame(bg, ACCENT if st in ["hover", "focus"] else (INK if i == now else UI.EDGE), 4 if i == now or st != "normal" else 2, 18, 16))
+		for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(st, Color.WHITE if bg.get_luminance() < 0.42 else INK)
+		b.pressed.connect(func():
+			pick.call(i)
+			refresh())
+		f.add_child(b)
+	content.add_child(f)
+
+## The stable: choosing a horse, looking after it, its colours and the jumps.
+func _horse() -> void:
+	var names: Array = G.HORSE["names"]
+	if G.horse.is_empty():
+		modal_title.text = "The empty stable"
+		_tabs([])
+		_text("Rosa's cousin has gentle cobs looking for a home. Pick the one that smiles at you. Your horse trots twice as fast as you walk, comes when you whistle, and halves the way to the village.", 16, INK)
+		_heading("Which one?")
+		var g := GridContainer.new()
+		g.columns = 3
+		g.add_theme_constant_override("h_separation", 10)
+		g.add_theme_constant_override("v_separation", 10)
+		for i in range(G.HORSE["coats"].size()):
+			var c: Dictionary = G.HORSE["coats"][i]
+			var b := Button.new()
+			b.focus_mode = Control.FOCUS_NONE
+			b.icon = load("res://icons/horse/%d.png" % i)
+			b.expand_icon = true
+			b.text = c["name"]
+			b.custom_minimum_size = Vector2(222, 104)
+			b.tooltip_text = c["desc"]
+			for st in ["normal", "hover", "pressed", "focus"]:
+				b.add_theme_stylebox_override(st, _frame(UI.PAPER if i != horse_coat else Color("fdf0cf"), ACCENT if st in ["hover", "focus"] or i == horse_coat else UI.EDGE, 4 if i == horse_coat else 2, 18, 10))
+			for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				b.add_theme_color_override(st, INK)
+			b.pressed.connect(func():
+				horse_coat = i
+				refresh())
+			g.add_child(b)
+		content.add_child(g)
+		var coat: Dictionary = G.HORSE["coats"][horse_coat]
+		_row("Call your horse %s" % names[horse_name], "You can change it later.", [["Another name", func(): horse_name = (horse_name + 1) % names.size(), true]])
+		var pr := float(G.HORSE["price"])
+		_row("Bring home the %s cob" % String(coat["name"]).to_lower(), "%s  Grazes in the paddock, so there's no feed to buy." % coat["desc"], [["Bring home  %s" % G.money_text(pr), func(): G.buy_horse(horse_coat, names[horse_name]), G.money >= pr]])
+		return
+	var h: Dictionary = G.horse
+	modal_title.text = "%s's stable" % h["name"]
+	_tabs(["Care", "Colours", "The jumps"])
+	match cur_tab:
+		"Care":
+			var hearts := G.horse_hearts()
+			_row(String(G.HORSE["ranks"][hearts]), "Brush, treat, pet and ride %s every day. Each heart makes your horse a little quicker." % h["name"], [], "%d of 5 hearts" % hearts)
+			_row("A good brush", "10 minutes. Fun +10.", [["Brushed today" if int(h["brushed"]) == G.day else "Brush", func():
+				G.brush_horse()
+				main.horse.happy = 3.0, int(h["brushed"]) != G.day]])
+			_heading("A treat a day" if int(h["fed"]) != G.day else "That was today's treat")
+			for it in G.HORSE["treats"]:
+				var item: String = it
+				_row(String(G.ITEMS[item]["name"]), "You have %d." % int(G.inv[item]), [["Give one", func():
+					G.treat_horse(item)
+					main.horse.happy = 3.0, int(h["fed"]) != G.day and int(G.inv[item]) > 0]])
+			_text("%s: whistle, and %s comes to you. In the saddle: %s to gallop, %s to jump, %s to hop down." % [G.k("R"), h["name"], G.k("Shift"), G.k("Space"), G.k("E")])
+		"Colours":
+			_heading("Saddle cloth")
+			_dots(G.HORSE["cloths"], int(h["cloth"]), func(i): h["cloth"] = i; G.world_changed.emit())
+			_heading("Flowers in the mane")
+			_dots(G.HORSE["manes"], int(h["mane"]), func(i): h["mane"] = i; G.world_changed.emit())
+			_heading("Name")
+			_row(String(h["name"]), "They'll answer to anything, really.", [["Another name", func():
+				h["name"] = names[(names.find(h["name"]) + 1) % names.size()]
+				G.world_changed.emit(), true]])
+		"The jumps":
+			var c: Dictionary = G.HORSE["course"]
+			var best := float(h["best"])
+			_text("Ride through the red arch in the west meadow to start, go twice round over all seven jumps, and finish through the arch. Every pole you knock down adds %d seconds. Gallop at them: a slow horse can't clear a pole." % int(c["fault"]), 16, INK)
+			_row("Your best round", "Gold rosette: %d seconds or quicker. Silver: %d." % [int(c["gold"]), int(c["silver"])], [], ("%.1f s  ·  %s" % [best, G.horse_rosette(best)]) if best > 0.0 else "Not ridden yet")
+			_row("Clear rounds", "The first clear round each day wins %s." % G.money_text(float(c["pay"])), [], str(int(G.stats.get("clear_rounds", 0))))
+
 ## Mr. Penhallow's question of the day.
 func _quiz() -> void:
 	modal_title.text = "Question of the day"
@@ -1646,7 +1768,7 @@ func _mail() -> void:
 
 func _home() -> void:
 	modal_title.text = "Home Sweet Home"
-	_tabs(["Rest", "Kitchen", "Decorate", "Journal"])
+	_tabs(["Rest", "Kitchen", "Furniture", "Decorate", "Journal"])
 	match cur_tab:
 		"Rest":
 			var can_sleep := G.time >= 18 * 60 or G.energy < 30
@@ -1669,6 +1791,8 @@ func _home() -> void:
 						bits.append("%d %s" % [int(r["need"][k]), "fish" if k == "fish" else G.ITEMS[k]["name"].to_lower()])
 					need = "Needs " + ", ".join(bits)
 				_row(r["name"], "%s  ·  Hunger +%d, Fun +%d" % [need, int(float(r["hunger"]) * (1.3 if G.has_skill("hearty_cook") and not r.has("cost") else 1.0)), int(r["fun"])], [["Cook" if not r.has("cost") else "Order", func(): G.cook(rr), G.can_cook(rr)]])
+		"Furniture":
+			_furniture()
 		"Decorate":
 			_text("Each decoration makes home cozier: Fun drains slower and you wake up happier. Comfort level: %d." % G.comfort())
 			for d in G.DECOR:
@@ -1714,6 +1838,77 @@ func _home() -> void:
 			for k in G.unlocked_ferts():
 				fb.append("%s %d" % [G.FERTS[k]["name"], int(G.ferts[k])])
 			_text(", ".join(sb) + "\n" + ", ".join(fb) + "  ·  Feed %d" % G.feed)
+
+## Rearranging the farmhouse, what's in the attic, and the catalogue.
+func _furniture() -> void:
+	var arr: Arrange = main.home.arrange
+	var here: bool = main.indoors and main.room == main.home
+	_row("Move things about", "Look at a piece and press %s to pick it up. Turn it with %s, and change its colour with %s." % [G.k("E"), G.k("R"), G.k("Q")], [["Start", func():
+		close_modal()
+		arr.start(), here]])
+	if not G.attic.is_empty():
+		_heading("In the attic")
+		_cards(range(G.attic.size()).map(func(k: int) -> Array:
+			var d := G.furniture(G.attic[k]["id"])
+			return [d, "Carry it down", here, func():
+				close_modal()
+				arr.fetch(k)]))
+	var extra := G.home_extra()
+	for g in [["floor", "The catalogue"], ["rug", "Rugs"], ["wall", "For the walls"]]:
+		_heading(g[1])
+		if g[0] == "floor":
+			_text("Every %d extra pieces you put out add a little comfort. You have %d so far." % [int(G.FURNITURE["per_comfort"]), extra])
+		var list := []
+		for d in G.FURNITURE["pieces"]:
+			var pr := int(d["price"])
+			if d["kind"] == g[0] and pr > 0:
+				var id: String = d["id"]
+				list.append([d, G.money_text(pr), G.money >= pr, func():
+					if G.buy_furniture(id):
+						if here:
+							close_modal()
+							arr.fetch(G.attic.size() - 1)
+						else:
+							refresh()])
+		_cards(list)
+
+## Picture cards, three to a row: [piece, small text, can press, what it does].
+func _cards(list: Array) -> void:
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	for c in list:
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(222, 176)
+		b.disabled = not c[2]
+		b.tooltip_text = c[0]["desc"]
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(st, _frame(UI.PAPER if st != "hover" else Color("fdf0cf"), ACCENT if st in ["hover", "focus"] else UI.EDGE, 2, 18, 10))
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_theme_constant_override("separation", -2)
+		b.add_child(v)
+		var pic := TextureRect.new()
+		pic.texture = load("res://icons/furniture/%s.png" % c[0]["id"])
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(pic)
+		for q in [[c[0]["name"], 17, INK], [c[1], 15, MINT if c[2] else SOFT]]:
+			var l := _label(q[0], q[1], q[2])
+			l.add_theme_font_override("font", serif)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+		if not c[2]:
+			pic.modulate.a = 0.6
+		var act: Callable = c[3]
+		b.pressed.connect(func(): act.call())
+		g.add_child(b)
+	content.add_child(g)
 
 func _coop() -> void:
 	modal_title.text = "Chicken Coop"
@@ -1995,12 +2190,12 @@ func _update_tour_card() -> void:
 		tour_way.queue_redraw()
 	tour_keys.text = "%s: watch the video again" % G.k("H")
 
-const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around (click it to see your farmer)\nX: interact, get in or out of the tractor\nA: use tool on the plot you look at  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  D-pad up: how-to videos  ·  Start: settings, save and this help"
+const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around (click it to see your farmer)\nX: interact, get in or out of the tractor\nA: use tool on the plot you look at  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  D-pad up: how-to videos  ·  D-pad down: whistle for your horse (in the saddle, A: jump)  ·  Start: settings, save and this help"
 
 func _help_body() -> void:
 	_text("Grow crops, raise animals and look after yourself and your home. Keep Energy, Hunger and Fun up and you'll be Joyful, which gets you better prices.", 17, INK)
 	_heading("Controls")
-	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive  ·  Mouse: look around  ·  V: first or third person\nE or right click: interact, get in or out of the tractor\nSpace or left click: use tool on the plot you look at  ·  Mouse wheel: previous or next tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
+	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive  ·  Mouse: look around  ·  V: first or third person\nE or right click: interact, get in or out of the tractor\nSpace or left click: use tool on the plot you look at  ·  Mouse wheel: previous or next tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  R: whistle for your horse (in the saddle, Shift: gallop, Space: jump)  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
 	_heading("Farming")
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops outdoors (not in a greenhouse). Use winter to chop wood, build, fish and care for your animals.", 16, INK)
 	_heading("Life")

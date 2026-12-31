@@ -710,9 +710,13 @@ const COATS := {
 	"pig": [{"coat": ["f6b9ae", "f6b9ae"], "coat2": ["ee9f97"]}, {"coat": ["f3ab9f", "f3ab9f"], "coat2": ["e8948a"]}, {"coat": ["f4c4ae", "8a6a62"], "coat2": ["e2a08e"]}],
 	"sheep": [{"coat": ["fdf6e7"], "face": ["5a4a48"]}, {"coat": ["ecdcc4"], "face": ["4e403e"]}, {"coat": ["6d5c58"], "face": ["3f3433"]}],
 	"duck": [{"coat": ["ddd5c6", "7d4a38"], "wing": ["b8ab98"], "headc": ["3f8a5c"]}, {"coat": ["b98a5e", "b98a5e"], "wing": ["96694a"], "headc": ["b98a5e"]}],
+	# coat (and socks, blaze or patches), then mane and tail; the names are in data/horse.json
+	"horse": [{"coat": ["c98a55", "fbf0dc"], "hide": ["c98a55"], "mane": ["fbeed2"], "feather": ["fbf0dc"]}, {"coat": ["9a5f42", "fbf0dc"], "hide": ["9a5f42"], "mane": ["4a3532"], "feather": ["fbf0dc"]},
+		{"coat": ["e6cfae", "fdf6e8"], "hide": ["e6cfae"], "mane": ["fdf6e8"], "feather": ["fdf6e8"]}, {"coat": ["b9b6c4", "f7f4f2"], "hide": ["b9b6c4", "cfccd8"], "mane": ["8f8b9c"], "feather": ["f7f4f2"]},
+		{"coat": ["584a50", "f7efe4"], "hide": ["584a50"], "mane": ["3b3138"], "feather": ["f7efe4"]}, {"coat": ["b0714a", "fbf0dc"], "hide": ["b0714a", "fbf0dc"], "mane": ["8f5a3e"], "feather": ["fbf0dc"]}],
 	"rabbit": [{"coat": ["b79c80", "f3e6d2"], "ear": ["b79c80", "f0b9ac"]}, {"coat": ["d0b08a", "fbf0dd"], "ear": ["d0b08a", "f0b9ac"]}, {"coat": ["a08c84", "efe5db"], "ear": ["a08c84", "eab4ac"]}],
 }
-const PARTS := {"nose": ["4a3230"], "pink": ["f2a79e"], "red": ["e2564a"], "beak": ["f2a83c"], "hoof": ["6a5048"], "horn": ["f0e2c4"], "tailc": ["fffaf0"], "brass": ["e8bd55"]}
+const PARTS := {"nose": ["4a3230"], "pink": ["f2a79e"], "red": ["e2564a"], "beak": ["f2a83c"], "hoof": ["6a5048"], "horn": ["f0e2c4"], "tailc": ["fffaf0"], "brass": ["e8bd55"], "cloth": ["8fb8b4"], "hem": ["fdf6e6"], "saddle": ["a8673f"], "strap": ["7d4a30"], "bridle": ["7d4a30"]}
 static var _eye: StandardMaterial3D
 static var _glint: StandardMaterial3D
 
@@ -742,7 +746,7 @@ static func beast(parent: Node3D, kind: String, coat: int = 0) -> Dictionary:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				continue
 			var d: Array = cols.get(slot, PARTS.get(slot, ["ffffff"]))
-			mi.material_override = soft_mat(d[0], d[1] if d.size() > 1 else "", "metal" if slot == "brass" else ("leather" if slot in ["nose", "beak", "hoof", "horn"] else "coat"))
+			mi.material_override = soft_mat(d[0], d[1] if d.size() > 1 else "", "metal" if slot == "brass" else ("leather" if slot in ["nose", "beak", "hoof", "horn", "saddle", "strap", "bridle"] else "coat"))
 	B.no_gi(root)
 	return p
 

@@ -15,6 +15,7 @@ const PondScript := preload("res://scripts/pond.gd")
 const VisitsScript := preload("res://scripts/visits.gd")
 const PartyScript := preload("res://scripts/party.gd")
 const NeighboursScript := preload("res://scripts/neighbours.gd")
+const HorseScript := preload("res://scripts/horse.gd")
 const FestiveScript := preload("res://scripts/festive.gd")
 const HomeScript := preload("res://scripts/home.gd")
 const StableScript := preload("res://scripts/stable.gd")
@@ -396,6 +397,7 @@ var woodwork: Node3D
 var life: Node3D
 var fair: Node3D
 var festive: Node3D
+var horse: Node3D             # your riding horse (horse.gd)
 var party: Node3D
 var neighbours: Node3D
 var visits: Node3D
@@ -501,8 +503,13 @@ func _ready() -> void:
 	tour.m = self
 	add_child(tour)
 	tour.build()
+	horse = HorseScript.new()
+	horse.m = self
+	add_child(horse)
+	horse.build()
 	_register_interactables()
 	woodwork.register(interactables)
+	horse.register(interactables)
 	life.register(interactables)
 	fair.register(interactables)
 	festive.register(interactables)
@@ -917,6 +924,8 @@ func _path(rect: Rect2, col: String = "e6d6b8", kind: String = "soil") -> void:
 
 func _build_paths() -> void:
 	_path(Rect2(-2.5, -26, 5, 56))
+	_path(Rect2(-81.8, -40.5, 3.6, 25.5))
+	_path(Rect2(-80, -18.6, 25, 3.6))
 	_path(Rect2(-56, -19, 112, 4.5))
 	_path(Rect2(-48, -32, 4, 13))
 	_path(Rect2(-25.5, -37.5, 3, 18.5))
@@ -928,12 +937,34 @@ func _blocked(x: float, z: float, pad: float) -> bool:
 		Rect2(-62, -12, 36, 30), Rect2(26, -12, 36, 30), Rect2(-18, 30, 36, 24),
 		Rect2(-14, -40, 28, 22), Rect2(-56, -46, 20, 30), Rect2(-30, -44, 14, 26),
 		Rect2(-60, -22, 120, 10), Rect2(-4, -22, 8, 54), Rect2(22, -32, 40, 14),
-		Rect2(36, -48, 30, 30), COW_PEN, HEN_YARD, PIG_PEN.grow(2.0), SHEEP_PEN.grow(2.0), Rect2(POND.x - 19, POND.z - 19, 38, 38),
+		Rect2(36, -48, 30, 30), HorseScript.PADDOCK.grow(1.5), HorseScript.MEADOW, Rect2(-83, -29, 7, 16), COW_PEN, HEN_YARD, PIG_PEN.grow(2.0), SHEEP_PEN.grow(2.0), Rect2(POND.x - 19, POND.z - 19, 38, 38),
 	]
 	for r in rects:
 		if x > r.position.x - pad and x < r.end.x + pad and z > r.position.y - pad and z < r.end.y + pad:
 			return true
 	return woodwork != null and woodwork.blocked(x, z, pad)
+
+var graze_mesh: Mesh
+
+## Short tufts of grass at these places, for pastures.
+func graze(parent: Node3D, pts: Array) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 99
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = graze_mesh
+	mm.instance_count = pts.size()
+	for i in range(pts.size()):
+		var s := r.randf_range(0.4, 0.75)
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3(s, s * r.randf_range(0.6, 1.0), s)), pts[i]))
+		mm.set_instance_color(i, GRASS_LO.lerp(GRASS_HI, r.randf()))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = grass_mat
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	parent.add_child(n)
 
 func _build_nature() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -1092,6 +1123,7 @@ func _build_nature() -> void:
 		var ps := prng.randf_range(0.4, 0.75)
 		pmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, prng.randf() * TAU) * Basis.from_scale(Vector3(ps, ps * prng.randf_range(0.6, 1.0), ps)), ppts[i]))
 		pmm.set_instance_color(i, GRASS_LO.lerp(GRASS_HI, prng.randf()))
+	graze_mesh = gmesh
 	pen_grass = MultiMeshInstance3D.new()
 	pen_grass.multimesh = pmm
 	pen_grass.material_override = grass_mat
@@ -3070,6 +3102,8 @@ func _look_angle(p: Vector3) -> float:
 func _find_interact() -> Dictionary:
 	if driving:
 		return {}
+	if horse.ridden:
+		return horse.choice()
 	if pond.aboard:
 		return pond.choice()
 	if visits.seated:
@@ -3086,6 +3120,8 @@ func _find_interact() -> Dictionary:
 	if not indoors and Vector2(pp.x - near.x, pp.z - near.z).length() < 2.6:
 		var at: Vector3 = near if _look_angle(near) < _look_angle(tractor.global_position) else tractor.global_position
 		cands.append([at, 99.0, {"label": "Drive the tractor", "act": _enter_tractor}])
+	if not indoors:
+		cands.append_array(horse.offers(pp))
 	cands.append([dog.global_position, 2.4, {"label": "Pet Biscuit", "act": _pet_dog}])
 	if not indoors:
 		var pal := _nearest_animal(pp)
@@ -3586,6 +3622,7 @@ func _tractor_services(delta: float) -> void:
 func save_now(kind: String = "manual") -> bool:
 	if not started:
 		return false
+	home.arrange.stop()      # nothing gets lost while it's in your arms
 	store_positions()
 	var ok := G.save_game()
 	autosave_t = 0.0
@@ -3659,6 +3696,8 @@ func leave_room() -> void:
 	was.blink()
 
 func _new_day(passed_out: bool) -> void:
+	home.arrange.stop()
+	horse.reset()
 	if driving:
 		tractor.speed = 0
 		_exit_tractor()
@@ -3692,6 +3731,7 @@ func _new_day(passed_out: bool) -> void:
 
 func _apply_all() -> void:
 	_update_board()
+	horse.refresh()
 	home.restyle()
 	woodwork.refresh_builds()
 	life.refresh_forage()
@@ -3704,6 +3744,7 @@ func _apply_all() -> void:
 
 func _on_world_changed() -> void:
 	_update_board()
+	horse.refresh()
 	home.restyle()
 	woodwork.refresh_builds()
 	life.refresh_forage()
@@ -3729,6 +3770,8 @@ func start_game(load_save: bool) -> void:
 	neighbours.leave(true)
 	visits.reset()
 	party.reset()
+	horse.refresh()
+	horse.reset()
 	pond.leave(true)
 	# an old save may have left you where the pond is now
 	if Vector2(G.player_pos.x - POND.x, G.player_pos.z - POND.z).length() < POND_R + 0.2:
@@ -3890,6 +3933,11 @@ func _pad_button(e: InputEventJoypadButton) -> void:
 		return
 	if not started:
 		return
+	if arranging():
+		var key: int = {JOY_BUTTON_A: KEY_E, JOY_BUTTON_X: KEY_E, JOY_BUTTON_Y: KEY_Q, JOY_BUTTON_DPAD_DOWN: KEY_R, JOY_BUTTON_LEFT_SHOULDER: KEY_R, JOY_BUTTON_RIGHT_SHOULDER: KEY_R, JOY_BUTTON_DPAD_UP: KEY_X, JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_START: KEY_ESCAPE, JOY_BUTTON_BACK: KEY_TAB}.get(b, 0)
+		if key != 0:
+			_arrange_key(key as Key)
+			return
 	match b:
 		JOY_BUTTON_START:
 			hud.open("menu", "Controls")
@@ -3903,6 +3951,8 @@ func _pad_button(e: InputEventJoypadButton) -> void:
 			_next_item()
 		JOY_BUTTON_DPAD_UP:
 			hud.open_help()
+		JOY_BUTTON_DPAD_DOWN:
+			horse.whistle()
 		JOY_BUTTON_LEFT_SHOULDER:
 			_cycle_slot(-1)
 		JOY_BUTTON_RIGHT_SHOULDER:
@@ -3966,7 +4016,15 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		var mb: InputEventMouseButton = e
 		var playing: bool = started and not hud.is_open()
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and playing:
+		if mb.pressed and playing and arranging():
+			match mb.button_index:
+				MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT:
+					home.arrange.use()
+				MOUSE_BUTTON_WHEEL_UP:
+					home.arrange.spin(-1)
+				MOUSE_BUTTON_WHEEL_DOWN:
+					home.arrange.spin(1)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and playing:
 			_interact()
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP and playing:
 			_cycle_slot(-1)
@@ -3990,6 +4048,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				hud.wheel.step(-1)
 			elif k == KEY_D or k == KEY_RIGHT or k == KEY_E:
 				hud.wheel.step(1)
+			return
+		if arranging() and not hud.is_open() and _arrange_key(k):
 			return
 		if k == KEY_TAB and started and not hud.is_open():
 			open_wheel()
@@ -4034,8 +4094,35 @@ func _unhandled_input(e: InputEvent) -> void:
 				_primary()
 			KEY_Q:
 				_next_item()
+			KEY_R:
+				horse.whistle()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 				_pick_slot(k - KEY_1)
+
+## Moving the furniture about at home (see arrange.gd).
+func arranging() -> bool:
+	return started and home.arrange.on
+
+func _arrange_key(k: Key) -> bool:
+	match k:
+		KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
+			home.arrange.use()
+		KEY_R:
+			home.arrange.spin()
+		KEY_Q:
+			home.arrange.recolour()
+		KEY_X:
+			home.arrange.stow()
+		KEY_ESCAPE:
+			if home.arrange.held.is_empty():
+				home.arrange.stop()
+			else:
+				home.arrange.cancel()
+		KEY_TAB, KEY_K, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_H:
+			pass
+		_:
+			return false
+	return true
 
 ## E / controller X: reel in, get out of the tractor, or use whatever you're next to.
 func _interact() -> void:
@@ -4144,6 +4231,8 @@ func _primary() -> void:
 	elif driving:
 		tractor.lowered = not tractor.lowered
 		sfx.play("lever")
+	elif horse.ridden:
+		horse.jump()
 	elif not visits.seated:
 		_face_work()
 		_use_tool()
@@ -4153,7 +4242,7 @@ func _process(delta: float) -> void:
 	if mail_flag:
 		var up := PI / 2.0 if started and G.unread_mail() > 0 else 0.0
 		mail_flag.rotation.x = move_toward(mail_flag.rotation.x, up, delta * 4.0)
-	if started and G.autosave_min > 0 and not hud.is_open():
+	if started and G.autosave_min > 0 and not hud.is_open() and not arranging():
 		autosave_t += delta
 		if autosave_t >= G.autosave_min * 60.0:
 			save_now("auto")
@@ -4231,6 +4320,10 @@ func _process(delta: float) -> void:
 			dir = Vector3.ZERO
 			player.afloat(delta)
 			visits.sit_you()
+		elif horse.ridden:
+			# first person: back is back; from behind, the horse turns round and comes towards you
+			horse.ride(dir, run, inp.y < -0.3 and not G.third_person, delta)
+			dir = Vector3.ZERO
 		else:
 			player.walk(dir, run, delta)
 			if not fishing.is_empty() and player.swing <= 0.0:
@@ -4239,7 +4332,7 @@ func _process(delta: float) -> void:
 				arm_r.rotation = Vector3(-0.85 + (0.14 * sin(now * 26.0) if fishing["state"] == "bite" else 0.03 * sin(now * 1.6)), 0.0, 0.05)
 				Folk.set_bend(player.parts, "arm_r", -0.35)
 		face_hold = maxf(0.0, face_hold - delta)
-		if showcase or pond.aboard or visits.seated:
+		if showcase or pond.aboard or visits.seated or horse.ridden:
 			pass
 		elif not G.third_person:
 			player.face = yaw + PI
@@ -4249,7 +4342,7 @@ func _process(delta: float) -> void:
 			player.face = lerp_angle(player.face, yaw + PI, clampf(delta * 18.0, 0, 1))
 		player.rotation.y = player.face
 		# what's in hand: the rod while fishing, a bare hand to pet, the axe while chopping
-		var look := 6 if not fishing.is_empty() else (7 if player.hands.petting > 0.0 else (5 if woodwork.axe_t > 0.0 else tool))
+		var look := 0 if horse.ridden or arranging() else 6 if not fishing.is_empty() else (7 if player.hands.petting > 0.0 else (5 if woodwork.axe_t > 0.0 else tool))
 		if player.vm_kind != look:
 			player.set_tool_look(look)
 		player.hands.bite = 1.0 if fishing.get("state", "") == "bite" else 0.0
@@ -4261,8 +4354,10 @@ func _process(delta: float) -> void:
 		var pp := player.global_position
 		if not pond.aboard and not visits.seated:
 			player.global_position = room.keep_in(pp) if indoors else (neighbours.keep_in(pp) if neighbours.here != "" else Vector3(clampf(pp.x, -BOUND, BOUND), pond.deck(pp), clampf(pp.z, -BOUND, BOUND)))
+		if horse.ridden:
+			horse._place(delta)
 		var hit := _cell_at(aim_point())
-		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
+		highlight.visible = not hit.is_empty() and not paused and not indoors and fishing.is_empty() and not horse.ridden
 		if highlight.visible:
 			highlight.global_position = hit["f"].cell_center(hit["i"])
 			highlight.scale = Vector3.ONE * (0.97 + 0.03 * sin(now * 4.0))
@@ -4289,8 +4384,11 @@ func _process(delta: float) -> void:
 	if driving:
 		driver["clock"] = float(driver["clock"]) + delta
 		Folk.face(driver, delta)
-	cur_inter = _find_interact()
-	if not fishing.is_empty():
+	cur_inter = {} if arranging() else _find_interact()
+	if arranging():
+		if not paused:
+			home.arrange.step()
+	elif not fishing.is_empty():
 		hud.set_prompt(("Fishing...  %s to reel in" % G.k("E")) if fishing["state"] == "wait" else ("Bite!  Press %s or %s now!" % [G.k("E"), G.k("Space")]))
 	elif driving:
 		hud.set_prompt("")
@@ -4330,14 +4428,16 @@ func _indoor_light(delta: float) -> void:
 func _cam_apply(delta: float) -> void:
 	var follow: bool = started and G.third_person and not showcase and not driving
 	var third := not started or showcase or driving or follow
+	# up in the saddle everything is seen from higher, and from a little further back
+	var saddle: float = 0.62 + horse.hop * 0.7 if started and horse.ridden else 0.0
 	if started:
 		if showcase:
 			# the journal shows your farmer as a portrait behind the pages
-			rig.global_position = rig.global_position.lerp(player.global_position + Vector3(0, 0.92, 0), clampf(delta * 10.0, 0, 1))
+			rig.global_position = rig.global_position.lerp(player.global_position + Vector3(0, 0.92 + saddle, 0), clampf(delta * 10.0, 0, 1))
 		elif driving:
 			rig.global_position = rig.global_position.lerp(tractor.global_position + Vector3(0, 2.4, 0), clampf(delta * 10.0, 0, 1))
 		elif follow:
-			var head := player.global_position + Vector3(0, FOLLOW_Y, 0)
+			var head := player.global_position + Vector3(0, FOLLOW_Y + saddle, 0)
 			var side := Vector3(cos(yaw), 0, -sin(yaw))
 			# tuck in behind the farmer when there's a wall beside them
 			var q := PhysicsRayQueryParameters3D.create(head, head + side * (FOLLOW_SIDE + 0.3), B.LAYER_SOLID | 4)
@@ -4347,17 +4447,17 @@ func _cam_apply(delta: float) -> void:
 			rig.global_position = head + side * follow_side
 		else:
 			var bob := absf(sin(player.walk_t)) * 0.045
-			rig.global_position = player.global_position + Vector3(0, EYE + bob, 0)
+			rig.global_position = player.global_position + Vector3(0, EYE + bob + saddle + 0.1 * signf(saddle), 0)
 	arm.collision_mask = B.LAYER_SOLID | (4 if follow else 0)   # keep the parked tractor out of the way too
 	rig.rotation.y = yaw
 	pitch_node.rotation.x = -pitch
-	var want_len := DRIVE_DIST if driving and not showcase else (FOLLOW_DIST if follow else dist)
+	var want_len := DRIVE_DIST if driving and not showcase else (FOLLOW_DIST + (2.4 if horse.ridden else 0.0) if follow else dist)
 	arm.spring_length = lerpf(arm.spring_length, want_len, clampf(delta * 6.0, 0, 1)) if third else 0.0
 	# the body shows whenever the camera is outside it; squeezed up against a wall it hides
 	var inside := not third or (follow and arm.get_hit_length() < 0.75)
 	if player.first_person != inside:
 		player.set_first_person(inside)
-	player.hands.visible = started and not third
+	player.hands.visible = started and not third and not horse.ridden and not arranging()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and started:

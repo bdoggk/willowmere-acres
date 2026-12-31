@@ -114,6 +114,15 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   share a pot of tea in the garden. Ask friends round for tomorrow by talking to them at the market.
 - **Birthdays:** each neighbour has one, with a party on the green: a song, a cake, paper hats and presents (worth double
   that day). Find everybody's favourite present on the journal's Friends page. Choose your own birthday at the mirror.
+- **Your own horse:** a letter comes on day 4 about gentle cobs looking for a home. Choose one of six at the empty stable
+  west of the farm ($1,200), name it, pick its saddle cloth and put flowers in its mane. Whistle with R (d-pad down) and
+  it comes to you. Shift gallops, Space jumps, E hops down. Brushing, treats and rides fill its hearts, and each heart
+  makes it quicker. It halves the way to the neighbours and the village. Ride the seven jumps in the west meadow
+  against the clock for rosettes and a prize each day.
+- **Furnish the farmhouse:** the easel by the front door has a catalogue of furniture, rugs and pictures. Look at any piece, your
+  own bed and table included, and pick it up with E; R turns it, Q changes its colour, X sends it to the attic. Green
+  means it fits. You can play the piano, change the record on the gramophone, watch your own fish in the tank and more.
+  Every three extra pieces add a little comfort.
 - **Seasonal fairs:** on the last day of every season (days 7, 14, 21 and 28) the valley gathers by Rosa's
   market under bunting and string lights: the Blossom, Midsummer, Harvest and Lantern fairs. Bring a harvest
   basket with one of each good you have; the more kinds, the better the ribbon (bronze, silver, gold, grand
@@ -124,7 +133,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   live only in the deep middle, and rare ones gather where you see ripples. Row back to the dock to step ashore.
 - **Rosa's tour:** a new farm starts with an optional tour: twelve short lessons, each with a little video, then you try it
   yourself while an arrow shows where to go. Every video can be watched again under How to play (H, or d-pad up).
-- **Valley goals:** seventeen long-term milestones in the journal's Stats page (harvests, orders, fish,
+- **Valley goals:** twenty long-term milestones in the journal's Stats page (harvests, orders, fish,
   lumber, animals, friends, ribbons, fields, buildings, earnings), each paying a reward the morning after.
 - **Mail:** the red flag on the mailbox by the front gate goes up when a letter comes. Neighbours write when a
   season turns, after you fill their orders and now and then just to chat, often with seeds, a little money or
@@ -148,6 +157,8 @@ All of the game is in `scripts/`:
 - `animal.gd`: farm animals and their little ones: wandering, naps at night, blinking, looking round, petting
 - `tractor.gd`: the tractor, its trim and the four machines
 - `home.gd`: inside the farmhouse: the room, its lights and the view from the windows
+- `arrange.gd`, `furnish.gd`: moving the furniture about, and drawing each piece (catalogue in `data/furniture.json`)
+- `horse.gd`: the paddock, your horse, riding and the jumping course (prices, coats and times in `data/horse.json`)
 - `room.gd`: what every walk-in room shares (walls, windows, lamps, doors); `stable.gd` is inside the barn, `henhouse.gd` inside the coop
 - `fair.gd`: the seasonal fair green by the market
 - `pond.gd`, `fishes.gd`: the rowing boat, shoals and fish models (kinds in `data/fish.json`; `tools/bake_fish.gd` photographs them for the fish book)

@@ -1,0 +1,39 @@
+{
+	"_about": "Your riding horse (scripts/horse.gd). 'price' brings one home, 'letter' tells you about the empty paddock. 'coats' are named in the order of the colours in folk.gd. 'treats' maps an item to how much bond it gives. 'bond' is 0 to 100 and shown as five hearts; 'ranks' names each heart. 'course' is the jumping ground: 'gold' and 'silver' are the seconds to beat, 'pay' the prize for the first clear round of the day.",
+	"price": 1200,
+	"letter": {
+		"from": "rosa",
+		"title": "That empty paddock",
+		"body": "Dear neighbour,\n\nHave you noticed the little stable west of your barn? It stood full of whinnying when I was a girl. My cousin has a few gentle cobs looking for somebody to love, and I said I knew just the farm.\n\nGo and stand by the stable door if you'd like to choose one. They're quick on the lanes, they come when you whistle, and there are some old jumps in the west meadow that could do with a hoof over them.\n\nRosa",
+		"gift": {"item": "carrot", "n": 4}
+	},
+	"coats": [
+		{"name": "Palomino", "desc": "Honey gold with a cream mane."},
+		{"name": "Bay", "desc": "Chestnut brown, dark mane, white socks."},
+		{"name": "Cream", "desc": "Pale as oatmeal, soft as it too."},
+		{"name": "Blue roan", "desc": "Silvery grey like a morning mist."},
+		{"name": "Midnight", "desc": "Nearly black, with a bright white blaze."},
+		{"name": "Painted", "desc": "Russet and cream patches, like a map."}
+	],
+	"names": ["Clover", "Maple", "Pudding", "Juniper", "Truffle", "Bramble", "Honey", "Fable", "Nutmeg", "Willow", "Comet", "Dumpling", "Poppy", "Thunder", "Marzipan", "Pickle"],
+	"cloths": [
+		{"name": "Duck egg", "cols": ["8fb8b4", "fdf6e6"]},
+		{"name": "Rosehip", "cols": ["d9705a", "fbe3c8"]},
+		{"name": "Buttercup", "cols": ["f0c25a", "fffaf0"]},
+		{"name": "Lavender", "cols": ["a993cf", "f3ecfb"]},
+		{"name": "Meadow", "cols": ["7fa863", "f6eecb"]},
+		{"name": "Moonlight", "cols": ["55719f", "f3cf7c"]}
+	],
+	"manes": [
+		{"name": "Plain", "cols": []},
+		{"name": "Daisies", "cols": ["fffaf0", "fff6e8", "f6cf6a"]},
+		{"name": "Roses", "cols": ["f58ea4", "ffb3c6", "fff2c4"]},
+		{"name": "Bluebells", "cols": ["8fa7e0", "b9a0e6", "e8f0ff"]}
+	],
+	"treats": {"carrot": 4, "blackberry": 3, "corn": 3, "pumpkin": 6},
+	"brush_bond": 5,
+	"pet_bond": 2,
+	"ride_bond": 3,
+	"ranks": ["Getting to know you", "Curious", "Friends", "Good friends", "Best friends", "Two hearts, one gallop"],
+	"course": {"name": "West meadow jumps", "laps": 2, "gold": 25, "silver": 32, "fault": 3, "pay": 60}
+}

@@ -17,6 +17,7 @@ var watch: Node3D          # the farmer, to look round at
 var nap := 0.0
 var snore_t := 0.0
 var indoor := false
+var dash := 8.0             # how fast the dog can run: quicker when you're riding
 var eager := false          # runs flat out to keep up with whoever it follows
 
 ## How far each sinks down when it settles for the night.
@@ -60,7 +61,7 @@ func _process(delta: float) -> void:
 		if d > 3.2:
 			dest = fp
 			wait = 0
-			spd = clampf(d * 1.4, 2.0, 8.0)
+			spd = clampf(d * 1.4, 2.0, dash)
 		else:
 			spd = 1.4
 			if target.distance_to(fp) > 2.9:
