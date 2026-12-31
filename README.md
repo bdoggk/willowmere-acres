@@ -125,6 +125,8 @@ All of the game is in `scripts/`:
 - `portrait.gd`: the living portraits of townspeople in menus, orders and letters
 - `folk.gd` also gives townspeople things to carry, umbrellas, scarves and speech bubbles
 - The sky in `main.gd` has rainbows the morning after rain, and shooting stars on clear nights
+- `animal.gd`: farm animals and their little ones: wandering, naps at night, blinking, looking round, petting
+- `tractor.gd`: the tractor, its trim and the four machines
 - `home.gd`: inside the farmhouse: the room, its lights and the view from the windows
 - `room.gd`: what every walk-in room shares (walls, windows, lamps, doors); `stable.gd` is inside the barn, `henhouse.gd` inside the coop
 - `fair.gd`: the seasonal fair green by the market

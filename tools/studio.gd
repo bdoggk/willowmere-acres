@@ -71,6 +71,21 @@ func _run() -> void:
 		else:
 			match who[i]:
 				"dog": B.dog(h)
+				"calf", "lamb", "piglet", "chick", "pretty_cow", "pretty_pig", "pretty_sheep", "glad_pig", "glad_dog", "glad_cow", "glad_sheep", "glad_chicken", "nap_sheep", "nap_cow":
+					var grown := who[i].contains("_")
+					var kd: String = who[i].get_slice("_", 1) if grown else {"calf": "cow", "lamb": "sheep", "piglet": "pig", "chick": "chicken"}[who[i]]
+					var pt := Folk.beast(h, kd, i)
+					if not grown:
+						Folk.make_baby(pt, kd)
+						h.scale = Vector3.ONE * 0.5
+					Folk.pretty(pt, kd, 7 * (1 if kd == "cow" else 0), not grown)
+					if who[i].begins_with("glad") or who[i].begins_with("nap"):
+						Folk.beast_eyes(pt, 0.0)
+					if who[i].begins_with("nap"):
+						pt["root"].position.y = -0.33 if kd == "cow" else -0.19
+						for k in range(4):
+							pt["legs"][k].rotation.x = -1.35 if k < 2 else 1.35
+						pt["head"].rotation.x = 0.32
 				"chicken": B.chicken(h, rng)
 				"cow": B.cow(h, rng)
 				"pig": B.pig(h, rng)

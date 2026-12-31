@@ -117,6 +117,7 @@ func arrive() -> void:
 		var h := Node3D.new()
 		h.set_script(AnimalScript)
 		add_child(h)
+		h.indoor = true
 		h.setup("chicken", Rect2(-1.9, -1.3, 3.9, 3.0), hens.size() * 17 + 5)
 		hens.append(h)
 	while hens.size() > walk:

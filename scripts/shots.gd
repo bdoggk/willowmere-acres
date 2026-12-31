@@ -326,6 +326,73 @@ func _run() -> void:
 		Engine.time_scale = 0.05
 		await _fp_at("fp_stars", Vector3(3, 0, -8), Vector3(3 + sin(-0.6) * 20.0, 11.0, -8 - cos(-0.6) * 20.0))
 		Engine.time_scale = 1.0
+	if _want(["farm_cows", "farm_pigs", "farm_sheep", "farm_hens", "farm_nap", "farm_nap_b"]):
+		G.day = 3
+		G.weather = "sun"
+		G.cows = 4
+		G.pigs = 4
+		G.sheep = 6
+		G.chickens = 5
+		G.time = 10 * 60
+		m._apply_all()
+		m._sync_animals()
+		for g in [["farm_cows", m.cows, "cow", m.COW_PEN, 5.2], ["farm_pigs", m.pigs, "pig", m.PIG_PEN, 3.6], ["farm_sheep", m.flock, "sheep", m.SHEEP_PEN, 4.0], ["farm_hens", m.hens, "chicken", m.HEN_YARD, 2.7]]:
+			var c2: Vector2 = g[3].get_center()
+			var o := Vector3(c2.x, 0, c2.y + 2.0)
+			for night in [false, true]:
+				var nm: String = g[0] if not night else ("farm_nap" if g[2] == "sheep" else "farm_nap_b")
+				if not _want([nm]) or night and not g[2] in ["sheep", "cow"]:
+					continue
+				G.time = 22 * 60 if night else 10 * 60
+				var all: Array = g[1] + m.babies[g[2]]
+				print("PEN ", g[0], " ", g[1].size(), " little ", m.babies[g[2]].size())
+				for k in range(all.size()):
+					var sp: float = {"cow": 1.9, "pig": 1.2, "sheep": 1.35, "chicken": 0.7}[g[2]]
+					all[k].position = o + Vector3((k % 4 - 1.5) * sp, 0, -(k / 4) * sp * 1.1 + (sp * 0.9 if k >= g[1].size() else 0.0))
+					if k >= g[1].size():
+						all[k].position = o + Vector3((k - g[1].size() - 0.6) * sp * 0.95, 0, sp * 0.95)
+					all[k].wait = 60.0
+					all[k].target = all[k].position
+					all[k].rotation.y = 0.5 - 0.35 * (k % 4)
+				if night:
+					await _frames(60)
+				await _fp_at(nm, o + Vector3(0.3, 0, float(g[4])), o + Vector3(0, 0.45, 0))
+		G.time = 10 * 60
+	for imp in ["plow", "seeder", "sprayer", "harvester"]:
+		if _want(["work_" + imp]):
+			G.time = 10 * 60
+			G.weather = "sun"
+			m.fields[0].sign_node.visible = false
+			m.tractor.set_imp(imp)
+			var o: Vector3 = m.fields[0].cell_center(m.fields[0].cw * 4 + 4)
+			m.tractor.global_position = o + Vector3(-6, 0, 0)
+			m.tractor.heading = PI / 2
+			m.player.global_position = o
+			m._enter_tractor()
+			m.tractor.set_imp(imp)
+			m.tractor.lowered = true
+			G.third_person = true
+			for k in range(50):
+				m.tractor.drive(1.0, 0.0, 0.033)
+				await _frames(1)
+			m.set_process(false)
+			var eye := Camera3D.new()
+			eye.fov = 50.0
+			m.add_child(eye)
+			eye.make_current()
+			for k in range(25):
+				m.tractor.drive(1.0, 0.0, 0.033)
+				m._tractor_work()
+				eye.global_position = m.tractor.global_position + (Vector3(-7.5, 3.6, 5.5) if imp != "harvester" else Vector3(9.0, 3.6, 5.0))
+				eye.look_at(m.tractor.global_position + Vector3(0, 1.1, 0))
+				await _frames(1)
+			await _shot("work_" + imp)
+			m.tractor.speed = 0.0
+			eye.queue_free()
+			m.cam.make_current()
+			m.set_process(true)
+			G.third_person = false
+			m._exit_tractor()
 	if _want(["fp_silo"]):
 		G.time = 10 * 60
 		await _fp_at("fp_silo", m.SILO + Vector3(-3, 0, 17), m.SILO + Vector3(1.5, 5.5, 0))

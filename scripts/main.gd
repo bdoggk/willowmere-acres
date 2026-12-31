@@ -2782,6 +2782,35 @@ func _sync_animals() -> void:
 		hens.pop_back().queue_free()
 	while cows.size() > G.cows:
 		cows.pop_back().queue_free()
+	# little ones: three chicks for a pair of hens, and a baby for every other grown-up
+	_sync_babies("chicken", hens, HEN_YARD.grow(-1.0), 0 if hens.size() < 2 else mini(3 * (hens.size() / 4 + 1), 9))
+	_sync_babies("cow", cows, COW_PEN.grow(-2.5), mini(cows.size() / 2, 4))
+	_sync_babies("pig", pigs, Rect2(PIG_PEN.position + Vector2(2.0, 7.2), Vector2(16.0, 8.8)), mini(pigs.size(), 5) if pigs.size() > 1 else 0)
+	_sync_babies("sheep", flock, SHEEP_PEN.grow(-2.5), mini(flock.size() / 2, 5))
+	for list in [hens, cows, pigs, flock]:
+		for a in list:
+			a.watch = player
+
+var babies := {"chicken": [], "cow": [], "pig": [], "sheep": []}
+
+## Calves, piglets, lambs and chicks are company, not stock: they aren't counted, fed or sold.
+func _sync_babies(kind: String, grown: Array, area: Rect2, want: int) -> void:
+	var list: Array = babies[kind]
+	while list.size() > want:
+		list.pop_back().queue_free()
+	while list.size() < want:
+		var a := Node3D.new()
+		a.set_script(AnimalScript)
+		add_child(a)
+		a.setup(kind, area, list.size() * 37 + 11, true)
+		list.append(a)
+	for k in range(list.size()):
+		var per := 3 if kind == "chicken" else 1
+		var who: Node3D = grown[(k / per) * (2 if kind in ["cow", "sheep"] else 1) % grown.size()]
+		if list[k].mum != who:
+			list[k].mum = who
+			list[k].position = who.position + Vector3(0.8, 0, 0.5 * (k % 3))
+		list[k].watch = player
 
 func _build_camera() -> void:
 	rig = Node3D.new()
@@ -2972,6 +3001,10 @@ func _find_interact() -> Dictionary:
 		var at: Vector3 = near if _look_angle(near) < _look_angle(tractor.global_position) else tractor.global_position
 		cands.append([at, 99.0, {"label": "Drive the tractor", "act": _enter_tractor}])
 	cands.append([dog.global_position, 2.4, {"label": "Pet Biscuit", "act": _pet_dog}])
+	if not indoors:
+		var pal := _nearest_animal(pp)
+		if not pal.is_empty():
+			cands.append([pal["node"].global_position, 2.3 if pal["kind"] == "cow" else 1.9, {"label": "Pet %s" % pal["name"], "act": func(): _pet_animal(pal)}])
 	if G.decor.get("bench", false) and not indoors:
 		cands.append([decor_nodes["bench"].global_position, 2.2, {"label": "Sit on the bench", "act": _sit_bench}])
 	if G.decor.get("swing", false) and not indoors:
@@ -2986,7 +3019,7 @@ func _find_interact() -> Dictionary:
 		if ang > 1.0 and d > 1.4:
 			continue
 		var score := d * (1.0 + ang)
-		if c[2]["label"] == "Pet Biscuit" and ang > 0.3:
+		if String(c[2]["label"]).begins_with("Pet ") and ang > 0.3:
 			score += 5.0   # he wanders about: only first choice when you look right at him
 		if score < bs:
 			bs = score
@@ -3008,6 +3041,47 @@ func _pet_dog() -> void:
 	G.fun = minf(100, G.fun + 10)
 	_cuddle_dog()
 	G.say("Biscuit rolls over for belly rubs. Fun +10")
+
+## The animal closest to you, grown-ups and little ones alike.
+func _nearest_animal(pp: Vector3) -> Dictionary:
+	var best := {}
+	var bd := 2.4
+	for set_ in [["cow", cows], ["pig", pigs], ["sheep", flock], ["chicken", hens]]:
+		var kind: String = set_[0]
+		for young in [false, true]:
+			var list: Array = babies[kind] if young else set_[1]
+			for k in range(list.size()):
+				var d := pp.distance_to(list[k].global_position)
+				if d < bd:
+					bd = d
+					var nm: String = {"cow": "the calf", "pig": "the piglet", "sheep": "the lamb", "chicken": "the chick"}[kind] if young else {"cow": "the cow", "pig": "the pig", "sheep": "the sheep", "chicken": "the hen"}[kind]
+					if kind == "cow" and not young and k < stable.NAMES.size():
+						nm = stable.NAMES[k]
+					best = {"node": list[k], "kind": kind, "name": nm}
+	return best
+
+## A stroke for one of them. The first each day counts as time spent with them all.
+func _pet_animal(pal: Dictionary) -> void:
+	var a: Node3D = pal["node"]
+	if not is_instance_valid(a):
+		return
+	player.pet()
+	a.cheer()
+	hearts(a.global_position + Vector3(0, {"cow": 1.6, "pig": 0.95, "sheep": 1.15, "chicken": 0.85}[pal["kind"]] * a.scale.y, 0))
+	sfx.play_pop()
+	match pal["kind"]:
+		"cow":
+			if G.cows_day != G.day:
+				G.brush_cows()
+		"pig":
+			if G.pigs_day != G.day:
+				G.scratch_pigs()
+		"sheep":
+			if G.sheep_day != G.day:
+				G.pet_sheep()
+		"chicken":
+			if G.hens_day != G.day:
+				G.pet_hens()
 
 ## Biscuit comes to you, you look down at him, and he gets a good stroke.
 func _cuddle_dog() -> void:
@@ -3096,6 +3170,7 @@ func _use_swing() -> void:
 
 func _enter_tractor() -> void:
 	driving = true
+	tractor.running = true
 	player.visible = false
 	player.collision_layer = 0
 	player.collision_mask = 0
@@ -3132,6 +3207,7 @@ func _exit_tractor() -> void:
 		G.say("Slow down before hopping out.")
 		return
 	driving = false
+	tractor.running = false
 	tractor.lowered = false
 	tractor.imp_y = 0.55   # lift the implement clear of the ground
 	for n in tractor.imp_nodes:
@@ -3325,6 +3401,10 @@ func _tractor_work() -> void:
 						G.stats["harvested"] = int(G.stats["harvested"]) + int(res[1])
 						G.gain_xp(int(res[1]) * 0.15)
 						r = "ok"
+		if r == "ok":
+			sparks.burst({"plow": "soil", "seeder": "seed", "sprayer": "water", "harvester": "gold"}[tractor.imp], f.cell_center(i), 0.05)
+			if tractor.imp == "harvester":
+				sparks.burst("leaf", f.cell_center(i), 0.05)
 		if r != "ok" and r != "":
 			_explain(r)
 

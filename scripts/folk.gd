@@ -673,3 +673,116 @@ static func beast(parent: Node3D, kind: String, coat: int = 0) -> Dictionary:
 			mi.material_override = soft_mat(d[0], d[1] if d.size() > 1 else "", "metal" if slot == "brass" else ("leather" if slot in ["nose", "beak", "hoof", "horn"] else "coat"))
 	B.no_gi(root)
 	return p
+
+## Closes (0) or opens (1) an animal's eyes; closed they make a dark, contented line.
+static func beast_eyes(p: Dictionary, open: float) -> void:
+	if float(p.get("open", 1.0)) == open:
+		return
+	p["open"] = open
+	var eye: MeshInstance3D = p["head"].get_node_or_null("eye")
+	if eye == null:
+		return
+	if not p.has("lids"):
+		p["lids"] = _lids(p["head"], eye)
+	eye.visible = open > 0.5
+	(p["head"].get_node("glint") as Node3D).visible = open > 0.5
+	(p["lids"] as Node3D).visible = open <= 0.5
+
+static var _arches := {}
+
+## Two happy little arches to swap in for the eyes, lying on the face where the eyes were.
+static func _lids(head: Node3D, eye: MeshInstance3D) -> Node3D:
+	# find the middle and the facing of the right eye from its own points
+	var pts: PackedVector3Array = eye.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var mid := Vector3.ZERO
+	var n := 0
+	for v in pts:
+		if v.x > 0.0:
+			mid += v
+			n += 1
+	mid /= maxf(1.0, n)
+	var up := 0.0
+	var wide := 0.0
+	for v in pts:
+		if v.x > 0.0:
+			up = maxf(up, absf(v.y - mid.y))
+			wide = maxf(wide, Vector2(v.x - mid.x, v.z - mid.z).length())
+	# the eye is a flat button: its thinnest direction (seen from above) is where it looks
+	var best := 1e9
+	var yaw := 0.0
+	for k in range(32):
+		var a := k * PI / 2.0 / 31.0
+		var reach := 0.0
+		for v in pts:
+			if v.x > 0.0:
+				reach = maxf(reach, absf((v.x - mid.x) * sin(a) + (v.z - mid.z) * cos(a)))
+		if reach < best:
+			best = reach
+			yaw = a
+	var arch: ArrayMesh = _arches.get(eye.mesh)
+	if arch == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var ball := B.sph_mesh(up * 0.16, up * 0.32, 10)
+		for k in range(27):
+			var t := (k / 26.0 - 0.5) * 2.0
+			st.append_from(ball, 0, Transform3D(Basis(), Vector3(t * wide * 0.95, up * (0.45 - 0.75 * t * t), -absf(t) * best * 0.2)))
+		arch = st.commit()
+		_arches[eye.mesh] = arch
+	var box := Node3D.new()
+	head.add_child(box)
+	for sx in [-1.0, 1.0]:
+		var e := Node3D.new()
+		e.position = mid * Vector3(sx, 1, 1) + Vector3(sin(yaw) * sx, 0, cos(yaw)) * best * 0.95
+		e.rotation.y = yaw * sx
+		box.add_child(e)
+		B.mesh_inst(e, arch, Vector3.ZERO, _eye).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return box
+
+## Big head, stubby everything; chicks lose the comb and turn buttercup yellow.
+static func make_baby(p: Dictionary, kind: String) -> void:
+	(p["head"] as Node3D).scale = Vector3.ONE * (1.32 if kind != "chicken" else 1.45)
+	if kind == "cow":
+		(p["body"].get_node("pink") as Node3D).visible = false
+		(p["head"].get_node("horn") as Node3D).visible = false
+	elif kind == "chicken":
+		(p["head"].get_node("red") as Node3D).visible = false
+		(p["body"] as Node3D).scale = Vector3(1.22, 0.82, 1.0)   # a squat little ball
+		(p["head"] as Node3D).position.y = 0.56
+		for n in ["body", "head"]:
+			(p[n].get_node("coat") as MeshInstance3D).material_override = soft_mat("ffe27a", "ffd257", "coat")
+		(p["body"].get_node("wing") as MeshInstance3D).material_override = soft_mat("ffd257", "", "coat")
+
+## Rosy cheeks for everyone, and for some a flower, a daisy crown or a small straw hat.
+static func pretty(p: Dictionary, kind: String, seed_v: int, baby: bool) -> void:
+	var head: Node3D = p["head"]
+	var pick := (seed_v * 7919 / 13) % 3
+	if kind in ["pig", "sheep", "cow", "dog"]:
+		var at: Vector3 = {"cow": Vector3(0.158, -0.115, 0.4), "pig": Vector3(0.175, 0.0, 0.255), "sheep": Vector3(0.1, -0.025, 0.235), "dog": Vector3(0.14, 0.1, 0.2)}[kind]
+		var r: float = {"cow": 0.045, "pig": 0.036, "sheep": 0.026, "dog": 0.028}[kind]
+		for sx in [-1.0, 1.0]:
+			B.sphere(head, r, at * Vector3(sx, 1, 1), B.mat("f58f8a", 0.9), Vector3(0.55, 0.7, 0.55), 14).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	match kind:
+		"cow":
+			if pick == 0 or baby:
+				Nature.roses(head, Vector3(0.17, 0.2, 0.26), 0.05, 3, 0.075, ["ffb3c6", "fff6e8", "f6cf6a"])
+			elif pick == 1:
+				for k in range(9):
+					var a := k * TAU / 9.0
+					Nature.roses(head, Vector3(cos(a) * 0.17, 0.215 + 0.02 * sin(a), 0.21 + sin(a) * 0.1), 0.01, 1, 0.062, [["fff6e8", "f6cf6a", "ffb3c6"][k % 3]])
+		"sheep":
+			if pick != 2 or baby:
+				Nature.roses(head, Vector3(0.12, 0.21, 0.16), 0.03, 2, 0.06, ["f58ea4", "fff2c4"] if pick == 0 else ["c9a4e8", "fff6e8"])
+		"pig":
+			if pick == 0 and not baby:
+				var hat := Node3D.new()
+				hat.position = Vector3(0.02, 0.255, 0.13)
+				hat.rotation = Vector3(0.12, 0, -0.16)
+				head.add_child(hat)
+				var straw := B.mat("f0cd7c", 0.9)
+				B.mesh_inst(hat, B.round_cyl(0.19, 0.2, 0.025, 28), Vector3.ZERO, straw)
+				B.sphere(hat, 0.105, Vector3(0, 0.02, 0), straw, Vector3(1, 0.95, 1), 22)
+				B.cyl(hat, 0.107, 0.109, 0.03, Vector3(0, 0.03, 0), B.mat("e0705e", 0.8), Vector3.ZERO, 26)
+				Nature.roses(hat, Vector3(0.09, 0.04, 0.06), 0.01, 1, 0.045, ["fff6e8"])
+			else:
+				Nature.roses(head, Vector3(0.13, 0.25, 0.17), 0.02, 1, 0.075, [["fff6e8", "f6cf6a", "c9a4e8"][pick]])
