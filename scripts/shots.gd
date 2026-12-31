@@ -102,6 +102,7 @@ func _run() -> void:
 	await _fp("fp_pond", Vector3(70, 0, 40), PI, 0.3, 3)
 	await _pond_shots()
 	await _tour_shots()
+	await _visit_shots()
 	await _fp("fp_board", Vector3(23.4, 0, -22.4), 0.26, 0.12, 0)
 	if only.is_empty() or "orders_menu" in only:
 		m.hud.open("orders")
@@ -1114,3 +1115,51 @@ func _event_day(d: int, h: float) -> void:
 	m._apply_all()
 	await _frames(4)
 	G.time = h * 60.0
+
+## A neighbour calling: at the gate, being shown round, and tea in the garden.
+func _visit_shots() -> void:
+	var names := ["visit_table", "visit_gate", "visit_menu", "visit_hens", "visit_tea", "visit_tea_third"]
+	if not _want(names) and not _want(["visit_tea_school", "visit_tea_inn", "visit_tea_weaver", "visit_tea_chef", "visit_tea_third_inn", "visit_tea_third_weaver", "visit_tea_third_chef"]):
+		return
+	var v: Node3D = m.visits
+	m.hud.close_modal()
+	for id in ["bakery", "school", "inn", "weaver", "chef"]:
+		if id != "bakery" and not _want(["visit_tea_" + id, "visit_tea_third_" + id]):
+			continue
+		v.reset()
+		await _event_day(2, 10.0)
+		G.visit = {"day": 2, "id": id, "at": 600.0, "until": 900.0, "wish": "hens" if id != "weaver" else "field", "met": false, "shown": false, "tea": false, "gone": false}
+		await _frames(4)
+		if id == "bakery":
+			await _fp_at("visit_table", v.TEA + Vector3(2.6, 0, 4.4), v.TEA + Vector3(0, 1.1, 0))
+			await _fp_at("visit_gate", v.WAIT + Vector3(-0.9, 0, 2.6), v.WAIT + Vector3(0, 1.1, 0))
+			v._talk()
+			await _shot("visit_menu")
+			m.hud.close_modal()
+			v.follow()
+			if _want(["visit_hens"]):
+				m.player.global_position = Vector3(-17.4, 0, -46.5)
+				(v.guest["node"] as Node3D).position = Vector3(-17.8, 0, -49.6)
+				v.trail = [v._pos()]
+				await _frames(3)
+				v.look_t = 100.0
+				await _fp_at("visit_hens", Vector3(-15.4, 0, -47.0), Vector3(-19.0, 1.0, -50.4))
+			G.visit["met"] = true
+			v.mode = "waiting"
+		if not _want(["visit_tea" if id == "bakery" else "visit_tea_" + id, "visit_tea_third" if id == "bakery" else "visit_tea_third_" + id]):
+			continue
+		G.visit["met"] = true
+		v.tea()
+		await _frames(30)
+		await _shot("visit_tea" if id == "bakery" else "visit_tea_" + id)
+		if _want(["visit_tea_third" if id == "bakery" else "visit_tea_third_" + id]):
+			G.third_person = true
+			m.player.set_first_person(false)
+			m.yaw = 0.35
+			m.pitch = 0.16
+			m.dist = 3.6
+			await _frames(20)
+			await _shot("visit_tea_third" if id == "bakery" else "visit_tea_third_" + id)
+			G.third_person = false
+			m.player.set_first_person(true)
+		v.finish()

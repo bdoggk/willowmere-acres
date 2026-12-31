@@ -105,7 +105,7 @@ func _process(delta: float) -> void:
 	if not busy:
 		_hints(delta)
 	if not on():
-		arrow.visible = false
+		_point(m.visits.goal())   # showing a visitor round
 		return
 	var p: Vector3 = m.player.global_position if not m.driving else m.tractor.global_position
 	if not busy:
@@ -125,8 +125,11 @@ func _process(delta: float) -> void:
 				else:
 					_finish()
 				return
-	var to := target()
-	arrow.visible = to != Vector3.INF and next_t <= 0.0 and not m.indoors and m.neighbours.here == "" and not (m.driving and current() == "tractor")
+	_point(target() if next_t <= 0.0 and not (m.driving and current() == "tractor") else Vector3.INF)
+
+func _point(to: Vector3) -> void:
+	var p: Vector3 = m.player.global_position if not m.driving else m.tractor.global_position
+	arrow.visible = to != Vector3.INF and not m.indoors and m.neighbours.here == ""
 	if arrow.visible:
 		var t := G.ticks() / 1000.0
 		var d := Vector2(p.x - to.x, p.z - to.z).length()

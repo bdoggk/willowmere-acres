@@ -524,12 +524,15 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	day_lbl.text = "%s %d" % [G.season_name(), G.day_in_season()]
 	var ev := G.is_event_day() and G.time < float(G.event()["close"]) * 60.0
 	var at: String = main.neighbours.here
-	event_tag.visible = ev or at != ""
+	var call: String = main.visits.tag()
+	event_tag.visible = ev or at != "" or call != ""
 	if at != "":
 		event_lbl.text = "%s  %d/%d" % [G.help_job(at)["short"], G.help_count(at), int(G.neighbour(at)["count"])] if not G.help_state(at)["won"] else "All done here"
 	elif ev:
 		var e := G.event()
 		event_lbl.text = "%s  %d/%d" % [e["short"], G.event_count(), int(e["count"])] if G.event_open() else "%s from %s" % [e["short"], G.clock_text(float(e["open"]) * 60.0)]
+	elif call != "":
+		event_lbl.text = call
 	var wn := {"sun": "Sunny", "cloud": "Overcast", "rain": "Rain", "snow": "Snow"}
 	clock_lbl.text = "%s  ·  %s" % [G.clock_text(), wn.get(G.weather, "")]
 	var wi: String = {"sun": "sun", "cloud": "cloud", "rain": "drop", "snow": "snow"}.get(G.weather, "sun")
@@ -1277,9 +1280,15 @@ func _villager() -> void:
 	var pts := int(G.vfriend.get(villager_id, 0))
 	_person(villager_id, "%s  ·  %s" % [_cap(String(c.get("from", ""))), G.friend_name(villager_id)], pts,
 		"A chat each day and a gift they love bring you closer, and good friends write to you.", villager_line)
+	if main.visits.calling(villager_id):
+		_calling()
 	var chatted_today := int(G.chatted.get(villager_id, 0)) == G.day
 	_row("Have a chat", "Takes 10 minutes. Fun +5, friendship +%d." % G.FRIEND_CHAT if not chatted_today else "You've already caught up today.",
 		[["Chat", func(): villager_line = G.chat_villager(villager_id); booth.beam(), not chatted_today]])
+	if G.invited == villager_id:
+		_row("Coming round tomorrow", "%s is looking forward to it." % G.first_name(villager_id), [])
+	elif G.can_invite(villager_id) and not main.visits.calling(villager_id):
+		_row("Ask them round", "Invite %s to your farm tomorrow." % G.first_name(villager_id), [["Invite", func(): villager_line = G.invite(villager_id); booth.beam(), true]])
 	_heading("Give a gift")
 	var likes: Array = c.get("likes", [])
 	var names := likes.map(func(it): return String(G.ITEMS[it]["name"]).to_lower())
@@ -1294,6 +1303,22 @@ func _villager() -> void:
 		var item: String = it
 		_row("Give %s" % String(G.ITEMS[item]["name"]).to_lower(), "You have %d. Friendship +%d, Fun +3." % [int(G.inv[item]), G.FRIEND_GIFT],
 			[["Give", func(): villager_line = G.give_gift(villager_id, item); booth.beam(), true]])
+
+## They're at your farm: show them round, have tea, or say goodbye.
+func _calling() -> void:
+	var who := G.first_name(villager_id)
+	var v: Node3D = main.visits
+	_heading("Come to see you")
+	if not G.visit["shown"]:
+		var what := String(G.visit_place()["what"])
+		if v.mode == "following":
+			_row("Showing them %s" % what, "%s is right behind you. Follow the arrow." % who, [["Wait here", func(): v.wait(); close_modal(), true]])
+		else:
+			_row("Show them %s" % what, "“%s”" % G.VISITS["people"][villager_id]["asks"][G.visit["wish"]], [["Follow me", func(): v.follow(); close_modal(), true]])
+	if not G.visit["tea"]:
+		var t: Dictionary = G.VISITS["tea"]
+		_row("Tea in the garden", "Takes %d minutes. Fun +%d, Hunger +%d, Energy +%d. Then they'll head home." % [int(t["minutes"]), int(t["fun"]), int(t["hunger"]), int(t["energy"])], [["Put the kettle on", func(): v.tea(), true]])
+	_row("Say goodbye", "%s has a walk home before supper." % who, [["Goodbye", func(): v.goodbye(); close_modal(), true]])
 
 # ---------------- the wardrobe ----------------
 var look_side: VBoxContainer
@@ -1815,6 +1840,8 @@ func _help_body() -> void:
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops outdoors (not in a greenhouse). Use winter to chop wood, build, fish and care for your animals.", 16, INK)
 	_heading("Life")
 	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. Biscuit the dog loves a pet. If you stay up past 2am, you'll pass out.", 16, INK)
+	_heading("Visitors")
+	_text("Every few days a neighbour drops in. They wait by your porch with a present, love to be shown round, and stay for tea in the garden. Friends you know well can be asked round for tomorrow: talk to them at the market. If you're out, they leave a note in the mailbox.", 16, INK)
 	_heading("Woodcutting and building")
 	_text("Fell grown trees in the woodlot southwest of the fields: look at one and press %s a few times. Bring the lumber to the workbench in the woodshed east of the house to build a picnic table, compost bin, beehives, a wood stove and a greenhouse that grows any crop all year." % G.k("E"), 16, INK)
 

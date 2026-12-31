@@ -1,0 +1,294 @@
+{
+ "_about": "Neighbours who drop in at your farm (visits.gd). 'every' is how many days pass between visits, 'come' the hours they may arrive, 'stay' how many minutes they wait. They bring one of 'gifts', ask to see one of their 'wishes' (places on the farm: 'at' x,z, 'r' how near counts, 'needs' an animal you keep or something you built), and stay for tea. 'missed' is the note they leave when you were out.",
+ "first_day": 3,
+ "every": [
+  2,
+  3
+ ],
+ "come": [
+  10,
+  14
+ ],
+ "stay": 210,
+ "friend_shown": 6,
+ "friend_tea": 5,
+ "fun_shown": 8,
+ "tea": {
+  "minutes": 30,
+  "fun": 12,
+  "hunger": 15,
+  "energy": 10
+ },
+ "places": {
+  "hens": {
+   "at": [
+    -24,
+    -50
+   ],
+   "r": 9,
+   "what": "the hens",
+   "needs": "chickens"
+  },
+  "cows": {
+   "at": [
+    -52,
+    -52
+   ],
+   "r": 10,
+   "what": "the cows",
+   "needs": "cows"
+  },
+  "sheep": {
+   "at": [
+    15,
+    -58
+   ],
+   "r": 10,
+   "what": "the sheep",
+   "needs": "sheep"
+  },
+  "pigs": {
+   "at": [
+    -20,
+    -61
+   ],
+   "r": 9,
+   "what": "the pigs",
+   "needs": "pigs"
+  },
+  "field": {
+   "at": [
+    -44,
+    3
+   ],
+   "r": 15,
+   "what": "your home field",
+   "needs": ""
+  },
+  "pond": {
+   "at": [
+    60.4,
+    43.7
+   ],
+   "r": 9,
+   "what": "the pond",
+   "needs": ""
+  },
+  "hives": {
+   "at": [
+    -31,
+    27
+   ],
+   "r": 7,
+   "what": "the beehives",
+   "needs": "beehives"
+  }
+ },
+ "people": {
+  "bakery": {
+   "wishes": [
+    "hens",
+    "field",
+    "hives"
+   ],
+   "hello": "There you are, dear! I've brought you something from the oven.",
+   "asks": {
+    "hens": "I'd love to see the hens my eggs come from.",
+    "field": "Would you show me your field? I like to know where my flour begins.",
+    "hives": "Might I see the bees? From a sensible distance."
+   },
+   "joy": {
+    "hens": "Oh, look at their fluffy bloomers!",
+    "field": "All this from a handful of seeds. Marvellous!",
+    "hives": "Busy little bakers, every one."
+   },
+   "tea": [
+    "Two sugars, dear. I won't tell.",
+    "This is the best seat in the valley.",
+    "I must bring a cherry cake next time."
+   ],
+   "bye": "What a lovely visit! Come and see me soon.",
+   "gifts": [
+    {
+     "item": "strawberry",
+     "n": 4
+    },
+    {
+     "item": "honey",
+     "n": 1
+    },
+    {
+     "seeds": "wheat",
+     "n": 15
+    }
+   ],
+   "missed": "I popped round with a basket, but you must have been busy with the farm. No matter! I've left it for you. Do put the kettle on next time.\n\nMabel"
+  },
+  "school": {
+   "wishes": [
+    "pond",
+    "hens",
+    "field",
+    "sheep"
+   ],
+   "hello": "Good day! The children made me promise to bring you this.",
+   "asks": {
+    "pond": "Could we visit the pond? I've thirty-one frogs to verify.",
+    "hens": "May I see the hens? The class wants to name one.",
+    "field": "Might I see the field? We're on the letter V, for vegetable.",
+    "sheep": "Could I meet the sheep? We're practising counting."
+   },
+   "joy": {
+    "pond": "Thirty-two! Wait till I tell them.",
+    "hens": "That one is certainly a Gertrude.",
+    "field": "A living classroom! Remarkable.",
+    "sheep": "One, two... goodness, I nearly nodded off."
+   },
+   "tea": [
+    "Did you know tea is a kind of camellia?",
+    "No bells, no chalk. Bliss.",
+    "The children say hello. All forty of them."
+   ],
+   "bye": "Most educational! Thank you kindly.",
+   "gifts": [
+    {
+     "seeds": "potato",
+     "n": 12
+    },
+    {
+     "item": "mushroom",
+     "n": 3
+    },
+    {
+     "money": 40
+    }
+   ],
+   "missed": "I called this afternoon with a small parcel from the class, but found nobody in. I have left it here. The drawing of the cow is by Pip. We think it is a cow.\n\nT. Penhallow"
+  },
+  "inn": {
+   "wishes": [
+    "pond",
+    "pigs",
+    "field",
+    "cows"
+   ],
+   "hello": "Surprise! I've escaped the inn for an hour.",
+   "asks": {
+    "pond": "Take me to that pond of yours! I want to see where supper lives.",
+    "pigs": "Can I see the pigs? I've a soft spot for a snout.",
+    "field": "Go on, show me the field! My guests never stop asking.",
+    "cows": "Let's see the cows! I do love a good moo."
+   },
+   "joy": {
+    "pond": "Ooh, something just jumped! Did you see?",
+    "pigs": "Look at that face! I'm smitten.",
+    "field": "My cook will weep with joy.",
+    "cows": "She winked at me. I'm sure she did."
+   },
+   "tea": [
+    "Somebody pouring ME a cup, for once!",
+    "A traveller told me your farm is famous now.",
+    "Any more biscuits? No? Yes? Lovely."
+   ],
+   "bye": "That was a tonic! Don't be a stranger.",
+   "gifts": [
+    {
+     "item": "trout",
+     "n": 2
+    },
+    {
+     "item": "blackberry",
+     "n": 4
+    },
+    {
+     "money": 45
+    }
+   ],
+   "missed": "I knocked, I hollered, I even asked the dog! I had to run back for the supper rush, so here's a little something from the inn.\n\nDottie x"
+  },
+  "weaver": {
+   "wishes": [
+    "sheep",
+    "field",
+    "hives",
+    "cows"
+   ],
+   "hello": "Good day, friend. I carried this all the way without dropping a stitch.",
+   "asks": {
+    "sheep": "I should like to meet your sheep. I know their wool so well.",
+    "field": "Will you show me your field? I'm hunting for new colours.",
+    "hives": "May we visit the bees? Their humming sounds like my loom.",
+    "cows": "Show me your cows. I'm weaving one into a blanket."
+   },
+   "joy": {
+    "sheep": "Softer than a cloud's own cushion.",
+    "field": "Such greens! I must dye some yarn tonight.",
+    "hives": "Hear that? Perfect rhythm.",
+    "cows": "Yes, those patches are just the pattern."
+   },
+   "tea": [
+    "The steam makes a pretty pattern, doesn't it?",
+    "Quiet company is the best kind.",
+    "I shall weave this afternoon into something."
+   ],
+   "bye": "Thank you. I'll carry this day home with me.",
+   "gifts": [
+    {
+     "item": "wool",
+     "n": 2
+    },
+    {
+     "seeds": "sunflower",
+     "n": 10
+    },
+    {
+     "item": "lavender",
+     "n": 3
+    }
+   ],
+   "missed": "I came by and sat on your step a while. It was peaceful, so I did not mind. I left you a gift by the door.\n\nOdessa"
+  },
+  "chef": {
+   "wishes": [
+    "field",
+    "pigs",
+    "pond",
+    "hives"
+   ],
+   "hello": "My friend! I come bearing gifts, and I am very hungry for ideas.",
+   "asks": {
+    "field": "To the field! I must see my ingredients in their natural home.",
+    "pigs": "Show me the truffle hunters! I wish to thank them in person.",
+    "pond": "The pond, if you please. I'm dreaming up a fish course.",
+    "hives": "The bees! I must pay my respects to the bees."
+   },
+   "joy": {
+    "field": "I can taste it from here. Bravo!",
+    "pigs": "Magnificent noses. True professionals.",
+    "pond": "Yes... with lemon. And butter. Yes!",
+    "hives": "Liquid gold! And so well organised."
+   },
+   "tea": [
+    "Steeped to perfection. I am impressed.",
+    "A pinch of lavender, perhaps? No, no. It is perfect.",
+    "I shall name a dish after your dog."
+   ],
+   "bye": "Inspired! I must cook at once. Farewell!",
+   "gifts": [
+    {
+     "item": "tomato",
+     "n": 4
+    },
+    {
+     "item": "truffle",
+     "n": 1
+    },
+    {
+     "seeds": "tomato",
+     "n": 8
+    }
+   ],
+   "missed": "Disaster! I arrived, and you were out. I could not carry it home again, so please, accept this and cook something wonderful.\n\nArlo Quint"
+  }
+ }
+}

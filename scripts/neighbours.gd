@@ -90,6 +90,8 @@ func away(key: String) -> String:
 		return "%s has gone to %s." % [who, G.event()["name"]]
 	if G.fair_open():
 		return "%s has gone to the fair." % who
+	if G.visitor() == info(key)["host"] and not G.visit["gone"]:
+		return "%s is calling on you today! Try again tomorrow." % who
 	if G.time < float(G.NEIGHBOURS["open"]) * 60.0 or G.time >= float(G.NEIGHBOURS["close"]) * 60.0:
 		return "It's late, and they'll be tucked up in bed. Try again in the morning."
 	return ""

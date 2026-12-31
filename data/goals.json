@@ -1,5 +1,5 @@
 {
- "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills) up to 'target', and pays 'reward' the next morning after you reach it.",
+ "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills, teas) up to 'target', and pays 'reward' the next morning after you reach it.",
  "goals": [
   {
    "id": "first_harvest",
@@ -64,6 +64,14 @@
    "kind": "friends",
    "target": 3,
    "reward": 400
+  },
+  {
+   "id": "kettle",
+   "title": "Kettle's always on",
+   "desc": "Share 5 pots of tea with visitors.",
+   "kind": "teas",
+   "target": 5,
+   "reward": 200
   },
   {
    "id": "landowner",

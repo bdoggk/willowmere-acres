@@ -355,7 +355,7 @@ func _update_villagers(delta: float) -> void:
 			stay = (minf(float(e["close"]), 24.0) - float(e["open"])) * 60.0 - 20.0
 			t = G.time - (float(e["open"]) * 60.0 - walk_min + villagers.find(v) * 9.0)
 		var total := walk_min * 2.0 + stay
-		if t < 0.0 or t > total or not m.started:
+		if t < 0.0 or t > total or not m.started or G.visitor() == v["id"]:
 			node.visible = false
 			v["still"] = false
 			continue

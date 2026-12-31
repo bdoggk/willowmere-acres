@@ -20,6 +20,13 @@ instance uniform float joint = 9.0;
 varying vec3 lp;
 void bend_limb(inout vec3 v, inout vec3 n) {
 	// everything below the joint swings round it, easing in over the width of the limb
+	if (joint > 4.0 && joint < 6.0) {
+		// a long skirt when its wearer sits: folded forward over the lap
+		float k = bend * smoothstep(0.72, 0.56, v.y);
+		float drop = 0.62 - v.y;
+		v.yz = mix(v.yz, vec2(0.625 + v.z * 0.42 - max(drop, 0.0) * 0.10, 0.05 + drop * 0.98), k);
+		n = normalize(mix(n, vec3(n.x, n.z, -n.y), k));
+	}
 	if (joint < 0.0) {
 		float a = bend * smoothstep(joint + 0.055, joint - 0.055, v.y);
 		float c = cos(a);
@@ -386,6 +393,15 @@ static func make(parent: Node3D, id: String) -> Dictionary:
 		Wardrobe.wear(p, Wardrobe.now)
 	return p
 
+## Folds a long skirt over the lap of whoever is sitting down, and lets it fall again.
+static func lap(p: Dictionary, on: bool) -> void:
+	if float(p["stride"]) >= 1.0:
+		return
+	for mi in p["body"].get_children():
+		if mi is MeshInstance3D:
+			mi.set_instance_shader_parameter("joint", 5.0 if on else 9.0)
+			mi.set_instance_shader_parameter("bend", 1.0 if on else 0.0)
+
 ## Bends an elbow (negative: forearm comes forward) or a knee (positive: heel goes back).
 static func set_bend(p: Dictionary, limb: String, a: float) -> void:
 	if absf(float(p["bend"].get(limb, 99.0)) - a) < 0.0005:
@@ -596,7 +612,7 @@ static func animate(p: Dictionary, delta: float, phase: float, moving: bool) -> 
 	var breathe := sin(t * 1.7)
 	p["arm_l"].rotation.x = -s * swing * 0.75 + breathe * 0.015
 	p["arm_l"].rotation.z = -0.02 - breathe * 0.012
-	if p.has("carry"):
+	if p.has("carry") and (p["carry"] as Node3D).visible:
 		# something held in front, kept level whatever the arm does
 		p["arm_l"].rotation = Vector3(-0.12 + s * 0.06 * k, 0.0, -0.05)
 		set_bend(p, "arm_l", -1.25)

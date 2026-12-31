@@ -12,6 +12,7 @@ const LifeScript := preload("res://scripts/life.gd")
 const FairScript := preload("res://scripts/fair.gd")
 const TourScript := preload("res://scripts/tour.gd")
 const PondScript := preload("res://scripts/pond.gd")
+const VisitsScript := preload("res://scripts/visits.gd")
 const NeighboursScript := preload("res://scripts/neighbours.gd")
 const FestiveScript := preload("res://scripts/festive.gd")
 const HomeScript := preload("res://scripts/home.gd")
@@ -395,6 +396,7 @@ var life: Node3D
 var fair: Node3D
 var festive: Node3D
 var neighbours: Node3D
+var visits: Node3D
 var tour: Node3D               # Rosa's tour for a new farm
 var pond: Node3D               # the boat, the fish and the shoals
 var tree_kit := {}             # the meshes and materials trees are made from
@@ -464,6 +466,10 @@ func _ready() -> void:
 	neighbours.m = self
 	add_child(neighbours)
 	neighbours.build()
+	visits = VisitsScript.new()
+	visits.m = self
+	add_child(visits)
+	visits.build()
 	home = HomeScript.new()
 	stable = StableScript.new()
 	henhouse = HenhouseScript.new()
@@ -495,6 +501,7 @@ func _ready() -> void:
 	fair.register(interactables)
 	festive.register(interactables)
 	neighbours.register(interactables)
+	visits.register(interactables)
 	pond.register(interactables)
 	apply_gfx()
 	var scripted := false
@@ -1042,6 +1049,8 @@ func _build_nature() -> void:
 	gmm.instance_count = gpts.size()
 	for i in range(gpts.size()):
 		var s := rng.randf_range(0.7, 1.5)
+		if gpts[i].distance_squared_to(VisitsScript.TEA) < 8.0:
+			s = 0.001   # kept short round the tea table
 		gmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), gpts[i]))
 		gmm.set_instance_color(i, GRASS_LO.lerp(GRASS_HI, rng.randf()))
 	grass_inst = MultiMeshInstance3D.new()
@@ -3056,6 +3065,8 @@ func _find_interact() -> Dictionary:
 		return {}
 	if pond.aboard:
 		return pond.choice()
+	if visits.seated:
+		return visits.choice()
 	var pp := player.global_position
 	var cands := []
 	for it in (room.spots if indoors else (neighbours.spots() if neighbours.here != "" else interactables)):
@@ -3585,6 +3596,8 @@ func store_positions() -> void:
 		G.player_pos = _doorstep(room.outside)   # a saved game starts out on the porch path
 	if pond.aboard:
 		G.player_pos = pond.ashore()
+	if visits.seated:
+		G.player_pos = visits.beside()
 	if neighbours.here != "":
 		G.player_pos = _doorstep(neighbours.SIGN + Vector3(-0.8, 0, 2.2))
 	G.player_pos.y = 0
@@ -3640,6 +3653,7 @@ func _new_day(passed_out: bool) -> void:
 	if driving:
 		tractor.speed = 0
 		_exit_tractor()
+	visits.reset()
 	pond.leave(true)
 	if neighbours.here != "":
 		neighbours.leave(true)
@@ -3701,6 +3715,7 @@ func start_game(load_save: bool) -> void:
 		G.new_game()
 	leave_room()
 	neighbours.leave(true)
+	visits.reset()
 	pond.leave(true)
 	# an old save may have left you where the pond is now
 	if Vector2(G.player_pos.x - POND.x, G.player_pos.z - POND.z).length() < POND_R + 0.2:
@@ -4116,7 +4131,7 @@ func _primary() -> void:
 	elif driving:
 		tractor.lowered = not tractor.lowered
 		sfx.play("lever")
-	else:
+	elif not visits.seated:
 		_face_work()
 		_use_tool()
 
@@ -4199,6 +4214,10 @@ func _process(delta: float) -> void:
 			dir = Vector3.ZERO
 			player.afloat(delta)
 			pond.row(inp, delta)
+		elif visits.seated:
+			dir = Vector3.ZERO
+			player.afloat(delta)
+			visits.sit_you()
 		else:
 			player.walk(dir, run, delta)
 			if not fishing.is_empty() and player.swing <= 0.0:
@@ -4207,7 +4226,7 @@ func _process(delta: float) -> void:
 				arm_r.rotation = Vector3(-0.85 + (0.14 * sin(now * 26.0) if fishing["state"] == "bite" else 0.03 * sin(now * 1.6)), 0.0, 0.05)
 				Folk.set_bend(player.parts, "arm_r", -0.35)
 		face_hold = maxf(0.0, face_hold - delta)
-		if showcase or pond.aboard:
+		if showcase or pond.aboard or visits.seated:
 			pass
 		elif not G.third_person:
 			player.face = yaw + PI
@@ -4227,7 +4246,7 @@ func _process(delta: float) -> void:
 			if dir.length() > 0.05:
 				sfx.step(player.global_position, Input.is_key_pressed(KEY_SHIFT))
 		var pp := player.global_position
-		if not pond.aboard:
+		if not pond.aboard and not visits.seated:
 			player.global_position = room.keep_in(pp) if indoors else (neighbours.keep_in(pp) if neighbours.here != "" else Vector3(clampf(pp.x, -BOUND, BOUND), pond.deck(pp), clampf(pp.z, -BOUND, BOUND)))
 		var hit := _cell_at(aim_point())
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()

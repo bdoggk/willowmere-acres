@@ -29,6 +29,9 @@ var FISH: Array = []
 var FISHES := {}            # when and where each fish bites, its size and its looks
 var FISH_REWARDS: Array = []
 var TUTORIAL := {}
+var visit := {}             # today's visitor: {day, id, at, until, wish, met, shown, tea, gone}
+var next_visit := 3
+var invited := ""           # who you've asked round for tomorrow
 var tour := {}              # Rosa's tour: {on, step, got, seen, gift}
 var fish_log := {}          # the fish book: kind -> {n, best (cm)}
 var FIELDS: Array = []
@@ -46,10 +49,11 @@ var ORDERS_CFG := {}
 var CUSTOMERS := {}
 var BUILDS := {}            # woodcutting numbers ("chop") and the workbench projects
 var LETTERS := {}           # the mailbox: welcome, season, thank-you and chatter letters
+var VISITS := {}            # who drops in at the farm, what they bring and what they'd like to see
 var NEIGHBOURS := {}        # the neighbours' farms and what there is to help with
 var FAIRS := {}             # the seasonal fair and its basket contest
 var GOALS: Array = []       # long-term valley goals shown in the journal
-const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills"]
+const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas"]
 var PROJECTS: Array = []
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
@@ -165,6 +169,7 @@ func load_data() -> void:
 	for k in FISHES:
 		if not k in FISH:
 			data_errors.append("fish.json: \"%s\" needs an entry in items.json with \"fish\": true" % k)
+	VISITS = _read("visits.json", ["come", "stay"])
 	NEIGHBOURS = _read("neighbours.json", ["walk", "open", "close", "farms", "letter"])
 	FAIRS = _read("festivals.json", ["open", "close"])
 	GOALS = _read("goals.json", []).get("goals", [])
@@ -541,6 +546,9 @@ func new_game() -> void:
 	next_chatter = 4
 	vfriend = {}
 	gifted = {}
+	visit = {}
+	next_visit = int(VISITS.get("first_day", 3))
+	invited = ""
 	fair_entered = 0
 	event_log = {}
 	help_log = {}
@@ -1499,6 +1507,7 @@ func new_day(passed_out: bool) -> Array:
 		if wool_ready() > before:
 			rep.append("The sheep's fleeces are thick: %d bags of wool ready to shear." % wool_ready())
 	_new_day_woodwork(rep, se, passed_out)
+	_new_day_visit(rep)
 	_new_day_mail(rep, se, old_season)
 	_new_day_goals(rep)
 	spawn_forage()
@@ -1693,7 +1702,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "fish_log": fish_log, "tour": tour, "keepsakes": keepsakes, "goals_done": goals_done,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "fish_log": fish_log, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1824,6 +1833,16 @@ func load_game() -> bool:
 	for k in Wardrobe.WON:
 		if d.get("keepsakes") is Array and k in d["keepsakes"]:
 			keepsakes.append(k)
+	next_visit = int(d.get("next_visit", day + 1))
+	invited = str(d.get("invited", ""))
+	if not VISITS["people"].has(invited):
+		invited = ""
+	visit = {}
+	var vs: Variant = d.get("visit")
+	if vs is Dictionary and VISITS["people"].has(vs.get("id")) and VISITS["places"].has(vs.get("wish")):
+		visit = {"id": str(vs["id"]), "wish": str(vs["wish"]), "day": int(vs.get("day", 0)), "at": float(vs.get("at", 600.0)), "until": float(vs.get("until", 800.0))}
+		for k in ["met", "shown", "tea", "gone"]:
+			visit[k] = bool(vs.get(k, false))
 	tour = d["tour"] if d.get("tour") is Dictionary else {}
 	fish_log = {}
 	if d.get("fish_log") is Dictionary:
@@ -1935,7 +1954,7 @@ func give_gift(id: String, item: String) -> String:
 # ---------------- valley goals ----------------
 func goal_value(kind: String) -> float:
 	match kind:
-		"harvested", "orders", "fish", "wood", "foraged":
+		"harvested", "orders", "fish", "wood", "foraged", "teas":
 			return float(stats.get(kind, 0))
 		"earned":
 			return float(stats.get("earned", 0.0))
@@ -2032,6 +2051,107 @@ func help_do(key: String, i: int) -> bool:
 	if not f["outfit"] in keepsakes:
 		keepsakes.append(f["outfit"])
 		say("And a present: %s! Try it on at the mirror at home." % f["present"])
+	return true
+
+# ---------------- neighbours who drop in (visits.gd) ----------------
+func visitor() -> String:
+	return String(visit["id"]) if int(visit.get("day", 0)) == day else ""
+
+func first_name(id: String) -> String:
+	var n := String(CUSTOMERS[id]["name"]).trim_prefix("Chef ")
+	return n if n.begins_with("Mr. ") else n.get_slice(" ", 0)
+
+func visit_place() -> Dictionary:
+	return VISITS["places"][visit["wish"]]
+
+## The places on the farm they'd like to see that you have.
+func visit_wishes(id: String) -> Array:
+	return VISITS["people"][id]["wishes"].filter(func(w):
+		var need := String(VISITS["places"][w]["needs"])
+		if need in ["chickens", "cows", "sheep", "pigs"]:
+			return int(get(need)) > 0
+		return need == "" or built.get(need, false))
+
+## Nobody calls on a fair or festival day: they're all at the market.
+func can_invite(id: String) -> bool:
+	return invited == "" and friend_level(id) >= 2 and VISITS["people"].has(id) and not is_event_day(day + 1) and not is_fair_day(day + 1)
+
+func invite(id: String) -> String:
+	if not can_invite(id):
+		return ""
+	invited = id
+	say("%s will come round tomorrow." % first_name(id))
+	return "Tomorrow? I'd be delighted!"
+
+func _new_day_visit(rep: Array) -> void:
+	if not visit.is_empty() and not visit["met"]:
+		var w := String(visit["id"])
+		var p: Dictionary = VISITS["people"][w]
+		post_letter("missed", {"from": w, "title": "Sorry I missed you", "body": p["missed"], "gift": p["gifts"][int(visit["day"]) % p["gifts"].size()]})
+		rep.append("%s called yesterday while you were out, and left something in the mailbox." % first_name(w))
+	visit = {}
+	var who := invited
+	invited = ""
+	if is_event_day() or is_fair_day():
+		return
+	if who == "":
+		if day < next_visit or tour.get("on", false):
+			return
+		if int(stats.get("visits", 0)) == 0:
+			who = "bakery"
+		else:
+			# the better they know you, the more often they come, but nobody twice running
+			var ids: Array = VISITS["people"].keys().filter(func(i): return i != stats.get("last_visitor", ""))
+			var sum := 0
+			for id in ids:
+				sum += 40 + int(vfriend.get(id, 0))
+			var r := randi() % sum
+			for id in ids:
+				r -= 40 + int(vfriend.get(id, 0))
+				if r < 0:
+					who = id
+					break
+	stats["last_visitor"] = who
+	var hrs: Array = VISITS["come"]
+	var at: float = roundf(randf_range(float(hrs[0]), float(hrs[1])) * 4.0) * 15.0
+	visit = {"day": day, "id": who, "at": at, "until": at + float(VISITS["stay"]), "wish": visit_wishes(who).pick_random(), "met": false, "shown": false, "tea": false, "gone": false}
+	next_visit = day + randi_range(int(VISITS["every"][0]), int(VISITS["every"][1]))
+	rep.append("%s is dropping in today, around %s." % [CUSTOMERS[who]["name"], clock_text(at)])
+
+## You open the gate to them: there's something in the basket for you.
+func visit_greet() -> String:
+	var p: Dictionary = VISITS["people"][visit["id"]]
+	if not visit["met"]:
+		visit["met"] = true
+		visit["until"] = maxf(float(visit["until"]), time + 150.0)
+		stats["visits"] = int(stats.get("visits", 0)) + 1
+		var got := _take_gift(p["gifts"][int(visit["day"]) % p["gifts"].size()])
+		sound.emit("friend")
+		say("%s brought you a present: %s." % [first_name(visit["id"]), got])
+	return String(p["hello"])
+
+func visit_shown() -> void:
+	if visit["shown"]:
+		return
+	visit["shown"] = true
+	visit["until"] = maxf(float(visit["until"]), time + 90.0)
+	befriend(visit["id"], int(VISITS["friend_shown"]))
+	fun = minf(100, fun + float(VISITS["fun_shown"]))
+	gain_xp(12)
+	say("%s loved %s.  Fun +%d, friendship +%d" % [first_name(visit["id"]), visit_place()["what"], int(VISITS["fun_shown"]), int(VISITS["friend_shown"])])
+
+func visit_tea() -> bool:
+	if visit["tea"]:
+		return false
+	visit["tea"] = true
+	var t: Dictionary = VISITS["tea"]
+	pass_time(float(t["minutes"]))
+	fun = minf(100, fun + float(t["fun"]))
+	hunger = minf(100, hunger + float(t["hunger"]))
+	energy = minf(100, energy + float(t["energy"]))
+	befriend(visit["id"], int(VISITS["friend_tea"]))
+	stats["teas"] = int(stats.get("teas", 0)) + 1
+	gain_xp(8)
 	return true
 
 # ---------------- each season's own celebration ----------------
@@ -2261,7 +2381,12 @@ func read_letter(i: int) -> void:
 	if l["taken"]:
 		return
 	l["taken"] = true
-	var g: Dictionary = l["gift"]
+	var gt := _take_gift(l["gift"])
+	if gt != "":
+		say("Tucked inside the letter: %s." % gt)
+
+## Money, seeds or goods for you. Returns what it was, in words.
+func _take_gift(g: Dictionary) -> String:
 	var gt := gift_text(g)
 	if g.has("money"):
 		money += float(g["money"])
@@ -2270,8 +2395,7 @@ func read_letter(i: int) -> void:
 		seeds[k] = int(seeds.get(k, 0)) + int(g.get("n", 1))
 	elif g.has("item") and ITEMS.has(str(g["item"])):
 		inv[str(g["item"])] = int(inv.get(str(g["item"]), 0)) + int(g.get("n", 1))
-	if gt != "":
-		say("Tucked inside the letter: %s." % gt)
+	return gt
 
 func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 	var before := mail_posted
