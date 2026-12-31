@@ -520,8 +520,11 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	status_tag.visible = G.skill_points() > 0
 	day_lbl.text = "%s %d" % [G.season_name(), G.day_in_season()]
 	var ev := G.is_event_day() and G.time < float(G.event()["close"]) * 60.0
-	event_tag.visible = ev
-	if ev:
+	var at: String = main.neighbours.here
+	event_tag.visible = ev or at != ""
+	if at != "":
+		event_lbl.text = "%s  %d/%d" % [G.help_job(at)["short"], G.help_count(at), int(G.neighbour(at)["count"])] if not G.help_state(at)["won"] else "All done here"
+	elif ev:
 		var e := G.event()
 		event_lbl.text = "%s  %d/%d" % [e["short"], G.event_count(), int(e["count"])] if G.event_open() else "%s from %s" % [e["short"], G.clock_text(float(e["open"]) * 60.0)]
 	var wn := {"sun": "Sunny", "cloud": "Overcast", "rain": "Rain", "snow": "Snow"}
@@ -809,7 +812,7 @@ func _tabs(list: Array) -> void:
 
 ## The little picture beside each window's title.
 const PAGE_ICON := {"market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
-	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin"}
+	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf"}
 
 func refresh() -> void:
 	var keep := _focus_index()
@@ -848,6 +851,8 @@ func refresh() -> void:
 			_villager()
 		"fair":
 			_fair()
+		"lane":
+			_lane()
 		"event":
 			_event()
 		"carve":
@@ -1175,6 +1180,18 @@ func _event() -> void:
 			if int(st["done"][i]) < G.event_steps():
 				_text("·  " + String(e["hints"][places[i]]))
 
+## The signpost at the end of the road: which neighbour to call on.
+func _lane() -> void:
+	modal_title.text = "Visit the neighbours"
+	_tabs([])
+	_text("It's a %d minute walk to any of them. Each has something to help with once a day, and they always say thank you properly." % int(G.NEIGHBOURS["walk"]), 16, INK)
+	for f in G.NEIGHBOURS["farms"]:
+		var key: String = f["key"]
+		var why: String = main.neighbours.away(key)
+		var st := G.help_state(key)
+		_row("%s  ·  %s" % [f["name"], G.CUSTOMERS[f["host"]]["name"]], String(f["desc"]) + "\n" + (why if why != "" else ("You've helped here today. Call round anyway?" if st["won"] else String(G.help_job(key)["ask"]))),
+			[["Set off", func(): main.neighbours.go(key), why == ""]], "Helped today" if st["won"] else ("%d of %d" % [G.help_count(key), int(f["count"])] if G.help_count(key) > 0 else ""))
+
 ## Pumpkin Night: choose a face.
 func _carve() -> void:
 	modal_title.text = "Carve a pumpkin"
@@ -1290,10 +1307,10 @@ func _look() -> void:
 		"Clothes":
 			_choices("Outfit", "outfit")
 			var o: String = Wardrobe.now["outfit"]
-			_swatches({"overalls": "Overalls", "flannel": "Jeans", "jumper": "Trousers", "dress": "Dress", "raincoat": "Coat"}[o], "main")
-			if o != "raincoat":
-				_swatches({"overalls": "Shirt", "flannel": "Shirt", "jumper": "Jumper", "dress": "Blouse"}[o], "top")
-			_swatches({"overalls": "Neckerchief", "jumper": "Stripes", "dress": "Bow", "raincoat": "Wellies"}.get(o, "Hat ribbon"), "accent")
+			var words: Array = Wardrobe.PAINTS[o]
+			for k in range(3):
+				if words[k] != "":
+					_swatches(words[k], ["main", "top", "accent"][k])
 
 func _build_mirror() -> void:
 	mirror = Portrait.new()
@@ -1354,7 +1371,7 @@ func _choices(title: String, k: String) -> void:
 		var v: String = o[0]
 		var b := Button.new()
 		b.text = o[1]
-		if k == "hat" and Wardrobe.WON.has(v) and not v in G.keepsakes:
+		if Wardrobe.WON.has(v) and not v in G.keepsakes:
 			b.text = "?  " + Wardrobe.WON[v]
 			b.disabled = true
 		b.focus_mode = Control.FOCUS_NONE

@@ -160,7 +160,7 @@ func _forearm(wrist: Vector3) -> void:
 	var dir := (ELBOW - wrist).normalized()
 	_tube(pivot, [wrist - dir * 0.03, wrist + dir * 0.03, wrist + dir * 0.12, wrist + dir * 0.2], [0.032, 0.0315, 0.036, 0.042], skin, 24)
 	var d := Wardrobe.now
-	var cloth: String = d["main"] if d["outfit"] == "raincoat" else d["top"]
+	var cloth: String = d["main"] if d["outfit"] in Wardrobe.LONG else ("fdf6e6" if d["outfit"] == "whites" else (d["accent"] if d["outfit"] == "cardigan" else d["top"]))
 	var shirt := _lit(cloth, 0.95)
 	var cuff := _lit(String(d["accent"]) if d["outfit"] == "jumper" else Color(cloth).lightened(0.3).to_html(false), 0.95)
 	_tube(pivot, [wrist + dir * 0.17, wrist + dir * 0.3, wrist + dir * 0.75], [0.052, 0.062, 0.085], shirt, 26)

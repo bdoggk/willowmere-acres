@@ -234,6 +234,8 @@ func _path(g: AStarGrid2D, from: Vector3, to: Vector3) -> Array:
 
 ## A walking route that goes round the parked tractor, wherever it stands right now.
 func _walk_path(target: Vector3) -> Array:
+	if m.neighbours.here != "":
+		return [_flat(m.player.global_position), _flat(target)]   # open ground: no map needed
 	var inv: Transform3D = m.tractor.global_transform.affine_inverse()
 	var c := _flat(m.tractor.global_position)
 	var added := []
@@ -1089,6 +1091,8 @@ func _day_farmer() -> void:
 	await _evening_event()
 
 ## Hand tools: walk to plots and use the watering can on dry crops.
+	await _visit_neighbour("orchard")
+
 func _hand_water(fid: String, n: int) -> void:
 	var f := _field(fid)
 	var done := 0
@@ -1131,6 +1135,7 @@ func _day_rancher() -> void:
 	await _check_mail()
 	await _visit_fair()
 	await _visit_event()
+	await _visit_neighbour("loom")
 	# buy animals while there's money
 	if G.money > 300:
 		cur_task = "buying animals"
@@ -1319,6 +1324,7 @@ func _day_life() -> void:
 	await _forage(3)
 	await _visit_fair()
 	await _visit_event()
+	await _visit_neighbour("kitchen")
 	await _check_mail()
 	await _chat_villagers()
 	cur_task = "chatting with Rosa"
@@ -1352,6 +1358,7 @@ func _day_life() -> void:
 	await _evening_event()
 
 ## Walks to the woodlot and fells up to n grown trees, like a player with the axe.
+
 func _woodcut(n: int) -> void:
 	cur_task = "chopping wood"
 	var ww: Node3D = m.woodwork
@@ -1453,6 +1460,63 @@ func _chat_villagers() -> void:
 					_log("gave %s to %s (friendship %d -> %d, %s)" % [it, G.CUSTOMERS[id]["name"], f0, int(G.vfriend.get(id, 0)), G.friend_name(id)])
 					await _shot("villager", "Giving a gift to %s" % G.CUSTOMERS[id]["name"])
 			await _close_all()
+
+## Walks out to one of the neighbours, helps with the day's job, and walks home.
+func _visit_neighbour(key: String) -> void:
+	var nb: Node3D = m.neighbours
+	if nb.away(key) != "" or G.energy < 25.0 or G.help_state(key)["won"]:
+		return
+	cur_task = "visiting %s" % G.neighbour(key)["name"]
+	if not await _interact_at("Visit the neighbours"):
+		return
+	await _menu_press(G.neighbour(key)["name"], "Set off")
+	await _frames(5)
+	if nb.here != key:
+		_issue("neighbours", "bug", "Set off for %s but never got there" % key)
+		await _close_all()
+		return
+	var c: Vector3 = nb.centre(key)
+	var tries := 0
+	while not G.help_state(key)["won"] and nb.here == key and G.energy > 8.0 and tries < 9:
+		tries += 1
+		var spot := Vector3.ZERO
+		for s in nb.spots():
+			var lb: String = s["label"]
+			if lb in ["Walk home"] or lb.begins_with("Talk") or (s.has("cond") and not s["cond"].call()):
+				continue
+			if key == "kitchen":
+				var ok := false
+				for i in range(6):
+					ok = ok or (int(G.help_state(key)["done"][i]) == 0 and lb == "Pick a %s" % nb.VEG_NAMES[nb.order()[i]][0])
+				if not ok:
+					continue
+			if spot == Vector3.ZERO or s["pos"].distance_to(m.player.global_position) < spot.distance_to(m.player.global_position):
+				spot = s["pos"]
+		if spot == Vector3.ZERO:
+			# every lamb is trotting along behind: to the gate, and in
+			for wp in [Vector3(1.0, 0, -5.0), Vector3(6.0, 0, -6.5), Vector3(14.0, 0, -6.5)]:
+				await _walk_to(c + wp, 1.0, 40.0)
+			await _wait(12.0)
+			break
+		await _walk_to(spot, 3.3 if key == "kitchen" else 1.9, 60.0)
+		await _face(spot)
+		await _frames(3)
+		await _press(JOY_BUTTON_X)
+		await _frames(4)
+	_log("%s: %d of %d" % [G.neighbour(key)["name"], G.help_count(key), int(G.neighbour(key)["count"])])
+	if not G.help_state(key)["won"] and G.energy > 8.0:
+		_issue("neighbours", "bug", "Couldn't finish the job at %s (%s)" % [key, G.help_state(key)["done"]])
+	if key == "loom":
+		await _walk_to(c + Vector3(6.0, 0, -6.5), 1.0, 40.0)
+	await _walk_to(c + Vector3(0, 0, 20.0), 1.5, 60.0)
+	await _walk_to(c + nb.GATE, 1.6, 60.0)
+	await _face(c + nb.GATE)
+	await _frames(3)
+	await _press(JOY_BUTTON_X)
+	await _frames(5)
+	if nb.here != "":
+		_issue("neighbours", "bug", "Couldn't walk home from %s" % key)
+		nb.leave()
 
 ## On a celebration day, joins in: finds the eggs, lights the rockets, carves or builds.
 func _visit_event() -> void:

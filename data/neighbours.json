@@ -1,0 +1,37 @@
+{
+ "_about": "The three neighbours' farms you can walk to from the signpost at the end of the road (built in neighbours.gd). 'host' is a villager from orders.json. 'job' is what there is to help with once a day: one for each season (spring, summer, autumn, winter), or a single one for the whole year. 'pay', 'goods' and 'friend' are the thanks; 'outfit' is a present the first time.",
+ "walk": 15, "open": 6.0, "close": 20.0,
+ "farms": [
+  {
+   "key": "orchard", "name": "Applecross Orchard", "host": "bakery", "icon": "tomato", "count": 6, "pay": 45, "goods": {"honey": 1}, "food": 30, "friend": 3,
+   "outfit": "smock", "present": "an orchard smock, with a pocket full of apples",
+   "desc": "Mabel's cottage, six old apple trees, and a kitchen window that always has a pie in it.",
+   "job": [
+    {"short": "Ribbons", "label": "Tie a ribbon round the tree", "ask": "Tie a ribbon round each of the 6 apple trees, so the bees know they're wanted.", "each": "A smart new bow!"},
+    {"short": "Thirsty trees", "label": "Water the apple tree", "ask": "Give each of the 6 apple trees a good long drink.", "each": "Glug, glug, glug."},
+    {"short": "Apple picking", "label": "Pick the apples", "ask": "Pick the apples from all 6 trees before the birds do.", "each": "A whole armful of rosy apples!"},
+    {"short": "Tucking in", "label": "Wrap the tree up warm", "ask": "Wrap each of the 6 apple trees in a blanket before the frost.", "each": "Snug as a bug."}
+   ],
+   "done": "Mabel cuts you the biggest slice of pie."
+  },
+  {
+   "key": "loom", "name": "Loomfield", "host": "weaver", "icon": "lavender", "count": 4, "pay": 45, "goods": {"wool": 2}, "food": 15, "friend": 3,
+   "outfit": "poncho", "present": "a poncho off her very own loom",
+   "desc": "Rows of lavender, wool drying in the wind, and four lambs who never stay where they're put.",
+   "job": [
+    {"short": "Lost lambs", "label": "Call the lamb", "ask": "Find the 4 lost lambs, call them, and lead them home to the pen.", "each": "Home again! Mum is very relieved."}
+   ],
+   "done": "Odessa pours you a mug of lavender tea."
+  },
+  {
+   "key": "kitchen", "name": "Quint's Kitchen Garden", "host": "chef", "icon": "pot", "count": 6, "pay": 55, "goods": {"tomato": 2, "strawberry": 1}, "food": 35, "friend": 3,
+   "outfit": "whites", "present": "a set of cook's whites, freshly ironed",
+   "desc": "Everything Arlo cooks comes out of these six beds. He is very particular about it.",
+   "job": [
+    {"short": "Arlo's list", "label": "", "ask": "Pick exactly what's chalked on Arlo's slate: 6 things, and no surprises.", "each": "Just what Arlo asked for."}
+   ],
+   "done": "Arlo hands you a slice of pizza straight from the oven."
+  }
+ ],
+ "letter": {"from": "bakery", "title": "Come and see us!", "body": "Dear neighbour,\n\nYou've been working so hard that you've never once seen where the rest of us live! Follow the road east, past the silo, and you'll find a signpost. It's a quarter of an hour's walk to my orchard, to Odessa's at Loomfield, or to Arlo's kitchen garden.\n\nWe can always use a pair of hands, and nobody ever goes home empty-handed.\n\nThe kettle's on,\nMabel", "gift": {}}
+}

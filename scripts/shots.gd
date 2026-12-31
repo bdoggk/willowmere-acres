@@ -145,6 +145,7 @@ func _run() -> void:
 		G.day = 3
 		m._apply_all()
 	await _event_shots()
+	await _farm_shots()
 	await _woodwork_shots()
 	await _life_shots()
 	for v in [["in_barn", "stable", Vector3(0.6, 0, 4.2), Vector3(0, 1.6, -4), 10], ["in_dairy", "stable", Vector3(-1.5, 0, 3.4), Vector3(6, 1.2, 0.6), 10], ["in_barn_night", "stable", Vector3(2.5, 0, 3.6), Vector3(-3.5, 1.3, -2.5), 21], ["in_coop", "henhouse", Vector3(0.3, 0, 2.9), Vector3(0.2, 1.0, -3.3), 10], ["in_perch", "henhouse", Vector3(1.8, 0, 1.6), Vector3(-3.6, 0.9, -1.2), 10]]:
@@ -981,6 +982,42 @@ func _event_shots() -> void:
 		await _fp_at("ev_snowman", Vector3(-8.4, 0, -18.4), fe.SNOWMEN[1] + Vector3(0, 1.3, 0))
 		await _event_day(25, 19.0)
 		await _fp_at("ev_tree_night", fe.TREE + Vector3(-1.4, 0, 7.0), fe.TREE + Vector3(0.1, 2.0, 0))
+
+func _farm_shots() -> void:
+	var names := []
+	var views := {
+		"orchard": [["", Vector3(0, 0, 32), Vector3(0, 2.0, 0)], ["_house", Vector3(3.5, 0, -5), Vector3(1.0, 2.0, -20)], ["_job", Vector3(3.5, 0, 9.5), Vector3(-9.5, 2.2, -1)], ["_far", Vector3(12, 0, 24), Vector3(-10, 3, -20)]],
+		"loom": [["", Vector3(0, 0, 32), Vector3(0, 2.0, 0)], ["_house", Vector3(4.5, 0, -5), Vector3(-2, 1.8, -18)], ["_job", Vector3(4.0, 0, 2.5), Vector3(16, 0.6, -7)], ["_far", Vector3(-5.5, 0, 17), Vector3(-15, 1.0, 0)]],
+		"kitchen": [["", Vector3(0, 0, 32), Vector3(0, 2.0, 0)], ["_house", Vector3(1.5, 0, -6), Vector3(-5.5, 1.5, -14)], ["_job", Vector3(-0.6, 0, 4.0), Vector3(-8, 0.4, -2)], ["_far", Vector3(2.5, 0, -10.5), Vector3(0, 1.0, -19)]]}
+	for key in views:
+		for v in views[key]:
+			for t in ["", "_night", "_autumn", "_winter"]:
+				names.append("nb_" + key + v[0] + t)
+	names.append_array(["nb_sign", "nb_menu"])
+	if not _want(names):
+		return
+	m.sfx.music.p.stop()
+	G.weather = "sun"
+	if _want(["nb_sign", "nb_menu"]):
+		await _event_day(2, 10.0)
+		await _fp_at("nb_sign", m.neighbours.SIGN + Vector3(-1.2, 0, 5.0), m.neighbours.SIGN + Vector3(0.2, 1.9, 0))
+		m.hud.open("lane")
+		await _shot("nb_menu")
+		m.hud.close_modal()
+	for key in views:
+		for t in [["", 2, 10.5], ["_night", 9, 19.95], ["_autumn", 16, 11.0], ["_winter", 23, 12.0]]:
+			var mine: Array = views[key].filter(func(v): return _want(["nb_" + key + v[0] + t[0]]))
+			if mine.is_empty():
+				continue
+			await _event_day(t[1], 10.0)
+			G.time = float(t[2]) * 60.0 - 15.0
+			m.neighbours.go(key)
+			if key == "orchard" and t[0] != "_autumn":
+				for i in range(0, 5):
+					G.help_do(key, i)
+			for v in mine:
+				await _fp_at("nb_" + key + v[0] + t[0], m.neighbours.centre(key) + v[1], m.neighbours.centre(key) + v[2])
+			m.neighbours.leave(true)
 
 func _event_day(d: int, h: float) -> void:
 	G.day = d

@@ -17,6 +17,7 @@ var watch: Node3D          # the farmer, to look round at
 var nap := 0.0
 var snore_t := 0.0
 var indoor := false
+var eager := false          # runs flat out to keep up with whoever it follows
 
 ## How far each sinks down when it settles for the night.
 const LIE := {"cow": 0.33, "pig": 0.12, "sheep": 0.245, "chicken": 0.13}
@@ -86,7 +87,7 @@ func _process(delta: float) -> void:
 			target.x = clampf(target.x, pen.position.x, pen.end.x)
 			target.z = clampf(target.z, pen.position.y, pen.end.y)
 			wait = 0.0
-			spd *= clampf(gap * 0.6, 1.2, 2.6)
+			spd = clampf(gap * 1.3, 1.6, 8.0) if eager else spd * clampf(gap * 0.6, 1.2, 2.6)
 		dest = target
 	if happy_t > 0.0 and kind != "dog" or asleep:
 		dest = position

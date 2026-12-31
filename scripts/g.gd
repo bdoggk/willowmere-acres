@@ -41,6 +41,7 @@ var ORDERS_CFG := {}
 var CUSTOMERS := {}
 var BUILDS := {}            # woodcutting numbers ("chop") and the workbench projects
 var LETTERS := {}           # the mailbox: welcome, season, thank-you and chatter letters
+var NEIGHBOURS := {}        # the neighbours' farms and what there is to help with
 var FAIRS := {}             # the seasonal fair and its basket contest
 var GOALS: Array = []       # long-term valley goals shown in the journal
 const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills"]
@@ -152,6 +153,7 @@ func load_data() -> void:
 		if not BUILDS.get("chop", {}).has(key):
 			data_errors.append("builds.json: \"chop\" is missing \"%s\"" % key)
 	LETTERS = _read("letters.json", ["thanks_chance"])
+	NEIGHBOURS = _read("neighbours.json", ["walk", "open", "close", "farms", "letter"])
 	FAIRS = _read("festivals.json", ["open", "close"])
 	GOALS = _read("goals.json", []).get("goals", [])
 	for gl in GOALS:
@@ -255,6 +257,7 @@ var thanks_due: Array = []    # customers whose orders you filled today
 var next_chatter := 4         # the day the next chatty letter is due
 var vfriend := {}             # villager id -> friendship points (0..100)
 var event_log := {}           # today's celebration: how far you've got (see event_state)
+var help_log := {}            # helping the neighbours: farm -> {day, done, won, times}
 var keepsakes := []           # hats won at the seasonal celebrations
 var fair_entered := 0         # the day you last entered a fair basket
 var goals_done: Array = []    # ids of valley goals already rewarded
@@ -521,6 +524,7 @@ func new_game() -> void:
 	gifted = {}
 	fair_entered = 0
 	event_log = {}
+	help_log = {}
 	keepsakes = []
 	goals_done = []
 	forage = []
@@ -1585,7 +1589,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "keepsakes": keepsakes, "goals_done": goals_done,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1713,9 +1717,14 @@ func load_game() -> bool:
 	gifted = d.get("gifted", {})
 	fair_entered = int(d.get("fair_entered", 0))
 	keepsakes = []
-	for e in FAIRS.get("events", []):
-		if d.get("keepsakes") is Array and e["hat"] in d["keepsakes"]:
-			keepsakes.append(e["hat"])
+	for k in Wardrobe.WON:
+		if d.get("keepsakes") is Array and k in d["keepsakes"]:
+			keepsakes.append(k)
+	help_log = {}
+	for f in NEIGHBOURS.get("farms", []):
+		var h: Variant = (d["help_log"] as Dictionary).get(f["key"]) if d.get("help_log") is Dictionary else null
+		if h is Dictionary and h.get("done") is Array and h["done"].size() == int(f["count"]):
+			help_log[f["key"]] = {"day": int(h.get("day", 0)), "done": h["done"].map(func(v): return int(v)), "won": bool(h.get("won", false)), "times": int(h.get("times", 0))}
 	event_log = {}
 	var el: Variant = d.get("event_log")
 	if el is Dictionary and int(el.get("day", 0)) == day and is_event_day() and el.get("done") is Array:
@@ -1856,6 +1865,60 @@ func fair_open() -> bool:
 
 func fair(d: int = -1) -> Dictionary:
 	return FAIRS["fairs"][season(d)]
+
+# ---------------- the neighbours' farms ----------------
+func neighbour(key: String) -> Dictionary:
+	for f in NEIGHBOURS["farms"]:
+		if f["key"] == key:
+			return f
+	return {}
+
+## Today's job there: some change with the seasons.
+func help_job(key: String) -> Dictionary:
+	var jobs: Array = neighbour(key)["job"]
+	return jobs[season() % jobs.size()]
+
+## How far you've got with it; starts afresh every day.
+func help_state(key: String) -> Dictionary:
+	if not help_log.has(key) or int(help_log[key]["day"]) != day:
+		var done := []
+		done.resize(int(neighbour(key)["count"]))
+		done.fill(0)
+		help_log[key] = {"day": day, "done": done, "won": false, "times": int(help_log.get(key, {}).get("times", 0))}
+	return help_log[key]
+
+func help_count(key: String) -> int:
+	return help_state(key)["done"].count(1)
+
+func help_do(key: String, i: int) -> bool:
+	var st := help_state(key)
+	if st["won"] or int(st["done"][i]) == 1 or not use_energy(1.5):
+		return false
+	st["done"][i] = 1
+	pass_time(4)
+	gain_xp(2)
+	var f := neighbour(key)
+	say("%s  %d of %d" % [help_job(key)["each"], help_count(key), int(f["count"])])
+	if help_count(key) < int(f["count"]):
+		return true
+	st["won"] = true
+	st["times"] = int(st["times"]) + 1
+	money += float(f["pay"])
+	stats["earned"] = float(stats["earned"]) + float(f["pay"])
+	hunger = minf(100, hunger + float(f["food"]))
+	fun = minf(100, fun + 12)
+	befriend(String(f["host"]), int(f["friend"]))
+	gain_xp(12)
+	var got := []
+	for k in f["goods"]:
+		inv[k] = int(inv.get(k, 0)) + int(f["goods"][k])
+		got.append("%d %s" % [int(f["goods"][k]), String(ITEMS[k]["name"]).to_lower()])
+	sound.emit("built")
+	say("%s +%s and %s to take home." % [f["done"], money_text(float(f["pay"])), " and ".join(got)])
+	if not f["outfit"] in keepsakes:
+		keepsakes.append(f["outfit"])
+		say("And a present: %s! Try it on at the mirror at home." % f["present"])
+	return true
 
 # ---------------- each season's own celebration ----------------
 ## Halfway through every season: an egg hunt, fireworks, pumpkins or snowmen
@@ -2126,6 +2189,9 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 		post_letter("event%d" % (day + 2), event(day + 2)["letter"])
 	if is_event_day():
 		rep.append("Today is the %s! It starts at %s." % [event()["name"], clock_text(float(event()["open"]) * 60.0)] if event()["key"] == "eggs" else "Today is %s! It starts at %s." % [event()["name"], clock_text(float(event()["open"]) * 60.0)])
+	if day >= 3 and not ("neighbours" in mail_sent) and NEIGHBOURS.has("letter"):
+		mail_sent.append("neighbours")
+		post_letter("neighbours", NEIGHBOURS["letter"])
 	var fr: Dictionary = LETTERS.get("friends", {})
 	for id in fr:
 		for l in fr[id]:

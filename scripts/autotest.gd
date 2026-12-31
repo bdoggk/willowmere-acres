@@ -269,6 +269,7 @@ func _run() -> void:
 	await _mail_tests()
 	await _fair_tests()
 	await _event_tests()
+	await _neighbour_tests()
 	_goal_tests()
 	_fish_tests()
 	print("AUTOTEST done")
@@ -710,6 +711,34 @@ func _event_tests() -> void:
 	G.time = 10 * 60
 	await _wait(0.2)
 	print("EVENT over: shown '", fe.shown, "' open ", G.event_open(), " | keepsakes ", G.keepsakes, " | sky ", ups)
+
+func _neighbour_tests() -> void:
+	var nb: Node3D = m.neighbours
+	if m.driving:
+		m._exit_tractor()
+	m.leave_room()
+	for q in range(4):
+		for key in ["orchard", "loom", "kitchen"]:
+			G.day = 2 + q * 7
+			G.time = 10 * 60
+			m._apply_all()
+			G.help_log.erase(key)
+			nb.go(key)
+			await _wait(0.2)
+			var there: bool = nb.here == key
+			var cash := G.money
+			for i in range(int(G.neighbour(key)["count"])):
+				G.energy = 100.0
+				G.help_do(key, i)
+			await _wait(0.1)
+			print("NEIGHBOUR ", key, " season ", q, " there ", there, " spots ", nb.spots().size(), " won ", G.help_state(key)["won"], " paid ", G.money - cash, " again ", G.help_do(key, 0), " outfit ", G.neighbour(key)["outfit"] in G.keepsakes)
+			nb.leave()
+			await _wait(0.1)
+	m.hud.open("lane")
+	await _wait(0.1)
+	m.hud.close_modal()
+	G.time = 22 * 60
+	print("NEIGHBOUR late: ", nb.away("loom"), " | home ", nb.here == "")
 
 func _fair_tests() -> void:
 	var fr: Node3D = m.fair

@@ -492,6 +492,189 @@ def raincoat(F):
     F.pair("rim", "leg", "trim", tor((.093, .298, .002), .072, .010), (-.02, .27, -.11), (.2, .33, .11), .0085)
 
 
+def _shorts(F, slot, y=.40, r=(.096, .092, .092)):
+    F.shell("seat", slot, .010, [lambda P: P[:, 1] - .672, lambda P: .56 - P[:, 1]], (-.27, .53, -.22), (.27, .73, .25), .0125, .012)
+    HIP, KN = people.HIP, people.KN
+    f = si(.010, rc(HIP, KN, r[0], r[1]), lambda P: y - P[:, 1])
+    f = sd(.006, f, si(.004, rc(HIP, KN, .066, .064), lambda P: P[:, 1] - y - .05))
+    F.pair("short", "leg", slot, f, (-.03, y - .03, -.13), (.22, .74, .13), .0125)
+    F.pair("turnup", "leg", "cuff", si(.008, sd(.005, rc(HIP, KN, r[0] + .009, r[1] + .009), rc(HIP, KN, .068, .066)), lambda P: np.abs(P[:, 1] - y - .016) - .018), (-.04, y - .03, -.13), (.23, y + .06, .13), .0095)
+
+
+def _ankle_socks(F, slot="sock"):
+    F.pair("sock", "leg", slot, si(.008, rc((.095, .05, -.010), (.0945, .19, -.004), .052, .053), lambda P: P[:, 1] - .172, lambda P: .035 - P[:, 1]), (.01, .03, -.11), (.19, .22, .10), .0095)
+
+
+def tee(F):
+    """A stripy T-shirt, turned-up shorts and canvas shoes for hot days."""
+    F.top("top", y0=.655, d=.014, neck=.070)
+    F.shell("hem", "top", .017, [lambda P: np.abs(P[:, 1] - .668) - .013], (-.27, .63, -.22), (.27, .70, .25), .0105, .008)
+    F.sleeves("top", puff=.004, cuff=.004)
+    F.add("neckband", "body", "band", tor((0, 1.098, .008), .074, .011, rot(.30, 0, 0), sx=1.06), (-.11, 1.05, -.10), (.11, 1.14, .11), .0072)
+    F.legs_bare("skin")
+    _shorts(F, "main")
+    _ankle_socks(F)
+    F.shoes("welly", "trim")
+
+
+def sundress(F):
+    """A spotty sundress with ribbon straps."""
+    F.shell("chest", "skin", .001, [lambda P: .90 - P[:, 1], lambda P: P[:, 1] - 1.115], (-.24, .87, -.18), (.24, 1.15, .18), .0125, .012)
+    F.shell("bodice", "main", .013, [lambda P: .72 - P[:, 1], lambda P: P[:, 1] - .985 + np.clip(-P[:, 2], 0, 1) * .25 - np.abs(np.abs(P[:, 0]) - .062) * -.35], (-.25, .69, -.2), (.25, 1.05, .24), .0115, .010)
+    F.skirt("skirt", hem=.345, r0=.285, folds=13, amp=.017)
+    F.shell("sash", "band", .021, [lambda P: np.abs(P[:, 1] - .80) - .022], (-.26, .76, -.22), (.26, .84, .25), .0098, .008)
+    F.shell("strap", "band", .010, [lambda P: np.abs(np.abs(P[:, 0]) - .074) - .013, lambda P: .955 - P[:, 1]], (-.12, .93, -.17), (.12, 1.14, .19), .0080, .005)
+    knots = su(.006, ell((.074, .985, .115), (.012, .012, .011)), ell((.092, .994, .110), (.020, .014, .010), rot(0, .2, .45)), ell((.056, .994, .118), (.020, .014, .010), rot(0, -.2, -.45)))
+    F.add("knots", "body", "band", mir(knots), (-.13, .95, .06), (.13, 1.03, .16), .0062)
+    back = su(.01, ell((0, .80, -.150), (.022, .022, .018)), mir(su(.008, ell((.056, .82, -.156), (.050, .032, .018), rot(0, 0, .35)), rc((.012, .79, -.153), (.060, .61, -.215), .011, .021))))
+    F.add("bow", "body", "band", back, (-.14, .56, -.27), (.14, .89, -.08), .0085)
+    F.legs_bare("skin")
+    F.shoes("band")
+
+
+def cardigan(F):
+    """A chunky cardigan over a blouse, with a swishy skirt and long socks."""
+    F.top("top", y0=.70, d=.008, neck=.062)
+    peter_pan(F, "top")
+    F.skirt("skirt", hem=.40, r0=.255, folds=14, amp=.013)
+    gap = lambda P: np.where(P[:, 2] > -.01, .034 + np.clip(P[:, 1] - .90, 0, 1) * .16 + np.clip(.74 - P[:, 1], 0, 1) * .22 - np.abs(P[:, 0]), -.2)
+    F.top("knit", y0=.655, d=.032, neck=.075)
+    F.parts[-1]["f"] = si(.010, F.parts[-1]["f"], gap)
+    edge = lambda P: np.abs(gap(P) + .012) - .013
+    F.shell("band", "knit", .037, [edge, lambda P: .655 - P[:, 1], lambda P: P[:, 1] - 1.07, lambda P: -P[:, 2] - .005], (-.20, .57, -.04), (.20, 1.10, .27), .0092, .007, paint=lambda P: np.ones(len(P)))
+    F.shell("welt", "knit", .038, [lambda P: np.abs(P[:, 1] - .672) - .022, gap], (-.28, .57, -.23), (.28, .66, .26), .0108, .010, paint=lambda P: np.ones(len(P)))
+    F.shell("pockets", "knit", .038, [lambda P: np.abs(np.abs(P[:, 0]) - .118) - .034, lambda P: np.abs(P[:, 1] - .745) - .034, lambda P: -P[:, 2]], (-.18, .69, 0), (.18, .80, .27), .0092, .009, paint=lambda P: (P[:, 1] > .762) * 1.0)
+    F.sleeves("knit", long=True, puff=.016, cuff=.014, cuff_slot="knit")
+    F.buttons("button", [.76, .84, .92], x=.060, d=.038, r=.0135)
+    F.legs_bare("sock")
+    F.boots(.13)
+
+
+def pyjamas(F):
+    """Spotty pyjamas and fluffy slippers. Nobody minds."""
+    F.top("main", y0=.60, d=.018, neck=.066)
+    F.shell("placket", "main", .024, [lambda P: np.abs(P[:, 0]) - .019, lambda P: .605 - P[:, 1], lambda P: P[:, 1] - 1.05, lambda P: -P[:, 2]], (-.05, .57, 0), (.05, 1.08, .24), .0085, .006)
+    F.shell("piping", "trim", .027, [lambda P: np.abs(np.abs(P[:, 0]) - .021) - .0045, lambda P: .605 - P[:, 1], lambda P: P[:, 1] - 1.04, lambda P: -P[:, 2]], (-.05, .57, 0), (.05, 1.07, .25), .0062, .004)
+    F.shell("pocket", "main", .026, [lambda P: np.abs(P[:, 0] - .088) - .034, lambda P: np.abs(P[:, 1] - .94) - .036, lambda P: -P[:, 2]], (.03, .88, -.02), (.15, 1.0, .2), .0085, .008)
+    F.shell("pocketpipe", "trim", .029, [lambda P: np.abs(P[:, 0] - .088) - .034, lambda P: np.abs(P[:, 1] - .972) - .005, lambda P: -P[:, 2]], (.03, .94, -.02), (.15, 1.0, .2), .0062, .004)
+    F.buttons("trim", [.68, .78, .88, .97], d=.027, r=.0125)
+    F.sleeves("main", long=True, puff=.014, cuff=.012, cuff_slot="trim")
+    collar(F, "trim")
+    F.trousers("main", waist=.66, cuff=.012, cuff_slot="trim", r=(.094, .086, .080))
+    fluff = lambda P: .0035 * np.sin(P[:, 0] * 190) * np.sin(P[:, 1] * 170 + 1) * np.sin(P[:, 2] * 180)
+    slip = su(.03, rc((.095, .058, -.03), (.100, .056, .085), .058, .062), ell((.098, .10, .05), (.055, .035, .05)))
+    F.pair("slipper", "leg", "band", disp(si(.012, slip, lambda P: .010 - P[:, 1], lambda P: P[:, 1] - .125), fluff), (.01, 0, -.12), (.19, .15, .18), .0085)
+    F.pair("pom", "leg", "trim", disp(ell((.100, .125, .095), (.028, .026, .028)), fluff), (.06, .08, .05), (.14, .17, .14), .0068)
+
+
+def duffle(F):
+    """A warm woolly duffle coat with horn toggles and a great big scarf."""
+    skirt = cone((0, 0, 0), .455, .84, .218, .150, sz=.86, folds=0, amp=0, r=.016)
+    f = su(.05, skirt, si(.014, off(F.torso, .028), lambda P: .74 - P[:, 1], lambda P: P[:, 1] - 1.115))
+    f = sd(.01, f, cone((0, 0, 0), .36, .70, .205, .138, sz=.86, folds=0, amp=0, r=.01), ell((0, 1.13, .03), (.066, .045, .07)))
+    F.add("coat", "body", "main", f, (-.30, .42, -.27), (.30, 1.16, .28), .0125)
+    line = off(su(.05, skirt, off(F.torso, .028)), .007)
+    F.add("placket", "body", "main", si(.006, line, lambda P: np.abs(P[:, 0]) - .034, lambda P: .46 - P[:, 1], lambda P: P[:, 1] - 1.05, lambda P: -P[:, 2]), (-.06, .43, 0), (.06, 1.08, .28), .0088)
+    F.add("pockets", "body", "main", si(.008, line, lambda P: np.abs(np.abs(P[:, 0]) - .115) - .046, lambda P: np.abs(P[:, 1] - .64) - .046, lambda P: -P[:, 2]), (-.19, .56, 0), (.19, .72, .28), .0088)
+    F.add("flaps", "body", "main", si(.006, off(line, .007), lambda P: np.abs(np.abs(P[:, 0]) - .115) - .052, lambda P: np.abs(P[:, 1] - .682) - .017, lambda P: -P[:, 2]), (-.19, .64, 0), (.19, .72, .29), .0088)
+    z = np.linspace(0, .3, 1500)
+    tog, cord = [], []
+    for y in (.63, .75, .87):
+        P = np.stack([np.zeros(1500), np.full(1500, y), z], 1)
+        d = z[np.argmin(np.abs(line(P)))]
+        tog.append(rc((-.026, y, d + .010), (.026, y, d + .010), .0105, .0105))
+        cord.append(mir(lock([A([.018, y, d + .006]), A([.050, y + .012, d + .001]), A([.076, y, d - .008]), A([.050, y - .012, d + .001]), A([.018, y, d + .006])], .0052, .0052)))
+    F.add("toggles", "body", "shoe", un(*tog), (-.05, .60, .05), (.05, .90, .29), .0062)
+    F.add("cords", "body", "trim", un(*cord), (-.10, .60, .05), (.10, .90, .29), .0056)
+    F.sleeves("main", long=True, puff=.020, cuff=.010, cuff_slot="main")
+    hood = su(.03, tor((0, 1.075, -.030), .100, .032, rot(-.32, 0, 0), sx=1.12), ell((0, 1.015, -.150), (.105, .085, .050), rot(.25, 0, 0)))
+    F.add("hood", "body", "main", hood, (-.19, .90, -.24), (.19, 1.17, .12), .0108)
+    sc = su(.012, tor((0, 1.092, .004), .086, .034, rot(.16, 0, 0), sx=1.10), tor((0, 1.128, .002), .080, .026, rot(.05, 0, .10), sx=1.10))
+    F.add("scarf", "body", "knit", sc, (-.17, 1.02, -.15), (.17, 1.19, .16), .0098)
+    tail = su(.008, rbox((.052, .945, .183), (.036, .115, .013), .012, rot(-.10, .10, .07)), ell((.040, 1.060, .125), (.040, .034, .030)))
+    F.add("tail", "body", "knit", tail, (-.02, .81, .06), (.12, 1.11, .23), .0088, lambda P: ((P[:, 1] < .875) & (P[:, 1] > .850)) * 1.0)
+    F.trousers("legs", waist=.68, cuff=0, r=(.080, .054, .042))
+    F.boots(.21)
+    F.pair("fur", "leg", "trim", disp(tor((.095, .208, -.008), .056, .018), lambda P: .003 * np.sin(P[:, 0] * 170) * np.sin(P[:, 2] * 170)), (.0, .17, -.10), (.19, .24, .09), .0085)
+
+
+def waistcoat(F):
+    """Shirt sleeves, a waistcoat and a bow tie: market-day best."""
+    F.top("top", y0=.64, d=.008, neck=.058)
+    f = si(.012, su(.045, rc(people.SH, people.EL, .064, .058), rc(people.EL, people.WR, .058, .050)), lambda P: .800 - P[:, 1])
+    F.pair("sleeve", "arm", "top", f, (.08, .77, -.12), (.35, 1.14, .12), .0125)
+    F.pair("cuff", "arm", "top", si(.010, rc(people.EL, people.WR, .066, .060), lambda P: np.abs(P[:, 1] - .812) - .021), (.12, .76, -.1), (.35, .86, .11), .0095)
+    vee = lambda P: np.where(P[:, 2] > 0, np.clip(P[:, 1] - .90, 0, 1) * .42 - np.abs(P[:, 0]), -.2)
+    points = lambda P: .640 - P[:, 1] + np.where(P[:, 2] > 0, np.abs(np.abs(P[:, 0]) - .045) * .55, 0)
+    F.shell("vest", "main", .021, [points, lambda P: P[:, 1] - 1.085, vee, lambda P: np.abs(P[:, 0]) - .165 + np.clip(P[:, 1] - .93, 0, 1) * .28], (-.27, .59, -.22), (.27, 1.12, .25), .0105, .009)
+    F.shell("lapel", "main", .028, [lambda P: np.abs(vee(P) + .016) - .017, lambda P: .90 - P[:, 1], lambda P: P[:, 1] - 1.06, lambda P: -P[:, 2]], (-.13, .87, 0), (.13, 1.09, .24), .0088, .006)
+    F.shell("welts", "main", .027, [lambda P: np.abs(np.abs(P[:, 0]) - .098) - .033, lambda P: np.abs(P[:, 1] - .745 - np.abs(P[:, 0]) * .12) - .009, lambda P: -P[:, 2]], (-.15, .72, 0), (.15, .79, .24), .0072, .006)
+    F.buttons("brass", [.69, .755, .82, .885], d=.023, r=.0115)
+    collar(F, "top")
+    bow = su(.006, ell((0, 1.062, .108), (.014, .015, .012)), mir(sd(.006, ell((.036, 1.064, .106), (.032, .024, .013), rot(0, -.25, 0)), ell((.082, 1.064, .10), (.016, .010, .03)))))
+    F.add("bowtie", "body", "band", bow, (-.09, 1.02, .07), (.09, 1.11, .14), .0060)
+    F.trousers("legs", waist=.67, cuff=.008)
+    F.shoes()
+
+
+def smock(F):
+    """Mabel's apple-picking smock, with a pocket full of apples."""
+    body = su(.05, cone((0, 0, 0), .42, .90, .232, .150, sz=.88, folds=16, amp=.007, r=.014), si(.014, off(F.torso, .018), lambda P: .86 - P[:, 1], lambda P: P[:, 1] - 1.115))
+    f = sd(.01, body, cone((0, 0, 0), .32, .72, .222, .130, sz=.88, folds=0, amp=0, r=.01), ell((0, 1.125, .03), (.070, .045, .072)))
+    F.add("smock", "body", "main", f, (-.30, .39, -.27), (.30, 1.15, .28), .0125)
+    F.sleeves("main", long=True, puff=.020, cuff=.010, cuff_slot="trim")
+    peter_pan(F, "trim")
+    pz = off(body, .012)
+    F.add("pocket", "body", "main", si(.012, pz, lambda P: np.abs(P[:, 0]) - .128, lambda P: np.abs(P[:, 1] - .600) - .072, lambda P: -P[:, 2]), (-.17, .50, 0), (.17, .70, .31), .0098)
+    F.add("pockethem", "body", "trim", si(.006, off(body, .017), lambda P: np.abs(P[:, 0]) - .130, lambda P: np.abs(P[:, 1] - .668) - .010, lambda P: -P[:, 2]), (-.17, .64, 0), (.17, .70, .31), .0082)
+    ap = [((-.075, .682, .192), .038), ((.005, .690, .208), .042), ((.080, .680, .193), .037)]
+    F.add("apples", "body", "apple", un(*[sd(.01, ell(c, (r, r * .92, r)), ell(A(c) + [0, r * 1.05, 0], (.010, .012, .010))) for c, r in ap]), (-.13, .63, .13), (.13, .76, .28), .0076)
+    F.add("stalks", "body", "leaf", un(*[su(.004, rc(A(c) + [0, r * .8, 0], A(c) + [.006, r * 1.35, 0], .004, .004), ell(A(c) + [.018, r * 1.2, 0], (.016, .005, .009), rot(0, .4, .4))) for c, r in ap]), (-.13, .68, .13), (.15, .78, .28), .0052)
+    F.trousers("legs", waist=.68, cuff=.010, r=(.082, .070, .062))
+    neckerchief(F)
+    F.boots(.165)
+
+
+def poncho(F):
+    """A poncho off Odessa's own loom."""
+    shape = su(.06, cone((0, 0, 0), .53, 1.09, .372, .10, sz=.76, folds=9, amp=.011, r=.014), ell((0, .985, -.004), (.285, .125, .150)))
+    drop = lambda P: .635 - P[:, 1] + np.abs(P[:, 0]) * .30 - .07
+    f = si(.012, sd(.008, shape, cone((0, 0, 0), .40, .92, .410, .165, sz=.75, folds=9, amp=.011, r=.01)), drop, lambda P: P[:, 1] - 1.12)
+    f = sd(.01, f, ell((0, 1.13, .02), (.075, .07, .078)))
+
+    F.add("poncho", "body", "knit", f, (-.42, .50, -.34), (.42, 1.16, .34), .0125)
+    r = []
+    for k in range(52):
+        a = k * 2 * np.pi / 52
+        q = .345
+        for _ in range(6):
+            y = .565 + abs(np.sin(a) * q) * .30 + .010
+            q = .372 - (y - .53) * .486 - .004
+        x, z = np.sin(a) * q, np.cos(a) * q * .76
+        r.append(rc((x, y, z), (x * 1.04, y - .055, z * 1.04), .0078, .0100))
+    F.add("fringe", "body", "trim", un(*r), (-.42, .47, -.34), (.42, .74, .34), .0080)
+    F.add("roll", "body", "knit", tor((0, 1.102, .004), .078, .023, rot(.14, 0, 0), sx=1.08), (-.15, 1.04, -.13), (.15, 1.16, .14), .0095, lambda P: np.ones(len(P)))
+    F.top("top", y0=.60)
+    F.sleeves("top", long=True, puff=.004, cuff=.008)
+    F.trousers("main", waist=.68, cuff=.012, cuff_slot="cuff")
+    F.boots(.20)
+
+
+def whites(F):
+    """Cook's whites from Arlo's own kitchen, with a proper apron."""
+    F.top("trim", y0=.60, d=.017, neck=.060)
+    F.shell("flap", "trim", .024, [lambda P: np.abs(P[:, 0] + .010) - .088 - (P[:, 1] - .80) * .12, lambda P: .72 - P[:, 1], lambda P: P[:, 1] - 1.055, lambda P: -P[:, 2]], (-.16, .69, 0), (.16, 1.09, .25), .0098, .007)
+    F.buttons("button", [.88, .95, 1.01], x=.060, d=.026, r=.0125)
+    F.buttons("button", [.88, .95, 1.01], x=-.075, d=.026, r=.0125)
+    F.sleeves("trim", long=True, puff=.010, cuff=.013, cuff_slot="trim")
+    F.add("stand", "body", "trim", si(.006, tor((0, 1.098, .000), .074, .020, rot(.14, 0, 0), sx=1.06), lambda P: P[:, 1] - 1.13), (-.13, 1.05, -.12), (.13, 1.15, .13), .0085)
+    neckerchief(F)
+    people.apron(F, "main", bib=None, hem=.34, r=.262, folds=9, y0=.30)
+    F.add("towel", "body", "top", rbox((.165, .69, .135), (.040, .095, .012), .010, rot(-.10, .75, .05)), (.08, .57, .05), (.25, .81, .22), .0085, lambda P: ((P[:, 1] < .645) & (P[:, 1] > .625)) * 1.0)
+    F.trousers("legs", waist=.68, cuff=0, r=(.088, .076, .068))
+    F.shoes()
+
+
 # ================================================================ extras
 def x_glasses(F):
     people.glasses(F, .064, slot="frame")
@@ -518,7 +701,8 @@ def x_beard(F):
 HAIR = dict(tousled=tousled, crop=crop, bob=bob, waves=waves, ponytail=ponytail, braids=braids, curls=curls, buns=buns)
 HATS = dict(straw=h_straw, western=h_western, cap=h_cap, scarf=h_scarf, beanie=h_beanie, flowers=h_flowers,
             bunny=h_bunny, stars=h_stars, pumpkin=h_pumpkin, muffs=h_muffs)
-OUTFITS = dict(overalls=overalls, flannel=flannel, jumper=jumper, dress=dress, raincoat=raincoat)
+OUTFITS = dict(overalls=overalls, flannel=flannel, jumper=jumper, dress=dress, raincoat=raincoat,
+               tee=tee, sundress=sundress, cardigan=cardigan, pyjamas=pyjamas, duffle=duffle, waistcoat=waistcoat, smock=smock, poncho=poncho, whites=whites)
 EXTRAS = dict(glasses=x_glasses, halfmoon=x_halfmoon, moustache=x_moustache, beard=x_beard)
 
 if __name__ == "__main__":

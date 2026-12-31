@@ -105,6 +105,19 @@ void fragment() {
 		float a = line(u * 34.0, 0.5);
 		float b = line(lp.y * 34.0, 0.5);
 		c = mix(c, col2.rgb, abs(a - b) * 0.32);
+	} else if (pattern == 13) {    // a poncho: bands and zigzags that hang with the cloth
+		float h = lp.y - abs(lp.x) * 0.30 + 0.07;
+		float aa = fwidth(h) + 0.0008;
+		float zig = abs(fract(ang * 3.5) - 0.5) * 0.05;
+		float b = smoothstep(aa, -aa, abs(h - 0.672) - 0.008);
+		b = max(b, smoothstep(aa, -aa, abs(h - 0.700 - zig) - 0.0075));
+		b = max(b, smoothstep(aa, -aa, abs(h - 0.755) - 0.008));
+		b = max(b, smoothstep(aa, -aa, abs(h - 0.782) - 0.004));
+		b = max(b, smoothstep(aa, -aa, abs(h - 0.930 - zig * 0.7) - 0.006));
+		b = max(b, smoothstep(aa, -aa, abs(h - 0.905) - 0.005));
+		b = max(b, g);
+		c = mix(c, col2.rgb, b);
+		c *= 0.88 + 0.16 * line(lp.y * 85.0, 0.6);
 	} else if (pattern == 10) {    // hair: darker underneath, a satin band near the crown
 		c = mix(col2.rgb, c, clamp(g * 1.25, 0.0, 1.0));
 	} else if (pattern == 12) {    // animal coat: patches with soft, furry edges
@@ -283,7 +296,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.1;
 }
 """
-const PATTERNS := {"": 0, "plain": 0, "weave": 1, "twill": 2, "straw": 3, "knit": 4, "dots": 5, "gingham": 6, "stripes": 7, "weft": 8, "check": 9, "swap": 11, "coat": 12, "metal": 0, "leather": 0}
+const PATTERNS := {"": 0, "plain": 0, "weave": 1, "twill": 2, "straw": 3, "knit": 4, "dots": 5, "gingham": 6, "stripes": 7, "weft": 8, "check": 9, "swap": 11, "coat": 12, "poncho": 13, "metal": 0, "leather": 0}
 
 static func _shader(code: String) -> Shader:
 	var key := code.hash()

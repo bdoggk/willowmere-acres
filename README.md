@@ -101,6 +101,10 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   to Rosa's stand through the day; stop for a chat (Fun +5 once a day each) or give them something they love
   (once a day). Friendship grows from Stranger to Close friend, and good friends write with generous gifts. Ducks paddle on the pond, songbirds
   scatter when you come close, rabbits bolt, butterflies visit the flowers and fireflies come out on warm nights.
+- **Visiting the neighbours:** follow the road east past the silo to the signpost. It's a quarter of an hour's walk to
+  Applecross Orchard (Mabel), Loomfield (Odessa) or Quint's Kitchen Garden (Arlo). Each has something to help with
+  once a day: apple trees to look after, lost lambs to lead home, or a list of vegetables to pick. You're paid,
+  fed and sent home with something from the farm, and the first time with a new outfit. They're home from 6am to 8pm.
 - **Seasonal fairs:** on the last day of every season (days 7, 14, 21 and 28) the valley gathers by Rosa's
   market under bunting and string lights: the Blossom, Midsummer, Harvest and Lantern fairs. Bring a harvest
   basket with one of each good you have; the more kinds, the better the ribbon (bronze, silver, gold, grand
@@ -133,6 +137,7 @@ All of the game is in `scripts/`:
 - `home.gd`: inside the farmhouse: the room, its lights and the view from the windows
 - `room.gd`: what every walk-in room shares (walls, windows, lamps, doors); `stable.gd` is inside the barn, `henhouse.gd` inside the coop
 - `fair.gd`: the seasonal fair green by the market
+- `neighbours.gd`: the three neighbours' farms and the signpost that takes you there (words and pay in `data/neighbours.json`)
 - `festive.gd`: each season's own celebration on day 4: the Painted Egg Hunt, Fireworks Night, Pumpkin Night and Snow Day (words and prizes in `data/festivals.json`)
 - `props.gd`: roadside dressing: signpost, lamp posts, scarecrows, wheelbarrow, the power line to the farmhouse, and the neighbouring farms and chapel on the hills
 - `field.gd`: fields and crops

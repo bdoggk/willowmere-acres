@@ -10,6 +10,7 @@ const SfxScript := preload("res://scripts/sfx.gd")
 const WoodworkScript := preload("res://scripts/woodwork.gd")
 const LifeScript := preload("res://scripts/life.gd")
 const FairScript := preload("res://scripts/fair.gd")
+const NeighboursScript := preload("res://scripts/neighbours.gd")
 const FestiveScript := preload("res://scripts/festive.gd")
 const HomeScript := preload("res://scripts/home.gd")
 const StableScript := preload("res://scripts/stable.gd")
@@ -17,6 +18,8 @@ const HenhouseScript := preload("res://scripts/henhouse.gd")
 const PropsScript := preload("res://scripts/props.gd")
 
 const BOUND := 98.0
+# where the neighbours live: flat ground among the hills (neighbours.gd)
+const VALLEYS := [Vector2(262, -30), Vector2(-262, -75), Vector2(-20, 268)]
 const HOUSE := Vector3(0, 0, -32)
 const BARN := Vector3(-46, 0, -38)
 const COOP := Vector3(-24, 0, -40)
@@ -389,6 +392,8 @@ var woodwork: Node3D
 var life: Node3D
 var fair: Node3D
 var festive: Node3D
+var neighbours: Node3D
+var tree_kit := {}             # the meshes and materials trees are made from
 var home: Room
 var stable: Room
 var henhouse: Room
@@ -450,6 +455,10 @@ func _ready() -> void:
 	festive.m = self
 	add_child(festive)
 	festive.build()
+	neighbours = NeighboursScript.new()
+	neighbours.m = self
+	add_child(neighbours)
+	neighbours.build()
 	home = HomeScript.new()
 	stable = StableScript.new()
 	henhouse = HenhouseScript.new()
@@ -476,6 +485,7 @@ func _ready() -> void:
 	life.register(interactables)
 	fair.register(interactables)
 	festive.register(interactables)
+	neighbours.register(interactables)
 	apply_gfx()
 	var scripted := false
 	for a in OS.get_cmdline_user_args():
@@ -724,7 +734,12 @@ func _height(x: float, z: float) -> float:
 	if r < 112.0:
 		return 0.0
 	var k := (r - 112.0)
-	return pow(k, 1.15) * 0.09 * (0.6 + noise.get_noise_2d(x, z) * 0.8) + noise.get_noise_2d(x * 3.0, z * 3.0) * minf(k * 0.08, 4.0)
+	var ease := 1.0
+	for v in VALLEYS:
+		ease *= smoothstep(47.0, 112.0, Vector2(x, z).distance_to(v))
+	if ease <= 0.0:
+		return 0.0
+	return ease * (pow(k, 1.15) * 0.09 * (0.6 + noise.get_noise_2d(x, z) * 0.8) + noise.get_noise_2d(x * 3.0, z * 3.0) * minf(k * 0.08, 4.0))
 
 func _build_ground() -> void:
 	var n := 140
@@ -936,7 +951,10 @@ func _build_nature() -> void:
 			continue
 		var s := rng.randf_range(0.8, 1.35)
 		var p := [Vector3(x, _height(x, z) - 0.1, z), s, rng.randf() * TAU, rng.randf()]
-		if rng.randf() < 0.42 and not inside or rng.randf() < 0.15:
+		var is_pine := rng.randf() < 0.42 and not inside or rng.randf() < 0.15
+		if VALLEYS.any(func(v): return Vector2(x, z).distance_to(v) < 78.0):
+			continue   # the neighbours have their own
+		if is_pine:
 			pine_pts.append(p)
 		else:
 			round_pts.append(p)
@@ -982,8 +1000,10 @@ func _build_nature() -> void:
 	bark.vertex_color_is_srgb = true
 	bark.albedo_color = Color("c99f74")
 	var leaves := Nature.puff_mat("puffleaf_a", 0.006, 7.4)
+	var needles := Nature.puff_mat("puffneedle_a", 0.004, 9.0)
+	tree_kit = {"trunk": trunk_mesh, "bark": bark, "canopy": canopy_mesh, "leaves": leaves, "pine_trunk": pine_trunk, "pine": pine_mesh, "needles": needles, "bush": Nature.bush_mesh()}
 	woodwork.attach(tmm, canopy_mm, wood_first, bark, leaves, fell_mesh)
-	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, Nature.puff_mat("puffneedle_a", 0.004, 9.0)]]:
+	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, needles]]:
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm[0]
 		inst.material_override = mm[1]
@@ -1081,7 +1101,7 @@ func _build_nature() -> void:
 		var r := B.mesh_inst(self, rm, Vector3(x, 0.0, z), B.mat("a19c90", 0.95), Vector3(0, rng.randf() * TAU, 0))
 		r.scale = Vector3(rr, rr * rng.randf_range(0.6, 0.9), rr * rng.randf_range(0.8, 1.4))
 	# --- bushes: along fence lines, beside buildings and scattered in the meadows ---
-	var bush_mesh := Nature.bush_mesh()
+	var bush_mesh: ArrayMesh = tree_kit["bush"]
 	var bpts := []
 	var bt := 0
 	while bpts.size() < 260 and bt < 6000:
@@ -1176,6 +1196,23 @@ func _woodland_floor(trees: Array) -> void:
 	litter_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(litter_inst)
 
+## The colour of a "tree", "pine" or "bush" in season se; s (0 to 1) tells one from the next.
+func leaf_colour(kind: String, se: int, s: float) -> Color:
+	if kind == "bush":
+		return [Color("5da83e").lerp(Color("7cbc48"), s), Color("4a9438").lerp(Color("68a83e"), s), Color("d08838").lerp(Color("b4a040"), s), Color("eef3f6")][se]
+	if kind == "pine":
+		var c := Color("3f8a58").lerp(Color("5a9e58"), s)
+		return c.lerp(Color("eef4f7"), 0.6) if se == 3 else c
+	match se:
+		0:
+			# a few trees in blossom
+			return Color("f6b3c6").lerp(Color("fbd6df"), s) if fmod(s * 37.0, 1.0) < 0.14 else Color("5fae42").lerp(Color("8cc850"), s)
+		1:
+			return Color("46963a").lerp(Color("6cb244"), s)
+		2:
+			return [Color("ef9436"), Color("e06a3c"), Color("f2ba48"), Color("c8a83e"), Color("d97a3a")][int(s * 5) % 5]
+	return Color("f4f8fb").lerp(Color("dfe9f0"), s)
+
 func _apply_season() -> void:
 	var se := G.season()
 	if not rosa.is_empty():
@@ -1198,9 +1235,7 @@ func _apply_season() -> void:
 		pm.set_shader_parameter("grass_col", ga.darkened(0.1) if se != 3 else Color("d8dde0"))
 	if bush_mm:
 		for i in range(bush_mm.instance_count):
-			var bs: float = bush_seeds[i]
-			var bc: Color = [Color("5da83e").lerp(Color("7cbc48"), bs), Color("4a9438").lerp(Color("68a83e"), bs), Color("d08838").lerp(Color("b4a040"), bs), Color("eef3f6")][se]
-			bush_mm.set_instance_color(i, bc)
+			bush_mm.set_instance_color(i, leaf_colour("bush", se, bush_seeds[i]))
 	bush_mat.set_shader_parameter("blossom", [0.16, 0.08, 0.0, 0.0][se])
 	grass_inst.visible = se != 3
 	if pen_grass:
@@ -1223,28 +1258,12 @@ func _apply_season() -> void:
 		f.set_season_meadow(meadow)
 		f.set_winter(se == 3)
 		f.set_grass_visible(se != 3)
-	var autumn := [Color("ef9436"), Color("e06a3c"), Color("f2ba48"), Color("c8a83e"), Color("d97a3a")]
 	for i in range(canopy_mm.instance_count):
-		var s: float = tree_seeds[i]
-		var c: Color
-		match se:
-			0:
-				c = Color("5fae42").lerp(Color("8cc850"), s)
-				if fmod(s * 37.0, 1.0) < 0.14:
-					c = Color("f6b3c6").lerp(Color("fbd6df"), s)   # a few trees in blossom
-			1:
-				c = Color("46963a").lerp(Color("6cb244"), s)
-			2:
-				c = autumn[int(s * 5) % 5]
-			3:
-				c = Color("f4f8fb").lerp(Color("dfe9f0"), s)
-		canopy_mm.set_instance_color(i, c)
+		canopy_mm.set_instance_color(i, leaf_colour("tree", se, tree_seeds[i]))
 	for i in range(pine_mm.instance_count):
-		var s: float = pine_seeds[i]
-		var c := Color("3f8a58").lerp(Color("5a9e58"), s)
-		if se == 3:
-			c = c.lerp(Color("eef4f7"), 0.6)
-		pine_mm.set_instance_color(i, c)
+		pine_mm.set_instance_color(i, leaf_colour("pine", se, pine_seeds[i]))
+	if neighbours:
+		neighbours.season()
 	rain.emitting = G.weather == "rain"
 	snow.emitting = G.weather == "snow"
 
@@ -3008,7 +3027,7 @@ func _find_interact() -> Dictionary:
 		return {}
 	var pp := player.global_position
 	var cands := []
-	for it in (room.spots if indoors else interactables):
+	for it in (room.spots if indoors else (neighbours.spots() if neighbours.here != "" else interactables)):
 		if it.has("cond") and not it["cond"].call():
 			continue
 		cands.append([it["pos"], float(it["r"]), it])
@@ -3498,6 +3517,8 @@ func store_positions() -> void:
 	G.player_pos = player.global_position if not driving else _beside_tractor()
 	if indoors:
 		G.player_pos = _doorstep(room.outside)   # a saved game starts out on the porch path
+	if neighbours.here != "":
+		G.player_pos = _doorstep(neighbours.SIGN + Vector3(-0.8, 0, 2.2))
 	G.player_pos.y = 0
 	G.tractor_pos = tractor.global_position
 	G.tractor_heading = tractor.heading
@@ -3552,6 +3573,9 @@ func _new_day(passed_out: bool) -> void:
 	if driving:
 		tractor.speed = 0
 		_exit_tractor()
+	if neighbours.here != "":
+		neighbours.leave(true)
+		dog.position = _doorstep(home.outside) + Vector3(1.6, 0, 1.0)
 	fishing = {}
 	bobber.visible = false
 	if indoors and room != home:
@@ -3609,6 +3633,7 @@ func start_game(load_save: bool) -> void:
 	else:
 		G.new_game()
 	leave_room()
+	neighbours.leave(true)
 	started = true
 	hud.hide_title()
 	cam.h_offset = 0.0
@@ -4118,7 +4143,7 @@ func _process(delta: float) -> void:
 			if dir.length() > 0.05:
 				sfx.step(player.global_position, Input.is_key_pressed(KEY_SHIFT))
 		var pp := player.global_position
-		player.global_position = room.keep_in(pp) if indoors else Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
+		player.global_position = room.keep_in(pp) if indoors else (neighbours.keep_in(pp) if neighbours.here != "" else Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND)))
 		var hit := _cell_at(aim_point())
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
 		if highlight.visible:

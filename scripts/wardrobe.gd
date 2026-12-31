@@ -7,9 +7,17 @@ extends RefCounted
 const HAIRS := [["tousled", "Tousled"], ["crop", "Short"], ["bob", "Bob"], ["waves", "Long waves"], ["ponytail", "Ponytail"], ["braids", "Plaits"], ["curls", "Curls"], ["buns", "Space buns"]]
 const HATS := [["none", "No hat"], ["straw", "Straw hat"], ["western", "Cowboy hat"], ["cap", "Farm cap"], ["scarf", "Headscarf"], ["beanie", "Bobble hat"], ["flowers", "Flower crown"],
 	["bunny", "Bunny ears"], ["stars", "Starry headband"], ["pumpkin", "Pumpkin hat"], ["muffs", "Fluffy earmuffs"]]
-## Keepsakes: these have to be won at the seasonal celebrations first.
-const WON := {"bunny": "Painted Egg Hunt, spring 4", "stars": "Fireworks Night, summer 4", "pumpkin": "Pumpkin Night, autumn 4", "muffs": "Snow Day, winter 4"}
-const OUTFITS := [["overalls", "Overalls"], ["flannel", "Checked shirt"], ["jumper", "Cosy jumper"], ["dress", "Pinafore dress"], ["raincoat", "Raincoat"]]
+## What the colours on the Clothes page paint, for each outfit: main, top and accent.
+const PAINTS := {"overalls": ["Overalls", "Shirt", "Neckerchief"], "flannel": ["Jeans", "Shirt", ""], "jumper": ["Trousers", "Jumper", "Stripes"], "dress": ["Dress", "Blouse", "Bow"], "raincoat": ["Coat", "", "Wellies"],
+	"tee": ["Shorts", "T-shirt", "Shoes"], "sundress": ["Dress", "", "Ribbons"], "cardigan": ["Skirt", "Blouse", "Cardigan"], "waistcoat": ["Waistcoat", "Shirt", "Bow tie"], "duffle": ["Coat", "", "Scarf"],
+	"pyjamas": ["Pyjamas", "", "Slippers"], "smock": ["Smock", "", "Neckerchief"], "poncho": ["Poncho", "Shirt", "Pattern"], "whites": ["Apron", "Tea towel", "Neckerchief"]}
+const LONG := ["raincoat", "duffle", "pyjamas", "smock"]        # sleeves in the main colour
+## Keepsakes: these have to be won at the seasonal celebrations, or given by a neighbour.
+const WON := {"bunny": "Painted Egg Hunt, spring 4", "stars": "Fireworks Night, summer 4", "pumpkin": "Pumpkin Night, autumn 4", "muffs": "Snow Day, winter 4",
+	"smock": "A present from Applecross Orchard", "poncho": "A present from Loomfield", "whites": "A present from Quint's Kitchen Garden"}
+const OUTFITS := [["overalls", "Overalls"], ["flannel", "Checked shirt"], ["jumper", "Cosy jumper"], ["dress", "Pinafore dress"], ["raincoat", "Raincoat"],
+	["tee", "Tee and shorts"], ["sundress", "Sundress"], ["cardigan", "Cardigan"], ["waistcoat", "Waistcoat"], ["duffle", "Duffle coat"], ["pyjamas", "Pyjamas"],
+	["smock", "Orchard smock"], ["poncho", "Woven poncho"], ["whites", "Cook's whites"]]
 const GLASSES := [["none", "None"], ["glasses", "Round"], ["halfmoon", "Half-moon"]]
 const BEARDS := [["none", "None"], ["moustache", "Moustache"], ["beard", "Beard"]]
 const CHEEKS := [["freckles", "Freckles"], ["rosy", "Rosy"], ["plain", "Plain"]]
@@ -60,7 +68,7 @@ static func surprise(won: Array = []) -> Dictionary:
 	return out
 
 static func stride(d: Dictionary) -> float:
-	return 0.72 if d["outfit"] == "dress" else 1.0
+	return 0.72 if d["outfit"] in ["dress", "sundress", "cardigan"] else 1.0
 
 static func _darker(hex: String, by: float) -> String:
 	return Color(hex).darkened(by).to_html(false)
@@ -75,14 +83,15 @@ static func _mats(d: Dictionary) -> Dictionary:
 	var acc: String = d["accent"]
 	var outfit: String = d["outfit"]
 	var pale := Color(top).get_luminance() > 0.5
-	return {
+	var out := {
 		"hair": [d["hair_col"], _darker(d["hair_col"], 0.4), ""],
 		"main": [main, "c9a25e", "plain" if outfit == "raincoat" else "twill"],
-		"skirt": [main, main, "weave"],
-		"legs": ["4d5870", "", "twill"],
+		"skin": [d["skin"], "", "plain"], "apple": ["d9483f", "", "plain"],
+		"skirt": [main, "fdf6e6", "dots"] if outfit == "sundress" else [main, _darker(main, 0.25), "gingham" if outfit == "cardigan" else "weave"],
+		"legs": ["5a5f6b", "fdf6e6", "check"] if outfit == "whites" else ["4d5870", "", "twill"],
 		"cuff": [_lighter(main, 0.32), "", "twill"],
-		"top": [top, _darker(top, 0.42) if pale else _lighter(top, 0.4), "gingham" if outfit == "flannel" else ("twill" if outfit == "raincoat" else "weave")],
-		"knit": [top, acc, "knit"] if outfit == "jumper" else [acc, acc, "knit"],
+		"top": [top, _darker(top, 0.42) if pale else _lighter(top, 0.4), "gingham" if outfit == "flannel" else ("stripes" if outfit == "tee" else ("twill" if outfit == "raincoat" else "weave"))],
+		"knit": [top, acc, "knit"] if outfit == "jumper" else ([main, acc if acc != main else "fdf6e6", "poncho"] if outfit == "poncho" else [acc, _darker(acc, 0.18) if outfit != "duffle" else "fdf6e6", "knit"]),
 		"band": [acc, "", "weave"],
 		"hat": [main, "", "twill"],
 		"hatdot": [acc, "fdf6e6" if Color(acc).get_luminance() < 0.75 else "c9584a", "dots"],
@@ -95,6 +104,21 @@ static func _mats(d: Dictionary) -> Dictionary:
 		"brass": ["e2b855", "", "metal"], "button": ["f7e9cc", "", "plain"], "frame": ["5a4038", "", "leather"] if Color(d["skin"]).get_luminance() > 0.45 else ["e2b855", "", "metal"],
 		"shoe": ["8a5636", "", "leather"], "sole": ["4b3428", "", "leather"], "welly": [acc, "", "leather"],
 	}
+	match outfit:
+		"sundress":
+			out["main"] = [main, "fdf6e6", "dots"]
+		"pyjamas":
+			out["main"] = [main, _lighter(main, 0.62) if Color(main).get_luminance() < 0.75 else _darker(main, 0.2), "dots"]
+		"smock":
+			out["main"] = [main, "fdf6e6" if Color(main).get_luminance() < 0.7 else "c98f5c", "coat"]
+		"duffle":
+			out["main"] = [main, _darker(main, 0.2), "weave"]
+		"tee":
+			out["top"] = [top, _darker(top, 0.35) if pale else "fdf6e6", "stripes"]
+		"poncho":
+			out["main"] = ["6b5a4c", "", "twill"]
+			out["cuff"] = ["8a7664", "", "twill"]
+	return out
 
 static func face_of(d: Dictionary) -> Dictionary:
 	var dark := 1.0 - Color(d["skin"]).get_luminance()
