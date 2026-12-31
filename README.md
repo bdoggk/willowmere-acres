@@ -122,6 +122,9 @@ All of the game is in `scripts/`:
 - `life.gd`: villagers, wildlife and foraging
 - `hands.gd`: the first-person hand, its sleeve and the tools it holds
 - `sparks.gd`: little bursts of soil, water, seeds, leaves and wood chips as you work
+- `portrait.gd`: the living portraits of townspeople in menus, orders and letters
+- `folk.gd` also gives townspeople things to carry, umbrellas, scarves and speech bubbles
+- The sky in `main.gd` has rainbows the morning after rain, and shooting stars on clear nights
 - `home.gd`: inside the farmhouse: the room, its lights and the view from the windows
 - `room.gd`: what every walk-in room shares (walls, windows, lamps, doors); `stable.gd` is inside the barn, `henhouse.gd` inside the coop
 - `fair.gd`: the seasonal fair green by the market

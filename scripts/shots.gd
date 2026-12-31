@@ -307,6 +307,25 @@ func _run() -> void:
 				var o: Vector3 = f.sign_node.global_position
 				await _fp_at("fp_sale", o + Vector3(0.6, 0, 3.6 if f.z0 > o.z + 9.0 else -3.4), o + Vector3(0, 1.1, 0))
 				break
+	if _want(["fp_rainbow", "fp_rainbow_b", "fp_stars"]):
+		G.weather = "sun"
+		G.rained = true
+		G.time = 8 * 60 + 30
+		m._apply_all()
+		await _frames(4)
+		var away: Vector3 = -m.sun.global_basis.z * Vector3(1, 0, 1)
+		await _fp_at("fp_rainbow", Vector3(4, 0, -8), Vector3(4, 0, -8) + away.normalized() * 30.0 + Vector3(0, 9, 0))
+		await _fp_at("fp_rainbow_b", m.POND + Vector3(-14, 0, 14), m.POND + Vector3(-14, 0, 14) + away.normalized() * 30.0 + Vector3(0, 8, 0))
+		G.time = 23 * 60
+		await _frames(4)
+		var a0 := -0.9
+		m._star_from = Vector3(sin(a0), 0.75, -cos(a0)).normalized()
+		m._star_to = Vector3(sin(a0 + 0.45), 0.5, -cos(a0 + 0.45)).normalized()
+		m._star_t = 100.0
+		m._star_go = 0.72
+		Engine.time_scale = 0.05
+		await _fp_at("fp_stars", Vector3(3, 0, -8), Vector3(3 + sin(-0.6) * 20.0, 11.0, -8 - cos(-0.6) * 20.0))
+		Engine.time_scale = 1.0
 	if _want(["fp_silo"]):
 		G.time = 10 * 60
 		await _fp_at("fp_silo", m.SILO + Vector3(-3, 0, 17), m.SILO + Vector3(1.5, 5.5, 0))

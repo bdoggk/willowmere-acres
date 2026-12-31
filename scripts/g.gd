@@ -259,6 +259,7 @@ const FRIEND_CHAT := 3
 const FRIEND_GIFT := 8
 const FRIEND_NAMES := ["Stranger", "Acquaintance", "Friendly", "Good friend", "Close friend"]
 var weather := "sun"
+var rained := false        # it rained yesterday: a rainbow this morning
 var mult := {}
 var owned := {}
 var cells := {}
@@ -469,6 +470,7 @@ func new_game() -> void:
 	hens_day = 0
 	cows_day = 0
 	weather = "sun"
+	rained = false
 	owned = {"A": true}
 	stats = {"earned": 0.0, "harvested": 0, "fish": 0}
 	sel_seed = "wheat"
@@ -1239,6 +1241,7 @@ func new_day(passed_out: bool) -> Array:
 		rep.append("%s has arrived!" % SEASONS[se])
 		if se == 3:
 			rep.append("Frost has withered the remaining crops. Plow the fields again in spring." + (" The greenhouse kept its beds safe." if built.get("greenhouse", false) else ""))
+	rained = weather == "rain"
 	var r := randf()
 	if se == 3:
 		weather = "snow" if r < 0.45 else ("cloud" if r < 0.7 else "sun")
@@ -1545,7 +1548,7 @@ func save_game() -> bool:
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
 		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "goals_done": goals_done,
-		"weather": weather, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
+		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
 		"tractor_heading": tractor_heading, "sheep_shorn_day": sheep_shorn_day,
@@ -1685,6 +1688,7 @@ func load_game() -> bool:
 			fixed[it] = int(o["items"][it])
 		o["items"] = fixed
 	weather = str(d.get("weather", "sun"))
+	rained = bool(d.get("rained", false))
 	mult = d.get("mult", mult)
 	owned = d.get("owned", owned)
 	stats = d.get("stats", stats)

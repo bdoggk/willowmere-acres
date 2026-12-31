@@ -37,6 +37,10 @@ uniform float cloud_cover = 0.35;
 uniform float cloud_dark = 0.0;
 uniform float night = 0.0;
 uniform float time_off = 0.0;
+uniform float rainbow = 0.0;
+uniform vec3 star_a = vec3(0.0, 1.0, 0.0);   // a shooting star's tail and head
+uniform vec3 star_b = vec3(0.0, 1.0, 0.0);
+uniform float star_on = 0.0;
 uniform sampler2D cloud_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D billow_noise : repeat_enable, filter_linear_mipmap;
 // round billows: big soft balls with smaller ones sitting on them
@@ -82,11 +86,31 @@ void sky() {
 		// thin edges facing the sun glow
 		cc += sun_col * pow(sd, 5.0) * (1.0 - c) * 0.8 * (1.0 - night);
 		cc *= mix(1.0, 0.55, cloud_dark);
-		cc *= mix(1.0, 0.1, night);
+		cc = mix(cc, mix(top_col, hor_col, 0.4) * (1.15 + 0.35 * (1.0 - shade)), night);   // moonlit blue heaps, not grey ones
 		col = mix(col, cc, c * smoothstep(0.0, 0.12, h));
-		vec3 sp = floor(d * 380.0);
+		// round stars of different sizes that wink slowly
+		vec3 sp = floor(d * 170.0);
 		float st = fract(sin(dot(sp, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-		col += vec3(step(0.9982, st)) * night * (1.0 - c) * smoothstep(0.02, 0.25, h) * 1.4;
+		float st2 = fract(st * 917.0);
+		float dot_r = length(fract(d * 170.0) - 0.5);
+		float wink = 0.7 + 0.3 * sin(time_off * 700.0 * (0.6 + st2) + st2 * 40.0);
+		float star = step(0.992, st) * (1.0 - smoothstep(0.12, 0.26 + 0.22 * st2, dot_r)) * wink;
+		vec3 star_col = mix(vec3(1.0, 0.9, 0.72), vec3(0.8, 0.9, 1.0), fract(st2 * 7.0));
+		col += star_col * star * night * (1.0 - c) * smoothstep(0.02, 0.2, h) * 3.2;
+		// a shooting star: bright at the head, thinning along the tail
+		vec3 ab = star_b - star_a;
+		float along = clamp(dot(d - star_a, ab) / max(dot(ab, ab), 0.00001), 0.0, 1.0);
+		float off = length(d - star_a - ab * along);
+		col += vec3(1.0, 0.95, 0.82) * (1.0 - smoothstep(0.0, 0.0012 + 0.0032 * along, off)) * along * star_on * (1.0 - 0.8 * c) * 3.5;
+		// the rainbow stands opposite the sun, soft at its feet and edges
+		if (LIGHT0_ENABLED) {
+			vec3 axis = normalize(vec3(-LIGHT0_DIRECTION.x, -0.12 * length(LIGHT0_DIRECTION.xz), -LIGHT0_DIRECTION.z) + vec3(0.0001));
+			float band = (acos(clamp(dot(d, axis), -1.0, 1.0)) - 0.56) / 0.085;
+			vec3 hue = clamp(abs(fract(vec3(0.0, 0.6667, 0.3333) + (0.92 - band) * 0.85) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+			hue = mix(hue, vec3(1.0), 0.18);
+			float bow = smoothstep(0.0, 0.18, band) * (1.0 - smoothstep(0.82, 1.0, band)) * smoothstep(0.0, 0.1, h);
+			col = mix(col, hue, bow * rainbow * 0.55);
+		}
 	}
 	COLOR = col;
 }
@@ -582,6 +606,25 @@ func cycle_gfx() -> void:
 	G.save_settings()
 	apply_gfx()
 
+## Now and then on a clear night a star streaks across the sky.
+var _star_t := 12.0
+var _star_from := Vector3.UP
+var _star_to := Vector3.UP
+func _shooting_star(clear: bool) -> void:
+	_star_t -= get_process_delta_time()
+	if _star_t <= 0.0:
+		_star_t = randf_range(18.0, 45.0)
+		var a := randf() * TAU
+		_star_from = Vector3(cos(a), randf_range(0.55, 0.85), sin(a)).normalized()
+		_star_to = (_star_from + Vector3(-sin(a), -0.35, cos(a)) * randf_range(0.35, 0.55) * (1.0 if randf() < 0.5 else -1.0) * Vector3(1, 0, 1) + Vector3(0, -0.18, 0)).normalized()
+		_star_go = 1.0 if clear else 0.0
+	_star_go = maxf(0.0, _star_go - get_process_delta_time() / 1.1)
+	var k := 1.0 - _star_go
+	sky_mat.set_shader_parameter("star_on", smoothstep(0.0, 0.15, _star_go) * smoothstep(0.0, 0.1, k) if _star_go > 0.0 else 0.0)
+	sky_mat.set_shader_parameter("star_a", _star_from.lerp(_star_to, maxf(0.0, k - 0.3)).normalized())
+	sky_mat.set_shader_parameter("star_b", _star_from.lerp(_star_to, k).normalized())
+var _star_go := 0.0
+
 func _update_sky() -> void:
 	var t := fmod(G.time, 1440.0) / 1440.0
 	var dp := (t - 0.21) / 0.58
@@ -634,9 +677,15 @@ func _update_sky() -> void:
 	sky_mat.set_shader_parameter("ground_col", hor.darkened(0.55))
 	sky_mat.set_shader_parameter("sun_col", sun_col)
 	sky_mat.set_shader_parameter("night", clampf(1.0 - day_f * 1.6, 0.0, 1.0))
-	sky_mat.set_shader_parameter("cloud_cover", {"sun": 0.32, "cloud": 0.62, "rain": 0.85, "snow": 0.8}.get(G.weather, 0.35))
+	sky_mat.set_shader_parameter("cloud_cover", {"sun": 0.32, "cloud": 0.62, "rain": 0.85, "snow": 0.8}.get(G.weather, 0.35) - (0.1 * (1.0 - day_f) if G.weather == "sun" else 0.0))
 	sky_mat.set_shader_parameter("cloud_dark", {"sun": 0.0, "cloud": 0.3, "rain": 0.45, "snow": 0.1}.get(G.weather, 0.0))
 	sky_mat.set_shader_parameter("time_off", Time.get_ticks_msec() * 0.0000025)
+	# the morning after rain a rainbow stands over the valley until it dries off towards noon
+	var bow := 0.0
+	if G.rained and G.weather in ["sun", "cloud"]:
+		bow = smoothstep(390.0, 450.0, fmod(G.time, 1440.0)) * (1.0 - smoothstep(630.0, 720.0, fmod(G.time, 1440.0)))
+	sky_mat.set_shader_parameter("rainbow", bow)
+	_shooting_star(day_f < 0.15 and wet < 0.6 and not indoors)
 	# denser light-catching haze at golden hour makes visible shafts of sunlight
 	env.volumetric_fog_density = 0.0004 + wet * 0.006 + dusk * 0.0015 + golden * 0.002 + mist * 0.004
 	env.volumetric_fog_albedo = Color(0.95, 0.95, 1.0).lerp(Color(1.0, 0.85, 0.7), dusk * 0.6)
