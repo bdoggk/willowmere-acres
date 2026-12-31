@@ -56,9 +56,10 @@ var BUILDS := {}            # woodcutting numbers ("chop") and the workbench pro
 var LETTERS := {}           # the mailbox: welcome, season, thank-you and chatter letters
 var VISITS := {}            # who drops in at the farm, what they bring and what they'd like to see
 var NEIGHBOURS := {}        # the neighbours' farms and what there is to help with
+var TOWN := {}              # Willowmere village: its shops, treats, questions and home styles
 var FAIRS := {}             # the seasonal fair and its basket contest
 var GOALS: Array = []       # long-term valley goals shown in the journal
-const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas", "parties"]
+const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas", "parties", "wants"]
 var PROJECTS: Array = []
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
@@ -177,6 +178,11 @@ func load_data() -> void:
 	VISITS = _read("visits.json", ["come", "stay"])
 	BDAYS = _read("birthdays.json", ["open", "close"])
 	NEIGHBOURS = _read("neighbours.json", ["walk", "open", "close", "farms", "letter"])
+	TOWN = _read("town.json", ["walk", "open", "close", "from", "to", "want_pay"])
+	for k in TOWN["shops"]:
+		for it in TOWN["shops"][k]["buys"]:
+			if not ITEMS.has(it):
+				data_errors.append("town.json: \"%s\" buys \"%s\", which isn't in items.json" % [k, it])
 	FAIRS = _read("festivals.json", ["open", "close"])
 	GOALS = _read("goals.json", []).get("goals", [])
 	for gl in GOALS:
@@ -281,6 +287,9 @@ var next_chatter := 4         # the day the next chatty letter is due
 var vfriend := {}             # villager id -> friendship points (0..100)
 var event_log := {}           # today's celebration: how far you've got (see event_state)
 var help_log := {}            # helping the neighbours: farm -> {day, done, won, times}
+var town_log := {}            # today in the village: {day, sold: {shop: n}, ate, wish, quiz, song, fire}
+var style := {}               # how the farmhouse is done up: {paper, rug, quilt}
+var styles: Array = []        # "paper/seaside" and so on: what you've bought
 var keepsakes := []           # hats won at the seasonal celebrations
 var fair_entered := 0         # the day you last entered a fair basket
 var goals_done: Array = []    # ids of valley goals already rewarded
@@ -562,6 +571,9 @@ func new_game() -> void:
 	fair_entered = 0
 	event_log = {}
 	help_log = {}
+	town_log = {}
+	style = {"paper": "", "rug": "", "quilt": ""}
+	styles = []
 	fish_log = {}
 	tour = {}
 	keepsakes = []
@@ -1398,6 +1410,7 @@ func new_day(passed_out: bool) -> Array:
 	else:
 		var rain_p: float = float(econ("rain_chance")[SEASON_KEYS[se]])
 		weather = "rain" if r < rain_p else ("cloud" if r < rain_p + 0.25 else "sun")
+	town_log = {}
 	event_log = {}
 	if my_bday > 0 and (day - 1) % 28 + 1 == my_bday and (my_party == 0 or day - my_party >= 21):
 		my_party = day
@@ -1717,7 +1730,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "fish_log": fish_log, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "town_log": town_log, "style": style, "styles": styles, "fish_log": fish_log, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1881,6 +1894,7 @@ func load_game() -> bool:
 		var h: Variant = (d["help_log"] as Dictionary).get(f["key"]) if d.get("help_log") is Dictionary else null
 		if h is Dictionary and h.get("done") is Array and h["done"].size() == int(f["count"]):
 			help_log[f["key"]] = {"day": int(h.get("day", 0)), "done": h["done"].map(func(v): return int(v)), "won": bool(h.get("won", false)), "times": int(h.get("times", 0))}
+	_load_town(d)
 	event_log = {}
 	var el: Variant = d.get("event_log")
 	if el is Dictionary and int(el.get("day", 0)) == day and is_event_day() and el.get("done") is Array:
@@ -2092,7 +2106,7 @@ func give_gift(id: String, item: String) -> String:
 # ---------------- valley goals ----------------
 func goal_value(kind: String) -> float:
 	match kind:
-		"harvested", "orders", "fish", "wood", "foraged", "teas", "parties":
+		"harvested", "orders", "fish", "wood", "foraged", "teas", "parties", "wants":
 			return float(stats.get(kind, 0))
 		"earned":
 			return float(stats.get("earned", 0.0))
@@ -2189,6 +2203,223 @@ func help_do(key: String, i: int) -> bool:
 	if not f["outfit"] in keepsakes:
 		keepsakes.append(f["outfit"])
 		say("And a present: %s! Try it on at the mirror at home." % f["present"])
+	return true
+
+# ---------------- the village (town.gd, shop.gd) ----------------
+func _load_town(d: Dictionary) -> void:
+	town_log = {}
+	var t: Variant = d.get("town_log")
+	if t is Dictionary and int(t.get("day", 0)) == day:
+		var mine := town_today()
+		for k in ["wish", "quiz", "song", "fire"]:
+			mine[k] = bool(t.get(k, false))
+		if t.get("ate") is Array:
+			mine["ate"] = t["ate"].map(func(v): return str(v))
+		if t.get("sold") is Dictionary:
+			for k in TOWN["shops"]:
+				if int(t["sold"].get(k, 0)) > 0:
+					mine["sold"][k] = int(t["sold"][k])
+	styles = []
+	if d.get("styles") is Array:
+		for s in d["styles"]:
+			var bits := str(s).split("/")
+			if bits.size() == 2 and TOWN["styles"].has(bits[0]) and not str(s) in styles and not style_def(bits[0], bits[1]).is_empty():
+				styles.append(str(s))
+	style = {"paper": "", "rug": "", "quilt": ""}
+	if d.get("style") is Dictionary:
+		for k in style:
+			var id := str(d["style"].get(k, ""))
+			if "%s/%s" % [k, id] in styles:
+				style[k] = id
+
+## What you've done in the village; starts afresh every day.
+func town_today() -> Dictionary:
+	if int(town_log.get("day", 0)) != day:
+		town_log = {"day": day, "sold": {}, "ate": [], "wish": false, "quiz": false, "song": false, "fire": false}
+	return town_log
+
+## The one thing a shop would like from the farm today: {item, n, pay}.
+func shop_want(key: String) -> Dictionary:
+	var pool: Array = []
+	for it in TOWN["shops"][key]["buys"]:
+		if CROPS.has(it) and not (crop_unlocked(it) and in_season(it)):
+			continue
+		if FORAGE.has(it) and not (season() in FORAGE[it]):
+			continue
+		pool.append(it)
+	if pool.is_empty():
+		pool = TOWN["shops"][key]["buys"]
+	var item: String = pool[absi(hash("%s%d" % [key, day])) % pool.size()]
+	var pay := price(item) * float(TOWN["want_pay"])
+	return {"item": item, "n": clampi(roundi(float(TOWN["want_worth"]) / float(ITEMS[item]["price"])), 2, 20), "pay": pay}
+
+func shop_left(key: String) -> int:
+	return maxi(0, int(shop_want(key)["n"]) - int(town_today()["sold"].get(key, 0)))
+
+func shop_sell(key: String) -> int:
+	var w := shop_want(key)
+	var item: String = w["item"]
+	var n := mini(shop_left(key), int(inv[item]))
+	if n <= 0:
+		return 0
+	var v := roundf(float(w["pay"]) * n)
+	inv[item] = int(inv[item]) - n
+	money += v
+	stats["earned"] = float(stats["earned"]) + v
+	gain_xp(v / 25.0)
+	did.emit("sell", 1)
+	town_today()["sold"][key] = int(town_today()["sold"].get(key, 0)) + n
+	var who: String = TOWN["shops"][key]["host"]
+	say("%s takes %d %s for %s" % [first_name(who), n, String(ITEMS[item]["name"]).to_lower(), money_text(v)])
+	if shop_left(key) == 0:
+		stats["wants"] = int(stats.get("wants", 0)) + 1
+		befriend(who, int(TOWN["want_friend"]))
+		say("That's everything they needed! Friendship +%d" % int(TOWN["want_friend"]))
+	sound.emit("coin")
+	return n
+
+func treat_price(t: Dictionary) -> float:
+	return 0.0 if t.get("first_free", false) and not stats.get("cider", false) else float(t["price"])
+
+func had_treat(t: Dictionary) -> bool:
+	return t["name"] in town_today()["ate"]
+
+## Something to eat or drink there and then. Each is sold once a day.
+func buy_treat(t: Dictionary) -> bool:
+	if had_treat(t):
+		return false
+	if not spend(treat_price(t)):
+		return false
+	if t.get("first_free", false):
+		stats["cider"] = true
+	town_today()["ate"].append(t["name"])
+	pass_time(float(t["minutes"]))
+	hunger = minf(100, hunger + float(t["hunger"]))
+	fun = minf(100, fun + float(t["fun"]))
+	energy = minf(100, energy + float(t["energy"]))
+	did.emit("eat", 1)
+	say("%s. %s" % [t["name"], treat_text(t)])
+	sound.emit("eat")
+	return true
+
+func treat_text(t: Dictionary) -> String:
+	var bits := []
+	for k in ["hunger", "fun", "energy"]:
+		if int(t[k]) > 0:
+			bits.append("%s +%d" % [k.capitalize(), int(t[k])])
+	return ", ".join(bits)
+
+func soup() -> Dictionary:
+	var s: Dictionary = TOWN["soup"].duplicate()
+	s["desc"] = String(s["kinds"][season()]) + ", in a bowl you could swim in."
+	return s
+
+## A dollar in the fountain, once a day.
+func make_wish() -> bool:
+	if town_today()["wish"] or not spend(1):
+		return false
+	town_today()["wish"] = true
+	var all: Array = TOWN["wishes"]
+	var w: Dictionary = all[absi(hash("wish%d" % day)) % all.size()]
+	fun = minf(100, fun + float(w["fun"]))
+	money += float(w.get("money", 0))
+	if w.has("seeds"):
+		var k := _gift_crop("strawberry")
+		seeds[k] = int(seeds.get(k, 0)) + int(w["seeds"])
+		say("%s %d %s seeds!" % [w["text"], int(w["seeds"]), String(CROPS[k]["name"]).to_lower()])
+	else:
+		say("%s  Fun +%d%s" % [w["text"], int(w["fun"]), ", %s" % money_text(float(w["money"])) if w.has("money") else ""])
+	return true
+
+## Today's question, with its answers in today's order.
+func quiz() -> Dictionary:
+	var all: Array = TOWN["quiz"]
+	var q: Dictionary = all[(day * 5 + 3) % all.size()]
+	var mixed: Array = q["answers"].duplicate()
+	var r := RandomNumberGenerator.new()
+	r.seed = day * 104729
+	for i in range(mixed.size() - 1, 0, -1):
+		var j := r.randi_range(0, i)
+		var keep: Variant = mixed[i]
+		mixed[i] = mixed[j]
+		mixed[j] = keep
+	return {"ask": q["ask"], "answers": mixed, "right": q["answers"][0], "say": q["say"]}
+
+func answer_quiz(a: String) -> bool:
+	if town_today()["quiz"]:
+		return false
+	town_today()["quiz"] = true
+	var q := quiz()
+	var good: bool = a == q["right"]
+	pass_time(5)
+	fun = minf(100, fun + (10 if good else int(TOWN["quiz_wrong"])))
+	if good:
+		money += float(TOWN["quiz_pay"])
+		befriend("school", 2)
+		gain_xp(5)
+		sound.emit("friend")
+		say("Quite right! The prize is %s, and friendship +2." % money_text(float(TOWN["quiz_pay"])))
+	else:
+		sound.emit("nope")
+		say("Not quite, but a good try. Fun +%d" % int(TOWN["quiz_wrong"]))
+	return good
+
+func song_time() -> bool:
+	return time >= float(TOWN["song"]["from"]) * 60.0 and time < float(TOWN["song"]["to"]) * 60.0
+
+## Joining in the evening's singing. with: whoever is there.
+func sing_along(with: Array) -> bool:
+	if town_today()["song"] or not song_time():
+		return false
+	town_today()["song"] = true
+	var s: Dictionary = TOWN["song"]
+	pass_time(float(s["minutes"]))
+	fun = minf(100, fun + float(s["fun"]))
+	for id in with:
+		befriend(id, int(s["friend"]))
+	stats["songs"] = int(stats.get("songs", 0)) + 1
+	say("What a chorus! Fun +%d, and friendship +%d with everyone here." % [int(s["fun"]), int(s["friend"])])
+	return true
+
+func warm_up() -> void:
+	if town_today()["fire"]:
+		say("You're warm right through already.")
+		return
+	town_today()["fire"] = true
+	pass_time(float(TOWN["fire"]["minutes"]))
+	energy = minf(100, energy + float(TOWN["fire"]["energy"]))
+	say("Toasty. Energy +%d" % int(TOWN["fire"]["energy"]))
+
+func style_def(kind: String, id: String) -> Dictionary:
+	for s in TOWN["styles"][kind]:
+		if s["id"] == id:
+			return s
+	return {}
+
+## What's up at home now ("" is what came with the house).
+func style_now(kind: String) -> Dictionary:
+	var s := style_def(kind, String(style.get(kind, "")))
+	return s if not s.is_empty() else TOWN["styles"][kind][0]
+
+func owns_style(kind: String, id: String) -> bool:
+	return id == TOWN["styles"][kind][0]["id"] or "%s/%s" % [kind, id] in styles
+
+## Buys it if need be, and puts it up.
+func use_style(kind: String, id: String) -> bool:
+	var s := style_def(kind, id)
+	if s.is_empty():
+		return false
+	if not owns_style(kind, id):
+		if not spend(float(s["price"])):
+			return false
+		styles.append("%s/%s" % [kind, id])
+		fun = minf(100, fun + 8)
+		sound.emit("coin")
+		say("%s: it'll be up by the time you're home. Fun +8" % s["name"])
+	else:
+		say("%s it is." % s["name"])
+	style[kind] = "" if id == TOWN["styles"][kind][0]["id"] else id
+	world_changed.emit()
 	return true
 
 # ---------------- neighbours who drop in (visits.gd) ----------------
@@ -2569,6 +2800,9 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 	if day >= 3 and not ("neighbours" in mail_sent) and NEIGHBOURS.has("letter"):
 		mail_sent.append("neighbours")
 		post_letter("neighbours", NEIGHBOURS["letter"])
+	if day >= 2 and not ("village" in mail_sent) and TOWN.has("letter"):
+		mail_sent.append("village")
+		post_letter("village", TOWN["letter"])
 	var fr: Dictionary = LETTERS.get("friends", {})
 	for id in fr:
 		for l in fr[id]:

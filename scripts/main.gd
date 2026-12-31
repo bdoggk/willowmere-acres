@@ -23,7 +23,7 @@ const PropsScript := preload("res://scripts/props.gd")
 
 const BOUND := 98.0
 # where the neighbours live: flat ground among the hills (neighbours.gd)
-const VALLEYS := [Vector2(262, -30), Vector2(-262, -75), Vector2(-20, 268)]
+const VALLEYS := [Vector2(262, -30), Vector2(-262, -75), Vector2(-20, 268), Vector2(255, 215)]
 const HOUSE := Vector3(0, 0, -32)
 const BARN := Vector3(-46, 0, -38)
 const COOP := Vector3(-24, 0, -40)
@@ -3107,6 +3107,8 @@ func _find_interact() -> Dictionary:
 		var score := d * (1.0 + ang)
 		if String(c[2]["label"]).begins_with("Pet ") and ang > (0.12 if indoors else 0.3):
 			score += 5.0   # he wanders about: only first choice when you look right at him
+		elif c[2]["label"] == "Pet Biscuit" and G.day * 1440.0 + G.time - dog_pet_time < 60.0:
+			score += 5.0   # and once he's had his cuddle, he lets you get at whatever's behind him
 		if score < bs:
 			bs = score
 			best = c[2]
@@ -3649,9 +3651,9 @@ func leave_room() -> void:
 	was.visible = false
 	was.depart()
 	player.global_position = _doorstep(was.outside)
-	yaw = PI
+	yaw = was.out_yaw
 	pitch = 0.12
-	player.face = 0.0
+	player.face = yaw + PI
 	rig.global_position = player.global_position + Vector3(0, EYE, 0)
 	was.wake_dog(dog, player.global_position + Vector3(1.6, 0, 1.0))
 	was.blink()
@@ -3663,12 +3665,12 @@ func _new_day(passed_out: bool) -> void:
 	visits.reset()
 	party.reset()
 	pond.leave(true)
+	if indoors and room != home:
+		leave_room()   # nodded off in the barn or at the inn: you still wake up at home
 	if neighbours.here != "":
 		neighbours.leave(true)
 		dog.position = _doorstep(home.outside) + Vector3(1.6, 0, 1.0)
 	_stop_fishing()
-	if indoors and room != home:
-		leave_room()   # nodded off in the barn: you still wake up at home
 	player.global_position = _doorstep(home.outside)
 	player.face = 0.0
 	yaw = PI
@@ -3690,6 +3692,7 @@ func _new_day(passed_out: bool) -> void:
 
 func _apply_all() -> void:
 	_update_board()
+	home.restyle()
 	woodwork.refresh_builds()
 	life.refresh_forage()
 	_apply_season()
@@ -3701,6 +3704,7 @@ func _apply_all() -> void:
 
 func _on_world_changed() -> void:
 	_update_board()
+	home.restyle()
 	woodwork.refresh_builds()
 	life.refresh_forage()
 	_apply_decor()

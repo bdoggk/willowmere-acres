@@ -18,6 +18,10 @@ var beams: Array = []                     # daylight through the windows (SpotLi
 var lamps: Array = []                     # [light, energy by day, energy by night]
 var shades: StandardMaterial3D            # glowing lamp shades and bulbs
 var fade: ColorRect
+var out_yaw := PI                         # which way you look as you step out
+var fire: OmniLight3D
+var flames: Array = []
+var hearth := Vector3.INF                 # where the fire crackles, if there is one
 
 const VIEW_CODE := """
 shader_type spatial;
@@ -96,10 +100,10 @@ func _gingham(hex: String, size_m: float = 0.16) -> StandardMaterial3D:
 		return Color("fdf7ea").lerp(c, k))
 
 ## A braided oval rug: rings of colour, each a touch lower than the one inside it.
-func _rug(pos: Vector3, r: float, squash: float, cols: Array) -> void:
+func _rug(pos: Vector3, r: float, squash: float, cols: Array, on: Node3D = null) -> void:
 	for k in range(cols.size()):
 		var rr := r * (1.0 - float(k) / cols.size())
-		var d := B.cyl(self, rr, rr + 0.015, 0.03, pos + Vector3(0, 0.012 + k * 0.004, 0), _cloth(cols[k], 3.0), Vector3.ZERO, 40)
+		var d := B.cyl(on if on else self, rr, rr + 0.015, 0.03, pos + Vector3(0, 0.012 + k * 0.004, 0), _cloth(cols[k], 3.0), Vector3.ZERO, 40)
 		d.scale.z = squash
 		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -209,6 +213,82 @@ func _pane_light() -> ImageTexture:
 		img.generate_mipmaps()
 		_gobo = ImageTexture.create_from_image(img)
 	return _gobo
+
+func _books(parent: Node3D, from: Vector3, w: float, seed_v: int, h: float = 0.32) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var cols := ["d9705a", "7fa8a0", "f0c56a", "8fa7cf", "a9c08a", "e8a59a", "b98955", "f6e7c4"]
+	var x := 0.0
+	while x < w - 0.06:
+		var t := rng.randf_range(0.045, 0.08)
+		var bh := h * rng.randf_range(0.72, 1.0)
+		var lean := 0.16 if rng.randf() < 0.12 else 0.0
+		_soft(parent, Vector3(t, bh, 0.22), from + Vector3(x + t * 0.5, bh * 0.5, 0), B.mat(cols[rng.randi() % cols.size()], 0.8), 0.012, Vector3(0, 0, lean))
+		x += t + 0.006 + lean * 0.3
+
+# ------------------------------------------------------------------ the room
+
+func _armchair(pos: Vector3, rot_y: float, hex: String, cushion: String) -> void:
+	var g := _group(pos, rot_y)
+	var c := _cloth(hex, 1.6)
+	_soft(g, Vector3(1.0, 0.36, 0.9), Vector3(0, 0.34, 0), c, 0.14)
+	_soft(g, Vector3(0.68, 0.2, 0.72), Vector3(0, 0.56, 0.08), c, 0.095)
+	_soft(g, Vector3(0.95, 0.95, 0.3), Vector3(0, 0.82, -0.36), c, 0.145, Vector3(-0.12, 0, 0))
+	for sx in [-1.0, 1.0]:
+		_soft(g, Vector3(0.26, 0.5, 0.86), Vector3(sx * 0.46, 0.55, 0.03), c, 0.125)
+		for sz in [-0.3, 0.3]:
+			B.cyl(g, 0.045, 0.03, 0.18, Vector3(sx * 0.36, 0.09, sz), B.mat("a8744a", 0.6), Vector3.ZERO, 10)
+	_soft(g, Vector3(0.44, 0.42, 0.16), Vector3(0.05, 0.84, -0.08), _cloth(cushion, 2.0), 0.078, Vector3(-0.3, 0, 0.15))
+	B.solid(self, Vector3(1.0, 1.2, 0.95), pos + Vector3(0, 0.6, 0), rot_y)
+
+func _chair(pos: Vector3, rot_y: float) -> void:
+	var g := _group(pos, rot_y)      # the seat faces local +z
+	var wood := B.mat("e0b684", 0.7)
+	_soft(g, Vector3(0.52, 0.07, 0.5), Vector3(0, 0.55, 0), wood, 0.03)
+	_soft(g, Vector3(0.46, 0.09, 0.44), Vector3(0, 0.61, 0), _cloth("8fb8b4", 2.0), 0.042)
+	for sx in [-0.2, 0.2]:
+		for sz in [-0.19, 0.19]:
+			B.cyl(g, 0.03, 0.024, 0.54, Vector3(sx, 0.27, sz), wood, Vector3.ZERO, 10)
+		B.cyl(g, 0.026, 0.03, 0.62, Vector3(sx, 0.87, -0.23), wood, Vector3(-0.1, 0, 0), 10)
+	for y in [0.86, 1.08]:
+		_soft(g, Vector3(0.5, 0.12, 0.045), Vector3(0, y, -0.24 - (y - 0.86) * 0.1), wood, 0.02, Vector3(-0.1, 0, 0))
+	B.solid(self, Vector3(0.5, 1.0, 0.5), pos + Vector3(0, 0.5, 0))
+
+## A stone hearth in the middle of the back wall, with a crackling fire.
+func fireplace() -> Node3D:
+	var g := _group(Vector3(0, 0, -half.y))
+	var stone := B.tmat("stone", "e2d5c0", 0.55, 0.9)
+	var brick := B.mat("a8604a", 0.95)
+	_soft(g, Vector3(2.5, 0.16, 1.35), Vector3(0, 0.08, 0.6), stone, 0.06)
+	for sx in [-1.0, 1.0]:
+		_soft(g, Vector3(0.55, 1.5, 0.8), Vector3(sx * 0.87, 0.85, 0.4), stone, 0.08)
+	_soft(g, Vector3(2.3, 0.5, 0.8), Vector3(0, 1.55, 0.4), stone, 0.08)
+	_soft(g, Vector3(1.75, tall - 1.8, 0.62), Vector3(0, 1.8 + (tall - 1.8) * 0.5, 0.31), stone, 0.08)
+	_soft(g, Vector3(1.3, 1.25, 0.08), Vector3(0, 0.75, 0.1), B.mat("4a2c22", 1.0), 0.02)
+	# an arch of little bricks round the opening
+	for k in range(9):
+		var a := PI * (k + 0.5) / 9.0
+		_soft(g, Vector3(0.15, 0.2, 0.14), Vector3(-cos(a) * 0.6, 1.0 + sin(a) * 0.36, 0.78), brick, 0.035, Vector3(0, 0, atan2(cos(a), sin(a))))
+	_soft(g, Vector3(2.75, 0.15, 1.05), Vector3(0, 1.88, 0.47), B.mat("b98352", 0.7), 0.05)
+	# logs, embers and round, friendly flames
+	for l in [[Vector3(-0.12, 0.25, 0.45), 0.25], [Vector3(0.14, 0.25, 0.55), -0.2], [Vector3(0, 0.4, 0.48), 0.05]]:
+		B.cyl(g, 0.085, 0.09, 0.75, l[0], B.tmat("bark", "8a5f42", 1.0, 0.95), Vector3(0, l[1], PI / 2.0), 12)
+	for f in [[0.0, 0.26, 0.7, "e8642a"], [-0.24, 0.17, 0.45, "ec7430"], [0.24, 0.18, 0.5, "ea6c2c"], [0.0, 0.17, 0.44, "f7a83a"], [0.0, 0.09, 0.24, "ffe08a"]]:
+		var fm := StandardMaterial3D.new()
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.albedo_color = Color(f[3])
+		# a teardrop: a ball below, drawn up to a soft point
+		var fl := _group(Vector3(f[0], 0.34 + float(f[1]) * 0.8, 0.5 + 0.1 * flames.size() * 0.5), 0.0, g)
+		B.sphere(fl, f[1], Vector3.ZERO, fm, Vector3(1, 1, 0.5), 20).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		B.mesh_inst(fl, B.round_cyl(0.012, float(f[1]) * 0.95, float(f[2]) - float(f[1]), 20), Vector3(0, (float(f[2]) - float(f[1])) * 0.5 + 0.03, 0), fm, Vector3.ZERO, false).scale.z = 0.5
+		flames.append(fl)
+	fire = OmniLight3D.new()
+	fire.light_color = Color("ff9c50")
+	fire.omni_range = 6.5
+	fire.position = Vector3(0, 0.85, 1.15)
+	g.add_child(fire)
+	hearth = Vector3(0, 0.5, 0.6 - half.y)
+	return g
 
 # ------------------------------------------------------------------ building
 func begin(at: Vector3) -> void:
@@ -342,6 +422,12 @@ func light(delta: float, day_f: float, sun_col: Color, top: Color, hor: Color) -
 	var dark := clampf(1.0 - day_f * 1.3, 0.0, 1.0)
 	for l in lamps:
 		(l[0] as Light3D).light_energy = lerpf(l[1], l[2], maxf(dark, (1.0 - dim) * 0.5))
+	if fire:
+		fire.light_energy = 1.7 + sin(t * 9.0) * 0.12 + sin(t * 23.0 + 1.0) * 0.1
+	for i in range(flames.size()):
+		var f: Node3D = flames[i]
+		f.scale = Vector3(1.0 + sin(t * 7.0 + i) * 0.06, 1.0 + sin(t * 8.0 + i * 2.1) * 0.14, 1.0)
+		f.rotation.z = sin(t * 5.0 + i * 1.7) * 0.1
 	for b in beams:
 		b.light_energy = 3.8 * day_f * dim
 		b.light_color = sun_col

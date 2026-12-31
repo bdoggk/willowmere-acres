@@ -5,6 +5,7 @@ extends Node3D
 ## at home and something to help with once a day: G keeps count, data/neighbours.json has the words.
 
 const AnimalScript := preload("res://scripts/animal.gd")
+const TownScript := preload("res://scripts/town.gd")
 const SIGN := Vector3(60.5, 0, -20.4)
 const REACH := 39.0                         # how far you can wander from the middle
 const ARRIVE := Vector3(0, 0, 33.0)
@@ -17,6 +18,7 @@ var here := ""                # the farm you're visiting, or "" at home
 var farms := {}               # key -> {node, spots, tick, set, host}
 var fade: ColorRect
 var rng := RandomNumberGenerator.new()
+var town: Node3D             # Willowmere village (town.gd), the fourth way the signpost points
 var shown_state := ""
 var trees: Array = []         # apple trees: {ribbon, wet, apples, wrap}
 var lambs: Array = []         # {node, at, state}: 0 lost, 1 following, 2 home
@@ -33,7 +35,7 @@ func _init() -> void:
 	name = "Neighbours"
 
 func centre(key: String) -> Vector3:
-	var v: Vector2 = m.VALLEYS[["orchard", "loom", "kitchen"].find(key)]
+	var v: Vector2 = m.VALLEYS[["orchard", "loom", "kitchen", "town"].find(key)]
 	return Vector3(v.x, 0, v.y)
 
 # ---------------------------------------------------------------- the signpost
@@ -41,6 +43,10 @@ func build() -> void:
 	var cl := CanvasLayer.new()
 	cl.layer = 50
 	add_child(cl)
+	town = TownScript.new()
+	town.m = m
+	town.nb = self
+	add_child(town)
 	fade = ColorRect.new()
 	fade.color = Color("2a1c14")
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -54,12 +60,12 @@ func build() -> void:
 	B.mesh_inst(n, B.round_cyl(0.10, 0.13, 3.1, 16), Vector3(0, 1.5, 0), post)
 	B.sphere(n, 0.16, Vector3(0, 3.12, 0), B.mat("f3cf6a", 0.5), Vector3.ONE, 18)
 	var k := 0
-	for f in G.NEIGHBOURS["farms"]:
+	for f in [{"name": "Willowmere"}] + (G.NEIGHBOURS["farms"] as Array):
 		var arm := Node3D.new()
-		arm.position = Vector3(0, 2.62 - 0.46 * k, 0.10)
-		arm.rotation = Vector3(0, [-0.30, 0.22, -0.10][k], [0.03, -0.03, 0.02][k])
+		arm.position = Vector3(0, 2.72 - 0.44 * k, 0.10)
+		arm.rotation = Vector3(0, [0.12, -0.30, 0.22, -0.10][k], [-0.02, 0.03, -0.03, 0.02][k])
 		n.add_child(arm)
-		var col: String = ["e0705e", "9a7fc0", "7fae6a"][k]
+		var col: String = ["4f93b8", "e0705e", "9a7fc0", "7fae6a"][k]
 		B.mesh_inst(arm, B.round_box(Vector3(1.75, 0.36, 0.08), 0.035), Vector3(0.42, 0, 0), B.mat(col, 0.8))
 		B.mesh_inst(arm, B.round_box(Vector3(0.265, 0.265, 0.078), 0.03), Vector3(1.29, 0, 0), B.mat(col, 0.8), Vector3(0, 0, PI / 4.0))
 		var l := Label3D.new()
@@ -78,13 +84,15 @@ func build() -> void:
 	B.solid_cyl(n, 0.22, 3.0, Vector3(0, 1.5, 0))
 
 func register(list: Array) -> void:
-	list.append({"pos": SIGN + Vector3(0, 0, 0.5), "r": 2.8, "label": "Visit the neighbours", "act": func(): m.hud.open("lane")})
+	list.append({"pos": SIGN + Vector3(0, 0, 0.5), "r": 2.8, "label": "Read the signpost", "act": func(): m.hud.open("lane")})
 
 func info(key: String) -> Dictionary:
-	return G.neighbour(key)
+	return G.TOWN if key == "town" else G.neighbour(key)
 
 ## Why you can't call round just now, or "".
 func away(key: String) -> String:
+	if key == "town":
+		return town.away()
 	var who: String = String(G.CUSTOMERS[info(key)["host"]]["name"]).trim_prefix("Chef ").get_slice(" ", 0)
 	if G.event_open():
 		return "%s has gone to %s." % [who, G.event()["name"]]
@@ -105,19 +113,24 @@ func go(key: String) -> void:
 	m._stop_fishing()
 	if not farms.has(key):
 		_build_farm(key)
-	G.pass_time(float(G.NEIGHBOURS["walk"]))
+	G.pass_time(_walk(key))
 	here = key
 	shown_state = ""
 	var f: Dictionary = farms[key]
 	f["node"].visible = true
 	_solid(f, true)
-	f["host"]["hello"] = 0
-	Folk.dress_for(f["host"]["parts"], G.weather == "rain", G.season() == 3)
-	_begin_day(key)
+	if key == "town":
+		town.arrive()
+	else:
+		f["host"]["hello"] = 0
+		Folk.dress_for(f["host"]["parts"], G.weather == "rain", G.season() == 3)
+		_begin_day(key)
 	_place_you(centre(key) + ARRIVE, 0.0)
 	m.sfx.play("step_dirt")
 	_blink()
 	G.say("Welcome to %s!" % info(key)["name"])
+	if key == "town":
+		return
 	G.say("%s" % ["You've already helped today, but it's always nice to call round." if G.help_state(key)["won"] else String(G.help_job(key)["ask"])])
 
 ## Back to the signpost. quiet: whisked home by bedtime rather than walking.
@@ -125,14 +138,18 @@ func leave(quiet: bool = false) -> void:
 	if here == "":
 		return
 	var f: Dictionary = farms[here]
+	var walk := _walk(here)
 	here = ""
 	f["node"].visible = false
 	_solid(f, false)
 	if quiet:
 		return
-	G.pass_time(float(G.NEIGHBOURS["walk"]))
+	G.pass_time(walk)
 	_place_you(m._doorstep(SIGN + Vector3(-0.8, 0, 2.2)), PI * 0.5)
 	_blink()
+
+func _walk(key: String) -> float:
+	return float(G.TOWN["walk"] if key == "town" else G.NEIGHBOURS["walk"])
 
 func _solid(f: Dictionary, on: bool) -> void:
 	for b in (f["node"] as Node3D).find_children("*", "StaticBody3D", true, false):
@@ -179,8 +196,12 @@ func _build_farm(key: String) -> void:
 			_loom(f, n)
 		"kitchen":
 			_kitchen(f, n)
-	_gateway(n, String(info(key)["name"]), {"orchard": "e0705e", "loom": "9a7fc0", "kitchen": "7fae6a"}[key])
+		"town":
+			town.build(f, n)
+	_gateway(n, String(info(key)["name"]), {"town": "4f93b8", "orchard": "e0705e", "loom": "9a7fc0", "kitchen": "7fae6a"}[key])
 	_countryside(f, n)
+	if key == "town":
+		f["leaves"].append_array(town.leaves)
 	m._apply_season()
 
 func _spot(f: Dictionary, p: Vector3, r: float, label: String, act: Callable, cond: Callable = Callable()) -> Dictionary:
@@ -987,34 +1008,43 @@ func _process(delta: float) -> void:
 	if here == "":
 		return
 	var f: Dictionary = farms[here]
+	if here == "town":
+		_dusk()
+		town.tick(delta)
+		return
 	var st := "%d|%s|%s" % [G.day, here, G.help_state(here)]
 	if st != shown_state:
 		_refresh()
 		shown_state = st
-	var dark: float = 1.0 - float(m.day_f)
-	for g in glow:
-		g[0].light_energy = g[1] * dark
-		g[0].visible = dark > 0.02
+	_dusk()
 	if here == "loom":
 		_tick_lambs()
 	if here == "kitchen":
 		var t := G.ticks() / 1000.0
 		oven_light.light_energy = 1.1 + 0.25 * sin(t * 9.0) * sin(t * 5.3)
-	# whoever lives here
-	var h: Dictionary = f["host"]
+	tick_person(f["host"], delta, ["You came! Welcome!", "Hello, stranger!", "Aha! Come in, come in!"][["orchard", "loom", "kitchen"].find(here)])
+
+func _dusk() -> void:
+	var dark: float = 1.0 - float(m.day_f)
+	for g in glow:
+		g[0].light_energy = g[1] * dark
+		g[0].visible = dark > 0.02
+
+## Somebody at home: they turn to you, wave the first time you come near each day, and watch you.
+func tick_person(h: Dictionary, delta: float, hello: String) -> void:
 	var n: Node3D = h["node"]
 	var parts: Dictionary = h["parts"]
 	var pp: Vector3 = m.player.global_position
 	var d := pp.distance_to(n.global_position)
 	var to := pp - n.global_position
-	n.rotation.y = lerp_angle(n.rotation.y, atan2(to.x, to.z) if d < 7.0 else float(h["turn"]), clampf(delta * 4.0, 0.0, 1.0))
+	n.rotation.y = lerp_angle(n.rotation.y, atan2(to.x, to.z) if d < 7.0 and not h.get("seat", false) else float(h["turn"]), clampf(delta * 4.0, 0.0, 1.0))
 	if d < 9.0 and int(h["hello"]) != G.day:
 		h["hello"] = G.day
 		h["wave"] = 2.4
 		parts["joy"] = 1.8
 		parts["talk"] = 1.6
 		m.sfx.speak(String(h["id"]), 1.2, n.global_position + Vector3(0, 1.5, 0))
-		Folk.say(h["bub"], ["You came! Welcome!", "Hello, stranger!", "Aha! Come in, come in!"][["orchard", "loom", "kitchen"].find(here)], 3.6)
+		Folk.say(h["bub"], hello, 3.6)
 	Folk.update_bubble(h["bub"], delta)
 	(h["bub"]["node"] as Node3D).position.y = (2.52 if h["id"] == "chef" else 2.29) + (0.42 if (parts["brolly"] as Node3D).visible else 0.0)
 	var wave := float(h["wave"])

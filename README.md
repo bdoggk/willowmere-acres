@@ -106,6 +106,10 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   Applecross Orchard (Mabel), Loomfield (Odessa) or Quint's Kitchen Garden (Arlo). Each has something to help with
   once a day: apple trees to look after, lost lambs to lead home, or a list of vegetables to pick. You're paid,
   fed and sent home with something from the farm, and the first time with a new outfit. They're home from 6am to 8pm.
+- **Willowmere village:** the signpost also points to the village, a quarter of an hour away. Go inside Mabel's bakery, the
+  Brambly Inn and Odessa's Weaving Shed (open from 9am). Each asks for one thing from the farm every day and pays half as
+  much again as the market. Buy a treat, choose wallpaper, rugs and quilts for the farmhouse, have a bowl of soup from
+  Arlo's cart, answer Mr. Penhallow's question, make a wish in the fountain, and join the singing at the inn after 6:30pm.
 - **Visitors:** every few days a neighbour walks up to your porch with a present. Show them round (they follow you), then
   share a pot of tea in the garden. Ask friends round for tomorrow by talking to them at the market.
 - **Birthdays:** each neighbour has one, with a party on the green: a song, a cake, paper hats and presents (worth double
@@ -120,7 +124,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   live only in the deep middle, and rare ones gather where you see ripples. Row back to the dock to step ashore.
 - **Rosa's tour:** a new farm starts with an optional tour: twelve short lessons, each with a little video, then you try it
   yourself while an arrow shows where to go. Every video can be watched again under How to play (H, or d-pad up).
-- **Valley goals:** fourteen long-term milestones in the journal's Stats page (harvests, orders, fish,
+- **Valley goals:** seventeen long-term milestones in the journal's Stats page (harvests, orders, fish,
   lumber, animals, friends, ribbons, fields, buildings, earnings), each paying a reward the morning after.
 - **Mail:** the red flag on the mailbox by the front gate goes up when a letter comes. Neighbours write when a
   season turns, after you fill their orders and now and then just to chat, often with seeds, a little money or
@@ -150,6 +154,7 @@ All of the game is in `scripts/`:
 - `tour.gd`: Rosa's tour for a new farm (lessons and words in `data/tutorial.json`)
 - `film.gd`: films the how-to videos in `videos/` by playing the game; run `tools/film.sh NAME...` after a change to how something looks
 - `neighbours.gd`: the three neighbours' farms and the signpost that takes you there (words and pay in `data/neighbours.json`)
+- `town.gd`, `shop.gd`, `bakes.gd`: the village square, the insides of its three shops, and bread and cakes (words, prices, questions and home styles in `data/town.json`)
 - `visits.gd`: neighbours who drop in: the walk up the road, following you about, and the tea table (words in `data/visits.json`)
 - `party.gd`: birthday parties on the green: the table, cake, balloons and the song (dates, presents and words in `data/birthdays.json`)
 - `festive.gd`: each season's own celebration on day 4: the Painted Egg Hunt, Fireworks Night, Pumpkin Night and Snow Day (words and prizes in `data/festivals.json`)

@@ -1381,9 +1381,12 @@ func _day_life() -> void:
 	await _woodcut(3)
 	await _build_project()
 	await _forage(3)
+	if G.day % 2 == 1:
+		await _visit_town()
 	await _visit_fair()
 	await _visit_event()
-	await _visit_neighbour("kitchen")
+	if G.day % 2 == 0:
+		await _visit_neighbour("kitchen")
 	await _check_mail()
 	await _chat_villagers()
 	cur_task = "chatting with Rosa"
@@ -1526,7 +1529,7 @@ func _visit_neighbour(key: String) -> void:
 	if nb.away(key) != "" or G.energy < 25.0 or G.help_state(key)["won"]:
 		return
 	cur_task = "visiting %s" % G.neighbour(key)["name"]
-	if not await _interact_at("Visit the neighbours"):
+	if not await _interact_at("Read the signpost"):
 		return
 	await _menu_press(G.neighbour(key)["name"], "Set off")
 	await _frames(5)
@@ -1576,6 +1579,76 @@ func _visit_neighbour(key: String) -> void:
 	await _frames(5)
 	if nb.here != "":
 		_issue("neighbours", "bug", "Couldn't walk home from %s" % key)
+		nb.leave()
+
+## Strolls round the village: into every open shop, sells what's wanted, a treat, a wish and home.
+func _visit_town() -> void:
+	var nb: Node3D = m.neighbours
+	if nb.away("town") != "" or G.time > 15.0 * 60.0:
+		return
+	cur_task = "visiting the village"
+	if not await _interact_at("Read the signpost"):
+		return
+	await _menu_press("Walk to the village", "Set off")
+	await _frames(5)
+	if nb.here != "town":
+		_issue("village", "bug", "Set off for the village but never got there")
+		await _close_all()
+		return
+	var c: Vector3 = nb.centre("town")
+	# round the fountain, between it and the benches
+	var ways := {"bakery": [Vector3(0, 0, 0.6), Vector3(-3.9, 0, -4), Vector3(-8.0, 0, -7.6)], "inn": [Vector3(0, 0, 0.6), Vector3(3.9, 0, -4), Vector3(0, 0, -9.4)], "loom": [Vector3(0, 0, 0.6), Vector3(3.9, 0, -4), Vector3(8.0, 0, -7.6)]}
+	await _walk_to(c + Vector3(0, 0, 22.0), 1.2, 30.0)
+	for key in ["bakery", "inn", "loom"]:
+		if not nb.town.is_open(key) or nb.here == "":
+			continue
+		for w in ways[key]:
+			await _walk_to(c + w, 0.7, 40.0)
+		var door: Dictionary = {}
+		for s in nb.spots():
+			if String(s["label"]).begins_with("Go into") and String(G.TOWN["shops"][key]["name"]).trim_prefix("The ") in String(s["label"]):
+				door = s
+		await _walk_to(c + nb.town.doors[key][0], 1.0, 60.0)
+		await _face(door["pos"])
+		await _frames(3)
+		await _press(JOY_BUTTON_X)
+		await _frames(4)
+		if not m.indoors:
+			_issue("village", "bug", "Pressed '%s' but stayed outside (prompt '%s')" % [door["label"], m.hud.prompt_lbl.text])
+			continue
+		await _shot("shop_" + key, "Inside " + String(G.TOWN["shops"][key]["name"]))
+		if await _cross_room({"bakery": "Mabel's counter", "inn": "Dottie's bar", "loom": "Odessa's counter"}[key]):
+			await _press(JOY_BUTTON_X)
+			await _frames(3)
+			if m.hud.cur_kind != "shop" or not m.hud.is_open():
+				_issue("village", "bug", "Nothing opened at the counter in %s" % key)
+			var had := G.shop_left(key)
+			await _menu_press("%d " % had, "Sell")
+			if not G.TOWN["shops"][key]["treats"].is_empty():
+				await _menu_press(G.TOWN["shops"][key]["treats"][0]["name"], "Buy")
+			_log("%s: sold %d" % [key, had - G.shop_left(key)])
+		await _close_all()
+		await _go_out()
+		for i in [2, 1, 0]:
+			await _walk_to(c + ways[key][i], 0.7, 40.0)
+	await _walk_to(c + Vector3(0, 0, -0.7), 0.5, 20.0)
+	for i in range(5):       # Biscuit may be standing in the way
+		if not G.town_today()["wish"]:
+			await _face(c + nb.town.SQ)
+			await _wait(0.8)
+			await _press(JOY_BUTTON_X)
+			await _frames(3)
+	if not G.town_today()["wish"]:
+		_issue("village", "bug", "Couldn't make a wish (prompt '%s')" % m.hud.prompt_lbl.text)
+	await _close_all()
+	await _walk_to(c + Vector3(0, 0, 20.0), 1.5, 60.0)
+	await _walk_to(c + nb.GATE, 1.6, 60.0)
+	await _face(c + nb.GATE)
+	await _frames(3)
+	await _press(JOY_BUTTON_X)
+	await _frames(5)
+	if nb.here != "":
+		_issue("village", "bug", "Couldn't walk home from the village")
 		nb.leave()
 
 ## On a celebration day, joins in: finds the eggs, lights the rockets, carves or builds.

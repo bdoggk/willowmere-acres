@@ -527,7 +527,9 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	var call: String = main.visits.tag()
 	var bash := G.birthday() != "" and G.time < float(G.BDAYS["close"]) * 60.0
 	event_tag.visible = ev or at != "" or call != "" or bash
-	if at != "":
+	if at == "town":
+		event_lbl.text = "In the village"
+	elif at != "":
 		event_lbl.text = "%s  %d/%d" % [G.help_job(at)["short"], G.help_count(at), int(G.neighbour(at)["count"])] if not G.help_state(at)["won"] else "All done here"
 	elif ev:
 		var e := G.event()
@@ -827,7 +829,7 @@ func _tabs(list: Array) -> void:
 
 ## The little picture beside each window's title.
 const PAGE_ICON := {"market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
-	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "tour": "sun", "toured": "star", "lesson": "leaf"}
+	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "shop": "heart", "quiz": "star", "tour": "sun", "toured": "star", "lesson": "leaf"}
 
 func refresh() -> void:
 	var keep := _focus_index()
@@ -871,6 +873,10 @@ func refresh() -> void:
 			_fair()
 		"lane":
 			_lane()
+		"shop":
+			_shop()
+		"quiz":
+			_quiz()
 		"event":
 			_event()
 		"carve":
@@ -1207,8 +1213,17 @@ func _event() -> void:
 
 ## The signpost at the end of the road: which neighbour to call on.
 func _lane() -> void:
-	modal_title.text = "Visit the neighbours"
+	modal_title.text = "Where to?"
 	_tabs([])
+	_heading(String(G.TOWN["name"]))
+	_text(String(G.TOWN["desc"]))
+	var shut: String = main.neighbours.away("town")
+	var asks := []
+	for k in G.TOWN["shops"]:
+		if G.shop_left(k) > 0:
+			asks.append("%s: %d %s" % [String(G.TOWN["shops"][k]["name"]).trim_prefix("The "), G.shop_left(k), String(G.ITEMS[G.shop_want(k)["item"]]["name"]).to_lower()])
+	_row("Walk to the village", shut if shut != "" else ("Wanted today:  " + "  ·  ".join(asks) if not asks.is_empty() else "They've everything they asked for today. Thank you!"), [["Set off", func(): main.neighbours.go("town"), shut == ""]], "")
+	_heading("The neighbours' farms")
 	_text("It's a %d minute walk to any of them. Each has something to help with once a day, and they always say thank you properly." % int(G.NEIGHBOURS["walk"]), 16, INK)
 	for f in G.NEIGHBOURS["farms"]:
 		var key: String = f["key"]
@@ -1216,6 +1231,105 @@ func _lane() -> void:
 		var st := G.help_state(key)
 		_row("%s  ·  %s" % [f["name"], G.CUSTOMERS[f["host"]]["name"]], String(f["desc"]) + "\n" + (why if why != "" else ("You've helped here today. Call round anyway?" if st["won"] else String(G.help_job(key)["ask"]))),
 			[["Set off", func(): main.neighbours.go(key), why == ""]], "Helped today" if st["won"] else ("%d of %d" % [G.help_count(key), int(f["count"])] if G.help_count(key) > 0 else ""))
+
+var shop_line := ""
+
+## Over the counter in the village: what they'd like, what they sell, and a chat.
+func _shop() -> void:
+	var key: String = main.neighbours.town.shop
+	if key == "soup":
+		modal_title.text = "Arlo's soup cart"
+		_tabs([])
+		_keeper("chef", "“Every pot starts in the garden. Sit, eat, tell me it needs nothing.”")
+		_treat(G.soup())
+		_row("Chat with Arlo", "Catch up, or give a present.", [["Chat", func(): _chat_with("chef"), true]])
+		return
+	var s: Dictionary = G.TOWN["shops"][key]
+	var id: String = s["host"]
+	modal_title.text = String(s["name"])
+	var w := G.shop_want(key)
+	var item: String = w["item"]
+	var nm := String(G.ITEMS[item]["name"]).to_lower()
+	var left := G.shop_left(key)
+	if key == "loom":
+		_tabs(["Counter", "Wallpaper", "Rugs", "Quilts"])
+		if cur_tab != "Counter":
+			_styles({"Wallpaper": "paper", "Rugs": "rug", "Quilts": "quilt"}[cur_tab])
+			return
+	else:
+		_tabs([])
+	_keeper(id, "“%s”" % (String(s["ask"]) % ("%d %s" % [left, nm]) if left > 0 else "That's just what I needed. You're a treasure."))
+	_heading("Wanted from the farm today")
+	if left > 0:
+		var have := mini(left, int(G.inv[item]))
+		_row("%d %s" % [left, nm], "%s each, half as much again as the market. You have %d." % [G.money_text(float(w["pay"])), int(G.inv[item])],
+			[["Sell %d" % have if have > 0 else "Sell", func(): G.shop_sell(key); booth_beam(), have > 0]])
+	else:
+		_text("Nothing more today. They'll want something new tomorrow.")
+	if not s["treats"].is_empty():
+		_heading("To eat and drink")
+		for t in s["treats"]:
+			_treat(t)
+	if key == "loom":
+		_heading("For the home")
+		_row("Paper, rugs and quilts", "New colours for your farmhouse. Buy them once and swap whenever you like.", [["Have a look", func(): cur_tab = "Wallpaper", true]])
+	_heading("Have a chat")
+	_row("Chat with %s" % G.first_name(id), "Catch up, or give a present.", [["Chat", func(): _chat_with(id), true]])
+
+func booth_beam() -> void:
+	if booth and booth.visible:
+		booth.beam()
+
+func _chat_with(id: String) -> void:
+	villager_id = id
+	villager_line = ""
+	cur_tab = ""
+	cur_kind = "villager"
+
+func _keeper(id: String, words: String) -> void:
+	_asker(id, String(G.CUSTOMERS[id]["name"]), words.trim_prefix("“").trim_suffix("”"))
+
+func _treat(t: Dictionary) -> void:
+	var had := G.had_treat(t)
+	var cost := G.treat_price(t)
+	_row(t["name"], "%s  %s." % [t["desc"], G.treat_text(t)], [["Enjoyed" if had else ("On the house" if cost <= 0.0 else "Buy  $%d" % int(cost)), func(): G.buy_treat(t), not had and G.money >= cost]])
+
+## Wallpapers, rugs or quilts, each with a strip of its colours.
+func _styles(kind: String) -> void:
+	_text({"paper": "Paper for the farmhouse walls.", "rug": "The big round rug by your fire.", "quilt": "A new cover for your bed."}[kind] + " Buy it once and it's yours: swap back whenever you like.")
+	var now: String = G.style_now(kind)["id"]
+	for s in G.TOWN["styles"][kind]:
+		var id: String = s["id"]
+		var mine := G.owns_style(kind, id)
+		_row(s["name"], s["desc"], [["At home now" if id == now else ("Put up" if mine and kind == "paper" else ("Put down" if mine and kind == "rug" else ("Put on" if mine else "Buy  $%d" % int(s["price"])))), func(): G.use_style(kind, id), id != now and (mine or G.money >= float(s["price"]))]])
+		var strip := HBoxContainer.new()
+		strip.add_theme_constant_override("separation", 0)
+		strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for c in s["cols"].slice(0, 5):
+			var p := Panel.new()
+			p.custom_minimum_size = Vector2(18, 44)
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(c)
+			p.add_theme_stylebox_override("panel", sb)
+			strip.add_child(p)
+		var hb: Node = content.get_child(-1).get_child(0)
+		hb.add_child(strip)
+		hb.move_child(strip, 0)
+
+## Mr. Penhallow's question of the day.
+func _quiz() -> void:
+	modal_title.text = "Question of the day"
+	_tabs([])
+	var q := G.quiz()
+	var done: bool = G.town_today()["quiz"]
+	_keeper("school", String(q["ask"]) if not done else String(q["say"]))
+	if done:
+		_text("There'll be a new question on the slate tomorrow.")
+		return
+	_text("A right answer wins %s." % G.money_text(float(G.TOWN["quiz_pay"])))
+	for a in q["answers"]:
+		var ans: String = a
+		_row(ans, "", [["That one", func(): G.answer_quiz(ans), true]])
 
 ## Pumpkin Night: choose a face.
 func _carve() -> void:
@@ -1893,6 +2007,8 @@ func _help_body() -> void:
 	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. Biscuit the dog loves a pet. If you stay up past 2am, you'll pass out.", 16, INK)
 	_heading("Birthdays")
 	_text("Everyone in the valley has a birthday, with a party on the green by the market from 10am to 6pm. Sing, share the cake, and bring a present: it counts double that day. The Friends page in your journal has the dates, and hints about the one thing each neighbour loves best. Set your own birthday at the mirror at home.", 16, INK)
+	_heading("The village")
+	_text("Take the signpost at the end of the road to Willowmere, a quarter of an hour away. Each shop asks for one thing from the farm every day and pays half as much again as the market. Have a bun at the bakery or a bowl of Arlo's soup, choose new wallpaper, rugs and quilts at the Weaving Shed, answer Mr. Penhallow's question, and make a wish in the fountain. Shops are open from 9 to 5. After half past six everybody's at the inn, singing.", 16, INK)
 	_heading("Visitors")
 	_text("Every few days a neighbour drops in. They wait by your porch with a present, love to be shown round, and stay for tea in the garden. Friends you know well can be asked round for tomorrow: talk to them at the market. If you're out, they leave a note in the mailbox.", 16, INK)
 	_heading("Woodcutting and building")

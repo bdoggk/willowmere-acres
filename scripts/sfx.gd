@@ -269,8 +269,8 @@ func update(delta: float, driving: bool, speed: float, day_f: float, weather: St
 	var warm: bool = G.season() != 3 and weather != "snow"
 	_fade(crickets, (-2.0 if G.season() == 1 else -6.0) if (dark and on and warm and weather != "rain") else -60.0, delta)
 	_fade(lake, 2.0 if m.started and not inside and G.season() != 3 else -60.0, delta)
-	if inside and m.room == m.home:
-		fire.global_position = m.home.global_transform * Vector3(0, 0.5, 0.6 - m.home.HALF.y)
+	if inside and m.room.hearth != Vector3.INF:
+		fire.global_position = m.room.global_transform * m.room.hearth
 		_fade(fire, 5.0, delta)
 	else:
 		_fade(fire, -60.0, delta * 3.0)

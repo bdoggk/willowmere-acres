@@ -1,5 +1,5 @@
 {
- "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills, teas) up to 'target', and pays 'reward' the next morning after you reach it.",
+ "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills, teas, parties, wants) up to 'target', and pays 'reward' the next morning after you reach it.",
  "goals": [
   {
    "id": "first_harvest",
@@ -73,7 +73,8 @@
    "target": 5,
    "reward": 200
   },
-  {"id": "parties", "title": "Hip hip hooray", "desc": "Share the cake at 3 birthday parties.", "kind": "parties", "target": 3, "reward": 300},
+  {"id": "wants", "title": "Known in the village", "desc": "Bring a village shop everything it asked for, 6 times.", "kind": "wants", "target": 6, "reward": 300},
+   {"id": "parties", "title": "Hip hip hooray", "desc": "Share the cake at 3 birthday parties.", "kind": "parties", "target": 3, "reward": 300},
   {
    "id": "landowner",
    "title": "Landowner",

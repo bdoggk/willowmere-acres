@@ -150,6 +150,7 @@ func _run() -> void:
 		m._apply_all()
 	await _event_shots()
 	await _farm_shots()
+	await _town_shots()
 	await _woodwork_shots()
 	await _life_shots()
 	for v in [["in_barn", "stable", Vector3(0.6, 0, 4.2), Vector3(0, 1.6, -4), 10], ["in_dairy", "stable", Vector3(-1.5, 0, 3.4), Vector3(6, 1.2, 0.6), 10], ["in_barn_night", "stable", Vector3(2.5, 0, 3.6), Vector3(-3.5, 1.3, -2.5), 21], ["in_coop", "henhouse", Vector3(0.3, 0, 2.9), Vector3(0.2, 1.0, -3.3), 10], ["in_perch", "henhouse", Vector3(1.8, 0, 1.6), Vector3(-3.6, 0.9, -1.2), 10]]:
@@ -1209,3 +1210,76 @@ func _party_shots() -> void:
 		m.hud.scroll.scroll_vertical = 9999
 		await _shot("bday_look")
 		m.hud.close_modal()
+
+## The village by day, by night and in the snow, its three insides and the pages that go with them.
+func _town_shots() -> void:
+	var t: Node3D = m.neighbours.town
+	var views := {"": [Vector3(0, 0, 33), Vector3(0, 2.4, 0)], "_square": [Vector3(1.5, 0, 6.6), Vector3(-0.5, 2.4, -12)], "_inn": [Vector3(4.0, 0, -11.5), Vector3(0, 3.6, -26)], "_bakery": [Vector3(-9.0, 0, -7.5), Vector3(-18, 2.6, -17)], "_loom": [Vector3(8.6, 0, -8.4), Vector3(18, 2.6, -17)], "_school": [Vector3(8.5, 0, 4.4), Vector3(22, 3.8, 3.2)], "_cart": [Vector3(-2.0, 0, 0.6), Vector3(-7, 1.4, 3)], "_back": [Vector3(0.5, 0, -19.5), Vector3(-1, 1.6, 8)]}
+	var when := {"": [3, 11.0], "_night": [10, 19.6], "_autumn": [17, 11.0], "_winter": [24, 12.0]}
+	for w in when:
+		var mine := views.keys().filter(func(v): return _want(["town" + v + w]))
+		if mine.is_empty():
+			continue
+		m.hud.close_modal()
+		m.sfx.music.p.stop()
+		G.weather = "sun"
+		G.visit = {}
+		await _event_day(when[w][0], 10.0)
+		G.time = float(when[w][1]) * 60.0 - 15.0
+		m.neighbours.go("town")
+		for v in mine:
+			await _fp_at("town" + v + w, m.neighbours.centre("town") + views[v][0], m.neighbours.centre("town") + views[v][1])
+		m.neighbours.leave(true)
+	var ins := {
+		"bakery": [["", Vector3(-0.6, 0, 3.0), Vector3(0.6, 1.4, -3.6)], ["_counter", Vector3(1.2, 0, 0.5), Vector3(1.6, 1.35, -3)], ["_door", Vector3(0.6, 0, -0.4), Vector3(0.2, 1.3, 4)]],
+		"inn": [["", Vector3(-0.8, 0, 4.0), Vector3(0.6, 1.6, -4.8)], ["_bar", Vector3(0.9, 0, 0.4), Vector3(5.2, 1.4, -2.4)], ["_song", Vector3(0.6, 0, 1.0), Vector3(-4.2, 1.2, -0.2)], ["_door", Vector3(-0.8, 0, -3.2), Vector3(1.4, 1.5, 5)]],
+		"loom": [["", Vector3(0.6, 0, 3.0), Vector3(-0.4, 1.5, -3.6)], ["_counter", Vector3(1.0, 0, 0.6), Vector3(1.9, 1.3, -3)], ["_side", Vector3(-2.2, 0, -0.6), Vector3(4.5, 1.4, 1.4)], ["_door", Vector3(0.6, 0, -0.4), Vector3(-1.6, 1.2, 4)]]}
+	for key in ins:
+		var mine: Array = ins[key].filter(func(v): return _want(["shop_" + key + v[0]]))
+		if mine.is_empty():
+			continue
+		m.hud.close_modal()
+		G.weather = "sun"
+		G.visit = {}
+		await _event_day(3, 10.0)
+		G.time = 10.0 * 60.0
+		m.neighbours.go("town")
+		for v in mine:
+			G.time = (19.0 if v[0] == "_song" else 11.0) * 60.0
+			if not m.indoors:
+				t.enter(key)
+			if v[0] == "_song":
+				t.rooms[key]._sing()
+			await _frames(8)
+			await _fp_at("shop_" + key + v[0], m.room.position + v[1], m.room.position + v[2])
+		m.leave_room()
+		m.neighbours.leave(true)
+	if _want(["home_styled"]):
+		await _event_day(3, 10.0)
+		G.styles = ["paper/" + String(G.TOWN["styles"]["paper"][3]["id"]), "rug/" + String(G.TOWN["styles"]["rug"][2]["id"]), "quilt/" + String(G.TOWN["styles"]["quilt"][2]["id"])]
+		G.style = {}
+		for s in G.styles:
+			G.style[String(s).get_slice("/", 0)] = String(s).get_slice("/", 1)
+		m.home.restyle()
+		m.enter_room(m.home)
+		await _frames(8)
+		await _fp_at("home_styled", m.room.position + Vector3(1.6, 0, 2.6), m.room.position + Vector3(-3.0, 1.2, -3.6))
+		m.leave_room()
+	if _want(["page_lane", "page_bakery", "page_loom", "page_papers", "page_quiz", "page_soup"]):
+		G.weather = "sun"
+		G.visit = {}
+		await _event_day(3, 10.0)
+		m.hud.open("lane")
+		await _shot("page_lane")
+		m.hud.close_modal()
+		m.neighbours.go("town")
+		G.inv[G.shop_want("bakery")["item"]] = 30
+		for p in [["bakery", ""], ["loom", ""], ["loom", "Wallpaper"], ["soup", ""]]:
+			t.shop = p[0]
+			m.hud.open("shop", p[1])
+			await _shot("page_papers" if p[1] != "" else "page_" + p[0])
+			m.hud.close_modal()
+		m.hud.open("quiz")
+		await _shot("page_quiz")
+		m.hud.close_modal()
+		m.neighbours.leave(true)

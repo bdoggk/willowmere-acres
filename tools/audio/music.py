@@ -500,6 +500,62 @@ def fair():
     return s.mix(.15, 1.2)
 
 
+def village():
+    """Willowmere village: a stroll round the square, whistled, with a squeezebox by the fountain."""
+    A = "B4:1 D5:1 D5:.5 E5:.5 D5:1 | B4:1 G4:1 A4:2 | C5:1 E5:1 E5:.5 F#5:.5 E5:1 | D5:3 B4:1 | G5:1 F#5:.5 E5:.5 D5:1 B4:1 | C5:1 E5:1 D5:1 B4:1 | A4:1 B4:.5 C5:.5 B4:1 A4:1 | G4:3 r:1"
+    Ac = "G Em C G G C D7 G"
+    B_ = "E5:1.5 F#5:.5 G5:1 E5:1 | D5:1 B4:1 G4:2 | E5:1.5 F#5:.5 G5:1 B5:1 | A5:3 r:1 | G5:1 E5:.5 C5:.5 E5:1 G5:1 | F#5:1 D5:.5 B4:.5 D5:2 | C5:1 E5:1 D5:1 C5:1 | B4:1 A4:1 D5:2"
+    Bc = "C G C D7 C Bm7 Am7 D7"
+    s = Song(104, swing=.58, seed=41)
+    pah = [(1, (0, 1, 2), .7), (3, (0, 1, 2), .75)]
+    oom = [(0, 0, .9, 1), (2, 1, .9, .85)]
+    dr = [(S.brush, 1, .45, .3), (S.brush, 3, .5, .3), (S.shaker, .5, .16, -.4), (S.shaker, 2.5, .16, -.4)]
+    s.pattern(S.guitar, "G D7", 0, pah, .34, 60, -.3, .5)
+    s.low("G D7", 0, oom, .46)
+    a = 8
+    for t, c, lead, v in ((A, Ac, S.clarinet, .46), (A, Ac, S.accordion, .38), (B_, Bc, S.flute, .44), (A, Ac, S.clarinet, .44), (B_, Bc, S.accordion, .38), (A, Ac, S.flute, .44)):
+        s.lead(lead, t, a, v, .12, 0, .88)
+        s.pattern(S.guitar, c, a, pah, .34, 60, -.3, .5)
+        if t is B_:
+            s.pattern(S.marimba, c, a, ARP, .2, 67, .35)
+            s.pad(S.strings, c, a, .2)
+        s.low(c, a, oom, .48)
+        s.beat(8, a, dr)
+        a += 32
+    s.lead(S.musicbox, "G5:1 D5:1 B4:1 D5:1 | G5:4", a, .34, .1)
+    s.pattern(S.guitar, "D7 G", a, pah[:1], .34, 60, -.3, .5)
+    s.low("D7 G", a, oom[:1], .48)
+    return s.mix(.18, 1.4, -21)
+
+
+def inn():
+    """An evening at the Brambly Inn: a jig, with everybody's boots going."""
+    A = "D5:.5 E5:.5 F#5:.5 A5:1 F#5:.5 | E5:.5 F#5:.5 G5:.5 B5:1 G5:.5 | F#5:.5 E5:.5 D5:.5 F#5:1 A5:.5 | E5:1.5 E5:1 r:.5 | D5:.5 E5:.5 F#5:.5 A5:1 F#5:.5 | G5:.5 A5:.5 B5:.5 A5:1 F#5:.5 | G5:.5 F#5:.5 E5:.5 C#5:.5 D5:.5 E5:.5 | D5:1.5 D5:1 r:.5"
+    Ac = "D G D A7 D G A7 D"
+    B_ = "B5:1 G5:.5 B5:1 G5:.5 | A5:1 F#5:.5 D5:1.5 | G5:1 E5:.5 G5:1 E5:.5 | A5:1.5 C#5:1.5 | B5:1 G5:.5 B5:1 D6:.5 | A5:1 F#5:.5 A5:1.5 | G5:.5 F#5:.5 E5:.5 A5:.5 G5:.5 E5:.5 | D5:1.5 D5:1.5"
+    Bc = "G D Em A7 G D A7 D"
+    s = Song(168, 3, seed=42)
+    pah = [(1, (0, 1, 2), .7), (2.5, (0, 1, 2), .7)]
+    oom = [(0, 0, .7, 1), (1.5, 1, .7, .85)]
+    dr = [(S.kick, 0, .3, 0), (S.kick, 1.5, .24, 0), (S.brush, 1, .4, .3), (S.brush, 2.5, .45, .3)]
+    s.pattern(S.guitar, "D A7 D A7", 0, pah, .34, 60, -.3, .4)
+    s.low("D A7 D A7", 0, oom, .5)
+    s.beat(4, 0, dr)
+    a = 12
+    for k, (t, c, lead, v) in enumerate(((A, Ac, S.accordion, .42), (A, Ac, S.flute, .44), (B_, Bc, S.accordion, .42), (B_, Bc, S.clarinet, .44)) * 2 + ((A, Ac, S.accordion, .44),)):
+        s.lead(lead, t, a, v, .12, 0, .8)
+        if k > 3 and lead is S.accordion:
+            s.lead(S.flute, t, a, .2, -.2, 0, .8)
+        s.pattern(S.guitar, c, a, pah, .34, 60, -.3, .4)
+        s.low(c, a, oom, .52)
+        s.beat(8, a, dr)
+        a += 24
+    s.lead(S.accordion, "A5:1 C#5:.5 E5:1 A4:.5 | D5:3", a, .44, .1, 0, .8)
+    s.pattern(S.guitar, "A7 D", a, pah[:1], .34, 60, -.3, .4)
+    s.low("A7 D", a, oom[:1], .52)
+    return s.mix(.16, 1.2, -21)
+
+
 def pumpkin():
     """Pumpkin Night: a tiptoeing waltz that is only pretending to be frightening."""
     A_ = "A4:1 C5:1 E5:1 | D#5:1 E5:2 | F5:1 E5:1 D5:1 | E5:3 | D5:1 F5:1 A5:1 | G#5:1 A5:2 | B4:1 D5:1 C5:.5 B4:.5 | A4:2 r:1"
@@ -536,7 +592,7 @@ def pumpkin():
     return s.mix(.22, 1.8, -22)
 
 
-SONGS = dict(title=title, spring=spring, summer=summer, autumn=autumn, winter=winter, evening=evening, rain=rainy, home=home, fair=fair, pumpkin=pumpkin)
+SONGS = dict(title=title, spring=spring, summer=summer, autumn=autumn, winter=winter, evening=evening, rain=rainy, home=home, fair=fair, pumpkin=pumpkin, village=village, inn=inn)
 
 
 # ================================================================ little flourishes

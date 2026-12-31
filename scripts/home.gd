@@ -6,36 +6,69 @@ extends Room
 const HALF := Vector2(5.6, 4.2)           # half the room's width and depth
 const TALL := 3.7
 
-var fire: OmniLight3D
-var flames: Array = []
+var paper_mat: StandardMaterial3D
+var quilt_mat: StandardMaterial3D
+var rug_at: Node3D
+var shown := ""                           # the paper, rug and quilt that are up now
 
 func _init() -> void:
 	name = "Home"
 
-## Cream paper with soft stripes and little sprigs in a half-drop pattern.
-func _wallpaper() -> StandardMaterial3D:
-	return _drawn(0.8, 192, func(u: float, v: float) -> Color:
-		var c := Color("f3ead2").lerp(Color("e9e2c2"), smoothstep(-0.15, 0.15, sin(u * TAU * 2.0)))
+## The wallpaper: a repeat 80 cm across, drawn from its pattern and five colours.
+func _wallpaper(kind: String, hex: Array, px: int = 192) -> StandardMaterial3D:
+	var cs := hex.map(func(x): return Color(x))
+	return _drawn(0.8, px, func(u: float, v: float) -> Color:
+		var c: Color = cs[0]
+		match kind:
+			"stripe":
+				var f := fmod(u * 4.0, 1.0)
+				c = cs[1] if f < 0.5 else cs[0]
+				if absf(f - 0.56) < 0.018 or absf(f - 0.94) < 0.018:
+					c = cs[2]
+				return c
+			"check":
+				var k := (0.5 if fmod(u * 5.0, 1.0) < 0.5 else 0.0) + (0.5 if fmod(v * 5.0, 1.0) < 0.5 else 0.0)
+				return cs[0].lerp(cs[1], k)
+		c = c.lerp(cs[1], smoothstep(-0.15, 0.15, sin(u * TAU * 2.0)))
 		for s in [Vector2(0.25, 0.25), Vector2(0.75, 0.75)]:
 			var p := Vector2(u, v) - (s as Vector2)
-			# two leaves on a short stem
-			if absf(p.x) < 0.007 and p.y > 0.0 and p.y < 0.1:
-				c = Color("9db884")
-			for sd in [-1.0, 1.0]:
-				var l := (p - Vector2(sd * 0.035, 0.055)).rotated(sd * 0.7)
-				if (l * Vector2(1.0, 2.4)).length() < 0.034:
-					c = Color("9db884")
-			# five round petals
-			for k in range(5):
-				if (p - Vector2.from_angle(k * TAU / 5.0 - PI / 2.0) * 0.028).length() < 0.021:
-					c = Color("e8a59a")
-			if p.length() < 0.014:
-				c = Color("f3cf7c")
+			match kind:
+				"daisy":
+					for k in range(9):
+						var d := p.rotated(-k * TAU / 9.0)
+						if ((d - Vector2(0.066, 0)) * Vector2(1.0, 2.6)).length() < 0.046:
+							c = cs[3]
+					if p.length() < 0.03:
+						c = cs[4]
+				"star":
+					# five points: inside the line from a tip to the next notch
+					var a := absf(wrapf(atan2(p.x, -p.y), -PI / 5.0, PI / 5.0))
+					var tip := Vector2(0.062, 0)
+					var notch := Vector2.from_angle(PI / 5.0) * 0.031
+					if (notch - tip).cross(Vector2.from_angle(a) * p.length() - tip) > 0.0:
+						c = cs[3]
+				_:
+					# two leaves on a short stem
+					if absf(p.x) < 0.007 and p.y > 0.0 and p.y < 0.1:
+						c = cs[2]
+					for sd in [-1.0, 1.0]:
+						var l := (p - Vector2(sd * 0.035, 0.055)).rotated(sd * 0.7)
+						if (l * Vector2(1.0, 2.4)).length() < 0.034:
+							c = cs[2]
+					# five round petals
+					for k in range(5):
+						if (p - Vector2.from_angle(k * TAU / 5.0 - PI / 2.0) * 0.028).length() < 0.021:
+							c = cs[3]
+					if p.length() < 0.014:
+						c = cs[4]
+		if kind == "star" or kind == "daisy":
+			for s in [Vector2(0.75, 0.25), Vector2(0.25, 0.75)]:
+				if (Vector2(u, v) - (s as Vector2)).length() < 0.014:
+					c = cs[4]
 		return c)
 
-func _quilt() -> StandardMaterial3D:
-	var cols := ["e79a8f", "f6e7c4", "8fb8b4", "f2cf83", "fbf3e2", "a9c08a", "d98f9f", "f6e7c4", "9fb4d4"]
-	return _drawn(1.26, 126, func(u: float, v: float) -> Color:
+func _quilt(cols: Array, px: int = 126) -> StandardMaterial3D:
+	return _drawn(1.26, px, func(u: float, v: float) -> Color:
 		var i := int(u * 3.0)
 		var j := int(v * 3.0)
 		var f := Vector2(fmod(u * 3.0, 1.0), fmod(v * 3.0, 1.0)) - Vector2(0.5, 0.5)
@@ -47,19 +80,6 @@ func _quilt() -> StandardMaterial3D:
 			c = c.darkened(0.1)
 		return c)
 
-func _books(parent: Node3D, from: Vector3, w: float, seed_v: int, h: float = 0.32) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v
-	var cols := ["d9705a", "7fa8a0", "f0c56a", "8fa7cf", "a9c08a", "e8a59a", "b98955", "f6e7c4"]
-	var x := 0.0
-	while x < w - 0.06:
-		var t := rng.randf_range(0.045, 0.08)
-		var bh := h * rng.randf_range(0.72, 1.0)
-		var lean := 0.16 if rng.randf() < 0.12 else 0.0
-		_soft(parent, Vector3(t, bh, 0.22), from + Vector3(x + t * 0.5, bh * 0.5, 0), B.mat(cols[rng.randi() % cols.size()], 0.8), 0.012, Vector3(0, 0, lean))
-		x += t + 0.006 + lean * 0.3
-
-# ------------------------------------------------------------------ the room
 func build() -> void:
 	half = HALF
 	tall = TALL
@@ -75,6 +95,7 @@ func build() -> void:
 	_table()
 	_nook()
 	_hall()
+	restyle()
 	finish()
 
 func _shell() -> void:
@@ -83,8 +104,9 @@ func _shell() -> void:
 	var white := B.mat("fdf8ec", 0.65)
 	B.mesh_inst(self, B.box_mesh(Vector3(hx * 2.0 + 0.6, 0.2, hz * 2.0 + 0.6)), Vector3(0, -0.1, 0), B.tmat("planks", "dcb083", 0.85, 0.95))
 	B.mesh_inst(self, B.box_mesh(Vector3(hx * 2.0 + 0.6, 0.2, hz * 2.0 + 0.6)), Vector3(0, TALL + 0.1, 0), B.mat("fbf3e2", 0.95))
-	var paper := _wallpaper()
-	walls(paper)
+	paper_mat = StandardMaterial3D.new()
+	quilt_mat = StandardMaterial3D.new()
+	walls(paper_mat)
 	# painted wainscot boards with a rail, a skirting board and a cornice
 	var board := B.mat("a9c4b0", 0.7)
 	for sd in [[Vector3(0, 0, -hz), hx * 2.0, 0.0], [Vector3(0, 0, hz), hx * 2.0, PI], [Vector3(-hx, 0, 0), hz * 2.0, PI / 2.0], [Vector3(hx, 0, 0), hz * 2.0, -PI / 2.0]]:
@@ -111,37 +133,7 @@ func _shell() -> void:
 			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _hearth() -> void:
-	var g := _group(Vector3(0, 0, -HALF.y))
-	var stone := B.tmat("stone", "e2d5c0", 0.55, 0.9)
-	var brick := B.mat("a8604a", 0.95)
-	_soft(g, Vector3(2.5, 0.16, 1.35), Vector3(0, 0.08, 0.6), stone, 0.06)
-	for sx in [-1.0, 1.0]:
-		_soft(g, Vector3(0.55, 1.5, 0.8), Vector3(sx * 0.87, 0.85, 0.4), stone, 0.08)
-	_soft(g, Vector3(2.3, 0.5, 0.8), Vector3(0, 1.55, 0.4), stone, 0.08)
-	_soft(g, Vector3(1.75, TALL - 1.8, 0.62), Vector3(0, 1.8 + (TALL - 1.8) * 0.5, 0.31), stone, 0.08)
-	_soft(g, Vector3(1.3, 1.25, 0.08), Vector3(0, 0.75, 0.1), B.mat("4a2c22", 1.0), 0.02)
-	# an arch of little bricks round the opening
-	for k in range(9):
-		var a := PI * (k + 0.5) / 9.0
-		_soft(g, Vector3(0.15, 0.2, 0.14), Vector3(-cos(a) * 0.6, 1.0 + sin(a) * 0.36, 0.78), brick, 0.035, Vector3(0, 0, atan2(cos(a), sin(a))))
-	_soft(g, Vector3(2.75, 0.15, 1.05), Vector3(0, 1.88, 0.47), B.mat("b98352", 0.7), 0.05)
-	# logs, embers and round, friendly flames
-	for l in [[Vector3(-0.12, 0.25, 0.45), 0.25], [Vector3(0.14, 0.25, 0.55), -0.2], [Vector3(0, 0.4, 0.48), 0.05]]:
-		B.cyl(g, 0.085, 0.09, 0.75, l[0], B.tmat("bark", "8a5f42", 1.0, 0.95), Vector3(0, l[1], PI / 2.0), 12)
-	for f in [[0.0, 0.26, 0.7, "e8642a"], [-0.24, 0.17, 0.45, "ec7430"], [0.24, 0.18, 0.5, "ea6c2c"], [0.0, 0.17, 0.44, "f7a83a"], [0.0, 0.09, 0.24, "ffe08a"]]:
-		var fm := StandardMaterial3D.new()
-		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fm.albedo_color = Color(f[3])
-		# a teardrop: a ball below, drawn up to a soft point
-		var fl := _group(Vector3(f[0], 0.34 + float(f[1]) * 0.8, 0.5 + 0.1 * flames.size() * 0.5), 0.0, g)
-		B.sphere(fl, f[1], Vector3.ZERO, fm, Vector3(1, 1, 0.5), 20).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		B.mesh_inst(fl, B.round_cyl(0.012, float(f[1]) * 0.95, float(f[2]) - float(f[1]), 20), Vector3(0, (float(f[2]) - float(f[1])) * 0.5 + 0.03, 0), fm, Vector3.ZERO, false).scale.z = 0.5
-		flames.append(fl)
-	fire = OmniLight3D.new()
-	fire.light_color = Color("ff9c50")
-	fire.omni_range = 6.5
-	fire.position = Vector3(0, 0.85, 1.15)
-	g.add_child(fire)
+	var g := fireplace()
 	# on the mantelpiece: a clock, candles, a vase and a little framed hen
 	_soft(g, Vector3(0.34, 0.3, 0.16), Vector3(0, 2.1, 0.62), B.mat("8fb8b4", 0.6), 0.07)
 	B.cyl(g, 0.105, 0.105, 0.03, Vector3(0, 2.12, 0.71), B.mat("fdf8ec", 0.6), Vector3(PI / 2.0, 0, 0), 22)
@@ -164,25 +156,12 @@ func _hearth() -> void:
 	B.cyl(bk, 0.32, 0.26, 0.36, Vector3(0, 0.18, 0), B.tmat("planks", "c99c60", 0.3, 0.9), Vector3.ZERO, 18)
 	for k in range(4):
 		B.cyl(bk, 0.07, 0.07, 0.6, Vector3(-0.12 + (k % 2) * 0.2, 0.42 + (k / 2) * 0.1, -0.05 + (k % 3) * 0.06), B.tmat("bark", "a07a56", 1.0, 0.95), Vector3(0.9, k * 0.5, 0), 12)
-	_rug(Vector3(0, 0, -1.15), 1.75, 0.68, ["d98f7f", "f6e7c4", "8fb8b4", "f6e7c4", "e8b56a", "f6e7c4", "d98f7f"])
+	rug_at = _group(Vector3(0, 0, -1.15))
 	_armchair(Vector3(-1.75, 0, -1.55), 0.85, "8fb8b4", "f3cf7c")
 	_spot(Vector3(-1.75, 0, -1.55), 1.7, "Doze by the fire", G.nap)
 	# Biscuit's cushion
 	_soft(self, Vector3(1.15, 0.2, 0.95), Vector3(1.75, 0.1, -2.6), _cloth("d9705a", 2.0), 0.095)
 	_soft(self, Vector3(0.85, 0.1, 0.66), Vector3(1.75, 0.19, -2.6), _cloth("fbeed2", 2.0), 0.05)
-
-func _armchair(pos: Vector3, rot_y: float, hex: String, cushion: String) -> void:
-	var g := _group(pos, rot_y)
-	var c := _cloth(hex, 1.6)
-	_soft(g, Vector3(1.0, 0.36, 0.9), Vector3(0, 0.34, 0), c, 0.14)
-	_soft(g, Vector3(0.68, 0.2, 0.72), Vector3(0, 0.56, 0.08), c, 0.095)
-	_soft(g, Vector3(0.95, 0.95, 0.3), Vector3(0, 0.82, -0.36), c, 0.145, Vector3(-0.12, 0, 0))
-	for sx in [-1.0, 1.0]:
-		_soft(g, Vector3(0.26, 0.5, 0.86), Vector3(sx * 0.46, 0.55, 0.03), c, 0.125)
-		for sz in [-0.3, 0.3]:
-			B.cyl(g, 0.045, 0.03, 0.18, Vector3(sx * 0.36, 0.09, sz), B.mat("a8744a", 0.6), Vector3.ZERO, 10)
-	_soft(g, Vector3(0.44, 0.42, 0.16), Vector3(0.05, 0.84, -0.08), _cloth(cushion, 2.0), 0.078, Vector3(-0.3, 0, 0.15))
-	B.solid(self, Vector3(1.0, 1.2, 0.95), pos + Vector3(0, 0.6, 0), rot_y)
 
 func _bedroom() -> void:
 	var g := _group(Vector3(-HALF.x + 1.45, 0, -2.45))     # headboard on the left wall, feet to the room
@@ -195,7 +174,7 @@ func _bedroom() -> void:
 		B.sphere(g, 0.09, Vector3(1.32, 0.86, sz * 0.97), wood)
 		B.sphere(g, 0.1, Vector3(-1.35, 1.52, sz * 0.97), wood)
 	_soft(g, Vector3(2.55, 0.34, 1.76), Vector3(0, 0.52, 0), B.mat("fdf8ec", 0.95), 0.12)
-	_soft(g, Vector3(1.85, 0.3, 2.0), Vector3(0.33, 0.64, 0), _quilt(), 0.14)
+	_soft(g, Vector3(1.85, 0.3, 2.0), Vector3(0.33, 0.64, 0), quilt_mat, 0.14)
 	_soft(g, Vector3(0.4, 0.32, 1.98), Vector3(-0.52, 0.66, 0), _cloth("fbeed2", 2.0), 0.14)
 	for sz in [-0.44, 0.44]:
 		_soft(g, Vector3(0.52, 0.24, 0.74), Vector3(-1.0, 0.8, sz), _cloth("fdf8ec", 2.0), 0.115, Vector3(0, 0, -0.35))
@@ -352,19 +331,6 @@ func _table() -> void:
 	B.sphere(self, 0.11, p + Vector3(0, TALL - 1.14, 0), shades).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_lamp(p + Vector3(0, TALL - 1.35, 0), "ffd199", 7.5, 0.55, 2.4, true)
 
-func _chair(pos: Vector3, rot_y: float) -> void:
-	var g := _group(pos, rot_y)      # the seat faces local +z
-	var wood := B.mat("e0b684", 0.7)
-	_soft(g, Vector3(0.52, 0.07, 0.5), Vector3(0, 0.55, 0), wood, 0.03)
-	_soft(g, Vector3(0.46, 0.09, 0.44), Vector3(0, 0.61, 0), _cloth("8fb8b4", 2.0), 0.042)
-	for sx in [-0.2, 0.2]:
-		for sz in [-0.19, 0.19]:
-			B.cyl(g, 0.03, 0.024, 0.54, Vector3(sx, 0.27, sz), wood, Vector3.ZERO, 10)
-		B.cyl(g, 0.026, 0.03, 0.62, Vector3(sx, 0.87, -0.23), wood, Vector3(-0.1, 0, 0), 10)
-	for y in [0.86, 1.08]:
-		_soft(g, Vector3(0.5, 0.12, 0.045), Vector3(0, y, -0.24 - (y - 0.86) * 0.1), wood, 0.02, Vector3(-0.1, 0, 0))
-	B.solid(self, Vector3(0.5, 1.0, 0.5), pos + Vector3(0, 0.5, 0))
-
 func _nook() -> void:
 	# a cushioned window seat under the big left window
 	var wood := B.mat("d9a875", 0.7)
@@ -476,15 +442,29 @@ func _hall() -> void:
 	_pot_plant(Vector3(HALF.x - 0.4, 0, 2.2), 1.3, "f3cf7c", "7fb863")
 	_lamp(Vector3(-2.6, 2.7, 1.6), "ffd9a8", 6.5, 0.35, 1.25)
 
+## Puts up whatever paper, rug and quilt you've picked from the Weaving Shed.
+func restyle() -> void:
+	var p := G.style_now("paper")
+	var r := G.style_now("rug")
+	var q := G.style_now("quilt")
+	var now := "%s|%s|%s" % [p["id"], r["id"], q["id"]]
+	if now == shown:
+		return
+	var was := shown.split("|")
+	shown = now
+	for pair in [[paper_mat, 0, p, func(): return _wallpaper(String(p["kind"]), p["cols"])], [quilt_mat, 2, q, func(): return _quilt(q["cols"])]]:
+		if was.size() == 3 and was[pair[1]] == pair[2]["id"]:
+			continue
+		var fresh: StandardMaterial3D = pair[3].call()
+		var mt: StandardMaterial3D = pair[0]
+		for prop in ["albedo_texture", "uv1_triplanar", "uv1_world_triplanar", "uv1_scale", "roughness"]:
+			mt.set(prop, fresh.get(prop))
+	if was.size() < 3 or was[1] != r["id"]:
+		for c in rug_at.get_children():
+			c.queue_free()
+		_rug(Vector3.ZERO, 1.75, 0.68, r["cols"], rug_at)
+
 # ------------------------------------------------------------------ living in it
 func bed_pos() -> Vector3:
 	return position + Vector3(-2.35, 0, -0.55)
 
-func light(delta: float, day_f: float, sun_col: Color, top: Color, hor: Color) -> void:
-	super(delta, day_f, sun_col, top, hor)
-	var t := G.ticks() / 1000.0
-	fire.light_energy = 1.7 + sin(t * 9.0) * 0.12 + sin(t * 23.0 + 1.0) * 0.1
-	for i in range(flames.size()):
-		var f: Node3D = flames[i]
-		f.scale = Vector3(1.0 + sin(t * 7.0 + i) * 0.06, 1.0 + sin(t * 8.0 + i * 2.1) * 0.14, 1.0)
-		f.rotation.z = sin(t * 5.0 + i * 1.7) * 0.1

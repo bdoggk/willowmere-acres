@@ -1,0 +1,93 @@
+{
+	"_about": "Willowmere village, reached from the signpost at the end of the road (built in town.gd and shop.gd). 'walk' is the minutes there or back; 'open' and 'close' are the hours you can set off. 'shops': 'host' is a villager from orders.json, 'open' and 'close' are its hours, 'buys' is what it may ask for (one thing a day, paid at 'want_pay' times the market price, up to about 'want_worth' dollars of it), and 'treats' are things to eat there, each once a day. 'song' is the evening at the inn. 'quiz' is Mr. Penhallow's question of the day: the first answer is the right one (they're shuffled in the game). 'wishes' are what the fountain grants. 'styles' are the papers, rugs and quilts for your home: the first of each comes with the house.",
+	"name": "Willowmere Village",
+	"walk": 15, "open": 8.0, "close": 22.0,
+	"want_pay": 1.5, "want_worth": 120, "want_friend": 2,
+	"desc": "The square, the shops and the inn. Shops open from 9 to 5, and everybody's at the inn after supper.",
+	"letter": {"from": "inn", "title": "Come into the village!", "body": "Dear neighbour,\n\nDo you know you've a whole village just down the lane? Take the signpost at the end of the road, the one past the silo, and follow the top arm.\n\nMabel's bakery is on the square, Odessa sells paper and rugs for the home, and the Brambly Inn is the big one at the back with the good smell coming out. We each want something from the farm most days, and we pay better than market price.\n\nEvenings are best. Everybody comes in after half past six and we have a song.\n\nFirst cider's on me,\nDottie", "gift": {}},
+	"shops": {
+		"bakery": {
+			"name": "Hollis Bakery", "host": "bakery", "open": 9, "close": 17,
+			"buys": ["wheat", "egg", "milk", "strawberry", "pumpkin", "honey", "blackberry"],
+			"hello": ["Mind the step, dear! Everything's warm.", "You can smell it from the road, can't you?", "In you come. The buns are just out."],
+			"ask": "The ovens are hungry. I could use %s.",
+			"treats": [
+				{"name": "Sticky bun", "price": 6, "minutes": 5, "hunger": 18, "fun": 6, "energy": 0, "desc": "Still warm. Nobody eats just one, but Mabel is strict."},
+				{"name": "Strawberry tart", "price": 12, "minutes": 10, "hunger": 22, "fun": 12, "energy": 0, "desc": "Mabel's best, with a berry on top."},
+				{"name": "Farmhouse loaf and butter", "price": 10, "minutes": 10, "hunger": 40, "fun": 3, "energy": 0, "desc": "Your wheat, most likely."}
+			]
+		},
+		"inn": {
+			"name": "The Brambly Inn", "host": "inn", "open": 9, "close": 23,
+			"buys": ["trout", "perch", "potato", "tomato", "corn", "carrot", "mushroom", "catfish", "sunfish"],
+			"hello": ["Come in, come in! Sit anywhere.", "There's a chair by the fire with your name on it.", "Look who it is! What'll it be?"],
+			"ask": "Supper won't cook itself. Could you bring me %s?",
+			"treats": [
+				{"name": "Apple cider", "price": 5, "minutes": 10, "hunger": 5, "fun": 10, "energy": 0, "first_free": true, "desc": "Pressed from the trees at Applecross."},
+				{"name": "Hot chocolate", "price": 8, "minutes": 10, "hunger": 10, "fun": 8, "energy": 10, "desc": "With a marshmallow the size of a fist."},
+				{"name": "Fish pie", "price": 22, "minutes": 25, "hunger": 60, "fun": 10, "energy": 5, "desc": "Mash on top, crispy round the edges."}
+			]
+		},
+		"loom": {
+			"name": "The Weaving Shed", "host": "weaver", "open": 9, "close": 17,
+			"buys": ["wool", "lavender", "sunflower"],
+			"hello": ["Touch anything you like. That's what it's for.", "Hello, love. Is it paper you're after, or a rug?", "Come and see what's off the loom."],
+			"ask": "I'm all out for the dye pots. I'd love %s.",
+			"treats": []
+		}
+	},
+	"soup": {"name": "Soup of the day", "price": 14, "minutes": 10, "hunger": 38, "fun": 6, "energy": 8, "kinds": ["Spring pea and mint", "Tomato and basil", "Roast pumpkin", "Leek and potato"], "open": 10, "close": 17},
+	"song": {"from": 18.5, "to": 22.5, "minutes": 40, "fun": 22, "friend": 2, "words": ["Oh, the willow by the water!", "And the swallow in the hay!", "La la la!", "Bring the lanterns, bring the fiddle!", "And we'll sing the sun away!"]},
+	"fire": {"minutes": 30, "energy": 12},
+	"wishes": [
+		{"text": "The water sparkles. You feel lucky.", "fun": 8},
+		{"text": "A sparrow lands on the rim and sings at you. That must count.", "fun": 12},
+		{"text": "Something glints in the basin: somebody's lost silver! You keep it for luck.", "fun": 6, "money": 25},
+		{"text": "You wish for rain, then change your mind, then change it back.", "fun": 8},
+		{"text": "Your coin lands heads up. It's going to be a good day.", "fun": 10},
+		{"text": "A gust of wind blows a seed packet to your feet.", "fun": 6, "seeds": 6}
+	],
+	"quiz_pay": 20,
+	"quiz_wrong": 5,
+	"quiz": [
+		{"ask": "Who gives us wool?", "answers": ["Sheep", "Hens", "Bees"], "say": "Sheep! And they feel much cooler afterwards."},
+		{"ask": "Which flower turns to follow the sun?", "answers": ["The sunflower", "The daisy", "Lavender"], "say": "The sunflower. The clue is rather in the name."},
+		{"ask": "What do bees make honey from?", "answers": ["Nectar", "Rainwater", "Morning dew"], "say": "Nectar, sip by sip."},
+		{"ask": "Where do potatoes grow?", "answers": ["Under the ground", "On a tree", "In the pond"], "say": "Under the ground, like buried treasure."},
+		{"ask": "What is flour made from?", "answers": ["Wheat", "Carrots", "Wool"], "say": "Wheat. Ask Mabel; she gets through sacks of it."},
+		{"ask": "How many legs has a spider?", "answers": ["Eight", "Six", "Ten"], "say": "Eight. The children counted twice, from a distance."},
+		{"ask": "What do we call a baby sheep?", "answers": ["A lamb", "A kid", "A calf"], "say": "A lamb. Odessa has four, and always knows where three of them are."},
+		{"ask": "What does a plant drink through?", "answers": ["Its roots", "Its petals", "Its seeds"], "say": "Its roots, down in the cool dark soil."},
+		{"ask": "Which animal is best at finding truffles?", "answers": ["A pig", "A cow", "A hen"], "say": "A pig, with its remarkable nose."},
+		{"ask": "Which season comes after autumn?", "answers": ["Winter", "Spring", "Summer"], "say": "Winter. Scarves at the ready."},
+		{"ask": "What is a tadpole when it grows up?", "answers": ["A frog", "A fish", "A newt"], "say": "A frog. Your pond is full of old pupils."},
+		{"ask": "Butter is made by churning what?", "answers": ["Cream", "Eggs", "Honey"], "say": "Cream, and plenty of elbow."},
+		{"ask": "Which bird calls its own name?", "answers": ["The cuckoo", "The robin", "The duck"], "say": "The cuckoo. Very proud of itself."},
+		{"ask": "How many seasons are there in a year?", "answers": ["Four", "Three", "Five"], "say": "Four, though Arlo insists truffle season is a fifth."},
+		{"ask": "What tells you how old a felled tree was?", "answers": ["Its rings", "Its leaves", "Its shadow"], "say": "Its rings: one for each year."},
+		{"ask": "Which of these grows on a vine along the ground?", "answers": ["Pumpkin", "Corn", "Wheat"], "say": "The pumpkin, wandering wherever it likes."}
+	],
+	"styles": {
+		"paper": [
+			{"id": "sprig", "name": "Cottage sprig", "price": 0, "desc": "The paper that came with the house.", "kind": "sprig", "cols": ["f3ead2", "e9e2c2", "9db884", "e8a59a", "f3cf7c"]},
+			{"id": "seaside", "name": "Seaside stripe", "price": 90, "desc": "Blue and cream, like a beach hut.", "kind": "stripe", "cols": ["f8f3e4", "a9cddb", "7fb0c4", "e8a59a", "f3cf7c"]},
+			{"id": "berry", "name": "Bramble berry", "price": 120, "desc": "Little berries on blush pink.", "kind": "sprig", "cols": ["f8e0dc", "f4d3d0", "8fae7a", "9a6fae", "c9a4d8"]},
+			{"id": "meadow", "name": "Daisy meadow", "price": 140, "desc": "Fat white daisies on soft green.", "kind": "daisy", "cols": ["c5dab4", "bcd3aa", "7fa86a", "fffaf0", "f3cf5a"]},
+			{"id": "honey", "name": "Honey check", "price": 110, "desc": "Sunny squares for a sunny kitchen.", "kind": "check", "cols": ["fbeecb", "f3d58c", "eec46a", "e8a59a", "fffaf0"]},
+			{"id": "stars", "name": "Starry night", "price": 180, "desc": "Gold stars on evening blue.", "kind": "star", "cols": ["5f79a8", "567099", "8fa7cf", "f7dc8c", "fdf1c4"]}
+		],
+		"rug": [
+			{"id": "harvest", "name": "Harvest rings", "price": 0, "desc": "Braided from old farm shirts.", "cols": ["d98f7f", "f6e7c4", "8fb8b4", "f6e7c4", "e8b56a", "f6e7c4", "d98f7f"]},
+			{"id": "pond", "name": "Mill pond", "price": 80, "desc": "Every blue Odessa had in the basket.", "cols": ["5f8fae", "a9d0dc", "7fb0c4", "e6f0ea", "8fc4b8", "e6f0ea", "5f8fae"]},
+			{"id": "rose", "name": "Rose garden", "price": 80, "desc": "Pinks from the palest to the deepest.", "cols": ["c9657a", "f0b0b8", "fbe3e0", "e58a98", "fbe3e0", "f0b0b8", "c9657a"]},
+			{"id": "rainbow", "name": "Rainbow", "price": 120, "desc": "One of everything.", "cols": ["e0705e", "f0a05a", "f3cf6a", "9cc47a", "7fb8d0", "9a8fd0", "e8a0c0"]},
+			{"id": "moss", "name": "Forest floor", "price": 80, "desc": "Moss, bracken and a mushroom in the middle.", "cols": ["6f8f5a", "a9bf82", "dfe3b8", "c98f5c", "dfe3b8", "a9bf82", "d9584a"]}
+		],
+		"quilt": [
+			{"id": "patch", "name": "Grandmother's patchwork", "price": 0, "desc": "It has been on this bed for ever.", "cols": ["e79a8f", "f6e7c4", "8fb8b4", "f2cf83", "fbf3e2", "a9c08a", "d98f9f", "f6e7c4", "9fb4d4"]},
+			{"id": "sea", "name": "Harbour quilt", "price": 100, "desc": "Blues and sail white.", "cols": ["7fa8c9", "f7f3e6", "5f8fae", "cfe3ea", "a9d0dc", "f7f3e6", "8fc4c4", "e8b56a", "7fa8c9"]},
+			{"id": "berries", "name": "Blackberry quilt", "price": 100, "desc": "Purples, pinks and a little leaf green.", "cols": ["9a7fc0", "f4e4ee", "d98fb4", "c9b4e4", "fbf3f0", "9cba84", "b06a98", "f4e4ee", "c9b4e4"]},
+			{"id": "sunny", "name": "Haystack quilt", "price": 100, "desc": "Every yellow from butter to toast.", "cols": ["f3cf6a", "fdf4d8", "e8a85a", "fbe3a0", "fffaf0", "e79a8f", "d9955a", "fdf4d8", "f3cf6a"]}
+		]
+	}
+}

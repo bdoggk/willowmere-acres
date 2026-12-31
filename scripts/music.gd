@@ -5,6 +5,7 @@ extends Node
 
 const SEASON := ["spring", "summer", "autumn", "winter"]
 const LEVEL := -3.0
+const PLACES := ["home", "fair", "village", "inn"]     # tunes that belong to a place, not the hour
 
 var m: Node
 var p: AudioStreamPlayer
@@ -26,6 +27,11 @@ func wanted() -> String:
 		return "title"
 	if m.indoors and m.room == m.home:
 		return "home"
+	if m.neighbours.here == "town":
+		if m.indoors and m.room.get("kind") == "inn" and G.song_time():
+			return "inn"
+		if m.indoors or G.weather != "rain" and G.time < 18.75 * 60.0:
+			return "village"
 	if G.fair_open() and m.player.global_position.distance_to(m.FAIR_AT) < 32.0:
 		return "fair"
 	if G.event_on("pumpkins"):
@@ -44,7 +50,7 @@ func wanted() -> String:
 func _at_once(a: String, b: String) -> bool:
 	if a == b:
 		return false
-	return b in ["home", "fair"] or a in ["home", "fair"] or (a == "title" and played == 0)
+	return b in PLACES or a in PLACES or (a == "title" and played == 0)
 
 func start(name: String, from: float = 0.0) -> void:
 	cur = name
@@ -61,16 +67,16 @@ func _process(delta: float) -> void:
 		if cur == "title" and not m.started:
 			rest = 5.0
 		else:
-			rest = {"home": 9.0, "fair": 4.0}.get(cur, randf_range(16.0, 38.0))
-			if cur != "home" and cur != "fair":
+			rest = {"home": 9.0, "fair": 4.0, "village": 9.0, "inn": 4.0}.get(cur, randf_range(16.0, 38.0))
+			if not cur in PLACES:
 				played += 1
 		cur = ""
 	if cur == "":
 		rest -= delta
-		if want in ["home", "fair"] and rest > 9.0:
+		if want in PLACES and rest > 9.0:
 			rest = 1.0
 		if rest <= 0.0 and hush <= 0.0:
-			if not kept.is_empty() and want != "home" and want != "fair":
+			if not kept.is_empty() and not want in PLACES:
 				start(kept[0], kept[1])
 				kept = []
 			else:
