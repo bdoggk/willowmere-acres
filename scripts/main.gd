@@ -2661,11 +2661,21 @@ func _rowboat(parent: Node3D, at: Vector3) -> void:
 			last = p
 	var honey := B.mat("d9a875", 0.75)
 	# floorboards, above the level of the water outside
-	for k in range(5):
-		var fz := (k - 2) * 0.17
-		B.mesh_inst(b, B.round_box(Vector3(2.5 - absf(k - 2) * 0.42, 0.03, 0.16), 0.012), Vector3(-0.02, 0.095, fz), B.mat("c98f5c" if k % 2 else "d09a68", 0.85))
+	for k in range(9):
+		var fz := (k - 4) * 0.098
+		# each as long as the hull has room for at that height
+		var reach := 0.0
+		while reach < 1.0:
+			var t := (reach + 0.02) / 1.45
+			var down := (0.42 + t * t * 0.2 - 0.082) / (0.5 * (1.0 - 0.55 * t * t))
+			var room := 0.62 * pow(1.0 - t * t * t, 0.6) * (1.0 - t * 0.1) * sqrt(maxf(1.0 - down * down, 0.0))
+			if down >= 1.0 or room < absf(fz) + 0.05:
+				break
+			reach += 0.02
+		if reach > 0.1:
+			B.mesh_inst(b, B.round_box(Vector3(reach * 2.0, 0.03, 0.093), 0.012), Vector3(0, 0.097, fz), B.mat("c98f5c" if k % 2 else "d09a68", 0.85))
 	for x in [-1.05, -0.42, 0.3, 0.95]:
-		B.mesh_inst(b, B.round_box(Vector3(0.26, 0.06, 0.74 if absf(x) > 0.8 else 1.05), 0.025), Vector3(x, 0.34, 0), honey)
+		B.mesh_inst(b, B.round_box(Vector3(0.26, 0.06, 0.5 if absf(x) > 0.8 else 1.05), 0.025), Vector3(x, 0.34, 0), honey)
 	B.mesh_inst(b, B.round_box(Vector3(0.42, 0.12, 0.42), 0.05), Vector3(-0.42, 0.42, 0), B.mat("f3cf7c", 0.95))
 
 ## Cattail clumps round the bank, notched lily pads with flowers, and stones at the waterline.
