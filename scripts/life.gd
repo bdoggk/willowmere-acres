@@ -67,6 +67,27 @@ func _talk(v: Dictionary) -> void:
 	m.hud.open("villager")
 	v["wave"] = 1.6
 	v["parts"]["talk"] = 2.6
+	v["parts"]["joy"] = 1.4
+	v["hello"] = G.day
+
+## What they call out when they first see you each day.
+func _greeting(k: int) -> String:
+	if G.is_fair_day():
+		return ["Happy fair day!", "Isn't this fun?", "Try the pie!"][k % 3]
+	if G.weather == "rain":
+		return ["Lovely weather for ducks!", "Mind the puddles!", "Good for the crops!"][k % 3]
+	if G.weather == "snow" or G.season() == 3:
+		return ["Brr! Hello there!", "Wrap up warm!", "Snowy old day!"][k % 3]
+	if G.time < 720:
+		return ["Good morning!", "Morning, farmer!", "Hello there!"][k % 3]
+	return ["Good afternoon!", "Hello, farmer!", "Lovely day!"][k % 3] if G.time < 1080 else ["Good evening!", "Evening, farmer!", "What a sunset!"][k % 3]
+
+## Two friends waiting at the stand turn to each other and natter.
+func _neighbour(v: Dictionary) -> Variant:
+	for o in villagers:
+		if o != v and (o["node"] as Node3D).visible and o.get("still", false):
+			return o
+	return null
 
 # ------------------------------------------------------------------ foraging
 func _plan_forage_spots() -> void:
@@ -248,6 +269,8 @@ func _build_villagers() -> void:
 		var holder := Node3D.new()
 		add_child(holder)
 		var parts: Dictionary = Folk.make(holder, id)
+		Folk.give(parts)
+		Folk.wrap_up(parts)
 		var lbl := Label3D.new()
 		lbl.font = B.font("Fredoka", 600)
 		lbl.text = String(c["name"])
@@ -267,7 +290,7 @@ func _build_villagers() -> void:
 		var spot: Vector3 = STAND_SPOTS[k % STAND_SPOTS.size()]
 		var path := [Vector3(from_x, 0, ROAD_Z), Vector3(spot.x + (4.0 if from_x > 0 else -4.0), 0, ROAD_Z), spot]
 		holder.visible = false
-		villagers.append({"id": id, "node": holder, "parts": parts, "path": path, "t0": float(c["visit"]) * 60.0, "label": lbl, "entry": {}, "wave": 0.0, "phase": 0.0})
+		villagers.append({"id": id, "node": holder, "parts": parts, "path": path, "t0": float(c["visit"]) * 60.0, "label": lbl, "entry": {}, "wave": 0.0, "phase": 0.0, "hello": -1, "bub": Folk.bubble(holder, 2.52 if id == "chef" else 2.29)})
 		k += 1
 
 func _path_len(path: Array) -> float:
@@ -303,7 +326,10 @@ func _update_villagers(delta: float) -> void:
 		var total := walk_min * 2.0 + stay
 		if t < 0.0 or t > total or not m.started:
 			node.visible = false
+			v["still"] = false
 			continue
+		if not node.visible:
+			Folk.dress_for(parts, G.weather == "rain", G.season() == 3)
 		node.visible = true
 		var pos: Vector3
 		var dir: Vector3
@@ -316,7 +342,16 @@ func _update_villagers(delta: float) -> void:
 			pos = path[-1]
 			moving = false
 			# face whoever is nearby, or the stand
+			var pal: Variant = _neighbour(v)
 			dir = (pp - pos) if pos.distance_to(pp) < 5.0 else (MARKET - pos)
+			if pal != null and pos.distance_to(pp) >= 5.0:
+				# half turned to the stand, half to each other; one speaks, then the other
+				dir = (pal["node"].position - pos).normalized() + (MARKET - pos).normalized() * 0.6
+				var turn := int(G.time / 4.0) % 2 == villagers.find(v) % 2
+				if turn and float(parts["talk"]) <= 0.0:
+					parts["talk"] = 1.2
+				elif not turn and int(G.time) % 9 == villagers.find(v):
+					parts["joy"] = 0.9
 		else:
 			var back := path.duplicate()
 			back.reverse()
@@ -333,16 +368,28 @@ func _update_villagers(delta: float) -> void:
 		else:
 			ph = lerpf(ph, round(ph / PI) * PI, clampf(delta * 6.0, 0.0, 1.0))
 		v["phase"] = ph
+		v["still"] = not moving
+		# the first time you come near each day they beam, wave and call out
+		if m.started and int(v["hello"]) != G.day and pos.distance_to(pp) < 7.0 and not m.indoors:
+			v["hello"] = G.day
+			v["wave"] = 2.2
+			parts["joy"] = 1.6
+			parts["talk"] = 1.6
+			Folk.say(v["bub"], _greeting(villagers.find(v) + G.day), 3.4)
+		(v["bub"]["node"] as Node3D).position.y = (2.52 if v["id"] == "chef" else 2.29) + (0.42 if (parts["brolly"] as Node3D).visible else 0.0)
+		Folk.update_bubble(v["bub"], delta)
 		var wave := float(v["wave"])
 		parts["busy_r"] = wave > 0.0
 		Folk.animate(parts, delta, ph, moving)
 		Folk.look_at(parts, m.face_pos() if m.started and not moving and pos.distance_to(pp) < 6.0 else null, delta)
-		if wave > 0.0:
+		if wave > 0.0 and (parts["brolly"] as Node3D).visible:
+			v["wave"] = wave - delta   # that hand is busy with the umbrella
+		elif wave > 0.0:
 			v["wave"] = wave - delta
 			parts["arm_r"].rotation.x = lerp_angle(parts["arm_r"].rotation.x, -2.5, clampf(delta * 10.0, 0.0, 1.0))
 			parts["arm_r"].rotation.z = 0.25 + sin(wave * 10.0) * 0.22
 			Folk.set_bend(parts, "arm_r", -0.35)
-		(v["label"] as Label3D).visible = pos.distance_to(pp) < 7.0
+		(v["label"] as Label3D).visible = pos.distance_to(pp) < 7.0 and float(v["bub"]["t"]) <= 0.0
 		var e: Dictionary = v["entry"]
 		if not e.is_empty():
 			e["pos"] = pos

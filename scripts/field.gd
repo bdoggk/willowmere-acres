@@ -61,6 +61,7 @@ func setup(d: Dictionary) -> void:
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = tex
+	m.albedo_color = Color(1.32, 1.17, 1.1)   # warm, milk-chocolate soil
 	m.normal_enabled = true
 	m.normal_texture = ntex
 	m.normal_scale = 1.2
@@ -77,20 +78,71 @@ func setup(d: Dictionary) -> void:
 	add_child(mi)
 	for k in G.CROP_ORDER:
 		if not crop_meshes.has(k):
-			crop_meshes[k] = Crops.mesh(k)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = crop_meshes[k]
-		mm.instance_count = cw * ch * int(G.CROPS[k]["nx"]) * int(G.CROPS[k]["nz"])
-		mm.visible_instance_count = 0
-		var inst := MultiMeshInstance3D.new()
-		inst.multimesh = mm
-		inst.material_override = B.plant_mat(0.02 if k in ["potato", "pumpkin", "strawberry"] else 0.05)
-		add_child(inst)
-		mmi[k] = inst
+			crop_meshes[k] = [Crops.mesh(k, 0), Crops.mesh(k, 1), Crops.mesh(k, 2)]
+		mmi[k] = []
+		for stg in range(3):
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = crop_meshes[k][stg]
+			mm.instance_count = cw * ch * int(G.CROPS[k]["nx"]) * int(G.CROPS[k]["nz"])
+			mm.visible_instance_count = 0
+			var inst := MultiMeshInstance3D.new()
+			inst.multimesh = mm
+			inst.material_override = B.plant_mat(0.02 if k in ["potato", "pumpkin", "strawberry"] else 0.05)
+			inst.visible = false
+			add_child(inst)
+			mmi[k].append(inst)
+	_build_twinkles()
 	_build_sign()
 	refresh_all()
+
+var twinkles: MultiMeshInstance3D
+static var _twinkle_mat: ShaderMaterial
+
+## Little four-pointed glints that wink over plants ready to pick.
+func _build_twinkles() -> void:
+	if _twinkle_mat == null:
+		_twinkle_mat = ShaderMaterial.new()
+		_twinkle_mat.shader = Shader.new()
+		_twinkle_mat.shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+varying float on;
+void vertex() {
+	// each keeps its own time: dark for most of it, then a quick bright wink
+	float ph = fract(TIME * 0.23 + COLOR.r * 7.31);
+	on = smoothstep(0.0, 0.07, ph) * smoothstep(0.2, 0.09, ph);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	VERTEX *= 0.4 + 0.6 * on;
+}
+void fragment() {
+	vec2 q = abs(UV - 0.5) * 2.0;
+	float star = max(0.0, 1.0 - 2.6 * sqrt(q.x * q.y) - max(q.x, q.y));
+	float glow = max(0.0, 1.0 - length(q)) * 0.25;
+	ALBEDO = mix(vec3(1.0, 0.86, 0.45), vec3(1.0, 0.99, 0.9), clamp(star * 2.0, 0.0, 1.0));
+	ALPHA = clamp(star * 2.2 + glow, 0.0, 1.0) * on;
+}
+"""
+	var q := QuadMesh.new()
+	q.size = Vector2(0.36, 0.36)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = q
+	mm.instance_count = cw * ch
+	mm.visible_instance_count = 0
+	twinkles = MultiMeshInstance3D.new()
+	twinkles.multimesh = mm
+	twinkles.material_override = _twinkle_mat
+	twinkles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	twinkles.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(twinkles)
+
+# how high the best bit of each ripe plant is
+const TOPS := {"wheat": 1.0, "corn": 1.35, "potato": 0.5, "sunflower": 1.8, "carrot": 0.4, "tomato": 0.95, "strawberry": 0.3, "pumpkin": 0.62, "lavender": 0.75}
+# plants stay seedlings until this much of their growth is done
+const SPROUT := 0.3
 
 static var _crumbs := {}
 
@@ -391,7 +443,8 @@ func _process(_dt: float) -> void:
 func _rebuild_crops() -> void:
 	var counts := {}
 	for k in G.CROP_ORDER:
-		counts[k] = 0
+		counts[k] = [0, 0, 0]
+	var winks := 0
 	var arr := cells()
 	for i in range(arr.size()):
 		var c: Dictionary = arr[i]
@@ -403,15 +456,22 @@ func _rebuild_crops() -> void:
 		var nz := int(cd["nz"])
 		var gr := clampf(float(c["g"]) / float(cd["days"]), 0.0, 1.0)
 		var ripe := G.is_ripe(c)
-		var s := 0.22 + 0.78 * gr
+		var stg := 0 if gr < SPROUT else (2 if ripe else 1)
+		# seedlings swell a little, half-grown plants shoot up, ripe ones stand full size
+		var s: float = [0.8 + 0.9 * gr / SPROUT, 0.45 + 0.5 * (gr - SPROUT) / (1.0 - SPROUT), 1.0][stg]
 		var col := tint(k, gr, ripe, c["d"])
 		if c["d"]:
 			s *= 0.75
 		var cc := cell_center(i)
-		var mm: MultiMesh = mmi[k].multimesh
+		var mm: MultiMesh = mmi[k][stg].multimesh
+		if ripe and not c["d"]:
+			var wp := cc + Vector3((_hash(i, 71) - 0.5) * 1.8, float(TOPS.get(k, 0.8)) + _hash(73, i) * 0.25, (_hash(i, 79) - 0.5) * 1.8)
+			twinkles.multimesh.set_instance_transform(winks, Transform3D(Basis.IDENTITY, wp))
+			twinkles.multimesh.set_instance_color(winks, Color(_hash(i, 83), 0, 0))
+			winks += 1
 		for a in range(nx):
 			for b in range(nz):
-				var j := counts[k] as int
+				var j := counts[k][stg] as int
 				var jx := (_hash(i, a * 7 + b) - 0.5) * 0.35
 				var jz := (_hash(a * 3 + b, i) - 0.5) * 0.35
 				var pos := cc + Vector3((a + 0.5) / nx * G.CELL - G.CELL / 2.0 + jx, 0.03, (b + 0.5) / nz * G.CELL - G.CELL / 2.0 + jz)
@@ -424,9 +484,13 @@ func _rebuild_crops() -> void:
 					bas = bas * Basis(Vector3.RIGHT, 0.35)
 				mm.set_instance_transform(j, Transform3D(bas, pos))
 				mm.set_instance_color(j, col)
-				counts[k] = j + 1
+				counts[k][stg] = j + 1
 	for k in G.CROP_ORDER:
-		mmi[k].multimesh.visible_instance_count = counts[k]
+		for stg in range(3):
+			mmi[k][stg].multimesh.visible_instance_count = counts[k][stg]
+			mmi[k][stg].visible = counts[k][stg] > 0
+	twinkles.multimesh.visible_instance_count = winks
+	twinkles.visible = winks > 0
 	_rebuild_grass()
 
 static func tint(k: String, gr: float, ripe: bool, dead: bool) -> Color:
@@ -435,22 +499,8 @@ static func tint(k: String, gr: float, ripe: bool, dead: bool) -> Color:
 	match k:
 		"wheat":
 			if ripe:
-				return Color(1.0, 0.68, 0.24)
+				return Color(1.2, 0.72, 0.26)
 			return Color(0.26, 0.56, 0.14).lerp(Color(0.48, 0.66, 0.2), gr)
-		"potato":
-			return Color(1.3, 1.15, 0.6) if ripe else Color(1, 1, 1)
-		"corn":
-			return Color(1.25, 1.1, 0.85) if ripe else Color(1, 1, 1)
-		"sunflower":
-			return Color(1, 1, 1) if ripe else Color(0.95, 1.0, 0.9)
-		"tomato", "strawberry":
-			return Color(1.1, 1.05, 1.0) if ripe else Color(0.55, 1.1, 0.5)
-		"pumpkin":
-			return Color(1, 1, 1) if ripe else Color(0.55, 1.05, 0.45)
-		"lavender":
-			return Color(1.05, 1.0, 1.1) if ripe else Color(0.75, 1.0, 0.8)
-		"carrot":
-			return Color(1.1, 1.05, 0.9) if ripe else Color(1, 1, 1)
 	return Color(1, 1, 1)
 
 ## Apply an action to a cell. Returns a status string ("" = nothing happened).

@@ -134,6 +134,7 @@ uniform float smile = 1.0;
 uniform float blink = 0.0;
 uniform float talk = 0.0;
 uniform float brow_up = 0.0;
+uniform float joy = 0.0;        // eyes squeezed into happy arcs
 uniform vec2 gaze = vec2(0.0);
 """ + BEND + """
 varying vec3 ln;
@@ -164,7 +165,7 @@ void fragment() {
 		c = mix(c, warm, smoothstep(0.24, 0.27, ax) * 0.8);
 		c = mix(c, warm, front * 0.55 * (1.0 - smoothstep(0.012, 0.042, length(q - vec2(0.0, -0.058)))));
 		// cheeks
-		float ck = 1.0 - smoothstep(0.1, 1.0, length((vec2(ax, q.y) - vec2(0.152, -0.092)) / vec2(0.062, 0.044)));
+		float ck = 1.0 + 0.5 * joy - smoothstep(0.1, 1.0, length((vec2(ax, q.y) - vec2(0.152, -0.092)) / vec2(0.062, 0.044)));
 		c = mix(c, c * vec3(1.08, 0.66, 0.62), ck * blush * 0.62 * front);
 		if (freckles > 0.0) {
 			vec2 fq = vec2(ax, q.y);
@@ -185,6 +186,8 @@ void fragment() {
 		float cheek = 0.10 * max(smile - 0.9, 0.0);
 		float top = H * mix(arc * 0.84 + 0.06 * t, -0.42 * arc + 0.02, blink);
 		float bot = -H * arc * (0.92 - cheek);
+		top = mix(top, H * (0.62 * arc - 0.18), joy);
+		bot = mix(bot, H * (0.56 * arc - 0.20), joy);
 		float slope = sqrt(1.0 + pow(H / W * t / (arc + 0.32), 2.0));
 		float d_top = (e.y - top) / slope;
 		float d_bot = (bot - e.y) / slope;
@@ -216,7 +219,7 @@ void fragment() {
 		sp = mix(sp, 0.28, eye);
 		sss = mix(sss, 0.0, eye);
 		// lashes: a soft line along the lid that thickens and flicks out at the corner
-		float lw = mix(0.0036, 0.0058, lash) * mix(0.55, 1.25, smoothstep(-1.0, 0.9, t));
+		float lw = mix(0.0036, 0.0058, lash) * mix(0.55, 1.25, smoothstep(-1.0, 0.9, t)) * (1.0 + 0.9 * joy);
 		float ls = fill(abs(d_top + 0.0005) - lw, aa) * step(abs(e.x), W);
 		vec2 fl = e - vec2(W * 0.93, H * mix(0.30, -0.10, blink));
 		float fk = fill(max(abs(fl.y - fl.x * 0.62 - 0.001) - 0.0036 * clamp(1.0 - fl.x / (0.017 * lash + 0.001), 0.0, 1.0), -fl.x - 0.003), aa);
@@ -367,6 +370,182 @@ static func set_bend(p: Dictionary, limb: String, a: float) -> void:
 		h.position = v + Vector3(0, ELBOW, 0)
 		h.rotation.x = a
 
+# ------------------------------------------------------------------ things they carry and wear
+const TRIM := {"bakery": ["e59aa2", "fff8ea"], "school": ["4f9a90", "f3cf7c"], "inn": ["8d62a8", "f6ead2"], "chef": ["d9584a", "fdf6e6"], "weaver": ["7fa86a", "8f7fc4"], "rosa": ["e8804a", "fdf6e6"]}
+
+## Puts something fitting in their left hand: bread, books, flowers, vegetables or wool.
+static func give(p: Dictionary) -> void:
+	var g := Node3D.new()
+	var wicker := B.mat("d9a86c", 0.85)
+	var rim := B.mat("c08a4e", 0.85)
+	var id: String = p["id"]
+	if id in ["bakery", "chef", "weaver"]:
+		B.mesh_inst(g, B.round_cyl(0.15, 0.115, 0.13, 28), Vector3(0, -0.13, 0.03), wicker)
+		var hoop := TorusMesh.new()
+		hoop.inner_radius = 0.135
+		hoop.outer_radius = 0.17
+		B.mesh_inst(g, hoop, Vector3(0, -0.07, 0.03), rim)
+		var bow := TorusMesh.new()
+		bow.inner_radius = 0.135
+		bow.outer_radius = 0.158
+		B.mesh_inst(g, bow, Vector3(0, -0.07, 0.03), rim, Vector3(0, 0, PI / 2.0)).scale = Vector3(1, 1, 0.5)
+	match id:
+		"bakery":
+			for k in range(3):
+				var y := 0.7 + k * 1.0
+				B.capsule(g, 0.038, 0.24, Vector3(-0.06 + k * 0.06, -0.035, 0.03), B.mat("d9934a" if k != 1 else "e8b06a", 0.7), Vector3(PI / 2.0 - 0.25, y * 0.3, 0.15 * (k - 1)))
+			B.sphere(g, 0.06, Vector3(0.05, -0.035, 0.1), B.mat("e8b06a", 0.7), Vector3(1, 0.7, 1), 16)
+		"chef":
+			for k in range(3):
+				B.sphere(g, 0.052, Vector3(-0.07 + k * 0.07, -0.045, 0.09 - 0.05 * (k % 2)), B.mat(["e0503c", "f3b84c", "7fb356"][k], 0.45), Vector3(1, 0.9, 1), 16)
+			for k in range(5):
+				B.sphere(g, 0.045, Vector3(-0.08 + k * 0.04, 0.0 + 0.02 * (k % 2), -0.04), B.mat("8cc05c" if k % 2 else "6fa84a", 0.85), Vector3(0.8, 1.3, 0.7), 12)
+		"weaver":
+			for k in range(4):
+				var bp: Vector3 = [Vector3(-0.065, -0.05, 0.06), Vector3(0.06, -0.05, 0.08), Vector3(0.0, -0.045, -0.04), Vector3(0.005, 0.02, 0.05)][k]
+				var bc := B.mat(["e0705e", "8fbfb0", "f3cf7c", "b59ad8"][k], 0.95)
+				B.sphere(g, 0.064, bp, bc, Vector3.ONE, 18)
+				for j in range(3):
+					var tw := TorusMesh.new()
+					tw.inner_radius = 0.057
+					tw.outer_radius = 0.071
+					tw.ring_segments = 8
+					tw.rings = 20
+					B.mesh_inst(g, tw, bp, bc, Vector3(j * 1.0, j * 0.7, k))
+		"school":
+			for k in range(3):
+				B.mesh_inst(g, B.round_box(Vector3(0.24 - k * 0.02, 0.05, 0.18), 0.014), Vector3(0.01 * k, 0.03 + k * 0.053, 0.05), B.mat(["8a5a9a", "4f9a90", "d9705a"][k], 0.7), Vector3(0, 0.12 * (k - 1), 0))
+				B.mesh_inst(g, B.round_box(Vector3(0.225 - k * 0.02, 0.034, 0.18), 0.006), Vector3(0.01 * k, 0.03 + k * 0.053, 0.056), B.mat("fdf3dc", 0.9), Vector3(0, 0.12 * (k - 1), 0))
+		_:
+			# a bunch of flowers in paper
+			B.mesh_inst(g, B.round_cyl(0.085, 0.022, 0.2, 20), Vector3(0, 0.02, 0.02), B.mat("fdf0d8", 0.9))
+			for k in range(9):
+				var a := k * 2.4
+				var q := 0.03 * sqrt(float(k))
+				var fp := Vector3(cos(a) * q, 0.16 - q * 0.35, 0.02 + sin(a) * q)
+				B.sphere(g, 0.034, fp, B.mat(["ff9fc4", "ffd86a", "fff6e8", "c9a4e8"][k % 4], 0.8), Vector3(1, 0.85, 1), 14)
+				B.sphere(g, 0.03, fp + Vector3(cos(a) * 0.03, -0.035, sin(a) * 0.03), B.mat("7fb356", 0.85), Vector3.ONE, 10)
+	p["hand_l"].add_child(g)
+	p["carry"] = g
+	B.no_gi(g)
+
+## An umbrella and a woolly scarf, shown when the weather asks for them.
+static func wrap_up(p: Dictionary) -> void:
+	var cols: Array = TRIM.get(p["id"], ["e0705e", "fdf6e6"])
+	var u := Node3D.new()
+	var tall := 1.12 if p["id"] != "chef" else 1.36
+	B.cyl(u, 0.013, 0.013, tall + 0.1, Vector3(0, tall * 0.5 - 0.05, 0), B.mat("c98f5c", 0.6), Vector3.ZERO, 10)
+	var top := Node3D.new()
+	top.position = Vector3(-0.12, tall, -0.02)
+	u.add_child(top)
+	# eight panels, alternately coloured, sagging between the ribs
+	for k in range(8):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in range(9):
+			for i in range(7):
+				var v := j / 8.0
+				var w := i / 6.0
+				var a := (k + w) * TAU / 8.0
+				var sag := sin(w * PI) * v
+				var r := 0.62 * sin(v * 1.35) / sin(1.35) * (1.0 - 0.07 * sag)
+				st.add_vertex(Vector3(cos(a) * r, 0.24 * cos(v * 1.45) - 0.24 + 0.05 * sag * v, sin(a) * r))
+		for j in range(8):
+			for i in range(6):
+				var q := j * 7 + i
+				for z in [q, q + 1, q + 7, q + 1, q + 8, q + 7]:
+					st.add_index(z)
+		st.generate_normals()
+		var mt := B.mat(cols[k % 2], 0.75).duplicate() as StandardMaterial3D
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		B.mesh_inst(top, st.commit(), Vector3.ZERO, mt)
+	B.sphere(top, 0.03, Vector3(0, 0.02, 0), B.mat("c98f5c", 0.6), Vector3(1, 1.6, 1), 12)
+	u.visible = false
+	p["hand_r"].add_child(u)
+	p["brolly"] = u
+	B.no_gi(u)
+	var s := Node3D.new()
+	s.position = (p["head"] as Node3D).position
+	var wool := soft_mat(cols[0], cols[1], "stripes")
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.055
+	ring.outer_radius = 0.165
+	B.mesh_inst(s, ring, Vector3(0, 0.0, 0.005), B.mat(cols[0], 0.95)).scale = Vector3(1, 1.15, 1)
+	B.mesh_inst(s, B.round_box(Vector3(0.1, 0.3, 0.045), 0.02), Vector3(0.07, -0.16, 0.15), wool, Vector3(-0.12, 0, 0.1))
+	for k in range(4):
+		B.capsule(s, 0.011, 0.06, Vector3(0.05 + k * 0.024, -0.33, 0.168), B.mat(cols[1], 0.95))
+	s.visible = false
+	p["upper"].add_child(s)
+	p["scarf"] = s
+	B.no_gi(s)
+
+## Umbrella up in the rain, scarf on in autumn's end and winter.
+static func dress_for(p: Dictionary, wet: bool, cold: bool) -> void:
+	if p.has("brolly"):
+		(p["brolly"] as Node3D).visible = wet
+		(p["scarf"] as Node3D).visible = cold
+
+## A cream speech bubble over someone's head. Returns {node, text, t}.
+static func bubble(parent: Node3D, y: float) -> Dictionary:
+	var n := Node3D.new()
+	n.position = Vector3(0, y, 0)
+	n.visible = false
+	parent.add_child(n)
+	var paper := StandardMaterial3D.new()
+	paper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paper.albedo_color = Color(1.25, 1.17, 1.02)   # past white, so haze and grading leave it cream
+	paper.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var box := MeshInstance3D.new()
+	box.material_override = paper
+	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(box)
+	for k in range(2):
+		B.sphere(n, 0.05 - 0.02 * k, Vector3(-0.04 - 0.05 * k, -0.17 - 0.07 * k, 0), paper, Vector3(1, 1, 0.3), 16).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var l := Label3D.new()
+	l.font = B.font("Fredoka", 600)
+	l.font_size = 48
+	l.pixel_size = 0.0027
+	l.outline_size = 0
+	l.modulate = Color("6a4a35")
+	l.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	l.position.z = 0.02
+	n.add_child(l)
+	B.no_gi(n)
+	return {"node": n, "box": box, "text": l, "t": 0.0}
+
+static func say(b: Dictionary, words: String, secs: float = 3.0) -> void:
+	var l: Label3D = b["text"]
+	l.text = words
+	var w: float = l.font.get_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, -1, l.font_size).x * l.pixel_size
+	# a flat lozenge with fully round ends
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.add_vertex(Vector3.ZERO)
+	var n := 40
+	for k in range(n + 1):
+		var a := k * TAU / n
+		st.add_vertex(Vector3(cos(a) * 0.14 + (w * 0.5 if cos(a) > 0.0 else -w * 0.5), sin(a) * 0.14, 0))
+	for k in range(n):
+		for q in [0, k + 2, k + 1]:
+			st.add_index(q)
+	(b["box"] as MeshInstance3D).mesh = st.commit()
+	b["t"] = secs
+	b["full"] = secs
+
+## Pops the bubble open, keeps it turned to the camera and closes it again.
+static func update_bubble(b: Dictionary, delta: float) -> void:
+	var t := maxf(0.0, float(b["t"]) - delta)
+	b["t"] = t
+	var n: Node3D = b["node"]
+	n.visible = t > 0.0
+	if t <= 0.0:
+		return
+	var cam := n.get_viewport().get_camera_3d()
+	if cam:
+		var age := float(b["full"]) - t
+		var s := minf(smoothstep(0.0, 0.18, age) * (1.0 + 0.12 * maxf(0.0, 1.0 - absf(age - 0.2) * 8.0)), smoothstep(0.0, 0.15, t))
+		n.global_basis = cam.global_basis.orthonormalized().scaled(Vector3.ONE * maxf(s, 0.01))
+
 # ------------------------------------------------------------------ moving
 ## Call every frame. phase is the walk cycle in radians; moving fades the walk in and out.
 static func animate(p: Dictionary, delta: float, phase: float, moving: bool) -> void:
@@ -386,8 +565,18 @@ static func animate(p: Dictionary, delta: float, phase: float, moving: bool) -> 
 	var breathe := sin(t * 1.7)
 	p["arm_l"].rotation.x = -s * swing * 0.75 + breathe * 0.015
 	p["arm_l"].rotation.z = -0.02 - breathe * 0.012
-	set_bend(p, "arm_l", -0.18 - k * (0.35 + 0.22 * s))
-	if not p.get("busy_r", false):
+	if p.has("carry"):
+		# something held in front, kept level whatever the arm does
+		p["arm_l"].rotation = Vector3(-0.12 + s * 0.06 * k, 0.0, -0.05)
+		set_bend(p, "arm_l", -1.25)
+		(p["carry"] as Node3D).rotation.x = -(p["arm_l"].rotation.x - 1.25)
+	else:
+		set_bend(p, "arm_l", -0.18 - k * (0.35 + 0.22 * s))
+	if p.has("brolly") and (p["brolly"] as Node3D).visible:
+		p["arm_r"].rotation = Vector3(-0.35, 0.0, 0.1)
+		set_bend(p, "arm_r", -1.55)
+		(p["brolly"] as Node3D).rotation.x = -(p["arm_r"].rotation.x - 1.55)
+	elif not p.get("busy_r", false):
 		p["arm_r"].rotation.x = s * swing * 0.75 + breathe * 0.015
 		p["arm_r"].rotation.z = 0.02 + breathe * 0.012
 		set_bend(p, "arm_r", -0.18 - k * (0.35 - 0.22 * s))
@@ -411,6 +600,11 @@ static func face(p: Dictionary, delta: float) -> void:
 	p["talk"] = talk
 	m.set_shader_parameter("talk", clampf(talk * 3.0, 0.0, 1.0) * (0.35 + 0.35 * sin(t * 11.0) + 0.3 * sin(t * 17.3)) if talk > 0.0 else 0.0)
 	m.set_shader_parameter("brow_up", clampf(talk * 2.0, 0.0, 1.0) * (0.5 + 0.5 * sin(t * 2.1)))
+	var joy := maxf(0.0, float(p.get("joy", 0.0)) - delta)
+	p["joy"] = joy
+	m.set_shader_parameter("joy", smoothstep(0.0, 0.25, joy))
+	if joy > 0.0:
+		m.set_shader_parameter("blink", 0.0)
 	if not p.has("look"):
 		m.set_shader_parameter("gaze", Vector2(roundf(sin(t * 0.5) * 1.2) * 0.45, roundf(sin(t * 0.31 + 2.0)) * 0.2))
 

@@ -344,6 +344,9 @@ var driver: Dictionary
 var highlight: Node3D
 var fishing := {}
 var bobber: Node3D
+var rosa_hello := -1        # the day she last called out to you
+var rosa_wave := 0.0
+var rosa_bub := {}
 var sparks: Sparks
 var boat: Node3D            # bobs beside the dock
 var toast_cd := {}
@@ -1109,6 +1112,8 @@ func _woodland_floor(trees: Array) -> void:
 
 func _apply_season() -> void:
 	var se := G.season()
+	if not rosa.is_empty():
+		Folk.dress_for(rosa, false, se == 3)
 	var ga: Color = [Color("6aa53c"), Color("639a38"), Color("a3a24a"), Color("a39a4a")][se]
 	var gb: Color = [Color("538f38"), Color("779a3c"), Color("8f8a3e"), Color("8b7a3c")][se]
 	ground_mat.set_shader_parameter("grass_a", ga)
@@ -2683,6 +2688,8 @@ func _build_people() -> void:
 	add_child(rn)
 	rn.position = MARKET + Vector3(0, 0.68, -1.45)
 	rosa = Folk.make(rn, "rosa")
+	Folk.wrap_up(rosa)
+	rosa_bub = Folk.bubble(rn, 2.2)
 	rosa["node"] = rn
 	dog = Node3D.new()
 	dog.set_script(AnimalScript)
@@ -2849,13 +2856,13 @@ func _build_highlight() -> void:
 	add_child(highlight)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1, 0.97, 0.8, 0.85)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var c := G.CELL
-	for e in [[Vector3(c, 0.06, 0.08), Vector3(0, 0, -c / 2)], [Vector3(c, 0.06, 0.08), Vector3(0, 0, c / 2)], [Vector3(0.08, 0.06, c), Vector3(-c / 2, 0, 0)], [Vector3(0.08, 0.06, c), Vector3(c / 2, 0, 0)]]:
-		var bm := BoxMesh.new()
-		bm.size = e[0]
-		B.mesh_inst(highlight, bm, e[1] + Vector3(0, 0.1, 0), m, Vector3.ZERO, false)
+	m.albedo_color = Color("fff3c4")
+	# four rounded corners round the plot, breathing gently in and out
+	var c := G.CELL * 0.5 - 0.12
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			B.mesh_inst(highlight, B.round_box(Vector3(0.72, 0.09, 0.12), 0.045), Vector3(sx * (c - 0.3), 0.12, sz * c), m, Vector3.ZERO, false)
+			B.mesh_inst(highlight, B.round_box(Vector3(0.12, 0.09, 0.72), 0.045), Vector3(sx * c, 0.12, sz * (c - 0.3)), m, Vector3.ZERO, false)
 	highlight.visible = false
 	bobber = Node3D.new()
 	add_child(bobber)
@@ -3939,6 +3946,7 @@ func _process(delta: float) -> void:
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
 		if highlight.visible:
 			highlight.global_position = hit["f"].cell_center(hit["i"])
+			highlight.scale = Vector3.ONE * (0.97 + 0.03 * sin(now * 4.0))
 	boat.position.y = 0.02 + sin(now * 1.1) * 0.025
 	boat.rotation.x = sin(now * 0.9) * 0.03
 	if not paused:
@@ -3948,6 +3956,18 @@ func _process(delta: float) -> void:
 	(rosa["root"] as Node3D).rotation.y = sin(now * 0.4) * 0.12
 	var at_stand: bool = player.global_position.distance_to(MARKET) < 9.0 and not driving
 	Folk.look_at(rosa, face_pos() if at_stand else null, delta)
+	if at_stand and rosa_hello != G.day and not indoors:
+		rosa_hello = G.day
+		rosa_wave = 2.0
+		rosa["joy"] = 1.6
+		rosa["talk"] = 1.4
+		Folk.say(rosa_bub, ["Fresh today!", "There you are!", "Hello, sunshine!", "Come and see!"][G.day % 4], 3.2)
+	Folk.update_bubble(rosa_bub, delta)
+	rosa["busy_r"] = rosa_wave > 0.0
+	if rosa_wave > 0.0:
+		rosa_wave -= delta
+		rosa["arm_r"].rotation = Vector3(lerp_angle(rosa["arm_r"].rotation.x, -2.5, clampf(delta * 10.0, 0.0, 1.0)), 0.0, 0.25 + sin(rosa_wave * 10.0) * 0.22)
+		Folk.set_bend(rosa, "arm_r", -0.35)
 	if driving:
 		driver["clock"] = float(driver["clock"]) + delta
 		Folk.face(driver, delta)

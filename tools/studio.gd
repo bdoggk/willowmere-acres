@@ -57,6 +57,11 @@ func _run() -> void:
 			_plant(h, who[i].substr(6))
 		elif Folk.looks().has(who[i]):
 			var p := Folk.make(h, who[i])
+			if pose in ["props", "rain", "cold", "joy"]:
+				Folk.give(p)
+				Folk.wrap_up(p)
+				Folk.dress_for(p, pose == "rain", pose == "cold")
+				p["joy"] = 9.0 if pose == "joy" else 0.0
 			for k in range(20):
 				Folk.animate(p, 0.05, 0.9 + i * 0.8, pose == "walk")
 			var f: ShaderMaterial = p["face"]
@@ -82,10 +87,10 @@ func _run() -> void:
 					var cm := MultiMesh.new()
 					cm.transform_format = MultiMesh.TRANSFORM_3D
 					cm.use_colors = true
-					cm.mesh = Crops.mesh(who[i])
+					cm.mesh = Crops.mesh(who[i], int(pose) if pose.is_valid_int() else 2)
 					cm.instance_count = 1
 					cm.set_instance_transform(0, Transform3D.IDENTITY)
-					cm.set_instance_color(0, load("res://scripts/field.gd").tint(who[i], 1.0, true, false))
+					cm.set_instance_color(0, load("res://scripts/field.gd").tint(who[i], 1.0, pose != "1" and pose != "0", false))
 					var ci := MultiMeshInstance3D.new()
 					ci.multimesh = cm
 					ci.material_override = B.plant_mat(0.02)

@@ -412,10 +412,15 @@ static func roses(parent: Node3D, pos: Vector3, r: float, n: int, s: float, cols
 		list.append([Transform3D(b.scaled(Vector3.ONE * s * (1.0 - 0.12 * (k % 3))), pos + d * r), Color(cols[k % cols.size()]).srgb_to_linear()])
 	var mi := scatter(parent, _rose, list, B.plant_mat(0.0, 0.0), true)
 	mi.add_to_group("bloom")
-	mi.visible = G.season() != 3
+	mi.visible = not _winter()
+
+static func _winter() -> bool:
+	# looked up by hand so the model studio, which runs without the game, can use this file
+	var g := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("G")
+	return g != null and int(g.call("season")) == 3
 
 ## A posy growing outdoors: gone in winter (main toggles the "bloom" group).
 static func wild(parent: Node3D, pos: Vector3, r: float, n: int, h: float, kind: String = "round", cols: Array = ["ff9fc4", "ffd84f", "fff6e8", "c9a4e8"]) -> void:
 	var mi := posy(parent, pos, r, n, h, kind, cols)
 	mi.add_to_group("bloom")
-	mi.visible = G.season() != 3
+	mi.visible = not _winter()

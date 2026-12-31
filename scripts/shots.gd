@@ -230,6 +230,43 @@ func _run() -> void:
 			await get_tree().create_timer(0.12).timeout
 			await _shot("burst_" + k)
 			Engine.time_scale = 1.0
+	if _want(["fp_crops", "fp_crops2", "fp_sprouts", "fp_young"]):
+		G.time = 10 * 60
+		for f in m.fields:
+			f.visible = true
+		for pass_n in [["fp_crops", 1.0], ["fp_young", 0.75], ["fp_sprouts", 0.12]]:
+			for i in range(G.cells["A"].size()):
+				var c: Dictionary = G.cells["A"][i]
+				var k: String = G.CROP_ORDER[(i % 12) * 9 / 12] if i / 12 < 9 else "wheat"
+				k = G.CROP_ORDER[int(i / 12) % 9]
+				c["s"] = 2
+				c["c"] = k
+				c["d"] = false
+				c["w"] = i % 12 > 5
+				c["g"] = float(G.CROPS[k]["days"]) * float(pass_n[1])
+			G.world_changed.emit()
+			m._apply_all()
+			await _frames(4)
+			await _fp_at(pass_n[0], Vector3(-23.5, 0, 6), Vector3(-42, 0.0, 2))
+			if pass_n[0] == "fp_crops":
+				await _fp_at("fp_crops2", Vector3(-23.8, 0, 16), Vector3(-32, 0.4, 8))
+	for v in [["npc_hello", 2, "sun", 0], ["npc_rain", 3, "rain", 1], ["npc_winter", 23, "snow", 4], ["npc_pair", 4, "sun", 2]]:
+		if _want([v[0]]):
+			G.day = v[1]
+			G.weather = v[2]
+			m._apply_all()
+			var who: Dictionary = m.life.villagers[v[3]]
+			G.time = float(who["t0"]) + m.life._path_len(who["path"]) / m.life.WALK + 8.0
+			m.started = true
+			m.player.global_position = Vector3(60, 0, 10)
+			await _frames(4)
+			G.time = float(who["t0"]) + m.life._path_len(who["path"]) / m.life.WALK + 8.0
+			var at: Vector3 = who["path"][-1]
+			m.player.global_position = at + Vector3(1.0, 0, 2.4)
+			await _frames(3)
+			Engine.time_scale = 0.35
+			await _fp_at(v[0], at + Vector3(0.9, 0, 2.3), at + Vector3(0, 1.45, 0))
+			Engine.time_scale = 1.0
 	if _want(["fp_silo"]):
 		G.time = 10 * 60
 		await _fp_at("fp_silo", m.SILO + Vector3(-3, 0, 17), m.SILO + Vector3(1.5, 5.5, 0))
