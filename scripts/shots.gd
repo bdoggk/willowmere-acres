@@ -47,7 +47,7 @@ func _fp(name: String, pos: Vector3, yaw: float, pitch: float, tool: int) -> voi
 	m.player.global_position = pos
 	m.yaw = yaw
 	m.pitch = pitch
-	m.tool = tool
+	m.tool = tool if tool < 5 else 0   # the axe is only ever borrowed while chopping
 	m.player.set_tool_look(tool)
 	await _shot(name)
 
@@ -166,6 +166,14 @@ func _run() -> void:
 		await _frames(20)
 		await _fp_at("fp_pigs", Vector3(m.PIG_PEN.position.x + 7.5, 0, m.PIG_PEN.position.y + 13.0), Vector3(m.PIG_PEN.position.x + 4.5, 1.2, m.PIG_PEN.position.y + 4.0))
 		await _fp_at("fp_flock", Vector3(m.SHEEP_PEN.end.x - 8, 0, m.SHEEP_PEN.position.y + 17.0), Vector3(m.SHEEP_PEN.end.x - 6, 1.6, m.SHEEP_PEN.position.y + 4.5))
+	for k in [0, 1, 2, 3, 4, 5]:
+		if _want(["hand_%d" % k]):
+			G.time = 10 * 60
+			await _fp("hand_%d" % k, Vector3(0, 0, -8), PI, 0.05, k)
+	if _want(["hand_third"]):
+		G.third_person = true
+		await _fp("hand_third", Vector3(0, 0, -8), PI * 0.5, 0.12, 3)
+		G.third_person = false
 	if _want(["fp_silo"]):
 		G.time = 10 * 60
 		await _fp_at("fp_silo", m.SILO + Vector3(-3, 0, 17), m.SILO + Vector3(1.5, 5.5, 0))

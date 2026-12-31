@@ -321,12 +321,12 @@ func _pad_tests() -> void:
 	# click the right stick: third person and back
 	await _btn(JOY_BUTTON_RIGHT_STICK)
 	await _wait(1.5)
-	print("PAD third person: on ", G.third_person, " | camera behind farmer ", snappedf(m.cam.global_position.distance_to(m.player.global_position), 0.5), " m | body shown ", not m.player.first_person, " hands hidden ", not m.player.vm["holder"].visible)
+	print("PAD third person: on ", G.third_person, " | camera behind farmer ", snappedf(m.cam.global_position.distance_to(m.player.global_position), 0.5), " m | body shown ", not m.player.first_person, " hands hidden ", not m.player.hands.visible)
 	var aim: Vector3 = m.aim_point() - m.player.global_position
 	print("PAD third person aim: ", snappedf(Vector2(aim.x, aim.z).length(), 0.1), " m, in front ", aim.normalized().dot(Vector3(-sin(m.yaw), 0, -cos(m.yaw))) > 0.95)
 	await _btn(JOY_BUTTON_RIGHT_STICK)
 	await _wait(0.2)
-	print("PAD back to first person: ", not G.third_person and m.player.first_person and m.player.vm["holder"].visible)
+	print("PAD back to first person: ", not G.third_person and m.player.first_person and m.player.hands.visible)
 	# look up and down: pitch is limited so you can't flip over
 	await _axis(JOY_AXIS_RIGHT_Y, -1.0)
 	await _wait(2.0)
@@ -335,7 +335,7 @@ func _pad_tests() -> void:
 	await _axis(JOY_AXIS_RIGHT_Y, 1.0)
 	await _wait(2.5)
 	await _axis(JOY_AXIS_RIGHT_Y, 0.0)
-	print("PAD look up/down: pitch ", snappedf(p_up, 0.01), " .. ", snappedf(m.pitch, 0.01), " | camera at eye height: ", snappedf(m.cam.global_position.y, 0.1), " hands shown: ", m.player.vm["holder"].visible)
+	print("PAD look up/down: pitch ", snappedf(p_up, 0.01), " .. ", snappedf(m.pitch, 0.01), " | camera at eye height: ", snappedf(m.cam.global_position.y, 0.1), " hands shown: ", m.player.hands.visible)
 	# LB / RB tools
 	m._pick_slot(0)
 	await _btn(JOY_BUTTON_RIGHT_SHOULDER)
@@ -414,7 +414,7 @@ func _pad_tests() -> void:
 	await _axis(JOY_AXIS_LEFT_Y, -1.0)
 	await _wait(0.8)
 	await _axis(JOY_AXIS_LEFT_Y, 0.0)
-	print("PAD drive moved ", snappedf(tp0.distance_to(m.tractor.global_position), 0.1), " m | third-person camera ", snappedf(m.cam.global_position.distance_to(m.tractor.global_position), 0.1), " m from the tractor, hands hidden: ", not m.player.vm["holder"].visible)
+	print("PAD drive moved ", snappedf(tp0.distance_to(m.tractor.global_position), 0.1), " m | third-person camera ", snappedf(m.cam.global_position.distance_to(m.tractor.global_position), 0.1), " m from the tractor, hands hidden: ", not m.player.hands.visible)
 	await _wait(1.5)
 	await _btn(JOY_BUTTON_X)
 	print("PAD got out: ", not m.driving)

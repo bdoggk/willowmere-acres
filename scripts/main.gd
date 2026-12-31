@@ -3628,7 +3628,7 @@ func _process(delta: float) -> void:
 		elif face_hold > 0.0:
 			player.face = lerp_angle(player.face, yaw + PI, clampf(delta * 18.0, 0, 1))
 		player.rotation.y = player.face
-		player.update_viewmodel(dir.length() > 0.05, pitch)
+		player.hands.pose(delta, player.walk_t, dir.length() > 0.05, player.swing, pitch)
 		var pp := player.global_position
 		player.global_position = room.keep_in(pp) if indoors else Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
 		var hit := _cell_at(aim_point())
@@ -3712,7 +3712,7 @@ func _cam_apply(delta: float) -> void:
 	var inside := not third or (follow and arm.get_hit_length() < 0.75)
 	if player.first_person != inside:
 		player.set_first_person(inside)
-	player.vm["holder"].visible = started and not third
+	player.hands.visible = started and not third
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and started:

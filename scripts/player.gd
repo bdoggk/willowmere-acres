@@ -25,48 +25,23 @@ func _ready() -> void:
 	tool.scale = Vector3.ONE * 0.74
 	parts["tool"] = tool
 
-## First person: the body only casts a shadow; a second right arm hangs in front
-## of the camera holding the current tool (the "hands" you see).
-var vm: Dictionary = {}
+## First person: the body only casts a shadow; a hand made for close-ups hangs in front of
+## the camera holding the current tool (see hands.gd).
+var hands: Hands
 var vm_kind := -1
 var first_person := false
-const VM_Y := -0.24   # the shoulder sits below the eye
-const VM_X := 0.40    # and to the right
-const VM_ARM := 1.6   # the sculpted arm is short; up close it reads better larger
 
 func build_viewmodel(cam: Camera3D) -> void:
-	var holder := Node3D.new()
-	holder.name = "Hands"
-	cam.add_child(holder)
-	# just the arm of the farmer, turned to face away from the camera; the model's left
-	# arm then shows on screen-right
-	var body := Folk.make(holder, "farmer")
-	var root := Node3D.new()
-	holder.add_child(root)
-	root.rotation.y = PI
-	root.position = Vector3(VM_X, VM_Y, -0.02)
-	var arm: Node3D = body["arm_l"]
-	arm.reparent(root, false)
-	arm.position = Vector3.ZERO
-	arm.scale = Vector3.ONE * VM_ARM
-	Folk.set_bend(body, "arm_l", -0.12)
-	body["root"].queue_free()
-	holder.scale = Vector3.ONE * 0.85
-	var tool := Node3D.new()
-	body["hand_l"].add_child(tool)
-	tool.scale = Vector3.ONE / VM_ARM
-	tool.rotation.x = 1.15   # lean the tool forward, away from the middle of the view
-	_shadows(holder, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	vm = {"holder": holder, "root": root, "arm": arm, "tool": tool}
-	if vm_kind >= 0:
-		_build_tool(tool, vm_kind)
+	hands = Hands.new()
+	cam.add_child(hands)
+	hands.hold(maxi(vm_kind, 0))
 
 ## Hide the body from the camera but keep its shadow on the ground.
 func set_first_person(on: bool) -> void:
 	first_person = on
 	_shadows(parts["root"], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-	if not vm.is_empty():
-		vm["holder"].visible = on
+	if hands:
+		hands.visible = on
 
 func _shadows(n: Node, mode: int) -> void:
 	if n is GeometryInstance3D:
@@ -74,24 +49,10 @@ func _shadows(n: Node, mode: int) -> void:
 	for c in n.get_children():
 		_shadows(c, mode)
 
-## Hands sway with walking and swing down when a tool is used.
-func update_viewmodel(moving: bool, look_pitch: float) -> void:
-	if vm.is_empty():
-		return
-	var bob := sin(walk_t) * 0.018 if moving else 0.0
-	var root: Node3D = vm["root"]
-	root.position.x = VM_X + bob * 0.6
-	root.position.y = VM_Y + absf(bob)
-	# arm held forward and up; a swing chops it down and back
-	var arm: Node3D = vm["arm"]
-	arm.rotation.x = -1.3 + sin(swing * PI) * 0.7 - clampf(look_pitch, -0.4, 0.6) * 0.1
-	arm.rotation.z = 0.08
-
 func set_tool_look(kind: int) -> void:
 	vm_kind = kind
-	if not vm.is_empty():
-		_build_tool(vm["tool"], kind)
-		_shadows(vm["tool"], GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	if hands and hands.kind != kind:
+		hands.hold(kind)
 	_build_tool(parts["tool"], kind)
 	if first_person:
 		_shadows(parts["tool"], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
@@ -102,7 +63,7 @@ func _build_tool(t: Node3D, kind: int) -> void:
 	match kind:
 		1:
 			# hoe: turned ash handle, steel ferrule and swan neck, a slightly tilted blade
-			var ash := B.mat("b08a5a", 0.6)
+			var ash := B.mat("d9a875", 0.65)
 			var steel := B.mat("6c727a", 0.35, 0.75)
 			B.cyl(t, 0.022, 0.026, 1.12, Vector3(0, 0, 0.35), ash, Vector3(PI / 2.0, 0, 0), 10)
 			B.cyl(t, 0.03, 0.03, 0.09, Vector3(0, 0, 0.93), steel, Vector3(PI / 2.0, 0, 0), 10)
@@ -111,7 +72,7 @@ func _build_tool(t: Node3D, kind: int) -> void:
 			B.box(t, Vector3(0.24, 0.018, 0.014), Vector3(0, -0.222, 1.012), B.mat("d9dde2", 0.2, 0.9), Vector3(-0.3, 0, 0))
 		2:
 			# a tied burlap seed sack with a printed label
-			var burlap := B.tmat("fabric", "a08660", 3.0, 0.95)
+			var burlap := B.tmat("fabric", "e8c994", 3.0, 0.95)
 			B.sphere(t, 0.15, Vector3(0, -0.15, 0.05), burlap, Vector3(1.0, 1.15, 0.75), 14)
 			B.cyl(t, 0.05, 0.08, 0.08, Vector3(0, 0.0, 0.05), burlap, Vector3.ZERO, 10)
 			B.cyl(t, 0.055, 0.055, 0.02, Vector3(0, 0.0, 0.05), B.mat("8a6a3a", 0.9), Vector3.ZERO, 10)
@@ -120,27 +81,29 @@ func _build_tool(t: Node3D, kind: int) -> void:
 			B.box(t, Vector3(0.06, 0.04, 0.012), Vector3(0, -0.14, 0.166), B.mat("5f8f3a", 0.8))
 		3:
 			# watering can: body with a rolled rim, long spout with a rose, carry handle
-			var tin := B.mat("5f8f70", 0.4, 0.5)
-			B.cyl(t, 0.12, 0.14, 0.26, Vector3(0, -0.12, 0.08), tin, Vector3.ZERO, 18)
-			B.cyl(t, 0.125, 0.125, 0.025, Vector3(0, 0.01, 0.08), B.mat("4f7a5f", 0.4, 0.5), Vector3.ZERO, 18)
-			B.cyl(t, 0.014, 0.022, 0.34, Vector3(0, -0.1, 0.32), tin, Vector3(1.0, 0, 0), 8)
-			B.cyl(t, 0.045, 0.02, 0.05, Vector3(0, 0.005, 0.48), B.mat("b8bcc0", 0.35, 0.7), Vector3(1.0, 0, 0), 10)
-			var arc := TorusMesh.new()
-			arc.inner_radius = 0.1
-			arc.outer_radius = 0.12
-			arc.rings = 16
-			arc.ring_segments = 6
-			var hm := B.mesh_inst(t, arc, Vector3(0, 0.02, 0.06), tin, Vector3(0, 0, PI / 2.0))
-			hm.scale = Vector3(1, 1, 0.9)
+			var tin := B.mat("8fc4b4", 0.45)
+			# it hangs from the top handle, so the body stays clear of the fingers
+			B.mesh_inst(t, B.round_cyl(0.12, 0.145, 0.26, 26), Vector3(0, -0.25, 0.0), tin)
+			B.mesh_inst(t, B.round_cyl(0.13, 0.13, 0.03, 26), Vector3(0, -0.125, 0.0), B.mat("fdf6e6", 0.55))
+			B.cyl(t, 0.018, 0.028, 0.32, Vector3(0, -0.21, 0.23), tin, Vector3(0.95, 0, 0), 14)
+			B.cyl(t, 0.055, 0.026, 0.05, Vector3(0, -0.11, 0.37), B.mat("fdf6e6", 0.55), Vector3(0.95, 0, 0), 18)
+			var last := Vector3.ZERO
+			for q in range(9):
+				var a := q * PI / 8.0
+				var pt := Vector3(0, -0.125 + sin(a) * 0.125, cos(a) * 0.115)
+				if q > 0:
+					var seg := B.cyl(t, 0.016, 0.016, last.distance_to(pt) + 0.012, (last + pt) * 0.5, B.mat("fdf6e6", 0.55), Vector3.ZERO, 12)
+					seg.basis = Basis(Quaternion(Vector3.UP, (pt - last).normalized()))
+				last = pt
 		4:
 			# a blue feed sack, folded over at the top
-			var cloth := B.tmat("fabric", "4f6f9a", 3.0, 0.95)
+			var cloth := B.tmat("fabric", "9dbbe0", 3.0, 0.95)
 			B.box(t, Vector3(0.24, 0.3, 0.13), Vector3(0, -0.13, 0.05), cloth)
 			B.box(t, Vector3(0.25, 0.06, 0.14), Vector3(0, 0.03, 0.06), cloth, Vector3(0.25, 0, 0))
 			B.box(t, Vector3(0.15, 0.1, 0.01), Vector3(0, -0.12, 0.118), B.mat("eee2c4", 0.8))
 		5:
 			# axe: curved ash handle, steel head with a flared bit and a bright edge
-			var ash := B.mat("b08a5a", 0.6)
+			var ash := B.mat("d9a875", 0.65)
 			B.cyl(t, 0.022, 0.028, 0.86, Vector3(0, 0, 0.3), ash, Vector3(PI / 2.0, 0, 0), 10)
 			B.cyl(t, 0.032, 0.032, 0.04, Vector3(0, 0, -0.11), ash, Vector3(PI / 2.0, 0, 0), 10)
 			var head := B.mat("5c6168", 0.35, 0.7)
