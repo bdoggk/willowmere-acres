@@ -282,7 +282,7 @@ func hold(k: int) -> void:
 ## Sways with your steps, dips when you change tools, and tips forward when you use one.
 func pose(delta: float, walk_t: float, moving: bool, swing: float, look_pitch: float) -> void:
 	drop = move_toward(drop, 0.0, delta * 4.5)
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	var bob := sin(walk_t) * 0.012 if moving else 0.0
 	var ease_d := drop * drop
 	pivot.position = Vector3(bob * 0.7, absf(bob) * 0.8 + sin(t * 1.4) * 0.0025 - ease_d * 0.28, 0)

@@ -95,6 +95,66 @@
 		"price": 40,
 		"fish": true
 	},
+	"minnow": {
+		"name": "Minnow",
+		"price": 8,
+		"fish": true
+	},
+	"stickleback": {
+		"name": "Stickleback",
+		"price": 12,
+		"fish": true
+	},
+	"rudd": {
+		"name": "Rudd",
+		"price": 20,
+		"fish": true
+	},
+	"bream": {
+		"name": "Bream",
+		"price": 26,
+		"fish": true
+	},
+	"goldfish": {
+		"name": "Goldfish",
+		"price": 34,
+		"fish": true
+	},
+	"rainbow_trout": {
+		"name": "Rainbow trout",
+		"price": 44,
+		"fish": true
+	},
+	"eel": {
+		"name": "Eel",
+		"price": 55,
+		"fish": true
+	},
+	"char": {
+		"name": "Winter char",
+		"price": 58,
+		"fish": true
+	},
+	"salmon": {
+		"name": "Salmon",
+		"price": 62,
+		"fish": true
+	},
+	"koi": {
+		"name": "Koi",
+		"price": 95,
+		"fish": true
+	},
+	"sturgeon": {
+		"name": "Sturgeon",
+		"price": 140,
+		"fish": true
+	},
+	"moon_trout": {
+		"name": "Moon trout",
+		"price": 160,
+		"fish": true
+	},
 	"golden_carp": {
 		"name": "Golden carp",
 		"price": 180,

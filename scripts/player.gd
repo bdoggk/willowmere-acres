@@ -137,6 +137,14 @@ func _build_tool(t: Node3D, kind: int) -> void:
 			B.box(t, Vector3(0.03, 0.035, 0.15), Vector3(0, -0.145, 0.66), head)
 			B.box(t, Vector3(0.032, 0.012, 0.16), Vector3(0, -0.165, 0.66), B.mat("d9dde2", 0.2, 0.9))
 
+## Sitting in the boat: breathes and looks about, and leaves the moving to pond.gd.
+func afloat(delta: float) -> void:
+	walk_t = 0.0
+	rotation.y = face
+	parts["busy_r"] = true
+	Folk.animate(parts, delta, 0.0, false)
+	swing = maxf(0, swing - delta * 3.0)
+
 func walk(dir: Vector3, run: bool, delta: float) -> void:
 	var spd := 6.5 if run else 4.2
 	if G.energy < 15:

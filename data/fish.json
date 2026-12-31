@@ -1,0 +1,486 @@
+{
+ "_about": "Everything that can bite in the pond, and the fish book in the journal. 'weight' is how common it is; it only bites in its 'seasons' (0 spring to 3 winter), 'hours' and 'weather' (left out = any). 'deep' ones need the boat; 'rare' ones gather in the ripples. 'size' is in cm. 'look' paints it (see fishes.gd). 'rewards' are [kinds caught, money].",
+ "rewards": [
+  [
+   6,
+   100
+  ],
+  [
+   12,
+   300
+  ],
+  [
+   18,
+   1000
+  ]
+ ],
+ "fish": {
+  "minnow": {
+   "weight": 26,
+   "seasons": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "size": [
+    4,
+    9
+   ],
+   "look": {
+    "h": 0.24,
+    "back": "6f8f86",
+    "side": "b9cfc4",
+    "belly": "f4f1e2",
+    "fin": "a9c0b4",
+    "pat": "band",
+    "pat_col": "557c78",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Any time, close to the bank"
+  },
+  "stickleback": {
+   "weight": 15,
+   "seasons": [
+    0
+   ],
+   "size": [
+    4,
+    8
+   ],
+   "look": {
+    "h": 0.28,
+    "back": "5f7d5a",
+    "side": "9dbd86",
+    "belly": "ef8a72",
+    "fin": "86a873",
+    "pat": "spines",
+    "pat_col": "5f7d5a",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Spring, close to the bank"
+  },
+  "perch": {
+   "weight": 30,
+   "seasons": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "size": [
+    14,
+    38
+   ],
+   "look": {
+    "h": 0.36,
+    "back": "5d7a3a",
+    "side": "a5bb58",
+    "belly": "fbf3d6",
+    "fin": "ee7b4c",
+    "pat": "stripes",
+    "pat_col": "4c6632",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Any time, anywhere"
+  },
+  "rudd": {
+   "weight": 16,
+   "seasons": [
+    0,
+    1
+   ],
+   "size": [
+    15,
+    34
+   ],
+   "look": {
+    "h": 0.4,
+    "back": "9a7b45",
+    "side": "efc77a",
+    "belly": "fff4dc",
+    "fin": "e5583f",
+    "pat": "scales",
+    "pat_col": "d9a558",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Spring and summer"
+  },
+  "sunfish": {
+   "weight": 18,
+   "seasons": [
+    0,
+    1
+   ],
+   "size": [
+    10,
+    24
+   ],
+   "look": {
+    "h": 0.56,
+    "back": "4f8a8c",
+    "side": "f0b04a",
+    "belly": "ff8f4a",
+    "fin": "5fa7a4",
+    "pat": "spots",
+    "pat_col": "4f9aa0",
+    "tail": "fan",
+    "long": 1.0
+   },
+   "hint": "Spring and summer"
+  },
+  "bream": {
+   "weight": 16,
+   "seasons": [
+    1,
+    2
+   ],
+   "size": [
+    25,
+    55
+   ],
+   "look": {
+    "h": 0.52,
+    "back": "7a6a4a",
+    "side": "cbb27c",
+    "belly": "f3e7c6",
+    "fin": "8e7a55",
+    "pat": "scales",
+    "pat_col": "b39a65",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Early on warm mornings",
+   "hours": [
+    5,
+    11
+   ]
+  },
+  "trout": {
+   "weight": 22,
+   "seasons": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "size": [
+    20,
+    48
+   ],
+   "look": {
+    "h": 0.32,
+    "back": "6d7a4c",
+    "side": "c9b878",
+    "belly": "fbeed2",
+    "fin": "c58f58",
+    "pat": "spots",
+    "pat_col": "7a4a35",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Any time, anywhere"
+  },
+  "goldfish": {
+   "weight": 8,
+   "seasons": [
+    0,
+    1
+   ],
+   "size": [
+    8,
+    22
+   ],
+   "look": {
+    "h": 0.46,
+    "back": "f0702e",
+    "side": "ff9440",
+    "belly": "ffd9a0",
+    "fin": "ffb26a",
+    "pat": "none",
+    "pat_col": "fff",
+    "tail": "fan",
+    "long": 1.0
+   },
+   "hint": "Spring and summer, by day",
+   "hours": [
+    7,
+    18
+   ]
+  },
+  "pike": {
+   "weight": 18,
+   "seasons": [
+    2,
+    3
+   ],
+   "size": [
+    45,
+    105
+   ],
+   "look": {
+    "h": 0.22,
+    "back": "4f6b3c",
+    "side": "8fa864",
+    "belly": "f3edcf",
+    "fin": "b98a4e",
+    "pat": "spots",
+    "pat_col": "dfe3a6",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Autumn and winter"
+  },
+  "rainbow_trout": {
+   "weight": 24,
+   "seasons": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "size": [
+    25,
+    58
+   ],
+   "look": {
+    "h": 0.33,
+    "back": "5f8a94",
+    "side": "ee9aa6",
+    "belly": "fbf1ec",
+    "fin": "9fb4c6",
+    "pat": "band",
+    "pat_col": "e2607a",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "When it rains or snows",
+   "weather": [
+    "rain",
+    "snow"
+   ]
+  },
+  "catfish": {
+   "weight": 16,
+   "seasons": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "size": [
+    35,
+    95
+   ],
+   "look": {
+    "h": 0.34,
+    "back": "5a5470",
+    "side": "8a83a3",
+    "belly": "e9e2ea",
+    "fin": "6d6688",
+    "pat": "whiskers",
+    "pat_col": "5a5470",
+    "tail": "fan",
+    "long": 1.0
+   },
+   "hint": "Best from dusk to dawn",
+   "hours": [
+    17,
+    7
+   ]
+  },
+  "eel": {
+   "weight": 12,
+   "seasons": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "size": [
+    40,
+    90
+   ],
+   "look": {
+    "h": 0.12,
+    "back": "4c5a50",
+    "side": "7d8c6c",
+    "belly": "efe6c0",
+    "fin": "5e6c58",
+    "pat": "none",
+    "pat_col": "fff",
+    "tail": "fan",
+    "long": 1.35
+   },
+   "hint": "Late at night",
+   "hours": [
+    20,
+    4
+   ],
+   "rare": true
+  },
+  "char": {
+   "weight": 12,
+   "seasons": [
+    3
+   ],
+   "size": [
+    25,
+    60
+   ],
+   "look": {
+    "h": 0.33,
+    "back": "3f6f8f",
+    "side": "6fa3bd",
+    "belly": "ff9a72",
+    "fin": "e8efe9",
+    "pat": "spots",
+    "pat_col": "f6e9d8",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Winter",
+   "rare": true
+  },
+  "salmon": {
+   "weight": 20,
+   "seasons": [
+    2
+   ],
+   "size": [
+    50,
+    100
+   ],
+   "look": {
+    "h": 0.32,
+    "back": "6f7f98",
+    "side": "e88e86",
+    "belly": "fbeae2",
+    "fin": "8d93a8",
+    "pat": "spots",
+    "pat_col": "56607a",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Autumn, out in deep water",
+   "deep": true
+  },
+  "koi": {
+   "weight": 8,
+   "seasons": [
+    0,
+    1
+   ],
+   "size": [
+    35,
+    75
+   ],
+   "look": {
+    "h": 0.36,
+    "back": "fffaf0",
+    "side": "fffaf0",
+    "belly": "ffffff",
+    "fin": "ffe6d6",
+    "pat": "koi",
+    "pat_col": "ec5b3b",
+    "tail": "fan",
+    "long": 1.0
+   },
+   "hint": "Spring and summer days, in deep water",
+   "hours": [
+    7,
+    18
+   ],
+   "deep": true,
+   "rare": true
+  },
+  "sturgeon": {
+   "weight": 4,
+   "seasons": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "size": [
+    90,
+    190
+   ],
+   "look": {
+    "h": 0.2,
+    "back": "59636e",
+    "side": "8b97a2",
+    "belly": "ece7da",
+    "fin": "6b7682",
+    "pat": "plates",
+    "pat_col": "d9dde0",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Deep water, if you're patient",
+   "deep": true,
+   "rare": true
+  },
+  "moon_trout": {
+   "weight": 5,
+   "seasons": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "size": [
+    25,
+    50
+   ],
+   "look": {
+    "h": 0.33,
+    "back": "5b62b0",
+    "side": "9aa5ee",
+    "belly": "f1f0ff",
+    "fin": "c8c5ff",
+    "pat": "spots",
+    "pat_col": "fff3b8",
+    "tail": "fork",
+    "long": 1.0
+   },
+   "hint": "Deep water at night",
+   "hours": [
+    20,
+    4
+   ],
+   "deep": true,
+   "rare": true
+  },
+  "golden_carp": {
+   "weight": 2.4,
+   "seasons": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "size": [
+    40,
+    85
+   ],
+   "look": {
+    "h": 0.44,
+    "back": "e09a1e",
+    "side": "ffcb3d",
+    "belly": "fff0b0",
+    "fin": "ffb52e",
+    "pat": "scales",
+    "pat_col": "f0a828",
+    "tail": "fan",
+    "long": 1.0
+   },
+   "hint": "Rarest of all. Try ripples!",
+   "rare": true
+  }
+ }
+}

@@ -482,7 +482,7 @@ func bed_pos() -> Vector3:
 
 func light(delta: float, day_f: float, sun_col: Color, top: Color, hor: Color) -> void:
 	super(delta, day_f, sun_col, top, hor)
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	fire.light_energy = 1.7 + sin(t * 9.0) * 0.12 + sin(t * 23.0 + 1.0) * 0.1
 	for i in range(flames.size()):
 		var f: Node3D = flames[i]

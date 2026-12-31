@@ -5,7 +5,7 @@ extends Node3D
 ## lights on the green belong to fair.gd.
 
 const GREEN := Vector3(18.4, 0, -27.6)
-const POND := Vector3(70, 0, 52)
+const POND := Vector3(70, 0, 57)
 const BANK := Vector3(70, 0, 38.6)              # where the rockets stand
 const RUG := Vector3(62.6, 0, 38.2)
 const TREE := Vector3(18.4, 0, -34.4)
@@ -850,7 +850,7 @@ func _process(delta: float) -> void:
 	if st != shown_state:
 		_refresh(key)
 		shown_state = st
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	var dark: float = 1.0 - float(m.day_f)
 	lit_mat.emission_energy_multiplier = 0.8 + 2.6 * dark
 	match key:

@@ -115,7 +115,7 @@ func _process(delta: float) -> void:
 
 ## Legs, head, tail, eyes, hops and naps.
 func _pose(delta: float, moving: bool, asleep: bool) -> void:
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	var own := float(rng_seed % 97)
 	var root: Node3D = parts["root"]
 	var head: Node3D = parts["head"]

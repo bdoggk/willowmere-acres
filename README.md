@@ -42,8 +42,8 @@ Handhelds start on Medium graphics. You can change it in Settings (Start).
 | 1 – 5 | Quick-pick a tool (in the tractor: pick an implement) |
 | Q | Next seed type (next fertilizer while holding fertilizer) |
 | Shift | Jog |
-| K | Farmer menu: character, skills, stats (Q/E switch tabs, Enter learns a skill) |
-| H | Help |
+| H | How-to videos and help |
+| K | Farmer menu: character, skills, fish book, calendar, stats (Q/E switch tabs, Enter learns a skill) |
 | F5 | Save now |
 | Esc | Settings, or close menus |
 
@@ -61,6 +61,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 | LB / RB | Previous / next tool (in the tractor: implement) |
 | Hold LT | Item wheel: point with a stick and let go |
 | Select | Farmer menu: skills (LT / RT change branch, d-pad picks a skill, A learns it) |
+| D-pad up | How-to videos and help |
 | Start | Settings, saving and How to play |
 | In menus | D-pad or left stick moves, A presses, B goes back, LB / RB switch tabs |
 
@@ -81,10 +82,10 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   valuable truffles overnight. Sheep graze for free outside winter in the meadow behind the house and grow a fleece
   about every three days: shear them at the gate and sell the wool.
 - **Skills:** harvesting, selling, animal chores, fishing, cooking and Rosa's orders give XP.
-  You start with 1 skill point and get 2 more every level. Spend them in the Farmer menu (K) across four trees:
+  You start with 1 skill point and get 2 more every level (4 at every fifth). Spend them in the Farmer menu (K) across five trees:
   Seeds & Soil (unlock carrots, corn, tomatoes, strawberries, pumpkins, sunflowers and lavender, plus
   Rich Compost, Quick-Grow Mix and Golden Tonic fertilizers), Cultivation (faster growth, bigger harvests, cheaper fuel), Husbandry (more eggs and milk, cheaper feed)
-  and Homestead (better prices, hearty meals, fishing, Rosa's friendship). Each skill needs the one above it
+  Homestead (better prices, hearty meals, naps, friendships) and Water & Wild (fishing, rowing, foraging and woodcutting). Each skill needs the one above it
   and a minimum level. You start with wheat, potatoes and basic fertilizer. With the fertilizer tool (5) selected,
   Q switches fertilizer type.
   Fill requests on the **order board** beside Rosa's stand: the baker, the school, the inn, the weaver,
@@ -109,8 +110,12 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   market under bunting and string lights: the Blossom, Midsummer, Harvest and Lantern fairs. Bring a harvest
   basket with one of each good you have; the more kinds, the better the ribbon (bronze, silver, gold, grand
   champion) and the prize money. Rosa writes two days ahead.
-- **Fishing:** perch and trout all year, catfish more often at dusk, sunfish in spring and summer, pike in
-  autumn and winter, and once in a long while a golden carp worth a small fortune.
+- **Fishing:** eighteen kinds, from minnows to a golden carp. What bites depends on the season, the time of day, the
+  weather and where you cast; the fish book in the journal keeps your record of each, with rewards for filling it.
+- **The boat:** walk up the dock and row out (steer with the usual walking controls; Biscuit rides in the bow). Some fish
+  live only in the deep middle, and rare ones gather where you see ripples. Row back to the dock to step ashore.
+- **Rosa's tour:** a new farm starts with an optional tour: twelve short lessons, each with a little video, then you try it
+  yourself while an arrow shows where to go. Every video can be watched again under How to play (H, or d-pad up).
 - **Valley goals:** fourteen long-term milestones in the journal's Stats page (harvests, orders, fish,
   lumber, animals, friends, ribbons, fields, buildings, earnings), each paying a reward the morning after.
 - **Mail:** the red flag on the mailbox by the front gate goes up when a letter comes. Neighbours write when a
@@ -137,6 +142,9 @@ All of the game is in `scripts/`:
 - `home.gd`: inside the farmhouse: the room, its lights and the view from the windows
 - `room.gd`: what every walk-in room shares (walls, windows, lamps, doors); `stable.gd` is inside the barn, `henhouse.gd` inside the coop
 - `fair.gd`: the seasonal fair green by the market
+- `pond.gd`, `fishes.gd`: the rowing boat, shoals and fish models (kinds in `data/fish.json`; `tools/bake_fish.gd` photographs them for the fish book)
+- `tour.gd`: Rosa's tour for a new farm (lessons and words in `data/tutorial.json`)
+- `film.gd`: films the how-to videos in `videos/` by playing the game; run `tools/film.sh NAME...` after a change to how something looks
 - `neighbours.gd`: the three neighbours' farms and the signpost that takes you there (words and pay in `data/neighbours.json`)
 - `festive.gd`: each season's own celebration on day 4: the Painted Egg Hunt, Fireworks Night, Pumpkin Night and Snow Day (words and prizes in `data/festivals.json`)
 - `props.gd`: roadside dressing: signpost, lamp posts, scarecrows, wheelbarrow, the power line to the farmhouse, and the neighbouring farms and chapel on the hills

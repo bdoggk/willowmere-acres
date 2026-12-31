@@ -173,6 +173,12 @@ static func wear(p: Dictionary, d: Dictionary) -> void:
 	if p.get("seated", false):
 		sit(p)
 
+static func stand(p: Dictionary) -> void:
+	p["seated"] = false
+	for mi in p.get("worn", []):
+		if mi.get_meta("slot") == "skirt":
+			mi.transform = Transform3D.IDENTITY
+
 ## A skirt has to come along when its wearer sits down.
 static func sit(p: Dictionary) -> void:
 	p["seated"] = true

@@ -408,7 +408,7 @@ func set_imp(k: String) -> void:
 		imp_nodes[n].visible = n == k
 
 func drive(throttle: float, steer_in: float, delta: float) -> void:
-	var maxs := 5.0 if lowered else 11.0
+	var maxs := (5.0 if lowered else 11.0) * (1.25 if G.has_skill("tuned_engine") else 1.0)
 	if G.fuel <= 0.0:
 		throttle = 0.0
 	var target := throttle * (maxs if throttle > 0 else maxs * 0.45)
@@ -465,7 +465,7 @@ func _process(delta: float) -> void:
 	trim.position.y = sin(_bob * 2.0) * (0.004 + 0.008 * go) if running else 0.0
 	teddy.rotation.x = sin(_bob) * (0.03 + 0.1 * go) - go * 0.08
 	teddy.rotation.z = -steer * 0.35
-	flag.rotation.y = sin(Time.get_ticks_msec() * 0.004) * lerpf(0.7, 0.2, go) - steer * go
+	flag.rotation.y = sin(G.ticks() * 0.004) * lerpf(0.7, 0.2, go) - steer * go
 	flag.rotation.x = lerpf(-0.6, 0.0, clampf(go * 2.0, 0.0, 1.0))
 	smoke.emitting = running
 	smoke.speed_scale = 0.6 + go

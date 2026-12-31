@@ -35,7 +35,7 @@ const WORD_ICON := {
 	"tomato": "tomato", "tomatoes": "tomato", "strawberry": "berry", "strawberries": "berry", "blackberry": "berry", "blackberries": "berry",
 	"holly": "berry", "pumpkin": "pumpkin", "pumpkins": "pumpkin", "sunflower": "flower", "sunflowers": "flower", "honey": "flower",
 	"lavender": "lavender", "egg": "egg", "eggs": "egg", "milk": "bottle", "perch": "fish", "trout": "fish", "catfish": "fish",
-	"sunfish": "fish", "pike": "fish", "carp": "fish", "fertilizer": "sack", "feed": "sack", "compost": "compost",
+	"sunfish": "fish", "pike": "fish", "carp": "fish", "minnow": "fish", "stickleback": "fish", "rudd": "fish", "bream": "fish", "goldfish": "fish", "eel": "fish", "char": "fish", "salmon": "fish", "koi": "fish", "sturgeon": "fish", "fertilizer": "sack", "feed": "sack", "compost": "compost",
 	"quickgrow": "flask", "hen": "egg", "cow": "bottle", "pig": "paw", "sheep": "paw", "wool": "paw", "dog": "paw",
 	"plow": "plow", "seeder": "seeder", "harvester": "harvester", "sprayer": "sprayer", "hopper": "gear",
 	"firewood": "leaf", "everything": "coin", "sleep": "moon", "nap": "moon", "soup": "pot", "pie": "pot", "stew": "pot",

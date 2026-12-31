@@ -10,6 +10,8 @@ const SfxScript := preload("res://scripts/sfx.gd")
 const WoodworkScript := preload("res://scripts/woodwork.gd")
 const LifeScript := preload("res://scripts/life.gd")
 const FairScript := preload("res://scripts/fair.gd")
+const TourScript := preload("res://scripts/tour.gd")
+const PondScript := preload("res://scripts/pond.gd")
 const NeighboursScript := preload("res://scripts/neighbours.gd")
 const FestiveScript := preload("res://scripts/festive.gd")
 const HomeScript := preload("res://scripts/home.gd")
@@ -26,8 +28,8 @@ const COOP := Vector3(-24, 0, -40)
 const SILO := Vector3(50, 0, -40)
 const PUMP := Vector3(40, 0, -33)
 const MARKET := Vector3(28, 0, -27)
-const POND := Vector3(70, 0, 52)
-const POND_R := 10.0
+const POND := Vector3(70, 0, 57)
+const POND_R := 15.0
 const FAIR_AT := Vector3(18.4, 0, -27.6)
 const COW_PEN := Rect2(-70, -78, 34, 26)
 const PIG_PEN := Rect2(-30, -80, 20, 18)
@@ -393,6 +395,8 @@ var life: Node3D
 var fair: Node3D
 var festive: Node3D
 var neighbours: Node3D
+var tour: Node3D               # Rosa's tour for a new farm
+var pond: Node3D               # the boat, the fish and the shoals
 var tree_kit := {}             # the meshes and materials trees are made from
 var home: Room
 var stable: Room
@@ -452,6 +456,7 @@ func _ready() -> void:
 	add_child(fair)
 	fair.build()
 	festive = FestiveScript.new()
+	pond.build()
 	festive.m = self
 	add_child(festive)
 	festive.build()
@@ -480,16 +485,21 @@ func _ready() -> void:
 	G.look_changed.connect(_dress_farmer)
 	sfx = SfxScript.new()
 	add_child(sfx)
+	tour = TourScript.new()
+	tour.m = self
+	add_child(tour)
+	tour.build()
 	_register_interactables()
 	woodwork.register(interactables)
 	life.register(interactables)
 	fair.register(interactables)
 	festive.register(interactables)
 	neighbours.register(interactables)
+	pond.register(interactables)
 	apply_gfx()
 	var scripted := false
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--shots=") or a == "--autotest" or a.begins_with("--bots="):
+		if a.begins_with("--shots=") or a == "--autotest" or a.begins_with("--bots=") or a.begins_with("--film="):
 			scripted = true
 	if not scripted:
 		apply_display()
@@ -500,6 +510,11 @@ func _ready() -> void:
 			var sh := Node.new()
 			sh.set_script(load("res://scripts/shots.gd"))
 			add_child(sh)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--film="):
+			var fm := Node.new()
+			fm.set_script(load("res://scripts/film.gd"))
+			add_child(fm)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bots="):
 			var bt := Node.new()
@@ -697,7 +712,7 @@ func _update_sky() -> void:
 	sky_mat.set_shader_parameter("night", clampf(1.0 - day_f * 1.6, 0.0, 1.0))
 	sky_mat.set_shader_parameter("cloud_cover", {"sun": 0.32, "cloud": 0.62, "rain": 0.85, "snow": 0.8}.get(G.weather, 0.35) - (0.1 * (1.0 - day_f) if G.weather == "sun" else 0.0))
 	sky_mat.set_shader_parameter("cloud_dark", {"sun": 0.0, "cloud": 0.3, "rain": 0.45, "snow": 0.1}.get(G.weather, 0.0))
-	sky_mat.set_shader_parameter("time_off", Time.get_ticks_msec() * 0.0000025)
+	sky_mat.set_shader_parameter("time_off", G.ticks() * 0.0000025)
 	# the morning after rain a rainbow stands over the valley until it dries off towards noon
 	var bow := 0.0
 	if G.rained and G.weather in ["sun", "cloud"]:
@@ -899,7 +914,7 @@ func _blocked(x: float, z: float, pad: float) -> bool:
 		Rect2(-62, -12, 36, 30), Rect2(26, -12, 36, 30), Rect2(-18, 30, 36, 24),
 		Rect2(-14, -40, 28, 22), Rect2(-56, -46, 20, 30), Rect2(-30, -44, 14, 26),
 		Rect2(-60, -22, 120, 10), Rect2(-4, -22, 8, 54), Rect2(22, -32, 40, 14),
-		Rect2(36, -48, 30, 30), COW_PEN, HEN_YARD, PIG_PEN.grow(2.0), SHEEP_PEN.grow(2.0), Rect2(POND.x - 14, POND.z - 14, 28, 28),
+		Rect2(36, -48, 30, 30), COW_PEN, HEN_YARD, PIG_PEN.grow(2.0), SHEEP_PEN.grow(2.0), Rect2(POND.x - 19, POND.z - 19, 38, 38),
 	]
 	for r in rects:
 		if x > r.position.x - pad and x < r.end.x + pad and z > r.position.y - pad and z < r.end.y + pad:
@@ -2562,13 +2577,12 @@ func _build_pond() -> void:
 	wmesh.height = 0.04
 	wmesh.radial_segments = 64
 	B.mesh_inst(self, wmesh, POND + Vector3(0, 0.04, 0), wm, Vector3.ZERO, false)
-	B.solid_cyl(self, POND_R - 0.8, 3, POND + Vector3(0, 1.5, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	_pond_plants(rng)
 	# small dock on the west side
 	var dock := Node3D.new()
-	dock.position = POND + Vector3(-POND_R + 1.0, 0, -4.0)
+	dock.position = POND + Vector3(-13.6, 0, -6.0)
 	dock.rotation.y = -0.4
 	add_child(dock)
 	# plump honey boards on round, white-capped piles
@@ -2596,6 +2610,11 @@ func _build_pond() -> void:
 	B.cyl(dock, 0.18, 0.18, 0.03, Vector3(-1.3, 0.69, 1.45), cap, Vector3.ZERO, 22)
 	B.cyl(dock, 0.15, 0.15, 0.01, Vector3(-1.3, 0.695, 1.45), B.mat("7fc6d8", 0.08), Vector3.ZERO, 22)
 	_rowboat(dock, Vector3(2.5, 0.02, 3.1))
+	pond = PondScript.new()
+	pond.m = self
+	pond.dock = dock
+	pond.boat = boat
+	add_child(pond)
 
 ## A little coral rowing boat, tied up beside the dock.
 func _rowboat(parent: Node3D, at: Vector3) -> void:
@@ -2641,16 +2660,13 @@ func _rowboat(parent: Node3D, at: Vector3) -> void:
 				bit.basis = Basis(Quaternion(Vector3.UP, (p - last).normalized()))
 			last = p
 	var honey := B.mat("d9a875", 0.75)
-	for x in [-0.7, 0.15, 0.85]:
-		B.mesh_inst(b, B.round_box(Vector3(0.26, 0.06, 1.05 if x < 0.5 else 0.8), 0.025), Vector3(x, 0.34, 0), honey)
-	B.mesh_inst(b, B.round_box(Vector3(0.42, 0.12, 0.42), 0.05), Vector3(0.15, 0.42, 0), B.mat("f3cf7c", 0.95))
-	for sd in [-1.0, 1.0]:
-		var oar := Node3D.new()
-		oar.position = Vector3(0.0, 0.47, sd * 0.3)
-		oar.rotation = Vector3(0, sd * 0.1, 0.04)
-		b.add_child(oar)
-		B.cyl(oar, 0.025, 0.025, 1.7, Vector3.ZERO, honey, Vector3(0, 0, PI / 2.0), 12)
-		B.mesh_inst(oar, B.round_box(Vector3(0.42, 0.03, 0.17), 0.013), Vector3(-0.95, 0, 0), cream)
+	# floorboards, above the level of the water outside
+	for k in range(5):
+		var fz := (k - 2) * 0.17
+		B.mesh_inst(b, B.round_box(Vector3(2.5 - absf(k - 2) * 0.42, 0.03, 0.16), 0.012), Vector3(-0.02, 0.095, fz), B.mat("c98f5c" if k % 2 else "d09a68", 0.85))
+	for x in [-1.05, -0.42, 0.3, 0.95]:
+		B.mesh_inst(b, B.round_box(Vector3(0.26, 0.06, 0.74 if absf(x) > 0.8 else 1.05), 0.025), Vector3(x, 0.34, 0), honey)
+	B.mesh_inst(b, B.round_box(Vector3(0.42, 0.12, 0.42), 0.05), Vector3(-0.42, 0.42, 0), B.mat("f3cf7c", 0.95))
 
 ## Cattail clumps round the bank, notched lily pads with flowers, and stones at the waterline.
 func _pond_plants(rng: RandomNumberGenerator) -> void:
@@ -2673,7 +2689,7 @@ func _pond_plants(rng: RandomNumberGenerator) -> void:
 	var cpts := []
 	var a := 0.0
 	while a < TAU:
-		a += rng.randf_range(0.08, 0.2)
+		a += rng.randf_range(0.06, 0.14)
 		# keep the dock and a few open spots clear so the water can be reached and seen
 		if absf(wrapf(a - 3.6, -PI, PI)) < 0.4 or sin(a * 3.0 + 1.0) > 0.55:
 			continue
@@ -2693,6 +2709,7 @@ func _pond_plants(rng: RandomNumberGenerator) -> void:
 	ci.multimesh = cmm
 	ci.material_override = B.new_plant_mat(0.035, 0.45, 1.5)
 	add_child(ci)
+	var dock_at := POND + Vector3(-13.6, 0, -6.0)
 	# --- lily pads: a disc with a notch cut out, and some open flowers ---
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2720,10 +2737,12 @@ func _pond_plants(rng: RandomNumberGenerator) -> void:
 	pad_m.albedo_color = Color(1.05, 1.1, 1.0)
 	pad_m.roughness = 0.45
 	pad_m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for k in range(14):
+	for k in range(26):
 		var pa := rng.randf() * TAU
-		var pr := rng.randf_range(2.5, POND_R - 1.2)
-		var p := POND + Vector3(cos(pa) * pr, 0.065, sin(pa) * pr)
+		var pr := POND_R - 1.0 - 3.6 * pow(rng.randf(), 1.6)   # round the edge, so there's room to row
+		var p := POND + Vector3(cos(pa) * pr, 0.075, sin(pa) * pr)
+		if p.distance_to(dock_at) < 5.5:
+			continue
 		var sz := rng.randf_range(0.28, 0.55)
 		var pm := B.mesh_inst(self, pad_mesh, p, pad_m, Vector3(0, rng.randf() * TAU, 0), false)
 		pm.scale = Vector3(sz, 1, sz)
@@ -2735,7 +2754,7 @@ func _pond_plants(rng: RandomNumberGenerator) -> void:
 			B.mesh_inst(self, lily_mesh, p + Vector3(sz * 0.3, 0.01, 0), B.plant_mat(0.0, 0.0, 1.0), Vector3(0, rng.randf() * TAU, 0), false)
 	# --- stones half sunk along the waterline ---
 	var stone_m := B.mat("a19c90", 0.95)
-	for k in range(58):
+	for k in range(84):
 		var sa := rng.randf() * TAU
 		if absf(wrapf(sa - 3.6, -PI, PI)) < 0.3:
 			continue
@@ -2901,7 +2920,7 @@ func _look(dyaw: float, dpitch: float) -> void:
 	else:
 		yaw += dyaw
 		pitch = clampf(pitch + dpitch, -0.2 if G.third_person else -1.3, 1.2 if G.third_person else 1.4)
-	last_drag = Time.get_ticks_msec() / 1000.0
+	last_drag = G.ticks() / 1000.0
 
 ## The ground point you're looking at, kept within arm's reach: tools work here.
 func aim_point() -> Vector3:
@@ -3025,6 +3044,8 @@ func _look_angle(p: Vector3) -> float:
 func _find_interact() -> Dictionary:
 	if driving:
 		return {}
+	if pond.aboard:
+		return pond.choice()
 	var pp := player.global_position
 	var cands := []
 	for it in (room.spots if indoors else (neighbours.spots() if neighbours.here != "" else interactables)):
@@ -3062,7 +3083,7 @@ func _find_interact() -> Dictionary:
 			bs = score
 			best = c[2]
 	var pd := Vector2(pp.x - POND.x, pp.z - POND.z).length()
-	if not indoors and pd > POND_R - 1.5 and pd < POND_R + 2.6 and best.get("label", "Pet Biscuit") == "Pet Biscuit" and _look_angle(POND) < 1.2:
+	if not indoors and pd > POND_R - 3.6 and pd < POND_R + 2.6 and best.get("label", "Pet Biscuit") == "Pet Biscuit" and _look_angle(POND) < 1.2:
 		best = {"label": "Fish in the pond", "act": _start_fishing}
 	return best
 
@@ -3263,51 +3284,73 @@ func _exit_tractor() -> void:
 	player.collision_mask = B.LAYER_SOLID | 4
 	driver["root"].visible = false
 
+func _stop_fishing() -> void:
+	fishing = {}
+	if bobber:
+		bobber.visible = false
+
 func _start_fishing() -> void:
-	if not G.use_energy(2):
+	if not (pond.aboard and G.has_skill("strong_rower")) and not G.use_energy(2):
 		return
-	var to := POND - player.global_position
+	var from := player.global_position
+	var to := Vector3(-sin(yaw), 0, -cos(yaw)) if pond.aboard else POND - from
 	to.y = 0
-	player.face = atan2(to.x, to.z)
-	player.rotation.y = player.face
-	yaw = player.face + PI
-	pitch = 0.32
+	to = to.normalized()
+	if not pond.aboard:
+		player.face = atan2(to.x, to.z)
+		player.rotation.y = player.face
+		yaw = player.face + PI
+	pond.speed = 0.0
+	pitch = 0.32 if not pond.aboard else 0.26
 	player.do_swing()
-	bobber.global_position = player.global_position + to.normalized() * 4.5 + Vector3(0, 0.08, 0)
+	var far := 7.0 if pond.aboard else 4.8   # out beyond the bow
+	while far > 1.5 and Vector2(from.x + to.x * far - POND.x, from.z + to.z * far - POND.z).length() > POND_R - 1.0:
+		far -= 0.2   # not onto the bank
+	bobber.global_position = Vector3(from.x + to.x * far, 0.08, from.z + to.z * far)
 	bobber.visible = true
 	sparks.burst("water", bobber.global_position - Vector3(0, 0.8, 0))
 	sfx.play("cast")
 	get_tree().create_timer(0.45).timeout.connect(func(): sfx.play("splash", -5.0))
-	fishing = {"state": "wait", "t": randf_range(2.5, 7.0) * (0.5 if G.has_skill("angler") else 1.0)}
+	var quick := 0.5 if G.has_skill("angler") else 1.0
+	if G.has_skill("night_line") and (G.time > 1080 or G.time < 420):
+		quick *= 0.5
+	fishing = {"state": "wait", "t": randf_range(2.5, 7.0) * quick, "ripples": pond.in_ripples(bobber.global_position)}
+	if fishing["ripples"]:
+		_toast_once("ripples", "Right among the ripples. Something good might be down there!", 25.0)
 
 func _reel() -> void:
 	hud.drop_toast("Something's biting")
 	if fishing.get("state", "") == "bite":
-		var k := G.roll_fish()
+		var at := bobber.global_position
+		var c := G.land_fish(G.roll_fish(pond.is_deep(at), fishing.get("ripples", false)))
+		var k: String = c["k"]
 		sfx.play("catch")
-		G.inv[k] = int(G.inv.get(k, 0)) + 1
-		G.stats["fish"] = int(G.stats["fish"]) + 1
-		G.gain_xp(40 if k == "golden_carp" else 8)
-		G.fun = minf(100, G.fun + (20 if k == "golden_carp" else 6))
+		sparks.burst("water", at - Vector3(0, 0.8, 0))
+		pond.show_catch(k, c["cm"])
+		pond.scatter(at)
+		var nm := String(G.ITEMS[k]["name"]).to_lower()
+		var tail := "  New in your fish book!" if c["new"] else ("  Your biggest yet!" if c["best"] else "")
 		if k == "golden_carp":
-			G.say("A golden carp! The rarest fish in the pond flashes in the sun. Fun +20")
+			G.say("A golden carp! The rarest fish in the pond flashes in the sun.%s" % tail)
 		else:
-			G.say("You caught a %s! Fun +6" % G.ITEMS[k]["name"].to_lower())
+			G.say("%s, %d cm!%s" % ["You caught two %s! The big one's" % nm if int(c["n"]) > 1 else "You caught %s %s" % ["an" if nm[0] in "aeiou" else "a", nm], int(c["cm"]), tail])
+		if int(c["n"]) > 1:
+			sfx.play("pickup")
 	else:
 		G.say("You reeled in too early.")
-	fishing = {}
-	bobber.visible = false
+	_stop_fishing()
 	G.pass_time(10)
 
 func _update_fishing(delta: float) -> void:
 	if fishing.is_empty():
 		return
 	fishing["t"] = float(fishing["t"]) - delta
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	if fishing["state"] == "wait":
 		bobber.position.y = 0.08 + sin(t * 2.0) * 0.03
 		if fishing["t"] <= 0:
-			fishing = {"state": "bite", "t": 1.2}
+			fishing["state"] = "bite"
+			fishing["t"] = 2.4 if G.has_skill("steady_hands") else 1.2
 			sfx.play("nibble", 3.0)
 			G.say("Something's biting! Press %s or %s!" % [G.k("E"), G.k("Space")])
 	else:
@@ -3316,8 +3359,7 @@ func _update_fishing(delta: float) -> void:
 			hud.drop_toast("Something's biting")
 			G.say("It got away...")
 			sfx.play("splash", -4.0)
-			fishing = {}
-			bobber.visible = false
+			_stop_fishing()
 
 # =====================================================================
 # Tools & field work
@@ -3340,7 +3382,7 @@ func _frost_check() -> void:
 		_toast_once("frost", w, 20.0)
 
 func _toast_once(key: String, msg: String, cd: float = 4.0) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := G.ticks() / 1000.0
 	if now < float(toast_cd.get(key, -100.0)):
 		return
 	toast_cd[key] = now + cd
@@ -3398,6 +3440,14 @@ func _use_tool() -> void:
 					_frost_check()
 		3:
 			r = f.act(i, "water")
+			if G.has_skill("wide_rose"):
+				var way := Vector3(cos(yaw), 0, -sin(yaw))
+				way = Vector3(signf(way.x), 0, 0) if absf(way.x) > absf(way.z) else Vector3(0, 0, signf(way.z))
+				for sd in [-1.0, 1.0]:
+					var j: int = f.index_at(f.cell_center(i) + way * sd * G.CELL)
+					if j >= 0 and f.act(j, "water") == "ok":
+						sparks.burst("water", f.cell_center(j))
+						r = "ok"
 			if r == "ok":
 				G.use_energy(0.8)
 		4:
@@ -3405,6 +3455,7 @@ func _use_tool() -> void:
 			if r == "ok":
 				G.use_energy(0.5)
 	if r == "ok":
+		G.did.emit(["harvest", "hoe", "sow", "water", "fert"][tool], 1)
 		G.pass_time(1)
 		sfx.play(["harvest", "hoe", "seeds", "water", "fert"][tool])
 		var at: Vector3 = f.cell_center(i)
@@ -3448,6 +3499,9 @@ func _tractor_work() -> void:
 						G.gain_xp(int(res[1]) * 0.15)
 						r = "ok"
 		if r == "ok":
+			G.did.emit({"plow": "hoe", "seeder": "sow", "sprayer": "water", "harvester": "harvest"}[tractor.imp], 1)
+			if tractor.imp == "plow":
+				G.did.emit("plow", 1)
 			sparks.burst({"plow": "soil", "seeder": "seed", "sprayer": "water", "harvester": "gold"}[tractor.imp], f.cell_center(i), 0.05)
 			if tractor.imp == "harvester":
 				sparks.burst("leaf", f.cell_center(i), 0.05)
@@ -3517,6 +3571,8 @@ func store_positions() -> void:
 	G.player_pos = player.global_position if not driving else _beside_tractor()
 	if indoors:
 		G.player_pos = _doorstep(room.outside)   # a saved game starts out on the porch path
+	if pond.aboard:
+		G.player_pos = pond.ashore()
 	if neighbours.here != "":
 		G.player_pos = _doorstep(neighbours.SIGN + Vector3(-0.8, 0, 2.2))
 	G.player_pos.y = 0
@@ -3538,8 +3594,7 @@ func _doorstep(at: Vector3) -> Vector3:
 func enter_room(r: Room) -> void:
 	if driving or indoors:
 		return
-	fishing = {}
-	bobber.visible = false
+	_stop_fishing()
 	room = r
 	sfx.play("door_open")
 	room.visible = true
@@ -3573,11 +3628,11 @@ func _new_day(passed_out: bool) -> void:
 	if driving:
 		tractor.speed = 0
 		_exit_tractor()
+	pond.leave(true)
 	if neighbours.here != "":
 		neighbours.leave(true)
 		dog.position = _doorstep(home.outside) + Vector3(1.6, 0, 1.0)
-	fishing = {}
-	bobber.visible = false
+	_stop_fishing()
 	if indoors and room != home:
 		leave_room()   # nodded off in the barn: you still wake up at home
 	player.global_position = _doorstep(home.outside)
@@ -3634,6 +3689,13 @@ func start_game(load_save: bool) -> void:
 		G.new_game()
 	leave_room()
 	neighbours.leave(true)
+	pond.leave(true)
+	# an old save may have left you where the pond is now
+	if Vector2(G.player_pos.x - POND.x, G.player_pos.z - POND.z).length() < POND_R + 0.2:
+		G.player_pos = pond.ashore()
+	var tp := Vector3(G.tractor_pos.x - POND.x, 0, G.tractor_pos.z - POND.z)
+	if tp.length() < POND_R + 3.0:
+		G.tractor_pos = POND + (tp.normalized() if tp.length() > 0.1 else Vector3(0, 0, -1)) * (POND_R + 4.0)
 	started = true
 	hud.hide_title()
 	cam.h_offset = 0.0
@@ -3705,7 +3767,7 @@ func _input(e: InputEvent) -> void:
 		if e.pressed:
 			_set_pad(true)
 			if e.button_index == JOY_BUTTON_B:
-				last_b = Time.get_ticks_msec() / 1000.0
+				last_b = G.ticks() / 1000.0
 	elif e is InputEventJoypadMotion:
 		pad_axes[e.axis] = e.axis_value
 		if absf(e.axis_value) > 0.5:
@@ -3799,6 +3861,8 @@ func _pad_button(e: InputEventJoypadButton) -> void:
 			_interact()
 		JOY_BUTTON_Y:
 			_next_item()
+		JOY_BUTTON_DPAD_UP:
+			hud.open_help()
 		JOY_BUTTON_LEFT_SHOULDER:
 			_cycle_slot(-1)
 		JOY_BUTTON_RIGHT_SHOULDER:
@@ -3812,7 +3876,7 @@ func _pad_button(e: InputEventJoypadButton) -> void:
 ## Android Back (some handhelds send it with B): acts like B instead of quitting.
 func _go_back() -> void:
 	await get_tree().create_timer(0.15).timeout
-	if Time.get_ticks_msec() / 1000.0 - last_b < 0.4:
+	if G.ticks() / 1000.0 - last_b < 0.4:
 		return  # the controller's B already handled this press
 	var ev := InputEventJoypadButton.new()
 	ev.button_index = JOY_BUTTON_B
@@ -3923,7 +3987,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_F5:
 				save_now("manual")
 			KEY_H:
-				hud.open("help")
+				hud.open_help()
 			KEY_E:
 				_interact()
 			KEY_SPACE:
@@ -4029,8 +4093,7 @@ func toggle_journal(start_tab: String = "") -> void:
 		pitch = 0.1
 		dist = 3.6
 		player.set_first_person(false)
-		fishing = {}
-		bobber.visible = false
+		_stop_fishing()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	dragging = false
 	hud.journal.open_journal(start_tab)
@@ -4054,7 +4117,7 @@ func _process(delta: float) -> void:
 		autosave_t += delta
 		if autosave_t >= G.autosave_min * 60.0:
 			save_now("auto")
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := G.ticks() / 1000.0
 	if not started:
 		title_t += delta
 		G.time = 7.5 * 60 + 0.0
@@ -4118,12 +4181,16 @@ func _process(delta: float) -> void:
 			var right := Vector3(cos(yaw), 0, -sin(yaw))
 			dir = fwd * inp.y + right * inp.x
 			if not fishing.is_empty():
-				fishing = {}
-				bobber.visible = false
+				_stop_fishing()
 		var run := Input.is_physical_key_pressed(KEY_SHIFT) or pad_jog
-		player.walk(dir, run, delta)
+		if pond.aboard:
+			dir = Vector3.ZERO
+			player.afloat(delta)
+			pond.row(inp, delta)
+		else:
+			player.walk(dir, run, delta)
 		face_hold = maxf(0.0, face_hold - delta)
-		if showcase:
+		if showcase or pond.aboard:
 			pass
 		elif not G.third_person:
 			player.face = yaw + PI
@@ -4143,14 +4210,13 @@ func _process(delta: float) -> void:
 			if dir.length() > 0.05:
 				sfx.step(player.global_position, Input.is_key_pressed(KEY_SHIFT))
 		var pp := player.global_position
-		player.global_position = room.keep_in(pp) if indoors else (neighbours.keep_in(pp) if neighbours.here != "" else Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND)))
+		if not pond.aboard:
+			player.global_position = room.keep_in(pp) if indoors else (neighbours.keep_in(pp) if neighbours.here != "" else Vector3(clampf(pp.x, -BOUND, BOUND), pond.deck(pp), clampf(pp.z, -BOUND, BOUND)))
 		var hit := _cell_at(aim_point())
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
 		if highlight.visible:
 			highlight.global_position = hit["f"].cell_center(hit["i"])
 			highlight.scale = Vector3.ONE * (0.97 + 0.03 * sin(now * 4.0))
-	boat.position.y = 0.02 + sin(now * 1.1) * 0.025
-	boat.rotation.x = sin(now * 0.9) * 0.03
 	if not paused:
 		_update_fishing(delta)   # the fish wait while a menu is open
 	# Rosa idles

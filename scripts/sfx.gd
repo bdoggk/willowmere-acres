@@ -160,7 +160,7 @@ func play(name: String, vol: float = 0.0, wobble: float = 0.05, pitch: float = 1
 	if name in JINGLES:
 		music.duck(s.get_length() - 0.5)
 	if not name.begins_with("step") and not name.begins_with("bird"):
-		busy_at = Time.get_ticks_msec() / 1000.0
+		busy_at = G.ticks() / 1000.0
 		later = ""
 
 ## Plays a sound from a place in the world.
@@ -248,7 +248,7 @@ func _fade(p: Node, target: float, delta: float) -> void:
 
 func update(delta: float, driving: bool, speed: float, day_f: float, weather: String, active: bool) -> void:
 	var on := active
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := G.ticks() / 1000.0
 	if later != "":
 		if now - busy_at > 0.12:
 			play(later, 0.0, 0.03)

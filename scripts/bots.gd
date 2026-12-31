@@ -1231,7 +1231,7 @@ func _pet_dog() -> void:
 func _fish(tries: int) -> void:
 	cur_task = "fishing"
 	var dir := (_flat(m.HOUSE) - _flat(m.POND)).normalized()
-	var spot: Vector3 = m.POND + dir * (m.POND_R + 1.2)
+	var spot: Vector3 = m.POND + dir * (m.POND_R + 0.6)
 	await _walk_to(spot, 1.0, 150.0)
 	await _face(m.POND)
 	for k in range(tries):
@@ -1252,6 +1252,58 @@ func _fish(tries: int) -> void:
 			await _shot("fishing", "Fishing at the pond")
 		_log("fishing: %s" % ("caught one" if G.fish_count() > f0 else "nothing"))
 
+## Out in the boat: up the dock, a row round, a cast or two, and back.
+func _row_out() -> void:
+	cur_task = "rowing"
+	var dk: Transform3D = m.pond.dock.global_transform
+	await _walk_to(m.pond.ashore(), 0.8, 150.0)
+	await _face(dk * Vector3(1.0, 0, 1.2))
+	_lstick(Vector2(0, -1))
+	var t := 0.0
+	while t < 6.0 and m.cur_inter.get("label", "") != "Row the boat":
+		await _wait(0.1)
+		t += 0.1
+	_lstick(Vector2.ZERO)
+	if m.cur_inter.get("label", "") != "Row the boat":
+		_issue("boat_prompt", "possible", "Walked up the dock but no boat prompt")
+		return
+	await _press(JOY_BUTTON_X)
+	await _frames(4)
+	if not m.pond.aboard:
+		_issue("boat", "bug", "Pressed X at the boat but didn't get in")
+		return
+	_lstick(Vector2(0.15, -1))
+	await _wait(5.0)
+	_lstick(Vector2.ZERO)
+	await _shot("rowing", "Out on the pond")
+	await _press(JOY_BUTTON_X)
+	t = 0.0
+	while not m.fishing.is_empty() and t < 20.0:
+		if m.fishing["state"] != "wait":
+			await _press(JOY_BUTTON_A)
+			break
+		await _wait(0.2)
+		t += 0.2
+	await _wait(0.5)
+	# home again: point the bow at the dock and row
+	t = 0.0
+	while m.pond.aboard and t < 40.0:
+		if m.pond.near_dock():
+			_lstick(Vector2.ZERO)
+			await _wait(0.4)
+			await _press(JOY_BUTTON_X)
+			await _frames(4)
+			break
+		await _face(m.pond._moor()[0])
+		_lstick(Vector2(0, -1))
+		await _wait(0.6)
+		t += 0.8
+	_lstick(Vector2.ZERO)
+	if m.pond.aboard:
+		_issue("boat_back", "possible", "Couldn't row back to the dock")
+	else:
+		_log("rowed out and back")
+
 func _learn_skills() -> void:
 	if G.skill_points() <= 0:
 		return
@@ -1262,11 +1314,11 @@ func _learn_skills() -> void:
 	if not j.visible:
 		_issue("journal", "bug", "Select didn't open the journal")
 		return
-	for i in range(4):
+	for i in range(5):
 		if j.tab == "skills":
 			break
 		await _press(JOY_BUTTON_RIGHT_SHOULDER)
-	for b in range(4):
+	for b in range(5):
 		var target := ""
 		for id in j.node_pos:
 			if not G.has_skill(id) and G.skill_block(id) == "":
@@ -1322,6 +1374,8 @@ func _day_life() -> void:
 	if G.season() != 3:
 		await _hand_plant("A", 4)
 	await _fish(3)
+	if G.day % 2 == 1:
+		await _row_out()
 	await _woodcut(3)
 	await _build_project()
 	await _forage(3)

@@ -570,6 +570,8 @@ func take_harvest(i: int) -> Array:
 	var c: Dictionary = cells()[i]
 	var k: String = c["c"]
 	var n := int(round((int(G.CROPS[k]["yield"]) + G.fert_bonus(c)) * G.yield_mult()))
+	if G.has_skill("seed_saver") and randf() < 0.3:
+		G.seeds[k] = int(G.seeds.get(k, 0)) + 1
 	c.merge(G.blank_cell(), true)
 	c["s"] = 3
 	mark(i)

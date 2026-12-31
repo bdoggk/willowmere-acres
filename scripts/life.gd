@@ -2,8 +2,8 @@ extends Node3D
 ## The living valley: villagers who walk in to Rosa's stand, ducks on the pond,
 ## butterflies, songbirds, rabbits and fireflies, and wild things to forage.
 
-const POND := Vector3(70, 0, 52)
-const POND_R := 10.0
+const POND := Vector3(70, 0, 57)
+const POND_R := 15.0
 const MARKET := Vector3(28, 0, -27)
 const WALK := 1.08                       # villager walking speed, metres per game minute
 const STAY := 50.0                       # game minutes spent at the stand
@@ -184,7 +184,7 @@ func _add_glint(n: Node3D) -> void:
 	n.add_child(g)
 
 func _update_glints() -> void:
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	for i in range(forage_nodes.size()):
 		var n: Node3D = forage_nodes[i]
 		if not n.visible:
@@ -438,9 +438,9 @@ func _build_ducks() -> void:
 
 func _update_ducks() -> void:
 	var on := G.season() != 3
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	# the little flock drifts around the pond on a slow figure-of-eight
-	var lead := POND + Vector3(sin(t * 0.045) * 5.5, 0, sin(t * 0.09) * 3.5)
+	var lead := POND + Vector3(sin(t * 0.045) * 8.5, 0, sin(t * 0.09) * 5.5)
 	for k in range(ducks.size()):
 		var d: Node3D = ducks[k]
 		d.visible = on
@@ -451,6 +451,11 @@ func _update_ducks() -> void:
 		var to := p - POND
 		if to.length() > POND_R - 1.8:
 			p = POND + to.normalized() * (POND_R - 1.8)
+		# out of the way of the boat
+		var by: Vector3 = p - m.pond.boat.position
+		by.y = 0
+		if m.pond.aboard and by.length() < 3.0:
+			p += by.normalized() * (3.0 - by.length()) if by.length() > 0.05 else Vector3(3, 0, 0)
 		var prev := d.position
 		d.position = Vector3(p.x, 0.03 + sin(t * 2.0 + k) * 0.012, p.z)
 		var v := d.position - prev
@@ -491,7 +496,7 @@ func _build_butterflies() -> void:
 
 func _update_butterflies() -> void:
 	var on := G.season() <= 1 and G.time > 480 and G.time < 1110 and G.weather != "rain"
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	for bf in butterflies:
 		var b: Node3D = bf["node"]
 		b.visible = on
@@ -564,7 +569,7 @@ func _build_birds() -> void:
 func _update_birds(delta: float) -> void:
 	var day := G.time > 390 and G.time < 1170 and G.weather != "rain"
 	var pp: Vector3 = m.player.global_position
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	for f in birds:
 		var flock: Node3D = f["node"]
 		if not day:
@@ -698,7 +703,7 @@ func _update_fireflies() -> void:
 	fly_inst.visible = on
 	if not on:
 		return
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	for i in range(fly_mm.instance_count):
 		var base: Vector3 = fly_seeds[i][0]
 		var s := float(fly_seeds[i][1])

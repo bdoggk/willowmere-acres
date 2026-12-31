@@ -147,7 +147,7 @@ func _signpost(post: Material, plank: Material) -> void:
 		var a := k * TAU / 7.0
 		B.mesh_inst(s, Nature.pebble(k), Vector3(cos(a) * 0.42, 0.04, sin(a) * 0.42), B.mat("d9cdb8", 0.9), Vector3(0, a, 0)).scale = Vector3(0.2, 0.13, 0.17)
 	Nature.wild(s, Vector3.ZERO, 0.32, 10, 0.4)
-	var dests := [["Market", Vector3(28, 0, -27)], ["Woodlot", Vector3(-71, 0, 64)], ["Pond", Vector3(70, 0, 52)], ["Farmhouse", Vector3(0, 0, -32)]]
+	var dests := [["Market", Vector3(28, 0, -27)], ["Woodlot", Vector3(-71, 0, 64)], ["Pond", Vector3(70, 0, 57)], ["Farmhouse", Vector3(0, 0, -32)]]
 	for k in range(dests.size()):
 		var target: Vector3 = dests[k][1]
 		var d := target - SIGN_AT

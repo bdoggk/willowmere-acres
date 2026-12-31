@@ -6,7 +6,7 @@ const ACCENT_HI := UI.CORAL_DK
 const TEXT := UI.INK
 const DIM := UI.SOFT
 const FAINT := UI.EDGE
-const TABS := [["character", "Character"], ["skills", "Skills"], ["calendar", "Calendar"], ["stats", "Stats"]]
+const TABS := [["character", "Character"], ["skills", "Skills"], ["fish", "Fish book"], ["calendar", "Calendar"], ["stats", "Stats"]]
 const COL_W := 118.0
 const ROW_H := 112.0
 const NODE := 74.0
@@ -119,7 +119,7 @@ func _build_frame() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", serif)
 		b.add_theme_font_size_override("font_size", 17)
-		b.custom_minimum_size = Vector2(118, 38)
+		b.custom_minimum_size = Vector2(108, 38)
 		var id: String = t[0]
 		b.pressed.connect(func(): set_tab(id))
 		tabs.add_child(b)
@@ -255,6 +255,8 @@ func refresh() -> void:
 			_build_skills()
 		"character":
 			_build_character()
+		"fish":
+			_build_fish()
 		"calendar":
 			_build_calendar()
 		"stats":
@@ -396,6 +398,76 @@ func _build_skills() -> void:
 		tree.add_child(_skill_node(k, c))
 	tree.draw.connect(_draw_links)
 	tree.queue_redraw()
+
+# ---------------------------------------------------------------- the fish book
+const SEASON_COL := ["8fc46a", "f3b94a", "dd7f45", "86b6d6"]
+
+func _build_fish() -> void:
+	var holder := CenterContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(holder)
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UI.card(26, 22, 12, 0.97))
+	holder.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
+	pc.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	v.add_child(head)
+	head.add_child(_lbl("Fish of Willowmere pond", 26, TEXT, serif))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sp)
+	var got := G.fish_log.size()
+	var next := ""
+	for r in G.FISH_REWARDS:
+		if got < int(r[0]):
+			next = "   ·   %s when you've caught %d" % [G.money_text(float(r[1])), int(r[0])]
+			break
+	head.add_child(_lbl("%d of %d kinds%s" % [got, G.FISHES.size(), next], 16, ACCENT_HI, serif))
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	v.add_child(grid)
+	var now := G.fish_chances(true)
+	for k in G.FISHES:
+		var f: Dictionary = G.FISHES[k]
+		var known := G.fish_log.has(k)
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(180, 0)
+		cell.add_theme_stylebox_override("panel", UI.box(Color.WHITE if known else UI.CREAM, 16, 8, 6, UI.SAGE if now.has(k) else UI.EDGE, 2))
+		grid.add_child(cell)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 0)
+		cell.add_child(cv)
+		var mid := CenterContainer.new()
+		cv.add_child(mid)
+		mid.add_child(Fishes.pic(k, known, 124))
+		var nm := _lbl(G.ITEMS[k]["name"] if known else "? ? ?", 16, TEXT if known else DIM, serif)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(nm)
+		var line: String = "Best %d cm  ·  caught %d" % [int(G.fish_log[k]["best"]), int(G.fish_log[k]["n"])] if known else String(f["hint"])
+		var hl := _lbl(line, 12, DIM)
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hl.custom_minimum_size = Vector2(160, 34)
+		hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cv.add_child(hl)
+		var dots := HBoxContainer.new()
+		dots.alignment = BoxContainer.ALIGNMENT_CENTER
+		dots.add_theme_constant_override("separation", 5)
+		cv.add_child(dots)
+		for s in range(4):
+			var dot := Panel.new()
+			dot.custom_minimum_size = Vector2(10, 10)
+			dot.add_theme_stylebox_override("panel", UI.box(Color(SEASON_COL[s]) if s in f["seasons"] else Color("efe4cd"), 5))
+			dots.add_child(dot)
+	var foot := _lbl("Green frames can bite right now. The dots are spring, summer, autumn and winter.", 13, DIM)
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(foot)
 
 func _draw_links() -> void:
 	for k in node_pos:
@@ -649,7 +721,7 @@ func _build_stats() -> void:
 		["Days on the farm", str(G.day)],
 		["Total earned", G.money_text(float(G.stats.get("earned", 0.0)))],
 		["Crops harvested", str(int(G.stats.get("harvested", 0)))],
-		["Fish caught", str(int(G.stats.get("fish", 0)))],
+		["Fish caught  ·  Kinds", "%d  ·  %d of %d" % [int(G.stats.get("fish", 0)), G.fish_log.size(), G.FISHES.size()]],
 		["Fields owned", "%d of %d" % [fields, land]],
 		["Lumber chopped  ·  Built", "%d  ·  %d of %d" % [int(G.stats.get("wood", 0)), G.built.size(), G.PROJECTS.size()]],
 		["Hens  ·  Cows", "%d  ·  %d" % [G.chickens, G.cows]],

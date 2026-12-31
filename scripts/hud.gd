@@ -45,6 +45,7 @@ var fuel_bar: ProgressBar
 var hop_bar: ProgressBar
 var modal: Control
 var modal_title: Label
+var modal_panel: PanelContainer
 var modal_icon: TextureRect
 var tabs_box: HBoxContainer
 var content: VBoxContainer
@@ -313,6 +314,7 @@ func _build_status() -> void:
 	v.add_child(event_tag)
 	event_lbl = _head("", 14, INK)
 	event_tag.add_child(event_lbl)
+	_build_tour_card(v)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(sp)
@@ -518,6 +520,7 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	hud_xp.value = G.xp - G.xp_for(lv)
 	status_lbl.text = ("%d skill point%s  ·  %s" % [G.skill_points(), "" if G.skill_points() == 1 else "s", G.k("K")]) if G.skill_points() > 0 else ""
 	status_tag.visible = G.skill_points() > 0
+	_update_tour_card()
 	day_lbl.text = "%s %d" % [G.season_name(), G.day_in_season()]
 	var ev := G.is_event_day() and G.time < float(G.event()["close"]) * 60.0
 	var at: String = main.neighbours.here
@@ -593,6 +596,7 @@ func _build_modal() -> void:
 	ms.shadow_offset = Vector2(0, 8)
 	p.add_theme_stylebox_override("panel", ms)
 	p.custom_minimum_size = Vector2(760, 560)
+	modal_panel = p
 	center.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
@@ -660,6 +664,7 @@ func open(kind: String, tab: String = "") -> void:
 	refresh()
 
 func close_modal() -> void:
+	_stop_video()
 	if main.sfx and modal.visible:
 		main.sfx.play("close", 0.0, 0.02)
 	modal.visible = false
@@ -673,8 +678,12 @@ func close_modal() -> void:
 		report_lines = []
 	if cur_kind == "look" and first_look:
 		first_look = false
-		open("report")
+		open("tour")
 		return
+	if cur_kind == "tour":
+		# closed without choosing: the videos are there when they're wanted
+		G.tour = {"on": false, "step": 0, "got": 0, "seen": []}
+		G.say("Have fun! Press %s any time to watch how things are done." % G.k("H"))
 	cur_kind = ""
 
 ## Controller LB/RB: previous or next tab of the open menu.
@@ -812,7 +821,7 @@ func _tabs(list: Array) -> void:
 
 ## The little picture beside each window's title.
 const PAGE_ICON := {"market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
-	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf"}
+	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "tour": "sun", "toured": "star", "lesson": "leaf"}
 
 func refresh() -> void:
 	var keep := _focus_index()
@@ -821,6 +830,9 @@ func refresh() -> void:
 	look_side.visible = cur_kind == "look"
 	if mirror and cur_kind != "look":
 		mirror.rest()
+	_stop_video()
+	modal_panel.custom_minimum_size.y = 640 if cur_kind == "lesson" else (440 if cur_kind == "tour" else 560)
+	modal_panel.reset_size()
 	for c in content.get_children():
 		c.queue_free()
 	var ic: String = PAGE_ICON.get(cur_kind, "leaf")
@@ -861,6 +873,12 @@ func refresh() -> void:
 			_report()
 		"help":
 			_help()
+		"tour":
+			_tour_welcome()
+		"toured":
+			_tour_done()
+		"lesson":
+			_lesson()
 		"menu":
 			_menu()
 		"look":
@@ -1029,10 +1047,10 @@ func _market() -> void:
 				[["+10", func(): G.buy_feed(10), true], ["+50", func(): G.buy_feed(50), true]])
 			_heading("Animals")
 			var am := G.ANIMALS
-			_row("Hen  ·  $%d" % am["hen"]["price"], "Lays an egg every morning when fed. You have %d of %d." % [G.chickens, am["hen"]["max"]], [["Buy hen", func(): G.buy_chicken(), G.chickens < int(am["hen"]["max"])]])
-			_row("Dairy cow  ·  $%d" % am["cow"]["price"], "Gives a bottle of milk every morning when fed. You have %d of %d." % [G.cows, am["cow"]["max"]], [["Buy cow", func(): G.buy_cow(), G.cows < int(am["cow"]["max"])]])
-			_row("Pig  ·  $%d" % am["pig"]["price"], "Roots around for truffles overnight when fed (feed, potatoes, carrots or pumpkins). You have %d of %d." % [G.pigs, am["pig"]["max"]], [["Buy pig", func(): G.buy_pig(), G.pigs < int(am["pig"]["max"])]])
-			_row("Sheep  ·  $%d" % am["sheep"]["price"], "Grazes for free outside winter and grows a fleece about every three days. You have %d of %d." % [G.sheep, am["sheep"]["max"]], [["Buy sheep", func(): G.buy_sheep(), G.sheep < int(am["sheep"]["max"])]])
+			_row("Hen  ·  $%d" % int(G.animal_price("hen")), "Lays an egg every morning when fed. You have %d of %d." % [G.chickens, am["hen"]["max"]], [["Buy hen", func(): G.buy_chicken(), G.chickens < int(am["hen"]["max"])]])
+			_row("Dairy cow  ·  $%d" % int(G.animal_price("cow")), "Gives a bottle of milk every morning when fed. You have %d of %d." % [G.cows, am["cow"]["max"]], [["Buy cow", func(): G.buy_cow(), G.cows < int(am["cow"]["max"])]])
+			_row("Pig  ·  $%d" % int(G.animal_price("pig")), "Roots around for truffles overnight when fed (feed, potatoes, carrots or pumpkins). You have %d of %d." % [G.pigs, am["pig"]["max"]], [["Buy pig", func(): G.buy_pig(), G.pigs < int(am["pig"]["max"])]])
+			_row("Sheep  ·  $%d" % int(G.animal_price("sheep")), "Grazes for free outside winter and grows a fleece about every three days. You have %d of %d." % [G.sheep, am["sheep"]["max"]], [["Buy sheep", func(): G.buy_sheep(), G.sheep < int(am["sheep"]["max"])]])
 		"Machines & land":
 			_heading("Implements")
 			for k in G.IMP_ORDER:
@@ -1444,7 +1462,7 @@ func _home() -> void:
 			var can_sleep := G.time >= 18 * 60 or G.energy < 30
 			_row("Sleep until morning", "Restores Energy. Crops grow and animals produce overnight. The game saves." if can_sleep else "It's too early to sleep. Try a nap, or come back after 6pm.",
 				[["Sleep", func(): main.sleep(), can_sleep]])
-			_row("Take a nap", "2 hours. Energy +28.", [["Nap", func(): G.nap(), true]])
+			_row("Take a nap", "2 hours. Energy +%d." % (42 if G.has_skill("power_nap") else 28), [["Nap", func(): G.nap(), true]])
 			_row("Read a book by the window", "1 hour. Fun +25.", [["Read", func(): G.read_book(), true]])
 			_row("Save the game", "The game also saves every morning, when you quit, and every few minutes (%s, Game)." % G.k("Esc"), [["Save", func(): main.save_now(), true]])
 		"Kitchen":
@@ -1564,12 +1582,230 @@ func _report() -> void:
 		_text("•  " + l, 17, INK)
 	_row("Start the day", "", [["Let's go", func(): close_modal(), true]])
 
+func open_help() -> void:
+	# while a lesson is on, straight to its video
+	if main.tour.on():
+		show_lesson(main.tour.current())
+	else:
+		open("help")
+
 func _help() -> void:
 	modal_title.text = "How to play"
-	_tabs([])
-	_help_body()
+	_tabs(["Videos", "In words"])
+	if cur_tab == "In words":
+		_help_body()
+	else:
+		_library()
 
-const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around (click it to see your farmer)\nX: interact, get in or out of the tractor\nA: use tool on the plot you look at  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  Start: settings, save and this help"
+# ---------------- lessons ----------------
+var lesson_id := ""
+var from_library := false
+var video: VideoStreamPlayer
+
+func show_lesson(id: String) -> void:
+	lesson_id = id
+	from_library = false
+	open("lesson")
+
+func _stop_video() -> void:
+	if is_instance_valid(video):
+		video.stop()
+		video.queue_free()
+	video = null
+
+func _tour_welcome() -> void:
+	modal_title.text = "Welcome to Willowmere Acres!"
+	_tabs([])
+	_asker("rosa", "Rosa, from the market stand", "There you are! Your grandmother's farm is yours now, and I'm so glad. Shall I show you how everything works?")
+	_text("You have %s, some wheat and potato seeds, two hens and a trusty tractor." % G.money_text(), 17, INK)
+	_row("Yes, show me round", "Short videos, one thing at a time, and you try each one yourself. Rosa has a present for you at the end.", [["Let's go!", func(): main.tour.begin(), true, true]])
+	_row("I'll find my own way", "You can watch the videos whenever you like: press %s." % G.k("H"), [["Start farming", func(): close_modal(), true]])
+
+func _tour_done() -> void:
+	modal_title.text = "You're a farmer now!"
+	_tabs([])
+	var g: Dictionary = G.TUTORIAL["gift"]
+	_asker("rosa", "Rosa", "Look at you go! Your grandmother would be so proud. Here's a little something to get you started: %s and %d %s seeds." % [G.money_text(float(g["money"])), int(g["n"]), g["seeds"]])
+	_text("There's plenty more to find in the valley. These have videos too:", 17, INK)
+	_library(true)
+	_row("Off you go", "", [["Back to the farm", func(): close_modal(), true, true]])
+
+## All the videos, as a page of pictures to press. rest: only those the tour didn't show.
+func _library(rest: bool = false) -> void:
+	if not rest:
+		var st := int(G.tour.get("step", 0))
+		if main.started and not title_scr.visible and not main.tour.on():
+			var again: bool = st >= main.tour.ids().size() or st == 0
+			_row("Rosa's tour", "Learn one thing at a time and try it yourself.", [["Start the tour" if again else "Carry on", func():
+				if again:
+					main.tour.begin()
+				else:
+					G.tour["on"] = true
+					show_lesson(main.tour.current()), true]])
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	content.add_child(grid)
+	for id in G.TUTORIAL["lessons"]:
+		if id == "sleep" or (rest and id in main.tour.ids()):
+			continue
+		var l: Dictionary = main.tour.lesson(id)
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(218, 158)
+		b.pressed.connect(func():
+			lesson_id = id
+			from_library = true
+			cur_kind = "lesson"
+			cur_tab = ""
+			refresh())
+		grid.add_child(b)
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		v.add_theme_constant_override("separation", 5)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		b.add_child(v)
+		var frame := _rounded(Vector2(200, 112), 12)
+		v.add_child(frame)
+		frame.add_child(_poster(l["video"]))
+		var t := _head(l["title"], 15, INK)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(t)
+		_ignore_mouse(v)
+
+func _rounded(size: Vector2, r: int) -> Panel:
+	var f := Panel.new()
+	f.custom_minimum_size = size
+	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	f.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	f.add_theme_stylebox_override("panel", UI.box(Color.WHITE, r))
+	return f
+
+func _poster(name: String) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load("res://videos/%s.jpg" % name)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return t
+
+func _lesson() -> void:
+	var l: Dictionary = main.tour.lesson(lesson_id)
+	var ic: String = l.get("icon", "leaf")
+	modal_icon.texture = load("res://icons/%s.png" % ic)
+	modal_icon.modulate = UI.icon_col(ic)
+	modal_title.text = String(l["title"])
+	_tabs([])
+	var frame := _rounded(Vector2(640, 360), 20)
+	content.add_child(frame)
+	frame.add_child(_poster(l["video"]))
+	video = VideoStreamPlayer.new()
+	video.stream = load("res://videos/%s.ogv" % l["video"])
+	video.expand = true
+	video.loop = true
+	video.volume = 0.0
+	video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	video.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.add_child(video)
+	video.play()
+	var say := _text(String(l["say"]), 16, INK)
+	say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var ks := HFlowContainer.new()
+	ks.alignment = FlowContainer.ALIGNMENT_CENTER
+	ks.add_theme_constant_override("h_separation", 22)
+	for kv in l["pad" if G.pad else "keys"]:
+		ks.add_child(_keybox(String(kv[0]), String(kv[1])))
+	content.add_child(ks)
+	var hb := HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 12)
+	content.add_child(hb)
+	if from_library:
+		_plain_btn(hb, "Back to the videos", func():
+			cur_kind = "help"
+			cur_tab = "Videos"
+			refresh(), true)
+	else:
+		_plain_btn(hb, "Let me try!", func(): close_modal(), true)
+		_plain_btn(hb, "Skip this one", func(): main.tour.skip(), false)
+		_plain_btn(hb, "Stop the tour", func():
+			main.tour.stop()
+			close_modal()
+			G.say("You can carry on any time: press %s." % G.k("H")), false)
+
+func _plain_btn(to: Control, text: String, act: Callable, main_one: bool) -> void:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	if main_one:
+		UI.style_button(b, "sage", 18)
+	b.pressed.connect(act)
+	to.add_child(b)
+
+# the card that says what to try, under the date and money
+var tour_card: PanelContainer
+var tour_title: Label
+var tour_task: Label
+var tour_bar: ProgressBar
+var tour_way: Control
+var tour_far: Label
+var tour_keys: Label
+
+class Compass extends Control:
+	var turn := 0.0
+	func _draw() -> void:
+		draw_set_transform(size * 0.5, turn)
+		draw_colored_polygon(PackedVector2Array([Vector2(0, -10), Vector2(8, 8), Vector2(0, 4), Vector2(-8, 8)]), Color("e0705e"))
+
+func _build_tour_card(into: VBoxContainer) -> void:
+	tour_card = PanelContainer.new()
+	tour_card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tour_card.add_theme_stylebox_override("panel", UI.card(18, 13, 9, 0.95))
+	into.add_child(tour_card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	tour_card.add_child(v)
+	tour_title = _head("", 13, ACCENT_HI)
+	v.add_child(tour_title)
+	tour_task = _head("", 17, INK)
+	tour_task.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tour_task.custom_minimum_size = Vector2(216, 0)
+	v.add_child(tour_task)
+	tour_bar = UI.bar(UI.SAGE, 8)
+	tour_bar.custom_minimum_size = Vector2(216, 8)
+	v.add_child(tour_bar)
+	var h := _hbox(6)
+	v.add_child(h)
+	tour_way = Compass.new()
+	tour_way.custom_minimum_size = Vector2(22, 22)
+	h.add_child(tour_way)
+	tour_far = _label("", 14, SOFT)
+	h.add_child(tour_far)
+	tour_keys = _label("", 13, SOFT)
+	v.add_child(tour_keys)
+
+func _update_tour_card() -> void:
+	tour_card.visible = main.tour.on() and not modal.visible
+	if not tour_card.visible:
+		return
+	var l: Dictionary = main.tour.lesson(main.tour.current())
+	var task: Dictionary = l["task"]
+	var done: int = main.tour.got()
+	tour_title.text = "ROSA'S TOUR  ·  %d OF %d" % [int(G.tour["step"]) + 1, main.tour.ids().size()]
+	tour_task.text = "Well done!" if done >= int(task["n"]) else String(task["text"])
+	tour_bar.max_value = int(task["n"])
+	tour_bar.value = done
+	tour_bar.visible = int(task["n"]) > 1
+	var way: Dictionary = main.tour.bearing()
+	(tour_way.get_parent() as Control).visible = not way.is_empty()
+	if not way.is_empty():
+		tour_far.text = "%d steps that way" % way["far"]
+		tour_way.turn = way["turn"]
+		tour_way.queue_redraw()
+	tour_keys.text = "%s: watch the video again" % G.k("H")
+
+const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around (click it to see your farmer)\nX: interact, get in or out of the tractor\nA: use tool on the plot you look at  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  D-pad up: how-to videos  ·  Start: settings, save and this help"
 
 func _help_body() -> void:
 	_text("Grow crops, raise animals and look after yourself and your home. Keep Energy, Hunger and Fun up and you'll be Joyful, which gets you better prices.", 17, INK)
@@ -1588,6 +1824,7 @@ func _menu() -> void:
 	_tabs(["Controls", "Graphics", "Audio", "Game", "How to play"])
 	match cur_tab:
 		"How to play":
+			_library()
 			_help_body()
 		"Game":
 			_menu_game()
@@ -1628,7 +1865,7 @@ func _menu() -> void:
 const PAD_CONTROLS := [
 	["On foot", [["Left stick", "Walk  (click it to jog)"], ["Right stick", "Look around  (click it to switch first / third person)"],
 		["X", "Interact, talk, get in the tractor"], ["A", "Use what's in your hand on the plot you look at"],
-		["Hold LT", "Item wheel: point with a stick, let go"], ["LB / RB", "Previous / next tool"], ["Y", "Next seed or fertilizer"]]],
+		["Hold LT", "Item wheel: point with a stick, let go"], ["LB / RB", "Previous / next tool"], ["Y", "Next seed or fertilizer"], ["D-pad up", "How-to videos"]]],
 	["Tractor", [["Left stick", "Drive"], ["A", "Raise or lower the implement"], ["Hold LT", "Pick an implement"], ["LB / RB", "Previous / next implement"], ["Y", "Next seed"], ["X", "Get out"]]],
 	["Menus", [["Select", "Skills journal"], ["Start", "This menu"], ["D-pad / left stick", "Move between buttons"], ["A", "Press"], ["B", "Back / close"], ["LB / RB", "Switch tab"]]],
 ]

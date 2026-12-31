@@ -1,9 +1,25 @@
 {
 	"branches": [
-		["seeds", "Seeds & Soil"],
-		["cultivation", "Cultivation"],
-		["husbandry", "Husbandry"],
-		["homestead", "Homestead"]
+		[
+			"seeds",
+			"Seeds & Soil"
+		],
+		[
+			"cultivation",
+			"Cultivation"
+		],
+		[
+			"husbandry",
+			"Husbandry"
+		],
+		[
+			"homestead",
+			"Homestead"
+		],
+		[
+			"wild",
+			"Water & Wild"
+		]
 	],
 	"skills": {
 		"seed_carrot": {
@@ -12,7 +28,10 @@
 			"lvl": 1,
 			"req": "",
 			"icon": "carrot",
-			"pos": [1, 0],
+			"pos": [
+				1,
+				0
+			],
 			"desc": "Rosa stocks carrot seeds for you. Spring and autumn, ready in 3 days.",
 			"flavor": "Sweet, crunchy, pulled straight from the dirt."
 		},
@@ -22,7 +41,10 @@
 			"lvl": 2,
 			"req": "seed_carrot",
 			"icon": "corn",
-			"pos": [0, 1],
+			"pos": [
+				0,
+				1
+			],
 			"desc": "Unlocks corn seeds. Summer and autumn, and your cows love it.",
 			"flavor": "Knee-high by the fourth of the month."
 		},
@@ -32,7 +54,10 @@
 			"lvl": 2,
 			"req": "seed_carrot",
 			"icon": "compost",
-			"pos": [1, 1],
+			"pos": [
+				1,
+				1
+			],
 			"desc": "Unlocks Rich Compost: cheaper than fertilizer and makes crops grow faster.",
 			"flavor": "Yesterday's peelings, tomorrow's harvest."
 		},
@@ -42,7 +67,10 @@
 			"lvl": 2,
 			"req": "seed_carrot",
 			"icon": "tomato",
-			"pos": [2, 1],
+			"pos": [
+				2,
+				1
+			],
 			"desc": "Unlocks tomato seeds. Summer only, 4 tomatoes per plot.",
 			"flavor": "Warm from the sun, best eaten in the row."
 		},
@@ -52,7 +80,10 @@
 			"lvl": 3,
 			"req": "seed_corn",
 			"icon": "pumpkin",
-			"pos": [0, 2],
+			"pos": [
+				0,
+				2
+			],
 			"desc": "Unlocks pumpkin seeds. Autumn only, slow, but each one sells for a fortune.",
 			"flavor": "Bigger every morning."
 		},
@@ -62,7 +93,10 @@
 			"lvl": 4,
 			"req": "compost",
 			"icon": "flask",
-			"pos": [1, 2],
+			"pos": [
+				1,
+				2
+			],
 			"desc": "Unlocks Quick-Grow Mix: crops gain almost a whole extra day of growth each night.",
 			"flavor": "Rosa won't say what's in it."
 		},
@@ -72,7 +106,10 @@
 			"lvl": 3,
 			"req": "seed_tomato",
 			"icon": "berry",
-			"pos": [2, 2],
+			"pos": [
+				2,
+				2
+			],
 			"desc": "Unlocks strawberry seeds. Spring and summer, ready in 4 days.",
 			"flavor": "Half of them never make it to the basket."
 		},
@@ -82,7 +119,10 @@
 			"lvl": 4,
 			"req": "seed_pumpkin",
 			"icon": "flower",
-			"pos": [0, 3],
+			"pos": [
+				0,
+				3
+			],
 			"desc": "Unlocks sunflower seeds. Tall golden blooms that sell well.",
 			"flavor": "They follow the sun all day."
 		},
@@ -92,7 +132,10 @@
 			"lvl": 6,
 			"req": "quickgrow",
 			"icon": "flask",
-			"pos": [1, 3],
+			"pos": [
+				1,
+				3
+			],
 			"desc": "Unlocks Golden Tonic: the best fertilizer, with +2 crops per plot.",
 			"flavor": "Liquid sunshine in a bottle."
 		},
@@ -102,7 +145,10 @@
 			"lvl": 5,
 			"req": "seed_strawberry",
 			"icon": "lavender",
-			"pos": [2, 3],
+			"pos": [
+				2,
+				3
+			],
 			"desc": "Unlocks lavender seeds. Grows spring to autumn and sells for a premium.",
 			"flavor": "The whole valley smells of it in June."
 		},
@@ -112,7 +158,10 @@
 			"lvl": 1,
 			"req": "",
 			"icon": "leaf",
-			"pos": [1, 0],
+			"pos": [
+				1,
+				0
+			],
 			"desc": "Your crops grow 15% faster every night.",
 			"flavor": "Seasoned hands know what the soil wants."
 		},
@@ -122,7 +171,10 @@
 			"lvl": 2,
 			"req": "green_thumb",
 			"icon": "drop",
-			"pos": [0, 1],
+			"pos": [
+				0,
+				1
+			],
 			"desc": "Crops you forgot to water still grow at 75% speed instead of 50%.",
 			"flavor": "Roots that reach for the water table."
 		},
@@ -132,7 +184,10 @@
 			"lvl": 3,
 			"req": "green_thumb",
 			"icon": "sack",
-			"pos": [2, 1],
+			"pos": [
+				2,
+				1
+			],
 			"desc": "Fertilizer gives double the growth boost.",
 			"flavor": "Dark, crumbly, alive."
 		},
@@ -142,7 +197,10 @@
 			"lvl": 4,
 			"req": "deep_roots",
 			"icon": "wheat",
-			"pos": [0, 2],
+			"pos": [
+				0,
+				2
+			],
 			"desc": "Every harvest yields 25% more crops.",
 			"flavor": "Heavy heads, full rows."
 		},
@@ -152,7 +210,10 @@
 			"lvl": 4,
 			"req": "rich_soil",
 			"icon": "gear",
-			"pos": [2, 2],
+			"pos": [
+				2,
+				2
+			],
 			"desc": "Your tractor burns 35% less fuel.",
 			"flavor": "A well-tuned engine hums, it doesn't roar."
 		},
@@ -162,7 +223,10 @@
 			"lvl": 6,
 			"req": "bountiful",
 			"icon": "sun",
-			"pos": [1, 3],
+			"pos": [
+				1,
+				3
+			],
 			"desc": "All crops sell for 15% more at Rosa's stand.",
 			"flavor": "Word travels about the best produce in the valley."
 		},
@@ -172,7 +236,10 @@
 			"lvl": 1,
 			"req": "",
 			"icon": "heart",
-			"pos": [1, 0],
+			"pos": [
+				1,
+				0
+			],
 			"desc": "Petting hens and brushing cows gives twice the fun.",
 			"flavor": "They come running when they see you."
 		},
@@ -182,7 +249,10 @@
 			"lvl": 2,
 			"req": "gentle_hands",
 			"icon": "egg",
-			"pos": [0, 1],
+			"pos": [
+				0,
+				1
+			],
 			"desc": "Each fed hen has a 40% chance to lay a second egg.",
 			"flavor": "Happy hens, full baskets."
 		},
@@ -192,7 +262,10 @@
 			"lvl": 3,
 			"req": "gentle_hands",
 			"icon": "bottle",
-			"pos": [2, 1],
+			"pos": [
+				2,
+				1
+			],
 			"desc": "Each fed cow has a 50% chance to give an extra bottle of milk.",
 			"flavor": "Slow, steady, patient work."
 		},
@@ -202,7 +275,10 @@
 			"lvl": 4,
 			"req": "good_layers",
 			"icon": "sack",
-			"pos": [0, 2],
+			"pos": [
+				0,
+				2
+			],
 			"desc": "Animals eat 30% less feed.",
 			"flavor": "Nothing spilled, nothing wasted."
 		},
@@ -212,7 +288,10 @@
 			"lvl": 5,
 			"req": "dairy_hand",
 			"icon": "star",
-			"pos": [2, 2],
+			"pos": [
+				2,
+				2
+			],
 			"desc": "Eggs, milk, wool and truffles sell for 25% more.",
 			"flavor": "A blue ribbon on the barn door."
 		},
@@ -222,7 +301,10 @@
 			"lvl": 6,
 			"req": "thrifty_feed",
 			"icon": "paw",
-			"pos": [1, 3],
+			"pos": [
+				1,
+				3
+			],
 			"desc": "Biscuit keeps you cheerful: fun drains 30% slower.",
 			"flavor": "A wagging tail fixes most days."
 		},
@@ -232,7 +314,10 @@
 			"lvl": 1,
 			"req": "",
 			"icon": "pot",
-			"pos": [1, 0],
+			"pos": [
+				1,
+				0
+			],
 			"desc": "Home-cooked meals restore 30% more hunger.",
 			"flavor": "Butter, salt, and time."
 		},
@@ -242,7 +327,10 @@
 			"lvl": 2,
 			"req": "hearty_cook",
 			"icon": "moon",
-			"pos": [0, 1],
+			"pos": [
+				0,
+				1
+			],
 			"desc": "Wake with full energy, and energy drains 15% slower.",
 			"flavor": "Up before the rooster."
 		},
@@ -252,7 +340,10 @@
 			"lvl": 3,
 			"req": "hearty_cook",
 			"icon": "coin",
-			"pos": [2, 1],
+			"pos": [
+				2,
+				1
+			],
 			"desc": "Every market price is 8% better.",
 			"flavor": "A smile and a fair word."
 		},
@@ -262,7 +353,10 @@
 			"lvl": 3,
 			"req": "early_riser",
 			"icon": "fish",
-			"pos": [0, 2],
+			"pos": [
+				0,
+				2
+			],
 			"desc": "Fish bite twice as fast and catfish are more common.",
 			"flavor": "The pond rewards stillness."
 		},
@@ -272,7 +366,10 @@
 			"lvl": 4,
 			"req": "silver_tongue",
 			"icon": "flower",
-			"pos": [2, 2],
+			"pos": [
+				2,
+				2
+			],
 			"desc": "Friendship with Rosa grows 50% faster and her orders pay 25% more.",
 			"flavor": "She saves you the last peach."
 		},
@@ -282,9 +379,298 @@
 			"lvl": 6,
 			"req": "angler",
 			"icon": "house",
-			"pos": [1, 3],
+			"pos": [
+				1,
+				3
+			],
 			"desc": "Every decoration counts double toward home comfort.",
 			"flavor": "Lanterns lit, kettle on."
+		},
+		"morning_dew": {
+			"branch": "cultivation",
+			"name": "Morning Dew",
+			"lvl": 2,
+			"req": "green_thumb",
+			"icon": "drop",
+			"pos": [
+				1,
+				1
+			],
+			"desc": "Every morning, about a quarter of your crops wake up already watered.",
+			"flavor": "The grass isn't the only thing that glistens."
+		},
+		"wide_rose": {
+			"branch": "cultivation",
+			"name": "Big Watering Can",
+			"lvl": 3,
+			"req": "morning_dew",
+			"icon": "can",
+			"pos": [
+				1,
+				2
+			],
+			"desc": "Your watering can waters the plots on either side as well.",
+			"flavor": "Three for the price of one pour."
+		},
+		"seed_saver": {
+			"branch": "cultivation",
+			"name": "Seed Saver",
+			"lvl": 5,
+			"req": "bountiful",
+			"icon": "sack",
+			"pos": [
+				0,
+				3
+			],
+			"desc": "Each plot you harvest has a 30% chance to give you a seed back.",
+			"flavor": "Next year's garden fits in an envelope."
+		},
+		"tuned_engine": {
+			"branch": "cultivation",
+			"name": "Tuned Engine",
+			"lvl": 5,
+			"req": "frugal_engine",
+			"icon": "bolt",
+			"pos": [
+				2,
+				3
+			],
+			"desc": "Your tractor drives and works 25% faster.",
+			"flavor": "It purrs now. It used to cough."
+		},
+		"fair_trader": {
+			"branch": "husbandry",
+			"name": "Barn Friends",
+			"lvl": 2,
+			"req": "gentle_hands",
+			"icon": "coin",
+			"pos": [
+				1,
+				1
+			],
+			"desc": "Hens, cows, pigs and sheep cost 15% less.",
+			"flavor": "Word gets round about a good home."
+		},
+		"fluffy_fleece": {
+			"branch": "husbandry",
+			"name": "Fluffy Fleeces",
+			"lvl": 3,
+			"req": "fair_trader",
+			"icon": "cloud",
+			"pos": [
+				1,
+				2
+			],
+			"desc": "Sheep grow their fleece half as fast again.",
+			"flavor": "Mind the static."
+		},
+		"truffle_nose": {
+			"branch": "husbandry",
+			"name": "Truffle Noses",
+			"lvl": 5,
+			"req": "thrifty_feed",
+			"icon": "leaf",
+			"pos": [
+				0,
+				3
+			],
+			"desc": "Each fed pig has a 25% better chance of finding a truffle.",
+			"flavor": "Follow the snuffling."
+		},
+		"happy_herd": {
+			"branch": "husbandry",
+			"name": "Happy Herd",
+			"lvl": 5,
+			"req": "best_in_show",
+			"icon": "smile",
+			"pos": [
+				2,
+				3
+			],
+			"desc": "Spending time with your animals also gives Energy +6.",
+			"flavor": "Ten minutes in the straw does wonders."
+		},
+		"good_neighbour": {
+			"branch": "homestead",
+			"name": "Good Neighbour",
+			"lvl": 2,
+			"req": "hearty_cook",
+			"icon": "heart",
+			"pos": [
+				1,
+				1
+			],
+			"desc": "Friendships in the valley grow 50% faster, and neighbours pay 25% more for a hand.",
+			"flavor": "The door's always open."
+		},
+		"power_nap": {
+			"branch": "homestead",
+			"name": "Power Nap",
+			"lvl": 3,
+			"req": "good_neighbour",
+			"icon": "cloud",
+			"pos": [
+				1,
+				2
+			],
+			"desc": "Naps give half as much Energy again.",
+			"flavor": "Just resting your eyes."
+		},
+		"slow_cooker": {
+			"branch": "homestead",
+			"name": "Full Larder",
+			"lvl": 5,
+			"req": "angler",
+			"icon": "pot",
+			"pos": [
+				0,
+				3
+			],
+			"desc": "You get hungry 25% slower.",
+			"flavor": "There's always something on the stove."
+		},
+		"good_name": {
+			"branch": "homestead",
+			"name": "A Good Name",
+			"lvl": 5,
+			"req": "rosas_favourite",
+			"icon": "star",
+			"pos": [
+				2,
+				3
+			],
+			"desc": "Every order you deliver pays 15% more.",
+			"flavor": "They ask for you by name."
+		},
+		"steady_hands": {
+			"branch": "wild",
+			"name": "Steady Hands",
+			"lvl": 1,
+			"req": "",
+			"icon": "hand",
+			"pos": [
+				1,
+				0
+			],
+			"desc": "Fish stay on the hook twice as long, so you have more time to reel in.",
+			"flavor": "Breathe out. Now pull."
+		},
+		"strong_rower": {
+			"branch": "wild",
+			"name": "Strong Rower",
+			"lvl": 2,
+			"req": "steady_hands",
+			"icon": "drop",
+			"pos": [
+				0,
+				1
+			],
+			"desc": "You row 40% faster, and fishing from the boat costs no Energy.",
+			"flavor": "In, out, and mind the ducks."
+		},
+		"keen_eye": {
+			"branch": "wild",
+			"name": "Keen Eye",
+			"lvl": 2,
+			"req": "steady_hands",
+			"icon": "leaf",
+			"pos": [
+				2,
+				1
+			],
+			"desc": "Pick 2 more every time you forage mushrooms, berries or holly.",
+			"flavor": "There's another one. And another."
+		},
+		"light_tackle": {
+			"branch": "wild",
+			"name": "Lucky Line",
+			"lvl": 3,
+			"req": "steady_hands",
+			"icon": "star",
+			"pos": [
+				1,
+				1
+			],
+			"desc": "One cast in four lands two fish at once.",
+			"flavor": "Bring the bigger bucket."
+		},
+		"ripple_reader": {
+			"branch": "wild",
+			"name": "Ripple Reader",
+			"lvl": 4,
+			"req": "strong_rower",
+			"icon": "fish",
+			"pos": [
+				0,
+				2
+			],
+			"desc": "Rare fish bite twice as often.",
+			"flavor": "The water tells you, if you look."
+		},
+		"sharp_axe": {
+			"branch": "wild",
+			"name": "Sharp Axe",
+			"lvl": 3,
+			"req": "keen_eye",
+			"icon": "bolt",
+			"pos": [
+				2,
+				2
+			],
+			"desc": "Trees need one swing less and give 2 more lumber.",
+			"flavor": "Let the edge do the work."
+		},
+		"night_line": {
+			"branch": "wild",
+			"name": "Lantern Fishing",
+			"lvl": 4,
+			"req": "light_tackle",
+			"icon": "moon",
+			"pos": [
+				1,
+				2
+			],
+			"desc": "Fish bite twice as fast between dusk and dawn.",
+			"flavor": "The moon makes a fine float."
+		},
+		"fishmonger": {
+			"branch": "wild",
+			"name": "Fishmonger",
+			"lvl": 5,
+			"req": "ripple_reader",
+			"icon": "coin",
+			"pos": [
+				0,
+				3
+			],
+			"desc": "All fish sell for 30% more.",
+			"flavor": "Fresh as this morning. It was this morning."
+		},
+		"wild_basket": {
+			"branch": "wild",
+			"name": "Wild Basket",
+			"lvl": 5,
+			"req": "sharp_axe",
+			"icon": "sack",
+			"pos": [
+				2,
+				3
+			],
+			"desc": "Mushrooms, berries, holly and honey sell for 40% more.",
+			"flavor": "The hedgerow is the best shop in the valley."
+		},
+		"wild_at_heart": {
+			"branch": "wild",
+			"name": "Wild at Heart",
+			"lvl": 6,
+			"req": "night_line",
+			"icon": "sun",
+			"pos": [
+				1,
+				3
+			],
+			"desc": "Fishing and foraging give twice the Fun and twice the XP.",
+			"flavor": "You smell of pond. It suits you."
 		}
 	}
 }

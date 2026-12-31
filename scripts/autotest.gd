@@ -825,4 +825,15 @@ func _fish_tests() -> void:
 		print("FISH ", G.season_name(), " 4000 casts: ", n)
 	G.day = 17
 	G.stats["fish"] = 6
+	G.time = 12 * 60
+	m.pond.board()
+	m.pond.boat.position = m.POND
+	for i in range(20):
+		m.pond.row(Vector2(0.2, 1), 0.05)
+	m._start_fishing()
+	m.fishing["state"] = "bite"
+	m._reel()
+	print("BOAT aboard ", m.pond.aboard, " rowed ", snappedf(m.pond.boat.position.distance_to(m.POND), 0.1), " m, fish book ", G.fish_log.size())
+	m.pond.leave()
+	print("BOAT ashore ", not m.pond.aboard, " | tour lessons ", G.TUTORIAL["lessons"].size(), " videos missing ", G.TUTORIAL["lessons"].values().filter(func(l): return not ResourceLoader.exists("res://videos/%s.ogv" % l["video"])).size())
 	print("FISH autumn order pool has pike: ", "pike" in G.order_pool(), " | golden carp sells for ", G.ITEMS["golden_carp"]["price"])

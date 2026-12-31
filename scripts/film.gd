@@ -1,0 +1,547 @@
+extends Node
+## Films the little how-to videos for the tutorial, by really playing the game (not exported).
+##   tools/film.sh NAME[,NAME...]      writes videos/NAME.ogv and videos/NAME.png
+## Run with --film=NAME --out=DIR and --fixed-fps 30; saves numbered pictures at 640 x 360.
+
+const FPS := 15.0
+
+var m: Node3D
+var out := ""
+var which := ""
+var n := 0
+var eye: Camera3D                  # the film camera; the game's own camera carries on underneath
+var off := Vector3(3, 2.2, 3)      # where it stands, seen from the farmer
+var at := Vector3(0, 1.0, 0)
+var follow: Node3D
+var own := true                    # false: film what the game's camera sees
+var crop := Rect2(0, 0, 1280, 720)
+var crop_to := Rect2(0, 0, 1280, 720)
+var show_hud := false
+var ptr: Control
+var rolling := false
+
+func _ready() -> void:
+	m = get_parent()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--film="):
+			which = a.substr(7)
+		if a.begins_with("--out="):
+			out = a.substr(6)
+	G.film_ms = 60000.0
+	_run.call_deferred()
+
+func _process(delta: float) -> void:
+	G.film_ms += delta * 1000.0
+
+# ---------------------------------------------------------------- the camera crew
+func _frames(k: int) -> void:
+	for i in range(k):
+		await get_tree().process_frame
+
+func _shoot() -> void:
+	m.hud.root.visible = show_hud
+	m.hud.journal.modulate.a = 1.0 if show_hud else 0.0
+	if own:
+		var p := follow.global_position
+		p.y = 0.0
+		var want := p + off
+		eye.global_position = eye.global_position.lerp(want, 0.21) if rolling else want
+		eye.look_at(p + at)
+	eye.current = own
+	m.cam.current = not own
+	crop = Rect2(crop.position.lerp(crop_to.position, 0.24), crop.size.lerp(crop_to.size, 0.24)) if rolling else crop_to
+	await get_tree().process_frame
+	if not rolling:
+		return
+	# the game runs at 30 a second, and every other one is drawn and kept
+	RenderingServer.render_loop_enabled = false
+	await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	if DisplayServer.get_name() == "headless":
+		n += 1   # a quick rehearsal, without film in the camera
+		return
+	var img := get_viewport().get_texture().get_image()
+	if crop.size.x < 1279.0:
+		img = img.get_region(Rect2i(crop))
+	img.convert(Image.FORMAT_RGB8)
+	img.resize(640, 360, Image.INTERPOLATE_CUBIC if crop.size.x < 700.0 else Image.INTERPOLATE_BILINEAR)
+	img.save_jpg("%s/%s_%04d.jpg" % [out, which, n], 0.96)
+	n += 1
+
+## Rolls for s seconds; each frame calls each.call(0..1) if given.
+func _roll(s: float, each: Callable = Callable()) -> void:
+	var k := int(s * FPS)
+	for i in range(k):
+		if each.is_valid():
+			each.call(i / float(maxi(k - 1, 1)))
+		await _shoot()
+
+func _begin() -> void:
+	# settle unseen, then a few drawn frames so the light has caught up
+	RenderingServer.render_loop_enabled = false
+	for i in range(14):
+		await _shoot()
+	RenderingServer.render_loop_enabled = true
+	for i in range(8):
+		await _shoot()
+	rolling = true
+
+func _key(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
+
+func _tap(k: Key) -> void:
+	_key(k, true)
+	await _roll(0.1)
+	_key(k, false)
+
+func _yaw_to(p: Vector3) -> float:
+	var d: Vector3 = p - m.player.global_position
+	return atan2(-d.x, -d.z)
+
+func _face(p: Vector3) -> void:
+	m.yaw = _yaw_to(p)
+	m.player.face = m.yaw + PI
+	m.player.rotation.y = m.player.face
+
+## Walks to p with the W key held, turning gently.
+func _walk(p: Vector3, near: float = 0.25, most: float = 9.0, jog: bool = false) -> void:
+	_key(KEY_W, true)
+	if jog:
+		_key(KEY_SHIFT, true)
+	var t := 0.0
+	while t < most:
+		var d: Vector3 = p - m.player.global_position
+		d.y = 0
+		if d.length() < near:
+			break
+		m.yaw = lerp_angle(m.yaw, _yaw_to(p), 0.3 if d.length() > 1.2 else 0.8)
+		await _shoot()
+		t += 1.0 / FPS
+	_key(KEY_W, false)
+	_key(KEY_SHIFT, false)
+
+# ---------------------------------------------------------------- pressing buttons on screen
+class Pointer extends Control:
+	var press := 0.0
+	func _draw() -> void:
+		if press > 0.0:
+			draw_arc(Vector2.ZERO, 10.0 + 26.0 * press, 0, TAU, 40, Color(0.88, 0.44, 0.37, 1.0 - press), 5.0, true)
+		var a := PackedVector2Array([Vector2(0, 0), Vector2(0, 34), Vector2(8, 27), Vector2(14, 40), Vector2(20, 37), Vector2(14.5, 24.5), Vector2(25, 24)])
+		draw_colored_polygon(a, Color("fffdf6"))
+		a.append(a[0])
+		draw_polyline(a, Color("55392a"), 3.0, true)
+
+func _find(node: Node, text: String) -> BaseButton:
+	for c in node.get_children():
+		if c is Button and c.is_visible_in_tree() and String(c.text).begins_with(text) and not c.disabled:
+			return c
+		var r := _find(c, text)
+		if r:
+			return r
+	return null
+
+## Frames an open window: the middle of the screen, a bit bigger than life.
+func _window(x: float = 260.0, y: float = 80.0, w: float = 760.0) -> void:
+	crop_to = Rect2(x, y, w, w * 9.0 / 16.0)
+
+func _click(text: String, wait: float = 0.7) -> void:
+	var b := _find(m.hud.root, text)
+	if b == null:
+		b = _find(m.hud.journal, text)
+	if b == null:
+		print("FILM no button ", text)
+		return
+	await _press_at(b.get_global_rect().get_center(), func(): b.pressed.emit(), wait)
+
+func _press_at(p: Vector2, act: Callable, wait: float) -> void:
+	ptr.visible = true
+	var from := ptr.position
+	await _roll(0.6, func(t: float): ptr.position = from.lerp(p, smoothstep(0.0, 1.0, t)))
+	await _roll(0.12)
+	act.call()
+	await _roll(0.3, func(t: float):
+		ptr.press = maxf(0.01, t)
+		ptr.queue_redraw())
+	ptr.press = 0.0
+	ptr.queue_redraw()
+	await _roll(wait)
+
+# ---------------------------------------------------------------- the set
+func _run() -> void:
+	RenderingServer.render_loop_enabled = false
+	seed(5)
+	await _frames(12)
+	m.start_game(false)
+	m.hud.close_modal()
+	G.gfx = 1
+	G.third_person = true
+	m.apply_gfx()
+	m.env.ssil_enabled = false
+	m.sun.directional_shadow_max_distance = 48.0
+	m.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	m.env.ssao_enabled = false
+	m.grass_inst.multimesh.visible_instance_count = m.grass_inst.multimesh.instance_count / 4
+	get_viewport().scaling_3d_scale = 0.5
+	get_viewport().msaa_3d = Viewport.MSAA_2X
+	m.cam_attr.dof_blur_far_enabled = false
+	G.time = 10 * 60
+	G.weather = "sun"
+	eye = Camera3D.new()
+	eye.fov = 42.0
+	eye.far = 420.0
+	eye.attributes = m.cam_attr
+	eye.cull_mask = m.cam.cull_mask
+	add_child(eye)
+	follow = m.player
+	ptr = Pointer.new()
+	ptr.position = Vector2(860, 560)
+	ptr.visible = false
+	ptr.z_index = 100
+	var cl := CanvasLayer.new()
+	cl.layer = 100
+	add_child(cl)
+	cl.add_child(ptr)
+	m.dog.position = Vector3(6, 0, -18)
+	var t0 := Time.get_ticks_msec()
+	await call("_" + which)
+	print("FILMED %s %d frames in %d s" % [which, n, (Time.get_ticks_msec() - t0) / 1000])
+	get_tree().quit()
+
+func _cell(i: int, j: int) -> Vector3:
+	return m.fields[0].cell_center(j * m.fields[0].cw + i)
+
+func _set_cells(i0: int, i1: int, j0: int, j1: int, d: Dictionary) -> void:
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			G.cells["A"][j * m.fields[0].cw + i].merge(d, true)
+			m.fields[0].mark(j * m.fields[0].cw + i)
+
+## Works along a row of plots with one tool, standing just beside each.
+func _work_row(tool: int, j: int, i0: int, k: int) -> void:
+	m.tool = tool
+	for i in range(k):
+		var c := _cell(i0 + i, j)
+		await _walk(c + Vector3(0, 0, 1.9), 0.3, 2.5)
+		_face(c)
+		m.pitch = 0.75
+		await _roll(0.25)
+		await _tap(KEY_SPACE)
+		await _roll(0.45)
+
+func _start_at(p: Vector3, look: Vector3) -> void:
+	m.player.global_position = p
+	_face(look)
+
+# ---------------------------------------------------------------- the films
+func _walk_about() -> void:
+	_start_at(Vector3(0.5, 0, -24.5), Vector3(0, 0, -10))
+	m.dog.position = Vector3(3.0, 0, -23.5)
+	own = false
+	m.pitch = 0.25
+	await _begin()
+	await _roll(0.4)
+	await _walk(Vector3(-1.5, 0, -18.0), 0.5, 3.0)
+	var y0: float = m.yaw
+	await _roll(1.6, func(t: float): m.yaw = y0 + sin(t * TAU) * 0.55)
+	await _walk(Vector3(6.5, 0, -14.0), 0.5, 3.5, true)
+	await _tap(KEY_V)
+	await _roll(0.5)
+	y0 = m.yaw
+	await _roll(1.4, func(t: float): m.yaw = y0 - smoothstep(0.0, 1.0, t) * 0.9)
+	await _tap(KEY_V)
+	await _roll(0.6)
+
+func _hoe() -> void:
+	_start_at(_cell(6, 4) + Vector3(-0.6, 0, 2.6), _cell(6, 4))
+	off = Vector3(3.6, 2.7, 4.2)
+	at = Vector3(0.2, 0.6, -1.0)
+	await _begin()
+	await _roll(0.3)
+	await _work_row(1, 4, 6, 4)
+	await _roll(0.6)
+
+func _sow() -> void:
+	_set_cells(4, 10, 3, 5, {"s": 1})
+	_start_at(_cell(6, 4) + Vector3(-0.6, 0, 2.6), _cell(6, 4))
+	off = Vector3(-3.6, 2.7, 4.2)
+	at = Vector3(0.0, 0.6, -1.0)
+	await _begin()
+	await _roll(0.3)
+	await _work_row(2, 4, 6, 4)
+	await _roll(0.6)
+
+func _water() -> void:
+	_set_cells(3, 11, 2, 5, {"s": 2, "c": "wheat", "g": 1.2, "w": false})
+	_start_at(_cell(6, 5) + Vector3(-0.6, 0, 2.6), _cell(6, 5))
+	off = Vector3(3.8, 2.6, 3.9)
+	at = Vector3(0.2, 0.6, -1.0)
+	await _begin()
+	await _roll(0.3)
+	await _work_row(3, 5, 6, 4)
+	await _roll(0.6)
+
+func _harvest() -> void:
+	_set_cells(3, 11, 2, 5, {"s": 2, "c": "pumpkin", "g": 30.0, "w": true})
+	_start_at(_cell(6, 5) + Vector3(-0.6, 0, 2.6), _cell(6, 5))
+	off = Vector3(3.8, 2.6, 3.9)
+	at = Vector3(0.2, 0.6, -1.0)
+	await _begin()
+	await _roll(0.3)
+	await _work_row(0, 5, 6, 4)
+	await _roll(0.6)
+
+func _tractor() -> void:
+	m.tractor.global_position = Vector3(-56.0, 0, 9.0)
+	m.tractor.heading = PI / 2.0
+	m.tractor.rotation.y = PI / 2.0
+	_start_at(Vector3(-55.0, 0, 13.0), Vector3(-56, 0, 9))
+	off = Vector3(5.0, 3.2, 7.0)
+	at = Vector3(0, 1.0, -2.0)
+	await _begin()
+	await _walk(Vector3(-55.6, 0, 11.4), 0.4, 2.0)
+	_face(m.tractor.global_position)
+	await _roll(0.3)
+	await _tap(KEY_E)
+	follow = m.tractor
+	off = Vector3(3.0, 4.0, 9.5)
+	at = Vector3(0.5, 0.8, 0)
+	await _roll(0.7)
+	await _tap(KEY_SPACE)
+	await _roll(0.5)
+	_key(KEY_W, true)
+	await _roll(4.6)
+	_key(KEY_W, false)
+	await _roll(0.5)
+
+func _reaper() -> void:
+	_set_cells(0, 11, 0, 9, {"s": 2, "c": "wheat", "g": 30.0, "w": true})
+	G.imps["harvester"] = true
+	m.tractor.global_position = Vector3(-60.0, 0, 6.0)
+	m.tractor.heading = PI / 2.0
+	m.tractor.rotation.y = PI / 2.0
+	m._enter_tractor()
+	m.tractor.set_imp("harvester")
+	follow = m.tractor
+	off = Vector3(6.0, 4.2, 8.5)
+	at = Vector3(0.5, 0.8, 0)
+	await _begin()
+	await _roll(0.4)
+	await _tap(KEY_SPACE)
+	await _roll(0.4)
+	_key(KEY_W, true)
+	await _roll(4.2)
+	_key(KEY_W, false)
+	# then to the silo
+	m.tractor.global_position = m.SILO + Vector3(-9.0, 0, 8.5)
+	m.tractor.lowered = false
+	m.tractor.speed = 3.0
+	rolling = false
+	off = Vector3(4.0, 5.0, 14.0)
+	at = Vector3(3.0, 2.0, -3.0)
+	await _shoot()
+	rolling = true
+	_key(KEY_W, true)
+	await _roll(1.3)
+	_key(KEY_W, false)
+	await _roll(1.4)
+
+func _sell() -> void:
+	G.inv["wheat"] = 48
+	G.inv["egg"] = 6
+	G.inv["pumpkin"] = 9
+	_start_at(m.MARKET + Vector3(0.6, 0, 7.4), m.MARKET)
+	off = Vector3(3.4, 2.6, 4.8)
+	at = Vector3(-0.4, 1.3, -2.4)
+	await _begin()
+	await _walk(m.MARKET + Vector3(0.0, 0, 3.4), 0.4, 3.0)
+	await _roll(0.4)
+	await _tap(KEY_E)
+	show_hud = true
+	_window()
+	await _roll(0.9)
+	await _click("Sell all")
+	await _click("Buy", 1.2)
+	await _click("+10", 0.9)
+
+func _home() -> void:
+	G.inv["egg"] = 4
+	G.inv["milk"] = 2
+	G.inv["wheat"] = 9
+	G.hunger = 34.0
+	G.energy = 38.0
+	G.time = 19.5 * 60
+	_start_at(m.HOUSE + Vector3(1.0, 0, 10.4), m.HOUSE)
+	off = Vector3(4.2, 2.8, 6.0)
+	at = Vector3(-0.6, 1.4, -2.5)
+	await _begin()
+	await _walk(m.HOUSE + Vector3(0, 0, 7.4), 0.4, 3.0)
+	await _tap(KEY_E)
+	own = false
+	G.third_person = false
+	m.pitch = 0.16
+	await _roll(1.8, func(t: float): m.yaw = sin(t * TAU) * 0.4)
+	m.hud.open("home", "Kitchen")
+	show_hud = true
+	_window()
+	await _roll(1.0)
+	await _click("Cook", 0.8)
+	await _click("Rest", 0.6)
+	await _press_at(_find(m.hud.root, "Sleep").get_global_rect().get_center(), func(): pass, 0.9)
+
+func _hens() -> void:
+	G.chickens = 4
+	G.eggs_wait = 4
+	G.world_changed.emit()
+	await _frames(4)
+	_start_at(m.COOP + Vector3(-1.4, 0, 6.6), m.COOP + Vector3(-1.4, 0, 0))
+	off = Vector3(3.6, 2.6, 4.6)
+	at = Vector3(-0.5, 1.2, -2.0)
+	await _begin()
+	await _walk(m.COOP + Vector3(-1.4, 0, 4.6), 0.4, 2.0)
+	await _tap(KEY_E)
+	own = false
+	G.third_person = false
+	m.pitch = 0.3
+	await _roll(1.8, func(t: float): m.yaw = sin(t * TAU) * 0.4)
+	m.hud.open("coop")
+	show_hud = true
+	_window()
+	await _roll(1.0)
+	await _click("Collect", 0.8)
+	await _click("Cuddle", 0.9)
+
+func _fishing() -> void:
+	G.time = 9 * 60
+	var p: Vector3 = m.POND + Vector3(-cos(0.5), 0, -sin(0.5)) * (m.POND_R - 0.1)
+	_start_at(p, m.POND)
+	var d: Vector3 = (m.POND - p).normalized()
+	var side := d.rotated(Vector3.UP, PI / 2.0)
+	off = side * 4.4 + d * 3.4 + Vector3(0, 2.0, 0)
+	at = d * 1.7 + Vector3(0, 0.9, 0)
+	await _begin()
+	await _roll(0.4)
+	await _tap(KEY_E)
+	m.fishing["t"] = 2.0
+	await _roll(2.7)
+	seed(11)
+	await _tap(KEY_E)
+	off = side * 1.0 + d * 5.4 + Vector3(0, 1.9, 0)
+	at = Vector3(0, 1.75, 0)
+	m.yaw = m.player.face   # the fish turns to face the camera
+	if is_instance_valid(m.pond.catch_node):
+		m.pond.catch_node.rotation.y = 0.0
+	await _roll(2.4)
+
+func _boat() -> void:
+	var d: Transform3D = m.pond.dock.global_transform
+	_start_at(d * Vector3(-3.2, 0, 1.0), d * Vector3(1.0, 0, 1.2))
+	off = Vector3(-4.0, 4.0, 6.4)
+	at = Vector3(1.0, 0.6, 0)
+	await _begin()
+	await _walk(d * Vector3(0.6, 0, 1.0), 0.4, 3.0)
+	_face(d * Vector3(1.3, 0, 1.75))
+	await _roll(0.3)
+	await _tap(KEY_E)
+	off = Vector3(-3.0, 3.6, 7.6)
+	await _roll(0.4)
+	_key(KEY_W, true)
+	await _roll(2.4)
+	_key(KEY_D, true)
+	await _roll(1.2)
+	_key(KEY_D, false)
+	await _roll(1.6)
+	_key(KEY_W, false)
+	await _roll(0.6)
+
+func _chop() -> void:
+	var best := 0
+	var bd := INF
+	for i in range(m.woodwork.pts.size()):
+		var q: Vector3 = m.woodwork.pts[i][0]
+		var dd := q.distance_to(Vector3(-62, 0, 56))
+		if dd < bd:
+			bd = dd
+			best = i
+	var tr: Vector3 = m.woodwork.pts[best][0]
+	tr.y = 0
+	_start_at(tr + Vector3(0.6, 0, -4.0), tr)
+	off = Vector3(5.6, 3.0, -4.4)
+	at = Vector3(-0.2, 2.0, 1.6)
+	await _begin()
+	await _walk(tr + Vector3(0.2, 0, -1.5), 0.35, 2.5)
+	_face(tr)
+	await _roll(0.2)
+	for i in range(3):
+		await _tap(KEY_E)
+		await _roll(0.7)
+	await _roll(1.6)
+	G.wood = 60
+	m.hud.open("build")
+	show_hud = true
+	_window()
+	await _roll(1.0)
+	await _click("Build", 1.2)
+
+func _orders() -> void:
+	for o in G.orders:
+		for it in o["items"]:
+			G.inv[it] = int(o["items"][it]) + 2
+	var b: Vector3 = m.MARKET + m.BOARD_LOCAL
+	_start_at(b + Vector3(2.4, 0, 5.2), b)
+	off = Vector3(3.6, 2.4, 4.0)
+	at = Vector3(-0.8, 1.2, -1.6)
+	await _begin()
+	await _walk(b + Vector3(0.6, 0, 2.2), 0.4, 3.0)
+	_face(b)
+	await _roll(0.3)
+	await _tap(KEY_E)
+	show_hud = true
+	_window()
+	await _roll(1.4)
+	await _click("Deliver", 1.6)
+
+func _skills() -> void:
+	G.xp = 160.0
+	_start_at(Vector3(3, 0, -21), Vector3(3, 0, 0))
+	await _begin()
+	await _roll(0.5)
+	m.toggle_journal("skills")
+	show_hud = true
+	crop_to = Rect2(0, 0, 1280, 720)
+	await _roll(1.2)
+	for id in ["seed_carrot", "seed_corn"]:
+		if id in m.hud.journal.node_pos:
+			var j: Control = m.hud.journal
+			await _press_at(j.tree.global_position + j.node_pos[id], func(): j.select_skill(id), 0.4)
+			await _click("Learn skill", 0.7)
+	await _roll(0.4)
+
+func _friends() -> void:
+	G.time = 11.7 * 60
+	await _frames(20)
+	var v := {}
+	for q in m.life.villagers:
+		if (q["node"] as Node3D).visible:
+			v = q
+	if v.is_empty():
+		print("FILM nobody about")
+		return
+	G.inv[G.CUSTOMERS[v["id"]]["likes"][0]] = 4
+	var h: Node3D = v["node"]
+	_start_at(h.global_position + Vector3(1.0, 0, 5.0), h.global_position)
+	off = Vector3(3.2, 2.2, 3.0)
+	at = Vector3(-0.4, 1.3, -1.4)
+	await _begin()
+	await _walk(h.global_position + Vector3(0.2, 0, 1.7), 0.4, 3.0)
+	_face(h.global_position)
+	await _roll(1.0)
+	m.life._talk(v)
+	await _roll(0.2)
+	show_hud = true
+	_window()
+	await _roll(1.6)
+	await _click("Give", 1.8)

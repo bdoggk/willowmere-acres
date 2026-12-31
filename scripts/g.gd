@@ -26,6 +26,11 @@ var FERT_ORDER: Array = []
 var ITEMS := {}
 var ITEM_ORDER: Array = []
 var FISH: Array = []
+var FISHES := {}            # when and where each fish bites, its size and its looks
+var FISH_REWARDS: Array = []
+var TUTORIAL := {}
+var tour := {}              # Rosa's tour: {on, step, got, seen, gift}
+var fish_log := {}          # the fish book: kind -> {n, best (cm)}
 var FIELDS: Array = []
 var IMPLEMENTS := {}
 var IMP_ORDER: Array = []
@@ -153,6 +158,13 @@ func load_data() -> void:
 		if not BUILDS.get("chop", {}).has(key):
 			data_errors.append("builds.json: \"chop\" is missing \"%s\"" % key)
 	LETTERS = _read("letters.json", ["thanks_chance"])
+	TUTORIAL = _read("tutorial.json")
+	var fj: Dictionary = _read("fish.json", ["fish", "rewards"])
+	FISHES = fj.get("fish", {})
+	FISH_REWARDS = fj.get("rewards", [])
+	for k in FISHES:
+		if not k in FISH:
+			data_errors.append("fish.json: \"%s\" needs an entry in items.json with \"fish\": true" % k)
 	NEIGHBOURS = _read("neighbours.json", ["walk", "open", "close", "farms", "letter"])
 	FAIRS = _read("festivals.json", ["open", "close"])
 	GOALS = _read("goals.json", []).get("goals", [])
@@ -296,13 +308,19 @@ var pad := false
 
 ## The controller button for a keyboard key, in Xbox-style names (A is the bottom
 ## face button). Returns the key itself when playing with keyboard and mouse.
-const PAD_NAMES := {"E": "X", "Space": "A", "Q": "Y", "K": "Select", "Esc": "Start", "Tab": "LT", "Enter": "A", "H": "Start, How to play"}
+const PAD_NAMES := {"E": "X", "Space": "A", "Q": "Y", "K": "Select", "Esc": "Start", "Tab": "LT", "Enter": "A", "H": "D-pad up"}
+## The clock that things sway and bob to. When a lesson is being filmed it follows the film.
+var film_ms := -1.0
+func ticks() -> int:
+	return Time.get_ticks_msec() if film_ms < 0.0 else int(film_ms)
+
 func k(key: String) -> String:
 	return PAD_NAMES.get(key, key) if pad else key
 var xp := 0.0
 var skills: Array = []
 
 signal leveled(lv: int)
+signal did(kind: String, n: int)      # something the tour may be waiting for
 
 
 func has_skill(id: String) -> bool:
@@ -317,9 +335,9 @@ func level() -> int:
 		lv += 1
 	return lv
 
-## One point at level 1, then two more every level.
+## One point at level 1, then two more every level, and two extra at every fifth.
 func skill_points() -> int:
-	return 1 + 2 * (level() - 1) - skills.size()
+	return 1 + 2 * (level() - 1) + 2 * (level() / 5) - skills.size()
 
 func crop_unlocked(k: String) -> bool:
 	var sk: String = CROPS[k].get("skill", "")
@@ -376,6 +394,7 @@ func unlock_skill(id: String) -> bool:
 	if skill_block(id) != "":
 		return false
 	skills.append(id)
+	did.emit("skill", 1)
 	say("Skill learned: %s" % SKILLS[id]["name"])
 	for k in CROP_ORDER:
 		if CROPS[k].get("skill", "") == id:
@@ -525,6 +544,8 @@ func new_game() -> void:
 	fair_entered = 0
 	event_log = {}
 	help_log = {}
+	fish_log = {}
+	tour = {}
 	keepsakes = []
 	goals_done = []
 	forage = []
@@ -608,6 +629,10 @@ func price(item: String) -> float:
 	var p := float(ITEMS[item]["price"]) * float(mult.get(item, 1.0)) * price_bonus()
 	if has_skill("master_grower") and CROPS.has(item):
 		p *= 1.15
+	if has_skill("fishmonger") and item in FISHES:
+		p *= 1.3
+	if has_skill("wild_basket") and (FORAGE.has(item) or item == "honey"):
+		p *= 1.4
 	if has_skill("best_in_show") and item in ["egg", "milk", "wool", "truffle"]:
 		p *= 1.25
 	return p
@@ -697,7 +722,7 @@ func tick_needs(minutes: float, working: bool) -> void:
 	if hunger < 15:
 		e_rate *= 1.6
 	energy = clampf(energy - e_rate * minutes, 0, 100)
-	hunger = clampf(hunger - 0.05 * minutes, 0, 100)
+	hunger = clampf(hunger - (0.0375 if has_skill("slow_cooker") else 0.05) * minutes, 0, 100)
 	fun = clampf(fun - fun_rate * minutes, 0, 100)
 
 func use_energy(v: float) -> bool:
@@ -722,6 +747,7 @@ func sell(item: String, n: int) -> void:
 	money += v
 	stats["earned"] = float(stats["earned"]) + v
 	gain_xp(v / 25.0)
+	did.emit("sell", 1)
 	say("Sold %d %s for %s" % [n, ITEMS[item]["name"].to_lower(), money_text(v)])
 	sound.emit("coin")
 
@@ -749,6 +775,7 @@ func sell_everything() -> void:
 		money += total
 		stats["earned"] = float(stats["earned"]) + total
 		gain_xp(total / 25.0)
+		did.emit("sell", 1)
 		say("Sold everything for %s" % money_text(total))
 		sound.emit("coin")
 
@@ -774,11 +801,14 @@ func buy_feed(n: int) -> void:
 		feed += n
 		say("Bought %d scoops of animal feed" % n)
 
+func animal_price(kind: String) -> float:
+	return roundf(float(animal(kind, "price")) * (0.85 if has_skill("fair_trader") else 1.0))
+
 func buy_chicken() -> void:
 	if chickens >= int(animal("hen", "max")):
 		say("The coop is full.")
 		return
-	if spend(float(animal("hen", "price"))):
+	if spend(animal_price("hen")):
 		chickens += 1
 		say("A new hen joins the flock!")
 		world_changed.emit()
@@ -787,7 +817,7 @@ func buy_cow() -> void:
 	if cows >= int(animal("cow", "max")):
 		say("The barn is full.")
 		return
-	if spend(float(animal("cow", "price"))):
+	if spend(animal_price("cow")):
 		cows += 1
 		say("A new cow moves into the barn!")
 		world_changed.emit()
@@ -796,7 +826,7 @@ func buy_pig() -> void:
 	if pigs >= int(animal("pig", "max")):
 		say("The pig sty is full.")
 		return
-	if spend(float(animal("pig", "price"))):
+	if spend(animal_price("pig")):
 		pigs += 1
 		say("A new pig trots into the sty, snuffling happily!")
 		world_changed.emit()
@@ -805,7 +835,7 @@ func buy_sheep() -> void:
 	if sheep >= int(animal("sheep", "max")):
 		say("The sheep meadow is full.")
 		return
-	if spend(float(animal("sheep", "price"))):
+	if spend(animal_price("sheep")):
 		sheep += 1
 		say("A new sheep joins the flock!")
 		world_changed.emit()
@@ -846,6 +876,8 @@ func scratch_pigs() -> void:
 	var fv := 20 if has_skill("gentle_hands") else 10
 	pass_time(15)
 	fun = minf(100, fun + fv)
+	if has_skill("happy_herd"):
+		energy = minf(100, energy + 6)
 	gain_xp(3)
 	say("The pigs flop over for belly rubs. Fun +%d" % fv)
 
@@ -857,6 +889,8 @@ func pet_sheep() -> void:
 	var fv := 16 if has_skill("gentle_hands") else 8
 	pass_time(15)
 	fun = minf(100, fun + fv)
+	if has_skill("happy_herd"):
+		energy = minf(100, energy + 6)
 	gain_xp(3)
 	say("The sheep crowd round, baaing softly. Fun +%d" % fv)
 
@@ -937,7 +971,9 @@ func cook(r: Dictionary) -> void:
 		for k in need:
 			if k == "fish":
 				var left := int(need[k])
-				for f in FISH:
+				var cheap := FISH.duplicate()   # keep the special ones
+				cheap.sort_custom(func(a, b): return float(ITEMS[a]["price"]) < float(ITEMS[b]["price"]))
+				for f in cheap:
 					while left > 0 and int(inv[f]) > 0:
 						inv[f] -= 1
 						left -= 1
@@ -948,6 +984,7 @@ func cook(r: Dictionary) -> void:
 	hunger = minf(100, hunger + hg)
 	fun = minf(100, fun + float(r["fun"]))
 	gain_xp(6)
+	did.emit("eat", 1)
 	say("Mmm, %s. Hunger +%d" % [r["name"].to_lower(), int(hg)])
 	sound.emit("cook")
 
@@ -956,6 +993,7 @@ func pantry_snack() -> void:
 		say("The pantry is bare until tomorrow.")
 		return
 	pantry_day = day
+	did.emit("eat", 1)
 	pass_time(10)
 	hunger = minf(100, hunger + 22)
 	say("Bread and jam from the pantry. Hunger +22")
@@ -966,8 +1004,9 @@ func nap() -> void:
 		say("It's too late for a nap. Time for a proper night's sleep.")
 		return
 	pass_time(120)
-	energy = minf(100, energy + 28)
-	say("A cozy nap. Energy +28")
+	var rest := 42 if has_skill("power_nap") else 28
+	energy = minf(100, energy + rest)
+	say("A cozy nap. Energy +%d" % rest)
 	sound.emit("sleep")
 
 func read_book() -> void:
@@ -986,6 +1025,7 @@ func collect_eggs() -> void:
 		return
 	inv["egg"] += eggs_wait
 	gain_xp(eggs_wait * 2.0)
+	did.emit("eggs", 1)
 	say("Collected %d eggs" % eggs_wait)
 	sound.emit("pickup")
 	eggs_wait = 0
@@ -1008,6 +1048,8 @@ func pet_hens() -> void:
 	var fv := 16 if has_skill("gentle_hands") else 8
 	pass_time(15)
 	fun = minf(100, fun + fv)
+	if has_skill("happy_herd"):
+		energy = minf(100, energy + 6)
 	gain_xp(3)
 	say("The hens cluck happily. Fun +%d" % fv)
 
@@ -1019,6 +1061,8 @@ func brush_cows() -> void:
 	var fv := 20 if has_skill("gentle_hands") else 10
 	pass_time(20)
 	fun = minf(100, fun + fv)
+	if has_skill("happy_herd"):
+		energy = minf(100, energy + 6)
 	gain_xp(3)
 	say("The cows lean into the brush. Fun +%d" % fv)
 
@@ -1110,21 +1154,74 @@ func order_pool() -> Array:
 		pool.append("sunfish" if season() <= 1 else "pike")
 	return pool
 
-## What bites: a rare golden carp, catfish (more at dusk), the season's fish
-## (sunfish in spring and summer, pike in autumn and winter), trout or perch.
-func roll_fish() -> String:
-	var angler := 1.6 if has_skill("angler") else 1.0
-	var dusk := time > 1080 or time < 420
-	var r := randf()
-	var gold := 0.015 * angler
-	if r < gold:
-		return "golden_carp"
-	var cat := (0.2 if dusk else 0.08) * angler
-	if r < gold + cat:
-		return "catfish"
-	if r < gold + cat + 0.24:
-		return "sunfish" if season() <= 1 else "pike"
-	return "trout" if r < gold + cat + 0.24 + 0.28 else "perch"
+## What bites here and now, and how likely each is. deep: out in the middle, where only the
+## boat goes. ripples: cast into a shoal, where the rare ones gather.
+func fish_chances(deep: bool = false, ripples: bool = false) -> Dictionary:
+	var out := {}
+	var h := fposmod(time / 60.0, 24.0)
+	for k in FISHES:
+		var f: Dictionary = FISHES[k]
+		if not (season() in f["seasons"]) or (f.get("deep", false) and not deep):
+			continue
+		if f.has("weather") and not (weather in f["weather"]):
+			continue
+		var w := float(f["weight"])
+		if f.has("hours"):
+			var a := float(f["hours"][0])
+			var b := float(f["hours"][1])
+			if not (h >= a and h < b if a < b else h >= a or h < b):
+				if k != "catfish":
+					continue
+				w *= 0.35
+		if deep and k in ["minnow", "stickleback"]:
+			continue
+		var rare: bool = f.get("rare", false)
+		if rare and ripples:
+			w *= 2.5
+		if rare and has_skill("ripple_reader"):
+			w *= 2.0
+		if has_skill("angler") and (rare or k == "catfish"):
+			w *= 1.6
+		out[k] = w
+	return out
+
+func roll_fish(deep: bool = false, ripples: bool = false) -> String:
+	var c := fish_chances(deep, ripples)
+	var total := 0.0
+	for k in c:
+		total += c[k]
+	var r := randf() * total
+	for k in c:
+		r -= c[k]
+		if r <= 0.0:
+			return k
+	return "perch"
+
+## Lands a fish: into the storage and the fish book. Returns {k, cm, new, best, n}.
+func land_fish(k: String) -> Dictionary:
+	var f: Dictionary = FISHES[k]
+	var lo := float(f["size"][0])
+	var cm := lo + (float(f["size"][1]) - lo) * pow(randf(), 1.5)
+	cm = snappedf(cm, 1.0)
+	var was: Dictionary = fish_log.get(k, {"n": 0, "best": 0.0})
+	var n := 2 if has_skill("light_tackle") and randf() < 0.25 else 1
+	var res := {"k": k, "cm": cm, "new": int(was["n"]) == 0, "best": int(was["n"]) > 0 and cm > float(was["best"]), "n": n}
+	fish_log[k] = {"n": int(was["n"]) + n, "best": maxf(cm, float(was["best"]))}
+	did.emit("fish", 1)
+	inv[k] = int(inv.get(k, 0)) + n
+	stats["fish"] = int(stats["fish"]) + n
+	var rare: bool = f.get("rare", false)
+	var wild := 2.0 if has_skill("wild_at_heart") else 1.0
+	gain_xp((40.0 if k == "golden_carp" else (18.0 if rare else 8.0)) * wild)
+	fun = minf(100, fun + (20.0 if k == "golden_carp" else (12.0 if rare else 6.0)) * wild)
+	if res["new"]:
+		for r in FISH_REWARDS:
+			if fish_log.size() == int(r[0]):
+				money += float(r[1])
+				stats["earned"] = float(stats["earned"]) + float(r[1])
+				say("%d kinds in your fish book! The valley anglers' club sends %s." % [fish_log.size(), money_text(float(r[1]))])
+				sound.emit("built")
+	return res
 
 func _order_qty(it: String) -> int:
 	match it:
@@ -1140,7 +1237,7 @@ func _order_qty(it: String) -> int:
 			return 3 + randi() % 4
 		"pumpkin":
 			return 4 + randi() % 6
-		"perch", "trout":
+		"perch", "trout", "rudd", "bream":
 			return 2 + randi() % 3
 		"catfish", "pike":
 			return 1 + randi() % 2
@@ -1222,7 +1319,7 @@ func deliver_order(i: int) -> void:
 		return
 	for it in o["items"]:
 		inv[it] = int(inv[it]) - int(o["items"][it])
-	var reward := float(o["reward"])
+	var reward := roundf(float(o["reward"]) * (1.15 if has_skill("good_name") else 1.0))
 	money += reward
 	sound.emit("coin")
 	stats["earned"] = float(stats["earned"]) + reward
@@ -1243,6 +1340,7 @@ func deliver_order(i: int) -> void:
 
 # ---------------- day cycle ----------------
 func new_day(passed_out: bool) -> Array:
+	did.emit("sleep", 1)
 	var rep := []
 	var old_season := season()
 	var winter_coming := season(day + 1) == 3 and old_season != 3
@@ -1293,6 +1391,11 @@ func new_day(passed_out: bool) -> Array:
 				if int(c["s"]) == 2:
 					c["w"] = true
 		rep.append("Rain is falling. Your crops are watered for today.")
+	elif has_skill("morning_dew"):
+		for f in FIELDS:
+			for c in cells[f["id"]]:
+				if int(c["s"]) == 2 and randf() < 0.25:
+					c["w"] = true
 	if grown > 0:
 		rep.append("Your crops grew overnight.")
 	# animals
@@ -1450,7 +1553,7 @@ func fell_tree(i: int) -> int:
 	if i < 0 or i >= trees.size() or float(trees[i]) < 1.0:
 		return 0
 	trees[i] = 0.0
-	var n := randi_range(int(chop_cfg("wood_min")), int(chop_cfg("wood_max")))
+	var n := randi_range(int(chop_cfg("wood_min")), int(chop_cfg("wood_max"))) + (2 if has_skill("sharp_axe") else 0)
 	wood += n
 	stats["wood"] = int(stats.get("wood", 0)) + n
 	gain_xp(6)
@@ -1546,14 +1649,15 @@ func pick_forage(i: int) -> void:
 	forage.remove_at(i)
 	var k: String = f["k"]
 	stats["foraged"] = int(stats.get("foraged", 0)) + 1
-	gain_xp(3)
-	fun = minf(100, fun + 2)
+	var wild := 2.0 if has_skill("wild_at_heart") else 1.0
+	gain_xp(3 * wild)
+	fun = minf(100, fun + 2 * wild)
 	sound.emit("pickup")
 	if k == "branch":
 		wood += 2
 		say("You picked up a fallen branch: +2 lumber.")
 	else:
-		var n := 2 + randi() % 3 + (1 if has_skill("green_thumb") else 0)
+		var n := 2 + randi() % 3 + (1 if has_skill("green_thumb") else 0) + (2 if has_skill("keen_eye") else 0)
 		inv[k] = int(inv[k]) + n
 		say("You foraged %d %s." % [n, String(ITEMS[k]["name"]).to_lower()])
 	world_changed.emit()
@@ -1589,7 +1693,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "keepsakes": keepsakes, "goals_done": goals_done,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "fish_log": fish_log, "tour": tour, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1720,6 +1824,13 @@ func load_game() -> bool:
 	for k in Wardrobe.WON:
 		if d.get("keepsakes") is Array and k in d["keepsakes"]:
 			keepsakes.append(k)
+	tour = d["tour"] if d.get("tour") is Dictionary else {}
+	fish_log = {}
+	if d.get("fish_log") is Dictionary:
+		for k in d["fish_log"]:
+			var fl: Variant = d["fish_log"][k]
+			if FISHES.has(k) and fl is Dictionary:
+				fish_log[k] = {"n": int(fl.get("n", 1)), "best": float(fl.get("best", 0.0))}
 	help_log = {}
 	for f in NEIGHBOURS.get("farms", []):
 		var h: Variant = (d["help_log"] as Dictionary).get(f["key"]) if d.get("help_log") is Dictionary else null
@@ -1781,6 +1892,8 @@ func load_game() -> bool:
 
 # ---------------- villager friendships ----------------
 func befriend(id: String, pts: int) -> void:
+	if has_skill("good_neighbour"):
+		pts = ceili(pts * 1.5)
 	vfriend[id] = mini(100, int(vfriend.get(id, 0)) + pts)
 
 func friend_level(id: String) -> int:
@@ -1903,8 +2016,9 @@ func help_do(key: String, i: int) -> bool:
 		return true
 	st["won"] = true
 	st["times"] = int(st["times"]) + 1
-	money += float(f["pay"])
-	stats["earned"] = float(stats["earned"]) + float(f["pay"])
+	var pay: float = roundf(float(f["pay"]) * (1.25 if has_skill("good_neighbour") else 1.0))
+	money += pay
+	stats["earned"] = float(stats["earned"]) + pay
 	hunger = minf(100, hunger + float(f["food"]))
 	fun = minf(100, fun + 12)
 	befriend(String(f["host"]), int(f["friend"]))
@@ -1914,7 +2028,7 @@ func help_do(key: String, i: int) -> bool:
 		inv[k] = int(inv.get(k, 0)) + int(f["goods"][k])
 		got.append("%d %s" % [int(f["goods"][k]), String(ITEMS[k]["name"]).to_lower()])
 	sound.emit("built")
-	say("%s +%s and %s to take home." % [f["done"], money_text(float(f["pay"])), " and ".join(got)])
+	say("%s +%s and %s to take home." % [f["done"], money_text(pay), " and ".join(got)])
 	if not f["outfit"] in keepsakes:
 		keepsakes.append(f["outfit"])
 		say("And a present: %s! Try it on at the mirror at home." % f["present"])
@@ -2049,7 +2163,7 @@ func event_gift() -> bool:
 func fair_basket() -> Array:
 	var out := []
 	for k in ITEMS:
-		if int(inv.get(k, 0)) > 0:
+		if int(inv.get(k, 0)) > 0 and not (k in FISH and out.filter(func(o): return o in FISH).size() >= 6):
 			out.append(k)
 	return out
 

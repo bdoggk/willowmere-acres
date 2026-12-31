@@ -134,7 +134,7 @@ func chop(i: int) -> void:
 	var way: Vector3 = m.player.global_basis.z
 	m.sparks.burst("chip", m.player.global_position + way * 1.1)
 	swings[i] = int(swings.get(i, 0)) + 1
-	var need := int(G.chop_cfg("swings"))
+	var need := maxi(1, int(G.chop_cfg("swings")) - (1 if G.has_skill("sharp_axe") else 0))
 	if int(swings[i]) >= need:
 		swings.erase(i)
 		_fell(i)
@@ -252,7 +252,7 @@ func _process(delta: float) -> void:
 		smoke.emitting = G.built.get("stove", false) and (G.season() == 3 or hr < 9.0 or hr > 18.0)
 	if not bees.is_empty():
 		var awake := G.season() != 3 and G.time > 420 and G.time < 1170 and G.weather != "rain"
-		var t := Time.get_ticks_msec() / 1000.0
+		var t := G.ticks() / 1000.0
 		for k in range(bees.size()):
 			var b: Node3D = bees[k]
 			b.visible = awake

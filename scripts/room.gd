@@ -337,7 +337,7 @@ func wake_dog(dog: Node3D, at: Vector3) -> void:
 
 ## Called every frame while you're indoors, after the sky has been worked out.
 func light(delta: float, day_f: float, sun_col: Color, top: Color, hor: Color) -> void:
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	var dim := {"rain": 0.45, "snow": 0.6, "cloud": 0.65}.get(G.weather, 1.0) as float
 	var dark := clampf(1.0 - day_f * 1.3, 0.0, 1.0)
 	for l in lamps:

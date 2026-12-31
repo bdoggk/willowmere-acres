@@ -95,11 +95,10 @@ func away(key: String) -> String:
 	return ""
 
 func go(key: String) -> void:
-	if away(key) != "" or m.driving or m.indoors or here != "":
+	if away(key) != "" or m.driving or m.indoors or m.pond.aboard or here != "":
 		return
 	m.hud.close_modal()
-	m.fishing = {}
-	m.bobber.visible = false
+	m._stop_fishing()
 	if not farms.has(key):
 		_build_farm(key)
 	G.pass_time(float(G.NEIGHBOURS["walk"]))
@@ -995,7 +994,7 @@ func _process(delta: float) -> void:
 	if here == "loom":
 		_tick_lambs()
 	if here == "kitchen":
-		var t := Time.get_ticks_msec() / 1000.0
+		var t := G.ticks() / 1000.0
 		oven_light.light_energy = 1.1 + 0.25 * sin(t * 9.0) * sin(t * 5.3)
 	# whoever lives here
 	var h: Dictionary = f["host"]

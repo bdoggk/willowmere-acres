@@ -78,7 +78,7 @@ func _make(kind: String) -> CPUParticles3D:
 
 ## A burst at a spot on the ground. gap: shortest time between two of the same kind.
 func burst(kind: String, at: Vector3, gap: float = 0.0) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := G.ticks() / 1000.0
 	if now - float(last.get(kind, -9.0)) < gap:
 		return
 	last[kind] = now

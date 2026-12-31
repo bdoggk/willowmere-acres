@@ -100,6 +100,8 @@ func _run() -> void:
 	await _fp("fp_yard", Vector3(10, 0, -12), 0.25, 0.05, 2)
 	await _fp("fp_market", MARKET_VIEW, 0.0, 0.08, 0)
 	await _fp("fp_pond", Vector3(70, 0, 40), PI, 0.3, 3)
+	await _pond_shots()
+	await _tour_shots()
 	await _fp("fp_board", Vector3(23.4, 0, -22.4), 0.26, 0.12, 0)
 	if only.is_empty() or "orders_menu" in only:
 		m.hud.open("orders")
@@ -787,6 +789,87 @@ func _run() -> void:
 	m.dist = 18.0
 	await _shot("winter")
 	get_tree().quit()
+
+func _pond_shots() -> void:
+	if _want(["pond_wide", "boat_third", "boat_first", "boat_fish", "catch_first", "catch_third"]):
+		G.time = 10 * 60
+		var third := G.third_person
+		m.player.global_position = m.pond.ashore()
+		m.pond.board()
+		var c: Vector3 = m.POND
+		m.pond.boat.position = c + Vector3(-2, 0.02, 1)
+		m.pond.heading = 0.5
+		m.pond.row(Vector2(0, 1), 0.4)
+		G.third_person = true
+		m.apply_gfx()
+		m.yaw = 0.2
+		m.pitch = 0.35
+		m.dist = 7.0
+		await _shot("boat_third")
+		m.dist = 22.0
+		m.pitch = 0.6
+		await _shot("pond_wide")
+		m.dist = 7.0
+		G.third_person = false
+		m.yaw = m.pond.heading - PI / 2
+		m.pitch = 0.3
+		await _shot("boat_first")
+		m._start_fishing()
+		await _frames(20)
+		await _shot("boat_fish")
+		m._stop_fishing()
+		m.pond.show_catch("koi", 60.0)
+		await _frames(40)
+		await _shot("catch_first")
+		G.third_person = true
+		m.pond.leave()
+		m.player.face = 0.4
+		m.yaw = 0.4 + 0.3
+		m.pitch = 0.12
+		m.pond.show_catch("rainbow_trout", 50.0)
+		await _frames(40)
+		await _shot("catch_third")
+		G.third_person = third
+	if _want(["fish_book", "fish_book_full", "skills_wild"]):
+		G.fish_log = {}
+		for k in ["perch", "trout", "sunfish", "catfish", "rudd", "koi"]:
+			G.fish_log[k] = {"n": 3, "best": 41.0}
+		m.toggle_journal("fish")
+		await _shot("fish_book")
+		for k in G.FISHES:
+			G.fish_log[k] = {"n": 3, "best": 41.0}
+		m.hud.journal.refresh()
+		await _shot("fish_book_full")
+		m.hud.journal.sel = "steady_hands"
+		m.hud.journal.set_tab("skills")
+		await _shot("skills_wild")
+		m.toggle_journal()
+
+func _tour_shots() -> void:
+	if not _want(["tour_welcome", "tour_lesson", "tour_card", "tour_done", "library"]):
+		return
+	m.hud.open("tour")
+	await _shot("tour_welcome")
+	m.tour.begin()
+	m.tour._advance()
+	m.hud.show_lesson("hoe")
+	await _shot("tour_lesson")
+	m.hud.close_modal()
+	G.tour["got"] = 2
+	m.player.global_position = Vector3(-16, 0, -14)
+	m.player.face = -2.2
+	m.yaw = 0.95
+	m.pitch = 0.2
+	var third := G.third_person
+	G.third_person = true
+	await _shot("tour_card")
+	G.third_person = third
+	m.hud.open("toured")
+	await _shot("tour_done")
+	m.tour.stop()
+	m.hud.open("help")
+	await _shot("library")
+	m.hud.close_modal()
 
 func _want(names: Array) -> bool:
 	if only.is_empty():

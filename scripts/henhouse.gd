@@ -143,7 +143,7 @@ func depart() -> void:
 
 func light(delta: float, day_f: float, sun_col: Color, top: Color, hor: Color) -> void:
 	super(delta, day_f, sun_col, top, hor)
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := G.ticks() / 1000.0
 	for h in hens + sitters:
 		var glad: float = maxf(0.0, float(h.get_meta("glad", 0.0)) - delta)
 		h.set_meta("glad", glad)
