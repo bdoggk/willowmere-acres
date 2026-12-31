@@ -121,6 +121,7 @@ All of the game is in `scripts/`:
 - `woodwork.gd`: the woodlot, the woodshed and the things you build there
 - `life.gd`: villagers, wildlife and foraging
 - `home.gd`: inside the farmhouse: the room, its lights and the view from the windows
+- `room.gd`: what every walk-in room shares (walls, windows, lamps, doors); `stable.gd` is inside the barn, `henhouse.gd` inside the coop
 - `fair.gd`: the seasonal fair green by the market
 - `props.gd`: roadside dressing: signpost, lamp posts, scarecrows, wheelbarrow, the power line to the farmhouse, and the neighbouring farms and chapel on the hills
 - `field.gd`: fields and crops

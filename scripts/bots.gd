@@ -504,11 +504,14 @@ func _interact_at(label: String) -> bool:
 	return m.hud.modal.visible
 
 ## Goes indoors if need be, crosses the room to a spot and uses it. True if a menu opened.
-func _home_spot(label: String) -> bool:
+func _room_spot(door: String, label: String) -> bool:
+	var want: Room = {"Chicken coop": m.henhouse, "Dairy barn": m.stable}.get(door, m.home)
+	if m.indoors and m.room != want:
+		await _go_out()
 	if not m.indoors:
-		await _interact_at("Go inside your home")
+		await _interact_at(door)
 		if not m.indoors:
-			_issue("home", "bug", "Pressed 'Go inside your home' but stayed outside")
+			_issue("home", "bug", "Pressed '%s' but stayed outside" % door)
 			return false
 	if not await _cross_room(label):
 		return false
@@ -519,10 +522,10 @@ func _home_spot(label: String) -> bool:
 ## Walks across the room (by way of the open middle) until the prompt offers the spot.
 func _cross_room(label: String) -> bool:
 	var at := Vector3.ZERO
-	for it in m.home.spots:
+	for it in m.room.spots:
 		if it["label"] == label:
 			at = it["pos"]
-	var mid: Vector3 = m.home.position + Vector3(0.4, 0, 0.4)
+	var mid: Vector3 = m.room.position + Vector3(0.4, 0, 0.4)
 	for goal in [mid, at]:
 		var t := 0.0
 		while t < 8.0:
@@ -552,7 +555,7 @@ func _go_out() -> void:
 		await _frames(3)
 	if m.indoors:
 		_issue("home", "bug", "Couldn't get back outside")
-		m.leave_home()
+		m.leave_room()
 
 func _row_button(row_prefix: String, text: String) -> Button:
 	var found: Button = null
@@ -676,7 +679,7 @@ func _check_state() -> void:
 			_issue("pos_nan", "bug", "%s position is not a number" % nd.name)
 		elif absf(p.x) > m.BOUND + 0.6 or absf(p.z) > m.BOUND + 0.6:
 			_issue("out_of_bounds", "bug", "%s is outside the farm at (%d, %d)" % [nd.name, int(p.x), int(p.z)])
-		var ground: float = m.home.position.y if m.indoors and nd in [m.player, m.dog] else 0.0
+		var ground: float = m.room.position.y if m.indoors and nd in [m.player, m.dog] else 0.0
 		if absf(p.y - ground) > 0.3:
 			_issue("height", "bug", "%s is floating or sunk: y = %.2f" % [nd.name, p.y])
 	if m.driving == m.player.visible:
@@ -759,7 +762,7 @@ func _eat_if_hungry() -> void:
 	if G.hunger > 45 and G.energy > 25:
 		return
 	cur_task = "eating"
-	if await _home_spot("Cook in the kitchen"):
+	if await _room_spot("Go inside your home", "Cook in the kitchen"):
 		await _tab("Kitchen")
 		if G.hunger <= 45:
 			if not await _menu_press("Pantry snack", "Eat"):
@@ -774,7 +777,7 @@ func _eat_if_hungry() -> void:
 func _sleep() -> void:
 	cur_task = "going to bed"
 	await _shot("evening", "%s heads home for the night" % persona.capitalize())
-	if await _home_spot("Go to bed"):
+	if await _room_spot("Go inside your home", "Go to bed"):
 		await _tab("Rest")
 		var d0 := G.day
 		if not await _menu_press("Sleep until morning", "Sleep"):
@@ -1138,8 +1141,22 @@ func _day_rancher() -> void:
 	for stop in [["Chicken coop", "Collect eggs", "Collect", "Spend time", "Cuddle"], ["Dairy barn", "Collect milk", "Collect", "Brush", "Brush"],
 			["Pig sty", "Collect truffles", "Collect", "Scratch", "Scratch"], ["Sheep meadow", "Shear", "Shear", "Visit", "Pet"]]:
 		cur_task = "visiting the " + String(stop[0]).to_lower()
-		if await _interact_at(stop[0]):
-			var inv0 := JSON.stringify(G.inv)
+		var inv0 := JSON.stringify(G.inv)
+		var inside: bool = stop[0] in ["Chicken coop", "Dairy barn"]
+		if inside:
+			# use the things in the room themselves; the feed bin's menu then has the rest
+			var waiting: int = G.eggs_wait if stop[0] == "Chicken coop" else G.milk_wait
+			await _room_spot(stop[0], "Collect the eggs" if stop[0] == "Chicken coop" else "Collect the milk")
+			if waiting > 0 and JSON.stringify(G.inv) == inv0:
+				_issue("collect", "bug", "%d waiting in the %s but collecting them did nothing" % [waiting, String(stop[0]).to_lower()])
+			await _room_spot(stop[0], "Cuddle the hens" if stop[0] == "Chicken coop" else "Brush the cows")
+			await _close_all()
+		var opened: bool
+		if inside:
+			opened = await _room_spot(stop[0], "Check the feed bin")
+		else:
+			opened = await _interact_at(stop[0])
+		if opened:
 			await _menu_press(stop[1], stop[2])
 			await _menu_press(stop[3], stop[4])
 			if JSON.stringify(G.inv) != inv0:
@@ -1302,7 +1319,7 @@ func _day_life() -> void:
 		await _menu_press("Sell everything", "Sell everything")
 		await _close_all()
 	cur_task = "at home"
-	if await _home_spot("Go to bed"):
+	if await _room_spot("Go inside your home", "Go to bed"):
 		await _tab("Rest")
 		await _menu_press("Read a book", "Read")
 		await _tab("Decorate")

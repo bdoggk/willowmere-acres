@@ -11,6 +11,8 @@ const WoodworkScript := preload("res://scripts/woodwork.gd")
 const LifeScript := preload("res://scripts/life.gd")
 const FairScript := preload("res://scripts/fair.gd")
 const HomeScript := preload("res://scripts/home.gd")
+const StableScript := preload("res://scripts/stable.gd")
+const HenhouseScript := preload("res://scripts/henhouse.gd")
 const PropsScript := preload("res://scripts/props.gd")
 
 const BOUND := 98.0
@@ -212,37 +214,7 @@ void fragment() {
 	BACKLIGHT = vec3(0.08, 0.06, 0.02);
 }
 """
-## Painted cladding for the silo and grain bin.
-const SILO_CODE := """
-shader_type spatial;
-// smooth painted cladding: soft upright ribs and wide, rounded courses
-uniform vec4 col : source_color = vec4(0.96, 0.92, 0.84, 1.0);
-uniform float radius = 3.8;
-uniform float base_y = 0.0;
-varying vec3 lp;
-varying vec3 ln;
-void vertex() { lp = VERTEX; ln = NORMAL; }
-void fragment() {
-	float ang = atan(lp.x, lp.z);
-	float ribs = floor(radius * 8.0);
-	float y = lp.y - base_y;
-	float side = 1.0 - smoothstep(0.5, 0.8, abs(ln.y));
-	float far = 1.0 - smoothstep(18.0, 60.0, length(VERTEX));
-	float w = ang * ribs;
-	float fy = fract(y * 0.5);
-	float seam = 1.0 - smoothstep(0.0, 0.03, min(fy, 1.0 - fy));
-	vec3 c = col.rgb * (0.965 + 0.035 * cos(w) * far * side);
-	c *= mod(floor(y * 0.5), 2.0) < 0.5 ? 1.0 : 0.965;
-	c *= 1.0 - seam * 0.12 * side;
-	c *= mix(0.86, 1.0, smoothstep(0.0, 1.6, y));
-	ALBEDO = c;
-	ROUGHNESS = 0.42;
-	SPECULAR = 0.45;
-	vec3 tng = vec3(cos(ang), 0.0, -sin(ang));
-	vec3 n = normalize(ln + tng * sin(w) * 0.32 * side * far);
-	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
-}
-"""
+
 const PATH_CODE := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
@@ -385,8 +357,13 @@ var sfx: Node
 var woodwork: Node3D
 var life: Node3D
 var fair: Node3D
-var home: Node3D
-var indoors := false          # inside the farmhouse (see home.gd)
+var home: Room
+var stable: Room
+var henhouse: Room
+var room: Room                # the room you are in, or null outdoors
+var indoors: bool:
+	get:
+		return room != null
 var props: Node3D
 
 func _ready() -> void:
@@ -438,9 +415,12 @@ func _ready() -> void:
 	add_child(fair)
 	fair.build()
 	home = HomeScript.new()
-	home.m = self
-	add_child(home)
-	home.build()
+	stable = StableScript.new()
+	henhouse = HenhouseScript.new()
+	for rm in [home, stable, henhouse]:
+		rm.m = self
+		add_child(rm)
+		rm.build()
 	props = PropsScript.new()
 	props.m = self
 	add_child(props)
@@ -1367,42 +1347,11 @@ func _build_buildings() -> void:
 	B.solid(c, Vector3(6, 5, 5), Vector3(0, 2.5, 0))
 	_coop_details(c, white, dark_wood, wood)
 	# ---- silo & grain bins ----
-	var metal := B.paint_mat("d9705a")
-	var galv_sh := Shader.new()
-	galv_sh.code = SILO_CODE
-	var galv := ShaderMaterial.new()
-	galv.shader = galv_sh
-	galv.set_shader_parameter("radius", 3.8)
-	galv.set_shader_parameter("base_y", -7.0)
-	B.cyl(self, 3.8, 3.8, 14, SILO + Vector3(0, 7, 0), galv, Vector3.ZERO, 32)
-	B.sphere(self, 3.85, SILO + Vector3(0, 14, 0), metal, Vector3(1, 0.45, 1), 32)
-	for y in range(1, 14, 2):
-		B.cyl(self, 3.9, 3.9, 0.2, SILO + Vector3(0, y, 0), B.mat("fbf6ea", 0.6), Vector3.ZERO, 32)
-	_silo_details(metal)
+	_grain_tower(SILO, 3.8, 13.0, "fdf3dc", "f7e6c2", "e0705e")
+	_grain_tower(SILO + Vector3(9, 0, -1), 3.0, 6.4, "b9dccf", "a5cfc0", "f0b45a")
+	_silo_details()
 	B.solid_cyl(self, 3.9, 16, SILO + Vector3(0, 8, 0))
-	var bin := SILO + Vector3(9, 0, -1)
-	var galv_b: ShaderMaterial = galv.duplicate()
-	galv_b.set_shader_parameter("radius", 3.0)
-	galv_b.set_shader_parameter("base_y", -3.5)
-	B.cyl(self, 3.0, 3.0, 7, bin + Vector3(0, 3.5, 0), galv_b, Vector3.ZERO, 28)
-	B.cyl(self, 0.3, 3.1, 1.8, bin + Vector3(0, 7.9, 0), metal, Vector3.ZERO, 28)
-	# bin: concrete pad, stiffening bands, a cap vent and a hatch near the ground
-	B.cyl(self, 3.35, 3.4, 0.3, bin + Vector3(0, 0.15, 0), B.tmat("stone", "b9b5aa", 0.8, 0.95), Vector3.ZERO, 28)
-	for y in [1.6, 3.4, 5.2]:
-		B.cyl(self, 3.08, 3.08, 0.18, bin + Vector3(0, y, 0), B.mat("fbf6ea", 0.6), Vector3.ZERO, 28)
-	B.cyl(self, 0.38, 0.38, 0.3, bin + Vector3(0, 8.9, 0), B.mat("9aa0a6", 0.4, 0.6), Vector3.ZERO, 12)
-	B.cyl(self, 0.0, 0.55, 0.3, bin + Vector3(0, 9.2, 0), B.mat("8a9096", 0.4, 0.6), Vector3.ZERO, 12)
-	B.box(self, Vector3(1.0, 1.0, 0.1), bin + Vector3(-1.6, 1.0, 2.55), B.mat("8a9096", 0.4, 0.6), Vector3(0, -0.56, 0))
-	B.solid_cyl(self, 3.1, 10, bin + Vector3(0, 5, 0))
-	var sl := Label3D.new()
-	sl.font = B.font("Fredoka", 600)
-	sl.text = "GRAIN"
-	sl.font_size = 96
-	sl.pixel_size = 0.009
-	sl.modulate = Color("b5523b")
-	sl.outline_size = 0
-	sl.position = SILO + Vector3(0, 10.4, 3.88)
-	add_child(sl)
+	B.solid_cyl(self, 3.1, 10, SILO + Vector3(9, 5, -1))
 	# ---- fuel pump & tank ----
 	var p := Node3D.new()
 	p.position = PUMP
@@ -1677,60 +1626,115 @@ func _coop_details(c: Node3D, white: Material, dark_wood: Material, wood: Materi
 
 ## Silo dressing: concrete footing, a caged ladder, roof railing and vent,
 ## and a yellow fill pipe running up the side from a ground hopper.
-func _silo_details(metal: Material) -> void:
-	var steel := B.mat("6a6f74", 0.5, 0.5)
-	var paint := B.mat("f2c14e", 0.5)
-	B.cyl(self, 4.15, 4.25, 0.35, SILO + Vector3(0, 0.17, 0), B.tmat("stone", "b9b5aa", 0.8, 0.95), Vector3.ZERO, 40)
-	# ladder on the farm side, with hoops from head height up
+## A plump storybook grain tower: soft upright ribs, coloured hoops and a scalloped,
+## domed cap with a golden knob.
+func _grain_tower(at: Vector3, r: float, h: float, c1: String, c2: String, cap: String) -> void:
+	var g := Node3D.new()
+	g.position = at
+	add_child(g)
+	var cm := B.mat(cap, 0.7)
+	B.cyl(g, r + 0.32, r + 0.45, 0.5, Vector3(0, 0.22, 0), B.wmat("stone", "d9cdb8", 0.6, 0.9), Vector3.ZERO, 48)
+	B.cyl(g, r - 0.05, r - 0.05, h, Vector3(0, h * 0.5, 0), B.mat(c2, 0.8), Vector3.ZERO, 48)
+	var n := int(r * 7.4)
+	var w := TAU * r / n
+	for k in range(n):
+		var a := k * TAU / n
+		B.mesh_inst(g, B.round_box(Vector3(w * 0.96, h - 0.3, 0.26), 0.12), Vector3(sin(a) * (r - 0.06), h * 0.5 + 0.2, cos(a) * (r - 0.06)), B.mat(c1 if k % 2 == 0 else c2, 0.8), Vector3(0, a, 0))
+	for y in [1.0, h * 0.36, h * 0.68, h - 0.35]:
+		B.mesh_inst(g, B.round_cyl(r + 0.16, r + 0.16, 0.34, 48), Vector3(0, y, 0), cm)
+	# the cap: a dome with a skirt of round scallops
+	B.sphere(g, r + 0.34, Vector3(0, h, 0), cm, Vector3(1, 0.62, 1), 48)
+	var sn := int(TAU * r / 0.95)
+	sn += sn % 2
+	for k in range(sn):
+		var a := k * TAU / sn
+		B.cyl(g, 0.5, 0.5, 0.12, Vector3(sin(a) * (r + 0.32), h - 0.02, cos(a) * (r + 0.32)), cm if k % 2 == 0 else B.mat("fdf6e6", 0.75), Vector3(PI / 2.0, a, 0), 22)
+	B.cyl(g, 0.3, 0.42, 0.4, Vector3(0, h + (r + 0.34) * 0.62, 0), B.mat("fdf6e6", 0.7), Vector3.ZERO, 22)
+	B.sphere(g, 0.42, Vector3(0, h + (r + 0.34) * 0.62 + 0.5, 0), B.mat("f3cf6a", 0.4, 0.2), Vector3.ONE, 24)
+
+func _silo_details() -> void:
+	var honey := B.mat("d9a875", 0.75)
+	var white := B.mat("fdf8ec", 0.65)
+	var paint := B.mat("f3c65a", 0.55)
+	# a big round badge with a wheat sheaf, and the name below it
+	var bd := Node3D.new()
+	bd.position = SILO + Vector3(0, 7.0, 3.95)
+	add_child(bd)
+	B.cyl(bd, 1.55, 1.55, 0.16, Vector3.ZERO, B.mat("e0705e", 0.75), Vector3(PI / 2.0, 0, 0), 48)
+	B.cyl(bd, 1.38, 1.38, 0.16, Vector3(0, 0, 0.04), B.mat("8fc4b8", 0.8), Vector3(PI / 2.0, 0, 0), 48)
+	for k in range(5):
+		var lean := (k - 2) * 0.24
+		var stem := Node3D.new()
+		stem.position = Vector3(0, -0.45, 0.16)
+		stem.rotation.z = -lean
+		bd.add_child(stem)
+		B.cyl(stem, 0.035, 0.035, 1.5, Vector3(0, 0.25, 0), paint, Vector3.ZERO, 8)
+		B.sphere(stem, 0.13, Vector3(0, 1.32, 0), paint, Vector3(0.8, 1.4, 0.5), 12)
+		for q in range(3):
+			for sx in [-1.0, 1.0]:
+				B.sphere(stem, 0.13, Vector3(sx * 0.12, 0.72 + q * 0.2, 0), paint, Vector3(0.75, 1.35, 0.5), 12).rotation.z = -sx * 0.5
+	B.mesh_inst(bd, B.round_box(Vector3(0.62, 0.2, 0.16), 0.07), Vector3(0, -0.42, 0.18), B.mat("e0705e", 0.7))
+	B.mesh_inst(self, B.round_box(Vector3(3.0, 0.95, 0.2), 0.09), SILO + Vector3(0, 4.6, 4.05), honey)
+	B.mesh_inst(self, B.round_box(Vector3(2.8, 0.76, 0.2), 0.08), SILO + Vector3(0, 4.6, 4.08), B.mat("fdf3dc", 0.8))
+	var sl := Label3D.new()
+	sl.font = B.font("Fredoka", 700)
+	sl.text = "GRAIN"
+	sl.font_size = 96
+	sl.pixel_size = 0.0075
+	sl.modulate = Color("b5523b")
+	sl.outline_size = 0
+	sl.double_sided = false
+	sl.position = SILO + Vector3(0, 4.6, 4.2)
+	add_child(sl)
+	# a chunky wooden ladder up the side
 	var lad := Node3D.new()
 	lad.position = SILO
-	lad.rotation.y = -0.9
+	lad.rotation.y = -1.0
 	add_child(lad)
-	for sx in [-0.28, 0.28]:
-		B.box(lad, Vector3(0.06, 14.6, 0.06), Vector3(sx, 7.5, 3.98), steel)
-	for y in range(0, 15):
-		B.box(lad, Vector3(0.56, 0.05, 0.05), Vector3(0, y + 0.5, 3.98), steel)
-	var hoop := TorusMesh.new()
-	hoop.inner_radius = 0.42
-	hoop.outer_radius = 0.47
-	hoop.rings = 16
-	hoop.ring_segments = 6
-	for y in range(3, 15, 2):
-		B.mesh_inst(lad, hoop, Vector3(0, y + 0.2, 4.15), steel)
-	for a in [-1.2, 0.0, 1.2]:
-		B.box(lad, Vector3(0.04, 12.0, 0.04), Vector3(sin(a) * 0.45, 9.0, 4.15 + cos(a) * 0.45), steel)
-	# railing round the roof edge, and a vent cap on the very top
-	var rail := TorusMesh.new()
-	rail.inner_radius = 3.68
-	rail.outer_radius = 3.74
-	rail.rings = 48
-	rail.ring_segments = 6
-	B.mesh_inst(self, rail, SILO + Vector3(0, 14.95, 0), steel)
-	for k in range(16):
-		var a := k * TAU / 16.0
-		B.box(self, Vector3(0.05, 0.95, 0.05), SILO + Vector3(cos(a) * 3.71, 14.5, sin(a) * 3.71), steel)
-	B.cyl(self, 0.5, 0.5, 0.45, SILO + Vector3(0, 15.85, 0), metal, Vector3.ZERO, 16)
-	B.cyl(self, 0.0, 0.75, 0.4, SILO + Vector3(0, 16.25, 0), B.mat("8a9096", 0.4, 0.6), Vector3.ZERO, 16)
-	# fill pipe: up the side, then over the roof to the centre
+	for sx in [-0.34, 0.34]:
+		B.cyl(lad, 0.07, 0.07, 12.6, Vector3(sx, 6.5, 4.2), honey, Vector3.ZERO, 12)
+		B.sphere(lad, 0.12, Vector3(sx, 12.85, 4.2), white, Vector3.ONE, 14)
+	for y in range(0, 21):
+		B.cyl(lad, 0.05, 0.05, 0.72, Vector3(0, 0.5 + y * 0.6, 4.2), honey, Vector3(0, 0, PI / 2.0), 10)
+	# a fat yellow grain pipe with a round elbow, down to its hopper
 	var pa := 0.95
 	var out := Vector3(sin(pa), 0, cos(pa))
-	var pb := SILO + out * 4.25
-	B.cyl(self, 0.17, 0.17, 15.0, pb + Vector3(0, 8.0, 0), paint, Vector3.ZERO, 12)
-	for y in [3.0, 7.0, 11.0, 14.5]:
-		B.box(self, Vector3(0.12, 0.12, 0.5), SILO + out * 4.0 + Vector3(0, y, 0), steel, Vector3(0, pa, 0))
-	B.sphere(self, 0.2, pb + Vector3(0, 15.5, 0), paint)
-	var run := SILO + out * 2.2 + Vector3(0, 15.5, 0)
-	B.cyl(self, 0.15, 0.15, 4.1, run, paint, Vector3(PI / 2.0, pa, 0), 12)
-	B.cyl(self, 0.15, 0.22, 0.5, SILO + out * 0.3 + Vector3(0, 15.5, 0), paint, Vector3(PI / 2.0, pa, 0), 12)
-	# the ground hopper the pipe starts from, on short legs
-	var hp := pb + out * 0.6
-	B.cyl(self, 0.75, 0.2, 0.8, hp + Vector3(0, 1.0, 0), paint, Vector3.ZERO, 4)
+	var pb := SILO + out * 4.4
+	B.cyl(self, 0.24, 0.24, 13.2, pb + Vector3(0, 7.6, 0), paint, Vector3.ZERO, 20)
+	for y in [2.6, 6.0, 9.6, 13.0]:
+		B.cyl(self, 0.31, 0.31, 0.26, pb + Vector3(0, y, 0), white, Vector3.ZERO, 20)
+	B.sphere(self, 0.31, pb + Vector3(0, 14.2, 0), paint, Vector3.ONE, 20)
+	var a0 := pb + Vector3(0, 14.2, 0)
+	var a1 := SILO + out * 1.2 + Vector3(0, 15.0, 0)
+	var arm_ := B.mesh_inst(self, B.round_cyl(0.24, 0.24, a0.distance_to(a1), 20), (a0 + a1) * 0.5, paint)
+	arm_.basis = Basis(Quaternion(Vector3.UP, (a1 - a0).normalized()))
+	var hp := pb + out * 0.7
+	B.cyl(self, 0.95, 0.3, 0.9, hp + Vector3(0, 1.05, 0), paint, Vector3.ZERO, 28)
+	B.cyl(self, 1.02, 1.02, 0.14, hp + Vector3(0, 1.5, 0), white, Vector3.ZERO, 28)
+	B.sphere(self, 0.88, hp + Vector3(0, 1.5, 0), B.tmat("straw", "ecc264", 2.0, 0.95), Vector3(1, 0.3, 1), 24)
 	for k in range(4):
 		var la := k * PI / 2.0 + PI / 4.0
-		B.box(self, Vector3(0.08, 0.7, 0.08), hp + Vector3(cos(la) * 0.42, 0.35, sin(la) * 0.42), steel)
-	# access door at the foot
-	var da := -0.35
-	B.box(self, Vector3(1.1, 1.7, 0.08), SILO + Vector3(sin(da), 0, cos(da)) * 3.84 + Vector3(0, 1.2, 0), B.mat("8a9096", 0.4, 0.6), Vector3(0, da, 0))
+		B.cyl(self, 0.06, 0.06, 1.0, hp + Vector3(cos(la) * 0.5, 0.45, sin(la) * 0.5), honey, Vector3.ZERO, 10)
+	# a round-topped teal door with flower tubs either side
+	var d := Node3D.new()
+	d.position = SILO + Vector3(0, 0, 3.92)
+	add_child(d)
+	B.cyl(d, 0.82, 0.82, 0.16, Vector3(0, 2.0, 0), white, Vector3(PI / 2.0, 0, 0), 32)
+	B.mesh_inst(d, B.round_box(Vector3(1.64, 1.8, 0.16), 0.05), Vector3(0, 1.15, 0), white)
+	B.cyl(d, 0.66, 0.66, 0.2, Vector3(0, 2.0, 0.02), B.mat("6fa89e", 0.7), Vector3(PI / 2.0, 0, 0), 32)
+	B.mesh_inst(d, B.round_box(Vector3(1.32, 1.7, 0.2), 0.04), Vector3(0, 1.17, 0.02), B.mat("6fa89e", 0.7))
+	for sx in [-0.4, 0.0, 0.4]:
+		B.mesh_inst(d, B.round_box(Vector3(0.36, 1.95, 0.05), 0.02), Vector3(sx, 1.35, 0.12), B.mat("83bab0", 0.7))
+	B.sphere(d, 0.07, Vector3(0.48, 1.3, 0.17), paint, Vector3.ONE, 14)
+	for sx in [-1.35, 1.35]:
+		B.cyl(d, 0.4, 0.32, 0.5, Vector3(sx, 0.55, 0.4), honey, Vector3.ZERO, 22)
+		B.cyl(d, 0.42, 0.42, 0.07, Vector3(sx, 0.7, 0.4), white, Vector3.ZERO, 22)
+		var tubs := []
+		for k in range(9):
+			var a := k * 2.4
+			var t := 0.05 * k
+			tubs.append([Transform3D(Basis.from_euler(Vector3(sin(a) * t, a, -cos(a) * t)), Vector3(sx + cos(a) * 0.035 * k, 0.75, 0.4 + sin(a) * 0.035 * k)), Color(["ff8f7f", "ffd84f", "fff6e8"][k % 3]).srgb_to_linear()])
+		Nature.scatter(d, Nature.flower("tulip" if sx < 0 else "round", 0.55, 0.11), tubs, B.plant_mat(0.02), true)
 
 func _produce(c: Node3D, kind: String) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -2626,12 +2630,12 @@ func _build_highlight() -> void:
 # =====================================================================
 func _register_interactables() -> void:
 	interactables = [
-		{"pos": HOUSE + Vector3(0, 0, 6.2), "r": 3.2, "label": "Go inside your home", "act": enter_home},
+		{"pos": HOUSE + Vector3(0, 0, 6.2), "r": 3.2, "label": "Go inside your home", "act": func(): enter_room(home)},
 		{"pos": MARKET + Vector3(0, 0, 2.2), "r": 3.2, "label": "Rosa's market stand", "act": func():
 			hud.rosa_line = ""
 			hud.open("market")},
-		{"pos": COOP + Vector3(-1.4, 0, 3.6), "r": 3.0, "label": "Chicken coop", "act": func(): hud.open("coop")},
-		{"pos": BARN + Vector3(0, 0, 7.5), "r": 3.8, "label": "Dairy barn", "act": func(): hud.open("barn")},
+		{"pos": COOP + Vector3(-1.4, 0, 3.6), "r": 3.0, "label": "Chicken coop", "act": func(): enter_room(henhouse)},
+		{"pos": BARN + Vector3(0, 0, 7.5), "r": 3.8, "label": "Dairy barn", "act": func(): enter_room(stable)},
 		{"pos": SILO + Vector3(0, 0, 5.5), "r": 3.0, "label": "Silo storage", "act": func(): hud.open("silo")},
 		{"pos": MARKET + BOARD_LOCAL + Vector3(0.4, 0, 1.6), "r": 2.4, "label": "Order board", "act": func(): hud.open("orders")},
 		{"pos": MAILBOX + Vector3(0, 0, 0.6), "r": 2.0, "label": "Check the mailbox", "act": func(): hud.open("mail")},
@@ -2662,7 +2666,7 @@ func _find_interact() -> Dictionary:
 		return {}
 	var pp := player.global_position
 	var cands := []
-	for it in (home.spots if indoors else interactables):
+	for it in (room.spots if indoors else interactables):
 		if it.has("cond") and not it["cond"].call():
 			continue
 		cands.append([it["pos"], float(it["r"]), it])
@@ -3016,7 +3020,7 @@ var autosave_t := 0.0
 func store_positions() -> void:
 	G.player_pos = player.global_position if not driving else _beside_tractor()
 	if indoors:
-		G.player_pos = _doorstep()   # a saved game starts out on the porch path
+		G.player_pos = _doorstep(room.outside)   # a saved game starts out on the porch path
 	G.player_pos.y = 0
 	G.tractor_pos = tractor.global_position
 	G.tractor_heading = tractor.heading
@@ -3025,42 +3029,44 @@ func sleep() -> void:
 	hud.close_modal()
 	_new_day(false)
 
-## Where you stand after stepping out of the front door. If the tractor was left
-## right there, it's the spot beside the tractor instead.
-func _doorstep() -> Vector3:
-	var at := HOUSE + Vector3(0, 0, 9.5)
+## Where you stand after stepping out of a door. If the tractor was left right
+## there, it's the spot beside the tractor instead.
+func _doorstep(at: Vector3) -> Vector3:
 	var tl := tractor.global_transform.affine_inverse() * at
 	if absf(tl.x) < tractor.HALF.x + 0.5 and absf(tl.z - tractor.MID_Z) < tractor.HALF.y + 0.5:
 		return _beside_tractor()
 	return at
 
-func enter_home() -> void:
+func enter_room(r: Room) -> void:
 	if driving or indoors:
 		return
 	fishing = {}
 	bobber.visible = false
-	indoors = true
-	home.visible = true
-	player.global_position = home.door_pos()
+	room = r
+	room.visible = true
+	room.arrive()
+	player.global_position = room.door_pos()
 	yaw = 0.0
 	pitch = 0.12
 	player.face = PI
 	rig.global_position = player.global_position + Vector3(0, EYE, 0)
-	home.settle_dog(dog)
-	home.blink()
+	room.settle_dog(dog)
+	room.blink()
 
-func leave_home() -> void:
+func leave_room() -> void:
 	if not indoors:
 		return
-	indoors = false
-	home.visible = false
-	player.global_position = _doorstep()
+	var was := room
+	room = null
+	was.visible = false
+	was.depart()
+	player.global_position = _doorstep(was.outside)
 	yaw = PI
 	pitch = 0.12
 	player.face = 0.0
 	rig.global_position = player.global_position + Vector3(0, EYE, 0)
-	home.wake_dog(dog, player.global_position + Vector3(1.6, 0, 1.0))
-	home.blink()
+	was.wake_dog(dog, player.global_position + Vector3(1.6, 0, 1.0))
+	was.blink()
 
 func _new_day(passed_out: bool) -> void:
 	if driving:
@@ -3068,7 +3074,9 @@ func _new_day(passed_out: bool) -> void:
 		_exit_tractor()
 	fishing = {}
 	bobber.visible = false
-	player.global_position = _doorstep()
+	if indoors and room != home:
+		leave_room()   # nodded off in the barn: you still wake up at home
+	player.global_position = _doorstep(home.outside)
 	player.face = 0.0
 	yaw = PI
 	if indoors:
@@ -3110,8 +3118,7 @@ func start_game(load_save: bool) -> void:
 			G.new_game()
 	else:
 		G.new_game()
-	if indoors:
-		leave_home()
+	leave_room()
 	started = true
 	hud.hide_title()
 	hud.show_toast.call_deferred("%s: settings, controls and audio" % G.k("Esc"))
@@ -3609,7 +3616,7 @@ func _process(delta: float) -> void:
 		player.rotation.y = player.face
 		player.update_viewmodel(dir.length() > 0.05, pitch)
 		var pp := player.global_position
-		player.global_position = home.keep_in(pp) if indoors else Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
+		player.global_position = room.keep_in(pp) if indoors else Vector3(clampf(pp.x, -BOUND, BOUND), 0, clampf(pp.z, -BOUND, BOUND))
 		var hit := _cell_at(aim_point())
 		highlight.visible = not hit.is_empty() and not paused and fishing.is_empty()
 		if highlight.visible:
@@ -3648,7 +3655,7 @@ func _process(delta: float) -> void:
 	hud.update_hud(driving, tool, tractor)
 	sfx.update(delta, driving, tractor.speed, day_f, G.weather, true)
 
-## Indoors the sun and the mist stay outside; the room lights itself (see home.gd).
+## Indoors the sun and the mist stay outside; the room lights itself (see room.gd).
 func _indoor_light(delta: float) -> void:
 	sun.visible = false
 	rain.visible = false
@@ -3659,7 +3666,7 @@ func _indoor_light(delta: float) -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("a8a3c8").lerp(Color("fff0dc"), day_f)
 	env.ambient_light_energy = lerpf(0.3, 0.62, day_f)
-	home.light(delta, day_f, sun.light_color, sky_mat.get_shader_parameter("top_col"), sky_mat.get_shader_parameter("hor_col"))
+	room.light(delta, day_f, sun.light_color, sky_mat.get_shader_parameter("top_col"), sky_mat.get_shader_parameter("hor_col"))
 
 func _cam_apply(delta: float) -> void:
 	var follow: bool = started and G.third_person and not showcase and not driving

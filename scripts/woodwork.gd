@@ -284,31 +284,40 @@ func _build_shop() -> void:
 	var s := Node3D.new()
 	s.position = SHOP
 	add_child(s)
-	var post := B.wmat("boards", "96694a", 1.0, 0.8, 1.0, 0.4)
-	var plank := B.wmat("planks", "a8845a", 0.6, 0.85, 1.0, 0.6)
+	var post := B.mat("fdf6e6", 0.7)
+	var plank := B.mat("e0b684", 0.8)
 	# open-fronted lean-to: tall at the front, low at the back
 	for p in [Vector3(-2.4, 1.45, 1.0), Vector3(2.4, 1.45, 1.0)]:
 		B.box(s, Vector3(0.18, 2.9, 0.18), p, post)
 	for p in [Vector3(-2.4, 1.15, -1.3), Vector3(2.4, 1.15, -1.3)]:
 		B.box(s, Vector3(0.18, 2.3, 0.18), p, post)
 	B.box(s, Vector3(4.9, 2.3, 0.1), Vector3(0, 1.15, -1.35), plank)
+	# plump upright boards in two warm tones, inside and out
+	for k in range(14):
+		var bm := B.mat("e8c295" if k % 2 == 0 else "dcb083", 0.8)
+		B.mesh_inst(s, B.round_box(Vector3(0.345, 2.3, 0.06), 0.028), Vector3(-2.28 + k * 0.351, 1.15, -1.28), bm)
+	for sx in [-1.0, 1.0]:
+		for k in range(7):
+			var bm := B.mat("8fbfb0" if k % 2 == 0 else "a5cfc0", 0.8)
+			for off in [0.06, -0.06]:
+				B.mesh_inst(s, B.round_box(Vector3(0.06, 2.3, 0.32), 0.028), Vector3(sx * (2.45 + off), 1.15, -1.14 + k * 0.33), bm)
 	for sx in [-2.45, 2.45]:
 		B.box(s, Vector3(0.1, 2.3, 2.3), Vector3(sx, 1.15, -0.15), plank)
-	Roofs.slope(s, Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis(Vector3(0, 0, 1), -0.25), Vector3(0, 3.03, 1.38)), 3.2, 5.5, "8a9a6a", 0.45, true)
-	B.box(s, Vector3(5.0, 0.06, 2.5), Vector3(0, 0.03, -0.15), B.tmat("planks", "8f7150", 0.8, 0.9))
+	Roofs.slope(s, Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis(Vector3(0, 0, 1), -0.25), Vector3(0, 3.03, 1.38)), 3.2, 5.5, "e0705e", 0.45, true)
+	B.box(s, Vector3(5.0, 0.06, 2.5), Vector3(0, 0.03, -0.15), B.tmat("planks", "dcb083", 0.8, 0.9))
 	# workbench along the back wall, left side
-	var top := B.tmat("planks", "b89464", 0.6, 0.8)
+	var top := B.mat("d9a875", 0.7)
 	B.box(s, Vector3(2.2, 0.1, 0.8), Vector3(-1.1, 0.9, -0.8), top)
 	for p in [Vector3(-2.1, 0.43, -1.1), Vector3(-0.1, 0.43, -1.1), Vector3(-2.1, 0.43, -0.5), Vector3(-0.1, 0.43, -0.5)]:
 		B.box(s, Vector3(0.1, 0.86, 0.1), p, post)
 	B.box(s, Vector3(2.0, 0.06, 0.6), Vector3(-1.1, 0.3, -0.8), plank)
 	# vise, saw, mallet and a few boards on the bench; tools hung on the wall
-	var steel := B.mat("5c6168", 0.35, 0.7)
+	var steel := B.mat("93a4ab", 0.4, 0.4)
 	B.box(s, Vector3(0.25, 0.16, 0.2), Vector3(-1.95, 1.03, -0.45), steel)
 	B.box(s, Vector3(0.7, 0.012, 0.18), Vector3(-0.9, 0.96, -0.7), B.mat("c9ced4", 0.25, 0.85), Vector3(0, 0.3, 0))
 	B.box(s, Vector3(0.14, 0.05, 0.05), Vector3(-0.5, 0.97, -0.57), B.mat("8a5a3a"), Vector3(0, 0.3, 0))
-	B.box(s, Vector3(1.6, 0.04, 0.22), Vector3(-1.2, 0.98, -1.0), B.tmat("planks", "c9a676", 0.5, 0.8))
-	B.box(s, Vector3(1.4, 0.04, 0.2), Vector3(-1.1, 1.02, -0.98), B.tmat("planks", "b89060", 0.5, 0.8), Vector3(0, 0.05, 0))
+	B.box(s, Vector3(1.6, 0.04, 0.22), Vector3(-1.2, 0.98, -1.0), B.mat("f0cf9f", 0.8))
+	B.box(s, Vector3(1.4, 0.04, 0.2), Vector3(-1.1, 1.02, -0.98), B.mat("e0b684", 0.8), Vector3(0, 0.05, 0))
 	for k in range(3):
 		var hx := -2.0 + k * 0.6
 		B.box(s, Vector3(0.04, 0.7, 0.04), Vector3(hx, 1.75, -1.27), B.mat("b08a5a", 0.7))
@@ -320,7 +329,7 @@ func _build_shop() -> void:
 	woodpile.position = Vector3(1.3, 0.06, -0.55)
 	s.add_child(woodpile)
 	# chopping block out front with an axe resting in it
-	var bark := B.tmat("bark", "7a5c42", 1.0, 0.95)
+	var bark := B.tmat("bark", "a07a56", 1.0, 0.95)
 	B.cyl(s, 0.34, 0.38, 0.55, Vector3(1.6, 0.27, 1.9), bark, Vector3.ZERO, 12)
 	B.cyl(s, 0.32, 0.32, 0.02, Vector3(1.6, 0.555, 1.9), B.mat("dcc092", 0.85), Vector3.ZERO, 12)
 	var axe := Node3D.new()
@@ -335,15 +344,22 @@ func _build_shop() -> void:
 		B.box(s, Vector3(0.1, 0.75, 0.1), Vector3(sx * 2.1, 2.42, 1.0), post, Vector3(0, 0, sx * 0.78))
 	# a lantern hanging from the beam, lit after dusk by the shed's own lamp
 	B.box(s, Vector3(0.02, 0.3, 0.02), Vector3(-1.6, 2.52, 1.0), steel)
-	B.box(s, Vector3(0.16, 0.04, 0.16), Vector3(-1.6, 2.36, 1.0), B.mat("2e2a26", 0.5, 0.6))
+	B.box(s, Vector3(0.16, 0.04, 0.16), Vector3(-1.6, 2.36, 1.0), B.mat("5f7f86", 0.5, 0.3))
 	B.box(s, Vector3(0.13, 0.2, 0.13), Vector3(-1.6, 2.24, 1.0), B.mat("ffd690", 0.3))
-	B.box(s, Vector3(0.18, 0.03, 0.18), Vector3(-1.6, 2.13, 1.0), B.mat("2e2a26", 0.5, 0.6))
+	B.box(s, Vector3(0.18, 0.03, 0.18), Vector3(-1.6, 2.13, 1.0), B.mat("5f7f86", 0.5, 0.3))
 	lamp = OmniLight3D.new()
 	lamp.light_color = Color("ffc979")
 	lamp.omni_range = 5.5
 	lamp.light_energy = 0.0
 	lamp.position = Vector3(-1.6, 2.15, 1.15)
 	s.add_child(lamp)
+	var glow := OmniLight3D.new()   # a little warmth under the roof, day and night
+	glow.light_color = Color("ffe0b0")
+	glow.omni_range = 4.2
+	glow.light_energy = 1.3
+	glow.light_specular = 0.1
+	glow.position = Vector3(0.2, 1.9, 0.5)
+	s.add_child(glow)
 	# sawhorse with a log across it, a bucket and a rain barrel at the side
 	var horse := Node3D.new()
 	horse.position = Vector3(-1.4, 0, 2.3)
@@ -355,12 +371,12 @@ func _build_shop() -> void:
 			B.box(horse, Vector3(0.07, 0.8, 0.07), Vector3(lx, 0.36, lz * 0.16), post, Vector3(lz * 0.32, 0, 0))
 	B.cyl(horse, 0.17, 0.17, 1.6, Vector3(0.1, 0.94, 0), bark, Vector3(0, 0, PI / 2), 10)
 	B.cyl(horse, 0.155, 0.155, 0.02, Vector3(0.91, 0.94, 0), B.mat("dcc092", 0.85), Vector3(0, 0, PI / 2), 10)
-	B.cyl(s, 0.16, 0.13, 0.3, Vector3(-0.45, 0.15, 1.6), B.wmat("boards", "8a6a48", 0.4, 0.85), Vector3.ZERO, 10)
+	B.cyl(s, 0.16, 0.13, 0.3, Vector3(-0.45, 0.15, 1.6), B.mat("e0705e", 0.6), Vector3.ZERO, 10)
 	B.cyl(s, 0.162, 0.162, 0.03, Vector3(-0.45, 0.27, 1.6), steel, Vector3.ZERO, 10)
-	B.cyl(s, 0.4, 0.36, 0.95, Vector3(3.0, 0.475, -0.9), B.wmat("boards", "7d5a3c", 0.5, 0.85), Vector3.ZERO, 14)
+	B.cyl(s, 0.4, 0.36, 0.95, Vector3(3.0, 0.475, -0.9), B.mat("c98f5c", 0.8), Vector3.ZERO, 14)
 	for hy in [0.18, 0.78]:
-		B.cyl(s, 0.405, 0.405, 0.05, Vector3(3.0, hy, -0.9), B.mat("3a3632", 0.45, 0.6), Vector3.ZERO, 14)
-	B.cyl(s, 0.37, 0.37, 0.02, Vector3(3.0, 0.9, -0.9), B.mat("2a3a40", 0.05, 0.2), Vector3.ZERO, 14)
+		B.cyl(s, 0.405, 0.405, 0.05, Vector3(3.0, hy, -0.9), B.mat("8fb8b4", 0.5), Vector3.ZERO, 14)
+	B.cyl(s, 0.37, 0.37, 0.02, Vector3(3.0, 0.9, -0.9), B.mat("8fc3cf", 0.08), Vector3.ZERO, 14)
 	B.solid(horse, Vector3(1.4, 1.0, 0.5), Vector3(0, 0.5, 0))
 	B.solid_cyl(s, 0.42, 1.0, Vector3(3.0, 0.5, -0.9))
 	# sign over the front
@@ -369,10 +385,23 @@ func _build_shop() -> void:
 	lbl.text = "WOODSHED"
 	lbl.font_size = 64
 	lbl.pixel_size = 0.005
-	lbl.modulate = Color("f3ead6")
-	lbl.outline_modulate = Color("3a2a1e")
-	lbl.outline_size = 10
-	lbl.position = Vector3(0, 2.62, 1.1)
+	lbl.modulate = Color("6b4429")
+	lbl.outline_size = 0
+	lbl.double_sided = false
+	lbl.position = Vector3(0, 2.72, 1.75)
+	B.mesh_inst(s, B.round_box(Vector3(2.5, 0.6, 0.1), 0.045), Vector3(0, 2.72, 1.66), B.mat("c98f5c", 0.7))
+	B.mesh_inst(s, B.round_box(Vector3(2.34, 0.45, 0.1), 0.045), Vector3(0, 2.72, 1.68), B.mat("fdf3dc", 0.8))
+	# scallops along the eave, a window box of flowers on the side and a heart over the bench
+	for k in range(15):
+		B.cyl(s, 0.18, 0.18, 0.05, Vector3(-2.52 + k * 0.36, 2.98, 1.6), B.mat("fdf6e6" if k % 2 else "f3cf7c", 0.8), Vector3(PI / 2.0, 0, 0), 18)
+	for sx in [-0.075, 0.075]:
+		B.sphere(s, 0.12, Vector3(0.45 + sx, 1.85, -1.22), B.mat("e0705e", 0.7), Vector3(1, 1, 0.3), 16)
+	B.mesh_inst(s, B.round_box(Vector3(0.17, 0.17, 0.06), 0.02), Vector3(0.45, 1.78, -1.22), B.mat("e0705e", 0.7), Vector3(0, 0, PI / 4.0))
+	B.mesh_inst(s, B.round_box(Vector3(0.36, 0.3, 1.5), 0.06), Vector3(-2.74, 1.0, -0.15), B.mat("c98f5c", 0.75))
+	var blooms := []
+	for k in range(9):
+		blooms.append([Transform3D(Basis.from_euler(Vector3(0, k * 1.3, 0.12 * ((k * 5) % 5 - 2))), Vector3(-2.74 + 0.05 * ((k % 3) - 1), 1.1, -0.78 + k * 0.157)), Color(["ff9fc4", "ffd84f", "fff6e8"][k % 3]).srgb_to_linear()])
+	Nature.scatter(s, Nature.flower("round", 0.42, 0.1), blooms, B.plant_mat(0.02), true)
 	s.add_child(lbl)
 	B.solid(s, Vector3(5.0, 2.4, 0.5), Vector3(0, 1.2, -1.15))
 	B.solid(s, Vector3(2.3, 1.0, 0.9), Vector3(-1.1, 0.5, -0.8))
