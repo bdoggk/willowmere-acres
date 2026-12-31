@@ -1539,8 +1539,9 @@ func _build_buildings() -> void:
 	for lx in [-0.3, 0.3]:
 		B.box(easel, Vector3(0.05, 1.3, 0.05), Vector3(lx, 0.62, 0), wood, Vector3(-0.12, 0, 0))
 	B.box(easel, Vector3(0.05, 1.25, 0.05), Vector3(0, 0.6, -0.3), wood, Vector3(0.35, 0, 0))
-	B.box(easel, Vector3(0.72, 0.62, 0.04), Vector3(0, 0.98, 0.05), B.mat("4a2e1c", 0.8), Vector3(-0.12, 0, 0))
-	B.box(easel, Vector3(0.64, 0.54, 0.02), Vector3(0, 0.98, 0.08), B.mat("27302a", 0.95), Vector3(-0.12, 0, 0))
+	B.mesh_inst(easel, B.round_box(Vector3(1.02, 0.78, 0.06), 0.03), Vector3(0, 0.98, 0.05), B.mat("c98f5c", 0.8), Vector3(-0.12, 0, 0))
+	B.mesh_inst(easel, B.round_box(Vector3(0.9, 0.66, 0.03), 0.014), Vector3(0, 0.98, 0.078), B.mat("3f5a50", 0.95), Vector3(-0.12, 0, 0))
+	Nature.roses(easel, Vector3(-0.44, 1.35, 0.06), 0.05, 3, 0.06, ["ff9fb2", "fff0f4", "f3cf7c"])
 	var chalk := Label3D.new()
 	chalk.font = B.font("Fredoka", 600)
 	chalk.text = "FRESH TODAY\npotatoes · carrots\ncorn · tomatoes\neggs & milk"
@@ -1549,7 +1550,7 @@ func _build_buildings() -> void:
 	chalk.modulate = Color("eeeadf")
 	chalk.outline_size = 0
 	chalk.double_sided = false
-	chalk.position = Vector3(0, 0.98, 0.1)
+	chalk.position = Vector3(0, 0.98, 0.102)
 	chalk.rotation.x = -0.12
 	easel.add_child(chalk)
 	# Sign board hung from the front posts, under the awning (a floating label

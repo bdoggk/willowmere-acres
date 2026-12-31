@@ -43,6 +43,7 @@ var fuel_bar: ProgressBar
 var hop_bar: ProgressBar
 var modal: Control
 var modal_title: Label
+var modal_icon: TextureRect
 var tabs_box: HBoxContainer
 var content: VBoxContainer
 var scroll: ScrollContainer
@@ -580,7 +581,8 @@ func _build_modal() -> void:
 	var head := HBoxContainer.new()
 	v.add_child(head)
 	head.add_theme_constant_override("separation", 10)
-	head.add_child(UI.icon("leaf", 30))
+	modal_icon = UI.icon("leaf", 34)
+	head.add_child(modal_icon)
 	modal_title = _head("", 29, INK)
 	modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -770,12 +772,19 @@ func _tabs(list: Array) -> void:
 		tabs_box.add_child(b)
 	tabs_box.visible = list.size() > 0
 
+## The little picture beside each window's title.
+const PAGE_ICON := {"market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
+	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear"}
+
 func refresh() -> void:
 	var keep := _focus_index()
 	if booth:
 		booth.rest()
 	for c in content.get_children():
 		c.queue_free()
+	var ic: String = PAGE_ICON.get(cur_kind, "leaf")
+	modal_icon.texture = load("res://icons/%s.png" % ic)
+	modal_icon.modulate = UI.icon_col(ic)
 	match cur_kind:
 		"market":
 			_market()
@@ -1033,9 +1042,7 @@ func _orders() -> void:
 		var o: Dictionary = G.orders[i]
 		var c: Dictionary = G.CUSTOMERS.get(o["who"], {"name": o["who"], "from": ""})
 		var days := int(o["due"]) - G.day
-		_heading("%s  ·  %s" % [c["name"], c["from"]])
-		if String(o.get("note", "")) != "":
-			_text("“%s”" % o["note"], 16, INK)
+		_asker(String(o["who"]), "%s  ·  %s" % [c["name"], c["from"]], String(o.get("note", "")))
 		var have := []
 		for it in o["items"]:
 			have.append("%d of %d %s" % [mini(int(G.inv.get(it, 0)), int(o["items"][it])), int(o["items"][it]), String(G.ITEMS[it]["name"]).to_lower()])
@@ -1043,6 +1050,30 @@ func _orders() -> void:
 		var idx := i
 		_row(G.order_text(o), "%s  ·  You have %s" % [due, ", ".join(have)],
 			[["Deliver", func(): G.deliver_order(idx), G.can_deliver(o)]], G.money_text(float(o["reward"])))
+
+## A small portrait beside a name and a few words: who sent an order or a letter.
+func _asker(id: String, title: String, note: String) -> void:
+	if not Folk.looks().has(id):
+		_heading(title)
+		if note != "":
+			_text("“%s”" % note, 16, INK)
+		return
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 4)
+	content.add_child(gap)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 14)
+	hb.add_child(Portrait.snap(self, id, 72))
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(vb)
+	vb.add_child(_head(title, 18, ACCENT_HI))
+	if note != "":
+		var l := _label("“%s”" % note, 16, INK)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(l)
+	content.add_child(hb)
 
 var mail_open := -1
 var villager_id := ""
@@ -1167,7 +1198,7 @@ func _mail() -> void:
 	if not G.mail[mail_open]["read"]:
 		G.read_letter(mail_open)
 	var l: Dictionary = G.mail[mail_open]
-	_heading("%s  ·  from %s" % [l["title"], G.letter_from(l)])
+	_asker(String(l["from"]), "%s  ·  from %s" % [l["title"], G.letter_from(l)], "")
 	_text(l["body"], 16, INK)
 	var gt := G.gift_text(l["gift"])
 	if gt != "":

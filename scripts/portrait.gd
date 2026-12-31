@@ -16,6 +16,24 @@ func _init() -> void:
 	msaa_3d = Viewport.MSAA_4X
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 
+static var _snaps := {}
+
+## A small still picture of someone, taken once and kept, for lists of orders and letters.
+static func snap(host: Node, id: String, px: float) -> Control:
+	var p: Portrait = _snaps.get(id)
+	if p == null or not is_instance_valid(p):
+		p = Portrait.new()
+		p.size = Vector2i(192, 192)
+		host.add_child(p)
+		p.show_person(id)
+		for k in range(12):
+			Folk.animate(p.parts, 0.05, 0.0, false)
+		(p.parts["face"] as ShaderMaterial).set_shader_parameter("blink", 0.0)
+		p.set_process(false)
+		p.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_snaps[id] = p
+	return p.framed(px)
+
 func _ready() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -50,7 +68,7 @@ func show_person(id: String) -> void:
 		_holder.remove_child(c)
 		c.queue_free()
 	parts = Folk.make(_holder, id)
-	parts["joy"] = 1.2
+	parts["joy"] = 1.2 if size.x > 200 else 0.0
 	var eye := 1.5 if id == "chef" else 1.33
 	var cam := get_camera_3d()
 	cam.position = Vector3(0, eye + 0.02, 3.0)
