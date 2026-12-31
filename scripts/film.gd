@@ -479,12 +479,12 @@ func _ride() -> void:
 	_key(KEY_SHIFT, true)
 	var a: float = h.START + 0.35
 	var t := 0.0
-	while t < 6.5:
+	while t < 5.2:
 		var p: Vector3 = m.player.global_position
 		var here := atan2((p.z - 8.0) / 20.5, (p.x + 81.0) / 10.5)
 		var to: Transform3D = h._oval(here + 0.3)
 		m.yaw = lerp_angle(m.yaw, _yaw_to(to.origin), 0.35)
-		off = off.lerp(Vector3(9.5, 3.2, 1.0) if p.x > -81.0 else Vector3(-9.5, 3.2, 1.0), 0.06)
+		off = off.lerp(Vector3(8.0, 3.0, 2.0), 0.06)
 		for j in h.JUMPS:
 			var q: Vector3 = h._oval(j).origin
 			if h.hop <= 0.0 and Vector2(p.x - q.x, p.z - q.z).length() < 3.1 and (q - p).dot(Vector3(-sin(m.yaw), 0, -cos(m.yaw))) > 1.0:
@@ -514,17 +514,17 @@ func _furnish() -> void:
 	_window()
 	await _roll(0.8)
 	m.hud.scroll.scroll_vertical = 0
-	await _press_at(Vector2(640, 520), func():
-		G.buy_furniture("sofa")
+	await _press_at(Vector2(430, 400), func():
+		G.buy_furniture("armchair")
 		m.hud.close_modal()
 		h.arrange.fetch(G.attic.size() - 1), 0.1)
 	ptr.visible = false
 	crop_to = Rect2(0, 0, 1280, 720)
 	var y0: float = m.yaw
-	var y1 := _yaw_to(o + Vector3(-1.0, 0, 0.3))
+	var y1 := _yaw_to(o + Vector3(-1.3, 0, 0.7))
 	await _roll(1.6, func(t: float):
 		m.yaw = lerp_angle(y0, y1, smoothstep(0.0, 1.0, t))
-		m.pitch = lerpf(0.2, 0.42, t))
+		m.pitch = lerpf(0.2, 0.5, t))
 	await _roll(0.4)
 	for i in range(2):
 		await _tap(KEY_R)
