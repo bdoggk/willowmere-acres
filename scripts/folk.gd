@@ -43,9 +43,19 @@ uniform int pattern = 0;
 uniform float rough = 0.8;
 uniform float metal = 0.0;
 uniform float sheen = 0.3;
+instance uniform vec2 tuck = vec2(9.0, 0.0);
 """ + BEND + """
 void vertex() {
 	lp = VERTEX;
+	if (tuck.x < 5.0) {
+		// hair under a hat lies flat against the head
+		vec3 q = VERTEX - vec3(0.0, 0.27, 0.01);
+		float h = (q.y - tuck.x) * cos(tuck.y) + (q.z + 0.015) * sin(tuck.y);
+		vec3 mid = vec3(0.0, 0.03, -0.018);
+		float l = length((q - mid) / vec3(0.262, 0.255, 0.255));
+		vec3 flat_q = mid + (q - mid) / max(l, 1.0);
+		VERTEX = mix(VERTEX, flat_q + vec3(0.0, 0.27, 0.01), smoothstep(-0.012, 0.022, h));
+	}
 	bend_limb(VERTEX, NORMAL);
 }
 float line(float x, float w) {
@@ -322,8 +332,14 @@ static func make(parent: Node3D, id: String) -> Dictionary:
 	root.scale = Vector3.ONE * float(look["height"])
 	var p := {"root": root, "id": id, "face": _skin_mat(look["face"], true), "amt": 0.0, "blink_t": randf_range(0.5, 4.0), "clock": randf() * 100.0, "talk": 0.0, "bend": {}, "stride": float(look.get("stride", 1.0))}
 	var plain := _skin_mat(look["face"], false)
+	p["skin"] = plain
 	for nm in ["body", "head", "arm_l", "arm_r", "leg_l", "leg_r"]:
-		var n: Node3D = root.get_node(nm)
+		var n: Node3D = root.get_node_or_null(nm)
+		if n == null:   # the farmer's legs arrive with whatever they wear
+			n = Node3D.new()
+			n.name = nm
+			n.position = Vector3(-0.085 if nm.ends_with("_l") else 0.085, 0.62, 0.0)
+			root.add_child(n)
 		p[nm] = n
 		for mi in n.get_children():
 			var slot := String(mi.name)
@@ -353,6 +369,8 @@ static func make(parent: Node3D, id: String) -> Dictionary:
 		set_bend(p, "leg" + sfx, 0.0)
 	p["upper"] = upper
 	B.no_gi(root)
+	if id == "farmer":
+		Wardrobe.wear(p, Wardrobe.now)
 	return p
 
 ## Bends an elbow (negative: forearm comes forward) or a knee (positive: heel goes back).

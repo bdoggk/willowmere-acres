@@ -70,6 +70,7 @@ func build() -> void:
 	_shell()
 	_hearth()
 	_bedroom()
+	_wardrobe()
 	_kitchen()
 	_table()
 	_nook()
@@ -214,6 +215,28 @@ func _bedroom() -> void:
 	_lamp(n.position + Vector3(0.15, 1.3, 0.05), "ffc98a", 3.6, 0.15, 1.3)
 	_rug(Vector3(-2.35, 0, -0.55), 0.8, 0.62, ["8fa7cf", "f6e7c4", "8fa7cf", "fbf3e2"])
 	_picture(Vector3(-HALF.x + 0.03, 2.35, -2.45), PI / 2.0, 0.5, 0.62, "fbeed2", 1)
+
+## A tall standing mirror and a rail of clothes: change how you look here.
+func _wardrobe() -> void:
+	var wood := B.mat("d9a875", 0.7)
+	var g := _group(Vector3(-HALF.x + 0.26, 0, -0.32), PI / 2.0)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color("dcebea")
+	glass.metallic = 0.55
+	glass.roughness = 0.12
+	for s in [[Vector3(0.62, 1.62, 0.07), 0.0, wood], [Vector3(0.49, 1.48, 0.075), 0.006, glass]]:
+		var w: Vector3 = s[0]
+		_soft(g, w, Vector3(0, 0.95, float(s[1])), s[2], 0.03, Vector3(-0.08, 0, 0))
+	for sx in [-0.36, 0.36]:
+		_soft(g, Vector3(0.06, 1.1, 0.06), Vector3(sx, 0.55, 0), wood, 0.025)
+		_soft(g, Vector3(0.07, 0.06, 0.46), Vector3(sx, 0.04, 0.04), wood, 0.025)
+		B.sphere(g, 0.045, Vector3(sx, 1.12, 0), B.mat("e0705e", 0.6))
+	# a little bow on top
+	for s in [-1.0, 1.0]:
+		B.sphere(g, 0.075, Vector3(s * 0.075, 1.79, -0.06), B.mat("e0705e", 0.8), Vector3(1.1, 0.7, 0.4), 16)
+	B.sphere(g, 0.035, Vector3(0, 1.79, -0.05), B.mat("c85a4a", 0.8))
+	B.solid(self, Vector3(0.4, 1.8, 0.8), g.position + Vector3(0, 0.9, 0))
+	_spot(g.position + Vector3(0.35, 0, 0), 1.5, "Change your look", func(): m.hud.open("look"))
 
 func _kitchen() -> void:
 	var teal := B.mat("7fb0a8", 0.65)

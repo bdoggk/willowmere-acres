@@ -1,7 +1,7 @@
 extends SceneTree
 ## A quick photo studio for models, much faster than the whole game.
 ##   godot --path . -s tools/studio.gd --resolution 1200x700 -- OUT.png who[,who...] [dist] [yaw] [look_y] [pose] [spacing]
-## who: a name from data/folk.json, or an animal. pose: idle, walk, talk, blink.
+## who: a name from data/folk.json, or an animal. pose: idle, walk, talk, blink, sit.
 
 func _initialize() -> void:
 	_run()
@@ -53,6 +53,15 @@ func _run() -> void:
 		root.add_child(h)
 		h.position.x = (i - (who.size() - 1) * 0.5) * gap
 		h.rotation.y = yaw
+		# look_hair=bob+hat=cap: the farmer dressed up; look_? is a surprise
+		if who[i].begins_with("look_"):
+			seed(i * 7 + 11)
+			var d := Wardrobe.surprise() if who[i] == "look_?" else Wardrobe.START.duplicate()
+			for kv in who[i].substr(5).split("+"):
+				if "=" in kv:
+					d[kv.get_slice("=", 0)] = kv.get_slice("=", 1)
+			Wardrobe.now = d
+			who[i] = "farmer"
 		if who[i].begins_with("plant_"):
 			_plant(h, who[i].substr(6))
 		elif Folk.looks().has(who[i]):
@@ -62,7 +71,12 @@ func _run() -> void:
 				Folk.wrap_up(p)
 				Folk.dress_for(p, pose == "rain", pose == "cold")
 				p["joy"] = 9.0 if pose == "joy" else 0.0
-			for k in range(20):
+			if pose == "sit":
+				for l in ["leg_l", "leg_r", "arm_l", "arm_r"]:
+					p[l].rotation.x = -1.45 if l.begins_with("leg") else -1.0
+					Folk.set_bend(p, l, 1.15 if l.begins_with("leg") else -0.45)
+				Wardrobe.sit(p)
+			for k in range(0 if pose == "sit" else 20):
 				Folk.animate(p, 0.05, 0.9 + i * 0.8, pose == "walk")
 			var f: ShaderMaterial = p["face"]
 			f.set_shader_parameter("blink", 1.0 if pose == "blink" else 0.0)

@@ -206,41 +206,6 @@ def straw_hat(F, y=.105, brim=.40, tilt=-.10):
     return c, R
 
 
-def farmer():
-    F = Folk("farmer", seed=3)
-    F.base()
-    F.top("shirt", y0=.775)
-    F.sleeves("shirt", cuff=.007)
-    F.trousers("denim", waist=.80, cuff=.013, cuff_slot="cuff")
-    # overall bib and straps, wrapped round the body
-    F.shell("bib", "denim", .023, [lambda P: np.abs(P[:, 0]) - (.112 - (P[:, 1] - .78) * .12), lambda P: P[:, 1] - .985, lambda P: .74 - P[:, 1], lambda P: -P[:, 2] + .02], (-.16, .71, 0), (.16, 1.02, .22), .0098, .012)
-    F.shell("backbib", "denim", .021, [lambda P: np.abs(P[:, 0]) - (.115 - np.maximum(P[:, 1] - .80, 0) * .30), lambda P: P[:, 1] - .96, lambda P: .74 - P[:, 1], lambda P: P[:, 2] + .02], (-.16, .71, -.2), (.16, .99, .01), .0105, .012)
-    F.shell("strap", "denim", .019, [lambda P: np.abs(np.abs(P[:, 0]) - .080) - .020, lambda P: .93 - P[:, 1]], (-.13, .90, -.17), (.13, 1.15, .19), .0085, .007)
-    F.shell("pocket", "denim", .031, [lambda P: np.abs(P[:, 0]) - .056, lambda P: np.abs(P[:, 1] - .885) - .043, lambda P: -P[:, 2]], (-.08, .82, -.02), (.08, .95, .21), .0085, .01, paint=lambda P: (P[:, 1] > .912) * 1.0)
-    F.buttons("brass", [.958], x=.080, d=.027, r=.0135)
-    F.buttons("brass", [.958], x=-.080, d=.027, r=.0135)
-    # neckerchief
-    k = su(.02, tor((0, 1.088, .004), .070, .021, rot(.22, 0, 0), sx=1.08), ell((0, 1.052, .088), (.021, .019, .018)), rc((-.006, 1.045, .092), (-.034, 1.0, .122), .012, .022), rc((.006, 1.045, .092), (.036, 1.004, .120), .012, .020))
-    F.add("scarf", "body", "band", k, (-.13, .95, -.12), (.13, 1.15, .17), .0085)
-    F.boots(.165)
-    # tousled hair under the hat: a swept fringe, side locks and a stubby tail at the nape
-    cap = F.cap(front=.10, low=-.085)
-    fr = F.fringe([
-        ([(-.02, .125, .215), (-.085, .092, .245), (-.170, .040, .215)], .030, .036, .008),
-        ([(.00, .125, .22), (-.035, .098, .258), (-.105, .056, .252)], .030, .036, .007),
-        ([(.02, .125, .22), (.025, .098, .262), (-.026, .062, .274)], .030, .034, .006),
-        ([(.04, .125, .215), (.090, .094, .248), (.058, .056, .267)], .030, .034, .006),
-        ([(.06, .12, .205), (.15, .090, .220), (.160, .036, .222)], .030, .036, .007),
-        ([(.17, .12, .12), (.232, .02, .115), (.226, -.10, .115)], .030, .034, .007),
-        ([(-.17, .12, .12), (-.232, .02, .115), (-.226, -.10, .115)], .030, .034, .007),
-        ([(.20, .08, .02), (.262, .035, .055), (.262, -.045, .068)], .030, .030, .007),
-        ([(-.20, .08, .02), (-.262, .035, .055), (-.262, -.045, .068)], .030, .030, .007)])
-    nape = F.fringe([([(x, -.02, -.19), (x * 1.15, -.13, -.225), (x * 1.3, -.215 + abs(x) * .3, -.20 + abs(x) * .25)], .046, .044, .009) for x in (-.17, -.115, -.058, 0, .058, .115, .17)])
-    F.hair(su(.014, cap, fr, nape))
-    straw_hat(F)
-    return F
-
-
 def rosa():
     F = Folk("rosa", belly=.006, seed=4)
     F.base()
@@ -465,7 +430,8 @@ def arlo():
     return F
 
 
-CAST = dict(farmer=farmer, rosa=rosa, bakery=mabel, school=penhallow, inn=dottie, weaver=odessa, chef=arlo)
+# the farmer is in wardrobe.py
+CAST = dict(rosa=rosa, bakery=mabel, school=penhallow, inn=dottie, weaver=odessa, chef=arlo)
 
 if __name__ == "__main__":
     out = sys.argv[1]

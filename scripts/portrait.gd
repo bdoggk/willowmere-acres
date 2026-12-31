@@ -8,7 +8,7 @@ var parts := {}
 var _holder: Node3D
 var _rest := 0
 
-const BACKS := {"rosa": "f7cfa8", "bakery": "f9d9b8", "inn": "bfe0d2", "chef": "f6c9bb", "weaver": "d9cdee", "school": "bcdcec"}
+const BACKS := {"farmer": "cfe5c0", "rosa": "f7cfa8", "bakery": "f9d9b8", "inn": "bfe0d2", "chef": "f6c9bb", "weaver": "d9cdee", "school": "bcdcec"}
 
 func _init() -> void:
 	size = Vector2i(384, 384)
@@ -75,6 +75,20 @@ func show_person(id: String) -> void:
 	for c in get_children():
 		if c is WorldEnvironment:
 			c.environment.background_color = Color(String(BACKS.get(id, "bfe0d2")))
+
+## The whole farmer, head to boots, for the wardrobe mirror.
+func full_length(close: bool) -> void:
+	var fresh := who != "farmer"
+	show_person("farmer")
+	var cam := get_camera_3d()
+	var to := Vector3(0, 1.36, 3.9) if close else Vector3(0, 0.96, 5.6)
+	if fresh:
+		cam.position = to
+	elif not cam.position.is_equal_approx(to):
+		cam.create_tween().tween_property(cam, "position", to, 0.35).set_trans(Tween.TRANS_SINE)
+
+func turn(a: float) -> void:
+	_holder.create_tween().tween_property(_holder, "rotation:y", _holder.rotation.y + a, 0.3).set_trans(Tween.TRANS_SINE)
 
 func beam(words: bool = true) -> void:
 	if not parts.is_empty():

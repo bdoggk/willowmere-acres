@@ -3,6 +3,7 @@ extends Node
 
 signal toast(msg: String)
 signal world_changed
+signal look_changed
 
 const SAVE_PATH := "user://willowmere_save.json"
 const CELL := 3.0
@@ -426,7 +427,14 @@ func _ready() -> void:
 	load_settings()
 	new_game()
 
+## Change one thing about how the farmer looks (see wardrobe.gd).
+func set_look(k: String, v: String) -> void:
+	Wardrobe.now[k] = v
+	look_changed.emit()
+
 func new_game() -> void:
+	Wardrobe.now = Wardrobe.START.duplicate()
+	look_changed.emit()
 	money = float(econ("start_money"))
 	day = 1
 	time = DAY_START
@@ -1543,7 +1551,7 @@ func save_game() -> bool:
 		"money": money, "day": day, "time": time, "energy": energy, "hunger": hunger, "fun": fun,
 		"inv": inv, "seeds": seeds, "ferts": ferts, "sel_fert": sel_fert, "feed": feed, "fuel": fuel, "hopper": hopper,
 		"hop_cap": hop_cap, "imps": imps, "chickens": chickens, "cows": cows, "pigs": pigs, "sheep": sheep, "truffle_wait": truffle_wait, "wool_grow": wool_grow, "pigs_day": pigs_day, "sheep_day": sheep_day, "eggs_wait": eggs_wait,
-		"milk_wait": milk_wait, "decor": decor, "paint": paint, "friend": friend, "talked_day": talked_day,
+		"milk_wait": milk_wait, "decor": decor, "paint": paint, "look": Wardrobe.now, "friend": friend, "talked_day": talked_day,
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
@@ -1636,6 +1644,8 @@ func load_game() -> bool:
 	milk_wait = int(d.get("milk_wait", 0))
 	decor = d.get("decor", {})
 	paint = str(d.get("paint", paint))
+	Wardrobe.now = Wardrobe.tidy(d.get("look"))
+	look_changed.emit()
 	friend = int(d.get("friend", 0))
 	talked_day = int(d.get("talked_day", 0))
 	pantry_day = int(d.get("pantry_day", 0))

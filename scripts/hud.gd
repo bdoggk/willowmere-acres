@@ -90,6 +90,7 @@ func _ready() -> void:
 	wheel = WheelScript.new()
 	root.add_child(wheel)
 	journal = JournalScript.new()
+	journal.main = main
 	root.add_child(journal)
 	_build_title()
 	_ignore_mouse(lay)
@@ -597,11 +598,20 @@ func _build_modal() -> void:
 	tabs_box = HBoxContainer.new()
 	tabs_box.add_theme_constant_override("separation", 10)
 	v.add_child(tabs_box)
+	var mid := HBoxContainer.new()
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_theme_constant_override("separation", 18)
+	v.add_child(mid)
+	look_side = VBoxContainer.new()
+	look_side.add_theme_constant_override("separation", 8)
+	look_side.visible = false
+	mid.add_child(look_side)
 	scroll = ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
-	v.add_child(scroll)
+	mid.add_child(scroll)
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 8)
@@ -633,10 +643,16 @@ func close_modal() -> void:
 	modal.visible = false
 	if booth:
 		booth.rest()
+	if mirror:
+		mirror.rest()
 	if title_scr.visible:
 		apply_focus()
 	if cur_kind == "report":
 		report_lines = []
+	if cur_kind == "look" and first_look:
+		first_look = false
+		open("report")
+		return
 	cur_kind = ""
 
 ## Controller LB/RB: previous or next tab of the open menu.
@@ -774,12 +790,15 @@ func _tabs(list: Array) -> void:
 
 ## The little picture beside each window's title.
 const PAGE_ICON := {"market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
-	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear"}
+	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile"}
 
 func refresh() -> void:
 	var keep := _focus_index()
 	if booth:
 		booth.rest()
+	look_side.visible = cur_kind == "look"
+	if mirror and cur_kind != "look":
+		mirror.rest()
 	for c in content.get_children():
 		c.queue_free()
 	var ic: String = PAGE_ICON.get(cur_kind, "leaf")
@@ -816,6 +835,8 @@ func refresh() -> void:
 			_help()
 		"menu":
 			_menu()
+		"look":
+			_look()
 	if not modal.visible:
 		return
 	# Same page: stay on the same button. New page or tab: start at the top.
@@ -1181,6 +1202,132 @@ func _villager() -> void:
 		_row("Give %s" % String(G.ITEMS[item]["name"]).to_lower(), "You have %d. Friendship +%d, Fun +3." % [int(G.inv[item]), G.FRIEND_GIFT],
 			[["Give", func(): villager_line = G.give_gift(villager_id, item); booth.beam(), true]])
 
+# ---------------- the wardrobe ----------------
+var look_side: VBoxContainer
+var mirror: Portrait
+var first_look := false      # choosing a look for a brand new farm: the welcome comes after
+
+func _look() -> void:
+	modal_title.text = "Who's moving in?" if first_look else "Change your look"
+	if mirror == null:
+		_build_mirror()
+	(look_side.get_meta("done") as Button).text = "Start farming" if first_look else "All done"
+	_tabs(["You", "Hair", "Hat", "Clothes"])
+	mirror.full_length(cur_tab != "Clothes")
+	Wardrobe.wear(mirror.parts, Wardrobe.now)
+	match cur_tab:
+		"You":
+			_swatches("Skin", "skin")
+			_swatches("Eyes", "eyes")
+			_choices("Cheeks", "cheeks")
+			_choices("Lashes", "lashes")
+			_choices("Glasses", "glasses")
+			_choices("Beard", "beard")
+		"Hair":
+			_choices("Style", "hair")
+			_swatches("Colour", "hair_col")
+		"Hat":
+			_choices("Hat", "hat")
+			_swatches("Ribbons and trimmings", "accent")
+		"Clothes":
+			_choices("Outfit", "outfit")
+			var o: String = Wardrobe.now["outfit"]
+			_swatches({"overalls": "Overalls", "flannel": "Jeans", "jumper": "Trousers", "dress": "Dress", "raincoat": "Coat"}[o], "main")
+			if o != "raincoat":
+				_swatches({"overalls": "Shirt", "flannel": "Shirt", "jumper": "Jumper", "dress": "Blouse"}[o], "top")
+			_swatches({"overalls": "Neckerchief", "jumper": "Stripes", "dress": "Bow", "raincoat": "Wellies"}.get(o, "Hat ribbon"), "accent")
+
+func _build_mirror() -> void:
+	mirror = Portrait.new()
+	mirror.size = Vector2i(480, 760)
+	add_child(mirror)
+	var t := TextureRect.new()
+	t.texture = mirror.get_texture()
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.custom_minimum_size = Vector2(220, 348)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+void fragment() {
+	vec2 half_s = vec2(110.0, 174.0);
+	vec2 q = abs((UV - 0.5) * 2.0 * half_s) - half_s + 26.0;
+	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 26.0;
+	float e = fwidth(d);
+	vec4 c = texture(TEXTURE, UV);
+	vec3 ring = mix(vec3(1.0, 0.98, 0.94), vec3(0.894, 0.796, 0.608), smoothstep(-2.5 - e, -2.5 + e, d));
+	COLOR = vec4(mix(c.rgb, ring, smoothstep(-7.0 - e, -7.0 + e, d)), 1.0 - smoothstep(-e, 0.0, d));
+}"""
+	var mt := ShaderMaterial.new()
+	mt.shader = sh
+	t.material = mt
+	look_side.add_child(t)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	look_side.add_child(hb)
+	for s in [["Turn", func(): mirror.turn(PI / 4.0)], ["Surprise", func():
+		Wardrobe.now = Wardrobe.surprise()
+		G.look_changed.emit()
+		mirror.beam(false)
+		refresh()]]:
+		var b := Button.new()
+		b.text = s[0]
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(s[1])
+		hb.add_child(b)
+	var ok := Button.new()
+	ok.focus_mode = Control.FOCUS_NONE
+	UI.style_button(ok, "sage", 16)
+	ok.pressed.connect(close_modal)
+	look_side.add_child(ok)
+	look_side.set_meta("done", ok)
+
+func _pick(k: String, v: String) -> void:
+	G.set_look(k, v)
+	mirror.beam(false)
+	refresh()
+
+func _choices(title: String, k: String) -> void:
+	_heading(title)
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 8)
+	f.add_theme_constant_override("v_separation", 8)
+	for o in Wardrobe.LISTS[k]:
+		var v: String = o[0]
+		var b := Button.new()
+		b.text = o[1]
+		b.focus_mode = Control.FOCUS_NONE
+		UI.style_tab(b, Wardrobe.now[k] == v)
+		b.pressed.connect(func(): _pick(k, v))
+		f.add_child(b)
+	content.add_child(f)
+
+func _swatches(title: String, k: String) -> void:
+	_heading(title)
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 9)
+	f.add_theme_constant_override("v_separation", 9)
+	for c in Wardrobe.COLS[k]:
+		var hex: String = c
+		var on: bool = Wardrobe.now[k] == hex
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(42, 42)
+		b.focus_mode = Control.FOCUS_NONE
+		for st in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(hex)
+			sb.set_corner_radius_all(21)
+			sb.set_border_width_all(4 if on or st != "normal" else 2)
+			sb.border_color = ACCENT if st in ["hover", "focus"] else (INK if on else UI.EDGE)
+			if st == "focus":
+				sb.draw_center = false
+				sb.set_expand_margin_all(4)
+				sb.set_corner_radius_all(25)
+			b.add_theme_stylebox_override(st, sb)
+		b.pressed.connect(func(): _pick(k, hex))
+		f.add_child(b)
+	content.add_child(f)
+
 ## The farmhouse mailbox: the open letter on top, then every letter, newest first.
 func _mail() -> void:
 	modal_title.text = "Mailbox"
@@ -1475,6 +1622,8 @@ func _menu_game() -> void:
 		opts.append(["Off" if m == 0 else "%d min" % m, _set_autosave.bind(m), true, G.autosave_min == m])
 	_row("Autosave", "Saves quietly in the background while you play. The game also saves every morning and when you quit.", opts)
 	var when := ("Last saved at %s." % G.last_saved) if G.last_saved != "" else "Not saved yet this session."
+	if main.started and not title_scr.visible:
+		_row("Your farmer", "Skin, hair, hats and clothes. There's a mirror by the bed in the farmhouse too.", [["Change your look", func(): open("look"), true]])
 	_row("Save now", when + ("" if G.pad else "  Shortcut: F5."), [["Save", func(): main.save_now(), main.started and not title_scr.visible]])
 
 func _menu_audio() -> void:
@@ -1615,6 +1764,8 @@ func _new_farm() -> void:
 	if not G.has_save() or new_sure > 0:
 		new_sure = 0
 		main.start_game(false)
+		first_look = true
+		open("look")
 		return
 	new_sure = 1
 	new_btn.text = "Replace your farm? Press again"
@@ -1638,6 +1789,8 @@ func show_title() -> void:
 		var d := G._read_save(G.SAVE_PATH)
 		if d.is_empty():
 			d = G._read_save(G.SAVE_PATH + ".bak")
+		Wardrobe.now = Wardrobe.tidy(d.get("look"))
+		G.look_changed.emit()
 		var dn := int(d.get("day", 1))
 		continue_btn.text = "Continue  ·  day %d" % dn
 	# the big green button is the one you most likely want

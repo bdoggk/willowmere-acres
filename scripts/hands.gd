@@ -24,8 +24,18 @@ var skin: StandardMaterial3D
 func _init() -> void:
 	name = "Hands"
 	skin = _skin(SKIN)
+	_tone()
 	pivot = Node3D.new()
 	add_child(pivot)
+
+## The same skin as the rest of you, a touch lighter because it is seen so close.
+func _tone() -> void:
+	var c := Color(String(Wardrobe.now["skin"]))
+	skin.albedo_color = Color(minf(c.r * 1.07, 1.0), minf(c.g * 1.03, 1.0), c.b)
+
+func redress() -> void:
+	_tone()
+	hold(maxi(kind, 0))
 
 func _skin(hex: String) -> StandardMaterial3D:
 	var s := StandardMaterial3D.new()
@@ -149,8 +159,10 @@ func _lit(hex: String, rough: float = 0.85, metal: float = 0.0) -> StandardMater
 func _forearm(wrist: Vector3) -> void:
 	var dir := (ELBOW - wrist).normalized()
 	_tube(pivot, [wrist - dir * 0.03, wrist + dir * 0.03, wrist + dir * 0.12, wrist + dir * 0.2], [0.032, 0.0315, 0.036, 0.042], skin, 24)
-	var shirt := _lit("fbf3e2", 0.95)
-	var cuff := _lit("fffaf0", 0.95)
+	var d := Wardrobe.now
+	var cloth: String = d["main"] if d["outfit"] == "raincoat" else d["top"]
+	var shirt := _lit(cloth, 0.95)
+	var cuff := _lit(String(d["accent"]) if d["outfit"] == "jumper" else Color(cloth).lightened(0.3).to_html(false), 0.95)
 	_tube(pivot, [wrist + dir * 0.17, wrist + dir * 0.3, wrist + dir * 0.75], [0.052, 0.062, 0.085], shirt, 26)
 	for k in range(2):
 		var ring := TorusMesh.new()

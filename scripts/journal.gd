@@ -152,6 +152,10 @@ func update_hints() -> void:
 		c.queue_free()
 	var list := [["B", "Back"], ["LB / RB", "Switch tab"], ["D-pad", "Select skill"], ["LT / RT", "Skill branch"], ["A", "Learn"]] if G.pad \
 		else [["Esc", "Back"], ["Q / E", "Switch tab"], ["Click", "Select skill"], ["Enter", "Learn"]]
+	if tab != "skills":
+		list = list.filter(func(kv): return kv[1] in ["Back", "Switch tab"])
+		if tab == "character":
+			list.append(["A" if G.pad else "Enter", "Change your look"])
 	for kv in list:
 		hints.add_child(_key(kv[0], kv[1]))
 	var names := ["LB", "RB"] if G.pad else ["Q", "E"]
@@ -219,7 +223,14 @@ func select_skill(id: String) -> void:
 	sel = id
 	refresh()
 
+func _to_wardrobe() -> void:
+	main.toggle_journal()
+	main.hud.open("look")
+
 func learn_selected() -> void:
+	if tab == "character":
+		_to_wardrobe()
+		return
 	if tab == "skills" and G.unlock_skill(sel):
 		refresh()
 
@@ -238,6 +249,7 @@ func refresh() -> void:
 	for c in body.get_children():
 		body.remove_child(c)
 		c.queue_free()
+	update_hints()
 	match tab:
 		"skills":
 			_build_skills()
@@ -487,6 +499,16 @@ func _build_character() -> void:
 	_bar(v, "Hunger", G.hunger, Color("d9774f"))
 	_bar(v, "Fun", G.fun, UI.SKY)
 	_bar(v, "Friendship with Rosa", float(G.friend), ACCENT)
+	var gap2 := Control.new()
+	gap2.custom_minimum_size = Vector2(0, 4)
+	v.add_child(gap2)
+	var lk := Button.new()
+	lk.text = "Change your look"
+	lk.focus_mode = Control.FOCUS_NONE
+	UI.style_button(lk, "sage", 18)
+	lk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	lk.pressed.connect(_to_wardrobe)
+	v.add_child(lk)
 	# right: learned skills
 	var r := VBoxContainer.new()
 	r.add_theme_constant_override("separation", 12)

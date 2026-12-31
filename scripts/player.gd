@@ -5,7 +5,9 @@ var parts := {}
 var face := 0.0
 var walk_t := 0.0
 var swing := 0.0
+var stroke := 0.0          # seconds left of petting someone small
 var sitting := false
+var bow := 0.0             # how far leant over (0..1)
 
 func _ready() -> void:
 	collision_layer = 1
@@ -44,6 +46,14 @@ func set_first_person(on: bool) -> void:
 	if hands:
 		hands.visible = on
 
+## New clothes, hair or skin: the body, and the hand you see in first person.
+func redress() -> void:
+	Wardrobe.wear(parts, Wardrobe.now)
+	if first_person:
+		_shadows(parts["root"], GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	if hands:
+		hands.redress()
+
 func _shadows(n: Node, mode: int) -> void:
 	if n is GeometryInstance3D:
 		n.cast_shadow = mode
@@ -61,6 +71,8 @@ func set_tool_look(kind: int) -> void:
 ## A gentle stroke with an empty hand.
 func pet() -> void:
 	hands.petting = Hands.PET_TIME
+	parts["joy"] = Hands.PET_TIME
+	stroke = Hands.PET_TIME
 
 func _build_tool(t: Node3D, kind: int) -> void:
 	for c in t.get_children():
@@ -148,8 +160,22 @@ func walk(dir: Vector3, run: bool, delta: float) -> void:
 	else:
 		walk_t = lerpf(walk_t, round(walk_t / PI) * PI, clampf(delta * 8.0, 0, 1))
 	rotation.y = face
-	parts["busy_r"] = swing > 0.0
+	parts["busy_r"] = swing > 0.0 or stroke > 0.0
 	Folk.animate(parts, delta, walk_t, moving)
+	# leaning down to stroke an animal, or standing up again
+	stroke = maxf(0.0, stroke - delta) if not moving else 0.0
+	bow = move_toward(bow, 1.0 if stroke > 0.35 else 0.0, delta * 3.0)
+	if bow > 0.0:
+		var b := smoothstep(0.0, 1.0, bow)
+		parts["upper"].rotation.x += 0.42 * b
+		parts["upper"].position.z = -0.10 * b
+		parts["leg_l"].rotation.x -= 0.16 * b
+		parts["leg_r"].rotation.x -= 0.16 * b
+		if stroke > 0.0:
+			parts["arm_r"].rotation = Vector3(-1.05 * b, 0.0, 0.05 + sin(walk_t + stroke * 7.0) * 0.16 * b)
+			Folk.set_bend(parts, "arm_r", -0.3)
+	else:
+		parts["upper"].position.z = 0.0
 	if swing > 0.0:
 		swing = maxf(0, swing - delta * 3.0)
 		parts["arm_r"].rotation.x = -sin(swing * PI) * 1.6

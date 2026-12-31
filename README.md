@@ -121,6 +121,7 @@ All of the game is in `scripts/`:
 - `woodwork.gd`: the woodlot, the woodshed and the things you build there
 - `life.gd`: villagers, wildlife and foraging
 - `hands.gd`: the first-person hand, its sleeve and the tools it holds
+- `wardrobe.gd`: how the farmer looks: hair, hats, outfits, colours, glasses and beards (the pieces are sculpted by `tools/sculpt/wardrobe.py`)
 - `sparks.gd`: little bursts of soil, water, seeds, leaves and wood chips as you work
 - `portrait.gd`: the living portraits of townspeople in menus, orders and letters
 - `folk.gd` also gives townspeople things to carry, umbrellas, scarves and speech bubbles

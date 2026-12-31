@@ -461,6 +461,7 @@ func _ready() -> void:
 	hud.main = self
 	add_child(hud)
 	G.world_changed.connect(_on_world_changed)
+	G.look_changed.connect(_dress_farmer)
 	sfx = SfxScript.new()
 	add_child(sfx)
 	G.toast.connect(func(_m): sfx.play_blip())
@@ -2733,6 +2734,7 @@ func _build_people() -> void:
 	for limb in ["arm_l", "arm_r"]:
 		driver[limb].rotation.x = -1.0
 		Folk.set_bend(driver, limb, -0.45)
+	Wardrobe.sit(driver)
 	dr.visible = false
 	var rn := Node3D.new()
 	add_child(rn)
@@ -3561,6 +3563,13 @@ func _on_world_changed() -> void:
 	_sync_animals()
 	for f in fields:
 		f.refresh_all()
+
+## The farmer, and the farmer in the tractor seat, put on whatever was picked.
+func _dress_farmer() -> void:
+	if player:
+		player.redress()
+	if not driver.is_empty():
+		Wardrobe.wear(driver, Wardrobe.now)
 
 func start_game(load_save: bool) -> void:
 	if load_save:

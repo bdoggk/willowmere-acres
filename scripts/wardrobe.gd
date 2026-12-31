@@ -1,0 +1,155 @@
+class_name Wardrobe
+extends RefCounted
+## How the farmer looks: skin, hair, face, hats and clothes, all free to change whenever you
+## like. Every piece is its own little sculpted model (tools/sculpt/wardrobe.py) made round
+## the same body, so anything goes with anything.
+
+const HAIRS := [["tousled", "Tousled"], ["crop", "Short"], ["bob", "Bob"], ["waves", "Long waves"], ["ponytail", "Ponytail"], ["braids", "Plaits"], ["curls", "Curls"], ["buns", "Space buns"]]
+const HATS := [["none", "No hat"], ["straw", "Straw hat"], ["western", "Cowboy hat"], ["cap", "Farm cap"], ["scarf", "Headscarf"], ["beanie", "Bobble hat"], ["flowers", "Flower crown"]]
+const OUTFITS := [["overalls", "Overalls"], ["flannel", "Checked shirt"], ["jumper", "Cosy jumper"], ["dress", "Pinafore dress"], ["raincoat", "Raincoat"]]
+const GLASSES := [["none", "None"], ["glasses", "Round"], ["halfmoon", "Half-moon"]]
+const BEARDS := [["none", "None"], ["moustache", "Moustache"], ["beard", "Beard"]]
+const CHEEKS := [["freckles", "Freckles"], ["rosy", "Rosy"], ["plain", "Plain"]]
+const LASHES := [["soft", "Soft"], ["long", "Long"]]
+
+const SKINS := ["fbdcc4", "f0c19c", "e0a87e", "c98a62", "a96f4a", "8a5638", "6b4230", "50301f"]
+const HAIR_COLS := ["2c211f", "4a2b22", "7d4b2a", "a8693a", "c9562e", "e0a94f", "f3dca0", "b9b2ae", "e58fa0", "6f8fc4"]
+const EYES := ["7a4a26", "4a2e20", "5b7a3a", "3f7fa8", "7a8792", "8a63a8"]
+const CLOTHS := ["5a83b4", "3d5578", "8fbfb0", "6f9a5a", "f3cf7c", "e8804a", "d9584a", "e59aa2", "9a7fc0", "a9713f", "f6ead2", "54484a"]
+
+const START := {"hair": "tousled", "hat": "straw", "outfit": "overalls", "glasses": "none", "beard": "none", "cheeks": "freckles", "lashes": "soft",
+	"skin": "f0c19c", "hair_col": "7d4b2a", "eyes": "7a4a26", "main": "5a83b4", "top": "f6ead2", "accent": "e8804a"}
+const LISTS := {"hair": HAIRS, "hat": HATS, "outfit": OUTFITS, "glasses": GLASSES, "beard": BEARDS, "cheeks": CHEEKS, "lashes": LASHES}
+const COLS := {"skin": SKINS, "hair_col": HAIR_COLS, "eyes": EYES, "main": CLOTHS, "top": CLOTHS, "accent": CLOTHS}
+
+## How far each hat comes down (height above the middle of the head, tilt): hair above
+## that line is tucked away underneath.
+const TUCK := {"straw": [0.105, -0.10], "western": [0.105, -0.10], "cap": [0.108, -0.12], "scarf": [0.118, -0.42], "beanie": [0.092, -0.14]}
+
+static var now: Dictionary = START.duplicate()      # what the farmer is wearing
+
+## Whatever a save file says, made sensible.
+static func tidy(d: Variant) -> Dictionary:
+	var out := START.duplicate()
+	if d is Dictionary:
+		for k in LISTS:
+			for o in LISTS[k]:
+				if str(d.get(k, "")) == o[0]:
+					out[k] = o[0]
+		for k in COLS:
+			if str(d.get(k, "")) in COLS[k]:
+				out[k] = str(d[k])
+	return out
+
+static func surprise() -> Dictionary:
+	var out := {}
+	for k in LISTS:
+		out[k] = LISTS[k].pick_random()[0]
+	for k in COLS:
+		out[k] = COLS[k].pick_random()
+	# most people haven't a beard or glasses
+	if randf() < 0.65:
+		out["beard"] = "none"
+	if randf() < 0.65:
+		out["glasses"] = "none"
+	while out["top"] == out["main"]:
+		out["top"] = CLOTHS.pick_random()
+	return out
+
+static func stride(d: Dictionary) -> float:
+	return 0.72 if d["outfit"] == "dress" else 1.0
+
+static func _darker(hex: String, by: float) -> String:
+	return Color(hex).darkened(by).to_html(false)
+
+static func _lighter(hex: String, by: float) -> String:
+	return Color(hex).lightened(by).to_html(false)
+
+## Colour, second colour and pattern for each kind of piece.
+static func _mats(d: Dictionary) -> Dictionary:
+	var main: String = d["main"]
+	var top: String = d["top"]
+	var acc: String = d["accent"]
+	var outfit: String = d["outfit"]
+	var pale := Color(top).get_luminance() > 0.5
+	return {
+		"hair": [d["hair_col"], _darker(d["hair_col"], 0.4), ""],
+		"main": [main, "c9a25e", "plain" if outfit == "raincoat" else "twill"],
+		"skirt": [main, main, "weave"],
+		"legs": ["4d5870", "", "twill"],
+		"cuff": [_lighter(main, 0.32), "", "twill"],
+		"top": [top, _darker(top, 0.42) if pale else _lighter(top, 0.4), "gingham" if outfit == "flannel" else ("twill" if outfit == "raincoat" else "weave")],
+		"knit": [top, acc, "knit"] if outfit == "jumper" else [acc, acc, "knit"],
+		"band": [acc, "", "weave"],
+		"hat": [main, "", "twill"],
+		"hatdot": [acc, "fdf6e6" if Color(acc).get_luminance() < 0.75 else "c9584a", "dots"],
+		"straw": ["edcb7c", "c99c4c", "straw"],
+		"felt": ["b07a4a", "", "weave"],
+		"trim": ["fdf6e6", "", "weave"], "sock": ["fdf3e2", "", "plain"],
+		"petal": ["fffaf0", "", "plain"], "yolk": ["f0b440", "", "plain"], "leaf": ["7fa85a", "", "plain"],
+		"bloom_a": ["ef9aa6", "", "plain"], "bloom_b": ["f3cf7c", "", "plain"], "bloom_c": ["a996d6", "", "plain"],
+		"brass": ["e2b855", "", "metal"], "button": ["f7e9cc", "", "plain"], "frame": ["5a4038", "", "leather"] if Color(d["skin"]).get_luminance() > 0.45 else ["e2b855", "", "metal"],
+		"shoe": ["8a5636", "", "leather"], "sole": ["4b3428", "", "leather"], "welly": [acc, "", "leather"],
+	}
+
+static func face_of(d: Dictionary) -> Dictionary:
+	var dark := 1.0 - Color(d["skin"]).get_luminance()
+	return {"skin": d["skin"], "iris": d["eyes"], "brow": _darker(d["hair_col"], 0.3),
+		"lash": 1.0 if d["lashes"] == "long" else 0.45, "blush": {"rosy": 1.15, "freckles": 0.75, "plain": 0.4}[d["cheeks"]] * (1.0 - dark * 0.35),
+		"freckles": 0.8 if d["cheeks"] == "freckles" else 0.0, "smile": 1.0,
+		"lip": "c4605a", "lip_amt": 0.3 if d["lashes"] == "long" else 0.0}
+
+## Dresses someone made with Folk.make(…, "farmer").
+static func wear(p: Dictionary, d: Dictionary) -> void:
+	for n in p.get("worn", []):
+		n.get_parent().remove_child(n)
+		n.queue_free()
+	var worn := []
+	var mats := _mats(d)
+	var hat: String = d["hat"]
+	var pieces := ["hair_" + String(d["hair"]), "outfit_" + String(d["outfit"])]
+	if hat != "none":
+		pieces.append("hat_" + hat)
+	for k in ["glasses", "beard"]:
+		if d[k] != "none":
+			pieces.append("extra_" + String(d[k]))
+	for piece in pieces:
+		var from: Node3D = (load("res://models/%s.scn" % piece) as PackedScene).instantiate()
+		for part in from.get_children():
+			var to: Node3D = p[String(part.name)]
+			for mi in part.get_children():
+				var slot := String(mi.name)
+				part.remove_child(mi)
+				mi.owner = null
+				to.add_child(mi)
+				worn.append(mi)
+				mi.set_meta("slot", slot)
+				var c: Array = mats[slot]
+				mi.material_override = Folk.soft_mat(c[0], c[1], c[2], slot == "hair")
+				if slot in ["frame", "brass"]:
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if slot == "hair" and piece.begins_with("hair_") and TUCK.has(hat):
+					mi.set_instance_shader_parameter("tuck", Vector2(TUCK[hat][0], TUCK[hat][1]))
+				var limb := String(to.name)
+				if limb.begins_with("arm") or limb.begins_with("leg"):
+					mi.set_instance_shader_parameter("joint", Folk.ELBOW if limb.begins_with("arm") else Folk.KNEE)
+					mi.set_instance_shader_parameter("bend", float(p["bend"].get(limb, 0.0)))
+		from.free()
+	p["worn"] = worn
+	p["stride"] = stride(d)
+	var f := face_of(d)
+	for m in [p["face"], p["skin"]]:
+		for k in f:
+			m.set_shader_parameter(k, Color(String(f[k])) if f[k] is String else float(f[k]))
+	B.no_gi(p["root"])
+	if p.get("seated", false):
+		sit(p)
+
+## A skirt has to come along when its wearer sits down.
+static func sit(p: Dictionary) -> void:
+	p["seated"] = true
+	for mi in p.get("worn", []):
+		if mi.get_meta("slot") == "skirt":
+			var turn := Basis(Vector3.RIGHT, -1.15)
+			var waist := Vector3(0, 0.72, 0.0)
+			mi.transform = Transform3D(turn, waist - turn * waist)

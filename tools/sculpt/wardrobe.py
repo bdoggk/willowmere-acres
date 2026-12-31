@@ -1,0 +1,466 @@
+"""The farmer and everything they can wear. python3 tools/sculpt/wardrobe.py OUTDIR [name ...]
+
+Each hairstyle, hat, outfit and extra is its own little model, all sculpted round the same
+body, so scripts/folk.gd can mix them freely. Bake them with bake.gd like everyone else.
+"""
+import os
+import sys
+import numpy as np
+import people
+from people import Folk, H, straw_hat, peter_pan
+from sdf import *
+
+HAT_C, HAT_TILT = H + [0, .105, -.015], -.10
+
+
+class Piece(Folk):
+    """Sculpted with everything around it (for the soft shadows), but only its own parts are kept."""
+
+    def __init__(self, name):
+        super().__init__(name, seed=3)
+        self.mine = 0
+
+    def around(self, *fs):
+        for f in fs:
+            f(self)
+        self.mine = len(self.parts)
+        return self
+
+    def bake(self, out):
+        up = un(*[p["f"] for p in self.parts if p["node"] == "head"])
+        low = un(*[p["f"] for p in self.parts if p["node"] != "head"])
+        w_body = lambda P: np.minimum(low(P), up(P + people.DROP))
+        w_head = lambda P: np.minimum(up(P), low(P - people.DROP))
+        res = []
+        for p in self.parts[self.mine:]:
+            v, n, t = mesh(p["f"], p["lo"], p["hi"], p["cell"], p["keep"])
+            hd = p["node"] == "head"
+            ao = occlusion(w_head if hd else w_body, v, n)
+            g = p["paint"](v) if p["paint"] else np.zeros(len(v))
+            c = np.stack([ao, np.clip(g, 0, 1), np.zeros(len(v)), np.ones(len(v))], 1)
+            piv = people.PIV[p["node"]]
+            res.append(dict(name=p["name"], node=p["node"], slot=p["slot"], piv=piv - (people.DROP if hd else 0), v=v - piv, n=n, c=c, t=t))
+        save(os.path.join(out, self.name + ".bin"), res)
+        print(self.name, "triangles:", sum(len(r["t"]) for r in res), flush=True)
+
+
+def skin(F):
+    F.base()
+
+
+def torso(F):
+    F.top("top", y0=.60)
+
+
+# ================================================================ hair
+SIDES = [
+    ([(.17, .12, .12), (.232, .02, .115), (.226, -.10, .115)], .030, .034, .007),
+    ([(-.17, .12, .12), (-.232, .02, .115), (-.226, -.10, .115)], .030, .034, .007),
+    ([(.20, .08, .02), (.262, .035, .055), (.262, -.045, .068)], .030, .030, .007),
+    ([(-.20, .08, .02), (-.262, .035, .055), (-.262, -.045, .068)], .030, .030, .007)]
+SWEPT = [
+    ([(-.02, .125, .215), (-.085, .092, .245), (-.170, .040, .215)], .030, .036, .008),
+    ([(.00, .125, .22), (-.035, .098, .258), (-.105, .056, .252)], .030, .036, .007),
+    ([(.02, .125, .22), (.025, .098, .262), (-.026, .062, .274)], .030, .034, .006),
+    ([(.04, .125, .215), (.090, .094, .248), (.058, .056, .267)], .030, .034, .006),
+    ([(.06, .12, .205), (.15, .090, .220), (.160, .036, .222)], .030, .036, .007)]
+PARTED = [
+    ([(.07, .22, .14), (-.03, .185, .235), (-.12, .11, .245), (-.205, .035, .17)], .032, .046, .008),
+    ([(.07, .22, .14), (.0, .16, .258), (-.07, .085, .268)], .030, .040, .007),
+    ([(.08, .22, .13), (.15, .15, .205), (.205, .055, .165)], .030, .040, .008)]
+
+
+def tousled(F):
+    nape = F.fringe([([(x, -.02, -.19), (x * 1.15, -.13, -.225), (x * 1.3, -.215 + abs(x) * .3, -.20 + abs(x) * .25)], .046, .044, .009) for x in (-.17, -.115, -.058, 0, .058, .115, .17)])
+    F.hair(su(.014, F.cap(front=.10, low=-.085), F.fringe(SWEPT + SIDES), nape))
+
+
+def crop(F):
+    """Short back and sides with a soft quiff."""
+    quiff = F.fringe([
+        ([(-.13, .10, .215), (-.09, .205, .205), (.03, .262, .13), (.13, .235, .02)], .034, .040, .050),
+        ([(-.17, .085, .18), (-.15, .185, .16), (-.05, .262, .08), (.05, .262, -.03)], .032, .036, .050),
+        ([(-.06, .125, .235), (.0, .205, .215), (.10, .235, .14), (.17, .185, .04)], .032, .036, .048),
+        ([(.03, .125, .235), (.085, .175, .215), (.16, .17, .14), (.21, .11, .06)], .030, .032, .040)], .016)
+    F.hair(su(.02, F.cap(front=.115, low=-.045, strands=36, depth=.0035), quiff, F.fringe([
+        ([(s * .20, .08, .07), (s * .247, .01, .075), (s * .246, -.06, .075)], .028, .026, .010) for s in (-1, 1)])))
+
+
+def bob(F):
+    """A chin-length bob, curled under, with a full straight fringe."""
+    fr = F.fringe([([(x * .8, .20, .13), (x * 1.0, .135, .262 - abs(x) * .42), (x * 1.04, .055, .266 - abs(x) * .42)], .034, .038, .016) for x in (-.18, -.125, -.075, -.025, .025, .075, .125, .18)])
+    ring = []
+    for a in np.linspace(.27 * np.pi, 1.73 * np.pi, 17):
+        s, c = np.sin(a), np.cos(a)
+        ring.append(([(s * .235, .05, c * .225 - .02), (s * .272, -.07, c * .262 - .02), (s * .268, -.17, c * .258 - .02), (s * .222, -.225, c * .215 - .02)], .046, .050, .022))
+    F.hair(su(.016, F.cap(front=.12, low=-.12, strands=34, depth=.0035), fr, F.fringe(ring, .010), F.fringe(SIDES[2:] + [([(s * .16, .16, .15), (s * .225, .08, .135), (s * .238, -.04, .115)], .040, .042, .030) for s in (-1, 1)])))
+
+
+def waves(F):
+    """Long loose waves down the back."""
+    back = []
+    for k, x in enumerate((-.20, -.145, -.09, -.03, .03, .09, .145, .20)):
+        w = .018 * (1 if k % 2 else -1)
+        back.append(([(x, .02, -.19 + abs(x) * .35), (x * 1.18 + w, -.12, -.232 + abs(x) * .45), (x * 1.22 - w, -.25, -.225 + abs(x) * .30), (x * 1.18 + w, -.37, -.235 + abs(x) * .25), (x * 1.0, -.48 + abs(x) * .3, -.205 + abs(x) * .2)], .050, .052, .012))
+    front = [([(s * .19, .10, .11), (s * .250, -.02, .108), (s * .232, -.13, .118), (s * .250, -.215, .085)], .030, .032, .009) for s in (-1, 1)]
+    F.hair(su(.014, F.cap(front=.14, low=-.10, strands=28), F.fringe(PARTED + front), F.fringe(back, .010)), lo=(-.36, .90, -.42))
+
+
+def ponytail(F):
+    side = [([(s * .19, .09, .10), (s * .247, -.01, .105), (s * .236, -.105, .12), (s * .212, -.17, .135)], .028, .026, .006) for s in (-1, 1)]
+    tail = su(.012, *[lock([H + A(p, float) for p in [(x * .3, .10, -.24), (x, .115, -.34), (x * 1.5, -.03, -.40 + abs(x) * .4), (x * 1.3, -.20, -.375 + abs(x) * .3), (x * .4 + .02, -.335 + abs(x) * .5, -.41)]], .035, .012, .062) for x in (-.055, 0, .055)])
+    F.hair(su(.014, F.cap(front=.14, low=-.07, crown=(0, .19, -.17)), F.fringe(PARTED + side), tail), lo=(-.36, 1.02, -.56))
+    F.add("tie", "head", "band", tor(H + [0, .108, -.283], .036, .017, rot(np.pi / 2 - .1, 0, 0)), H + [-.08, .03, -.34], H + [.08, .19, -.22], .0085)
+
+
+def braids(F):
+    """Two plump plaits over the shoulders."""
+    part = F.fringe([
+        ([(0, .235, .13), (s * .085, .17, .225), (s * .185, .05, .195), (s * .240, -.06, .10)], .026, .044, .018) for s in (-1, 1)] + [
+        ([(0, .25, .09), (s * .12, .20, .15), (s * .225, .07, .10), (s * .25, -.05, .03)], .026, .044, .020) for s in (-1, 1)])
+    nape = F.fringe([([(s * x, -.02, -.20), (s * (x + .05), -.13, -.19), (s * .215, -.17, -.05)], .055, .055, .045) for x in (.02, .09, .15) for s in (-1, 1)], .02)
+    P = [A(p, float) for p in [(.222, -.16, -.03), (.262, -.215, .05), (.245, -.30, .115), (.215, -.42, .150)]]
+    pl = mir(su(.01, braid([H + p for p in P], .050, 9, .72), lock([H + P[-1] + [0, -.012, 0], H + P[-1] + [.004, -.045, .004], H + P[-1] + [-.006, -.075, 0]], .022, .006, .032)))
+    F.hair(su(.014, F.cap(front=.15, low=-.10, strands=36, depth=.0035), part, nape))
+    F.hair(pl, lo=(-.36, .92, -.14), hi=(.36, 1.36, .26), cell=.0088, name="plaits")
+    F.add("ties", "head", "band", mir(tor(H + P[-1] + [0, -.004, 0], .024, .012)), H + [-.27, -.46, .09], H + [.27, -.39, .21], .0072)
+
+
+def curls(F):
+    """A big soft cloud of curls."""
+    r = np.random.default_rng(12)
+    c = H + A([0, .055, -.045])
+    b = []
+    for k in range(150):
+        y = 1 - 2 * (k + .5) / 150
+        a = k * 2.39996
+        d = A([np.sin(a) * np.sqrt(1 - y * y), y, np.cos(a) * np.sqrt(1 - y * y)])
+        p = c + d * A([.285, .265, .265]) + r.uniform(-.008, .008, 3)
+        q = p - H
+        # leave the face clear
+        if (q[2] > .06 and q[1] < .150 - abs(q[0]) * .35 and abs(q[0]) < .235) or q[1] < -.20:
+            continue
+        s = r.uniform(.052, .064)
+        b.append(ell(p, (s, s, s)))
+    f = su(.022, F.cap(front=.12, low=-.10, depth=0), *b)
+    f = disp(f, lambda P: .0045 * np.sin(P[:, 0] * 95 + 2 * np.sin(P[:, 1] * 45)) * np.sin(P[:, 1] * 90 + P[:, 2] * 50))
+    F.hair(f, lo=(-.42, 1.18, -.46), hi=(.42, 1.90, .36), cell=.0115)
+
+
+def buns(F):
+    """Two little space buns and wispy bits at the temples."""
+    fr = F.fringe([
+        ([(0, .235, .13), (s * .05, .195, .222), (s * .10, .125, .245), (s * .160, .082, .222)], .028, .036, .010) for s in (-1, 1)] + [
+        ([(s * .06, .23, .12), (s * .15, .165, .190), (s * .220, .07, .14)], .030, .038, .010) for s in (-1, 1)] + [
+        ([(s * .19, .10, .11), (s * .246, -.02, .112), (s * .222, -.115, .125), (s * .238, -.165, .11)], .026, .022, .006) for s in (-1, 1)])
+    c = H + A([.165, .235, -.055])
+
+    def swirl(P):
+        q = np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1) - c
+        return .0035 * np.sin(np.arctan2(q[:, 2], q[:, 0]) * 2 + q[:, 1] * 85)
+    bun = disp(mir(ell(c, (.090, .086, .090))), swirl)
+    F.hair(su(.014, F.cap(front=.15, low=-.075, strands=30), fr, bun))
+    F.add("ties", "head", "band", mir(tor(H + [.133, .185, -.045], .062, .013, rot(0, 0, -.62))), H + [-.24, .08, -.15], H + [.24, .27, .06], .0082)
+
+
+# ================================================================ hats
+def _hat_space(c=HAT_C, tilt=HAT_TILT):
+    R = rot(tilt, 0, 0)
+    return lambda P: (P - c) @ R
+
+
+def h_straw(F):
+    straw_hat(F)
+    # a daisy tucked in the ribbon
+    R = rot(HAT_TILT, 0, 0)
+    a = .62
+    at = HAT_C + R @ A([np.sin(a) * .287, .056, np.cos(a) * .287])
+    N = R @ rot(0, a, 0)
+    pet = [ell(at + N @ A([np.cos(t) * .026, np.sin(t) * .026, .004]), (.019, .0125, .007), N @ rot(0, 0, t)) for t in np.arange(8) * np.pi / 4]
+    F.add("daisy", "head", "petal", un(*pet), at - .06, at + .06, .0055)
+    F.add("eye", "head", "yolk", ell(at + N @ A([0, 0, .009]), (.0135, .0135, .009), N), at - .035, at + .035, .0048)
+
+
+def h_western(F):
+    L = _hat_space()
+
+    def wave(q):
+        r = np.hypot(q[:, 0], q[:, 2])
+        a = np.arctan2(q[:, 0], q[:, 2])
+        return np.clip((r - .25) / .16, 0, 1.3) ** 1.7 * (.085 * np.sin(a) ** 2 - .030 * np.cos(a) ** 2)
+
+    def brim(P):
+        q = L(P)
+        q[:, 1] -= wave(q)
+        dx = np.hypot(q[:, 0], q[:, 2] * .94) - .392
+        dy = np.abs(q[:, 1]) - .001
+        return (np.minimum(np.maximum(dx, dy), 0) + np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) - .010) * .8
+    crown = sd(.05, cone((0, 0, 0), -.01, .235, .277, .205, r=.075), ell((0, .262, -.01), (.050, .052, .17)), mir(ell((.165, .215, .13), (.055, .07, .09), rot(0, -.5, 0))))
+    F.add("hat", "head", "felt", su(.03, brim, lambda P: crown(L(P))), (-.46, 1.44, -.48), (.46, 1.86, .46), .0125)
+    F.add("band", "head", "band", lambda P: np.maximum(cone((0, 0, 0), -.02, .3, .285, .197, r=.004)(L(P)), np.abs(L(P)[:, 1] - .040) - .017) - .004, (-.31, 1.5, -.33), (.31, 1.68, .31), .0095)
+    q = HAT_C + rot(HAT_TILT, 0, 0) @ A([0, .040, .283])
+    F.add("buckle", "head", "brass", sd(.004, rbox(q, (.026, .021, .005), .004, rot(HAT_TILT - .2, 0, 0)), rbox(q + [0, 0, .004], (.014, .010, .012), .002, rot(HAT_TILT - .2, 0, 0))), q - .05, q + .05, .005)
+
+
+def _dome(q, h=.215, r=.283):
+    return np.maximum(ell((0, .0, 0), (r, h, r))(q), -q[:, 1])
+
+
+def h_cap(F):
+    c, tilt = H + A([0, .108, -.018]), -.12
+    L = _hat_space(c, tilt)
+
+    def dome(P):
+        q = L(P)
+        a = np.arctan2(q[:, 0], q[:, 2])
+        seam = .0035 * np.exp(-(np.abs(np.sin(a * 3)) / .10) ** 2) * np.clip(np.hypot(q[:, 0], q[:, 2]) * 9, 0, 1)
+        return _dome(q) + seam
+    F.add("cap", "head", "hat", dome, (-.32, 1.5, -.34), (.32, 1.84, .32), .0112)
+
+    def visor(P):
+        q = L(P)
+        y = q[:, 1] - .012 + .55 * q[:, 0] ** 2 + np.clip(q[:, 2] - .24, 0, 1) * .22
+        plan = np.hypot(q[:, 0] / 1.0, (q[:, 2] - .235) / .92) - .195
+        d = np.maximum(plan, np.abs(y) - .0065) - .003
+        return np.maximum(d, .235 - np.hypot(q[:, 0], q[:, 2])) * .85
+    F.add("visor", "head", "band", visor, (-.26, 1.46, .10), (.26, 1.64, .47), .0085)
+    F.add("button", "head", "band", ell(c + rot(tilt, 0, 0) @ A([0, .216, 0]), (.022, .012, .022)), (-.05, 1.74, -.1), (.05, 1.84, .06), .007)
+    # a little sprout badge on the front
+    n = c + rot(tilt, 0, 0) @ A([0, .098, .252])
+    R = rot(tilt - .42, 0, 0)
+    F.add("badge", "head", "petal", ell(n, (.046, .046, .011), R), n - .07, n + .07, .0062)
+    leaf = un(ell(n + R @ A([.017, .012, .010]), (.019, .010, .006), R @ rot(0, 0, .6)), ell(n + R @ A([-.017, .012, .010]), (.019, .010, .006), R @ rot(0, 0, -.6)), rc(n + R @ A([0, -.024, .010]), n + R @ A([0, .006, .011]), .0045, .0045))
+    F.add("sprout", "head", "leaf", leaf, n - .05, n + .05, .0045)
+
+
+def h_scarf(F):
+    """A spotted headscarf, knotted at the nape."""
+    c, tilt = H + A([0, .118, 0.]), -.42
+    L = _hat_space(c, tilt)
+    sk = off(su(.1, ell(H + [0, .03, -.018], (.25, .243, .243)), ell(H + [0, -.07, -.05], (.215, .17, .185))), .040)
+    folds = lambda P: .003 * np.cos(L(P)[:, 0] * 60) * np.clip(-L(P)[:, 2] * 5, 0, 1)
+    f = si(.012, disp(sk, folds), lambda P: -L(P)[:, 1])
+    hem = lambda P: np.maximum(sk(P) - .006, np.abs(L(P)[:, 1] - .012) - .011) - .003
+    R = rot(tilt, 0, 0)
+    k = c + R @ A([0, .014, -.295])
+    knot = su(.010, ell(k, (.030, .026, .024)), mir(rc(k + [.012, -.008, -.004], k + [.062, -.115, -.030], .012, .027)))
+    F.add("scarf", "head", "hatdot", su(.008, f, hem, knot), (-.34, 1.24, -.42), (.34, 1.82, .32), .0112)
+
+
+def h_beanie(F):
+    c, tilt = H + A([0, .092, -.018]), -.14
+    L = _hat_space(c, tilt)
+    rib = lambda q, n, d: d * np.cos(np.arctan2(q[:, 0], q[:, 2]) * n) * np.clip(np.hypot(q[:, 0], q[:, 2]) * 8, 0, 1)
+
+    def dome(P):
+        q = L(P)
+        return ell((0, .02, -.01), (.280, .235, .280))(q) + rib(q, 30, .0045)
+
+    def cuff(P):
+        q = L(P)
+        d = np.hypot(np.maximum(np.abs(q[:, 1] - .032) - .024, 0), np.hypot(q[:, 0], q[:, 2]) - .278) - .020
+        return d + rib(q, 40, .004)
+    cut = lambda P: -L(P)[:, 1] + .01
+    F.add("beanie", "head", "knit", si(.01, dome, cut), (-.33, 1.46, -.35), (.33, 1.86, .33), .0112)
+    F.add("cuff", "head", "band", cuff, (-.33, 1.46, -.35), (.33, 1.68, .33), .0108)
+    p = c + rot(tilt, 0, 0) @ A([0, .275, -.01])
+    r = np.random.default_rng(4)
+    tufts = []
+    for k in range(60):
+        y = 1 - 2 * (k + .5) / 60
+        a = k * 2.39996
+        d = A([np.sin(a) * np.sqrt(1 - y * y), y, np.cos(a) * np.sqrt(1 - y * y)])
+        tufts.append(ell(p + d * .056, (.017, .017, .017)))
+    F.add("pompom", "head", "petal", su(.006, ell(p, (.060, .060, .060)), *tufts), p - .10, p + .10, .0095)
+
+
+def h_flowers(F):
+    """A crown of garden flowers."""
+    c, tilt = H + A([0, .150, -.02]), -.16
+    R = rot(tilt, 0, 0)
+    r0 = .292
+    F.add("vine", "head", "leaf", disp(tor(c, r0, .012, R), lambda P: .003 * np.sin(np.arctan2(P[:, 0], P[:, 2] + .02) * 44)), (-.34, 1.5, -.36), (.34, 1.74, .32), .0098)
+    slots = ["bloom_a", "petal", "bloom_b", "bloom_c"]
+    blooms, eyes, leaves = {k: [] for k in slots}, [], []
+    n = 13
+    for k in range(n):
+        a = k * 2 * np.pi / n
+        big = 1.18 if k in (0, 1, n - 1) else (1.0 if k % 2 else .84)
+        N = R @ rot(0, a, 0) @ rot(-.35, 0, 0)
+        at = c + R @ A([np.sin(a) * (r0 + .010), .008, np.cos(a) * (r0 + .010)])
+        for t in np.arange(5) * 2 * np.pi / 5 + k:
+            blooms[slots[k % 4]].append(ell(at + N @ (A([np.cos(t) * .027, np.sin(t) * .027, .006]) * big), A([.023, .019, .009]) * big, N @ rot(0, 0, t)))
+        eyes.append(ell(at + N @ (A([0, 0, .013]) * big), A([.0125, .0125, .010]) * big, N))
+        b = a + np.pi / n
+        M = R @ rot(0, b, 0)
+        lt = c + R @ A([np.sin(b) * (r0 + .006), 0, np.cos(b) * (r0 + .006)])
+        for s in (-1, 1):
+            leaves.append(ell(lt + M @ A([0, s * .020, .004]), (.013, .026, .007), M @ rot(0, 0, s * -.5)))
+    box = dict(lo=(-.37, 1.49, -.39), hi=(.37, 1.76, .36))
+    for s in slots:
+        F.add(s, "head", s, un(*blooms[s]), box["lo"], box["hi"], .0068, keep=.4)
+    F.add("eyes", "head", "yolk", un(*eyes), box["lo"], box["hi"], .0062, keep=.5)
+    F.add("leaves", "head", "leaf", un(*leaves), box["lo"], box["hi"], .0068, keep=.4)
+
+
+# ================================================================ outfits
+def neckerchief(F, slot="band"):
+    k = su(.02, tor((0, 1.088, .004), .070, .021, rot(.22, 0, 0), sx=1.08), ell((0, 1.052, .088), (.021, .019, .018)), rc((-.006, 1.045, .092), (-.034, 1.0, .122), .012, .022), rc((.006, 1.045, .092), (.036, 1.004, .120), .012, .020))
+    F.add("scarf", "body", slot, k, (-.13, .95, -.12), (.13, 1.15, .17), .0085)
+
+
+def collar(F, slot):
+    F.add("collar", "body", slot, mir(rbox((.040, 1.090, .080), (.040, .026, .009), .007, rot(-.5, .42, -.38))), (-.13, 1.02, -.02), (.13, 1.17, .17), .0072)
+    F.add("collarback", "body", slot, si(.006, tor((0, 1.092, -.002), .072, .017, None, sx=1.08), lambda P: P[:, 2] - .06), (-.12, 1.05, -.12), (.12, 1.13, .08), .008)
+
+
+def bib(F, slot, strap_y=.93, pocket=True):
+    F.shell("bib", slot, .023, [lambda P: np.abs(P[:, 0]) - (.112 - (P[:, 1] - .78) * .12), lambda P: P[:, 1] - .985, lambda P: .74 - P[:, 1], lambda P: -P[:, 2] + .02], (-.16, .71, 0), (.16, 1.02, .22), .0098, .012)
+    F.shell("backbib", slot, .021, [lambda P: np.abs(P[:, 0]) - (.115 - np.maximum(P[:, 1] - .80, 0) * .30), lambda P: P[:, 1] - .96, lambda P: .74 - P[:, 1], lambda P: P[:, 2] + .02], (-.16, .71, -.2), (.16, .99, .01), .0105, .012)
+    F.shell("strap", slot, .019, [lambda P: np.abs(np.abs(P[:, 0]) - .080) - .020, lambda P: strap_y - P[:, 1]], (-.13, .90, -.17), (.13, 1.15, .19), .0085, .007)
+    if pocket:
+        F.shell("pocket", slot, .031, [lambda P: np.abs(P[:, 0]) - .056, lambda P: np.abs(P[:, 1] - .885) - .043, lambda P: -P[:, 2]], (-.08, .82, -.02), (.08, .95, .21), .0085, .01, paint=lambda P: (P[:, 1] > .912) * 1.0)
+    F.buttons("brass", [.958], x=.080, d=.027, r=.0135)
+    F.buttons("brass", [.958], x=-.080, d=.027, r=.0135)
+
+
+def overalls(F):
+    F.top("top", y0=.775)
+    F.sleeves("top", cuff=.007)
+    F.trousers("main", waist=.80, cuff=.013, cuff_slot="cuff")
+    bib(F, "main")
+    neckerchief(F)
+    F.boots(.165)
+
+
+def flannel(F):
+    """A checked shirt worn loose over jeans, sleeves rolled."""
+    F.top("top", y0=.60, d=.017, neck=.062)
+    F.shell("placket", "top", .023, [lambda P: np.abs(P[:, 0]) - .021, lambda P: .605 - P[:, 1], lambda P: P[:, 1] - 1.05, lambda P: -P[:, 2]], (-.05, .57, 0), (.05, 1.08, .24), .0085, .006)
+    F.shell("pocket", "top", .025, [lambda P: np.abs(P[:, 0] - .082) - .032, lambda P: np.abs(P[:, 1] - .955) - .034, lambda P: -P[:, 2]], (.03, .90, -.02), (.14, 1.01, .2), .0085, .008)
+    f = si(.012, su(.045, rc(people.SH, people.EL, .068, .060), rc(people.EL, people.WR, .060, .052)), lambda P: .795 - P[:, 1])
+    F.pair("sleeve", "arm", "top", f, (.08, .77, -.12), (.35, 1.14, .12), .0125)
+    F.pair("cuff", "arm", "top", si(.010, rc(people.EL, people.WR, .068, .062), lambda P: np.abs(P[:, 1] - .808) - .022), (.12, .76, -.1), (.35, .86, .11), .0095)
+    F.buttons("button", [.66, .74, .82, .90, .98], d=.024, r=.0105)
+    collar(F, "top")
+    F.trousers("main", waist=.66, cuff=.013, cuff_slot="cuff")
+    F.boots(.19)
+
+
+def jumper(F):
+    """A chunky knitted jumper with a striped yoke."""
+    F.top("knit", y0=.615, d=.024, neck=.06)
+    for y, w in ((.945, .013), (.905, .006)):
+        F.shell("stripe", "knit", .027, [lambda P, y=y, w=w: np.abs(P[:, 1] - y) - w, lambda P: np.abs(P[:, 0]) - .19], (-.24, y - .03, -.22), (.24, y + .03, .25), .0095, .004, paint=lambda P: np.ones(len(P)))
+    F.shell("welt", "knit", .027, [lambda P: np.abs(P[:, 1] - .635) - .026], (-.27, .59, -.22), (.27, .68, .25), .0112, .010, paint=lambda P: np.ones(len(P)))
+    F.sleeves("knit", long=True, puff=.016, cuff=.013, cuff_slot="knit")
+    F.add("roll", "body", "knit", tor((0, 1.098, .002), .068, .026, rot(.12, 0, 0), sx=1.08), (-.14, 1.03, -.13), (.14, 1.16, .13), .0095, lambda P: np.ones(len(P)))
+    F.trousers("main", waist=.68, cuff=0, r=(.090, .076, .070))
+    F.boots(.165)
+
+
+def dress(F):
+    """A pinafore dress with a full skirt, over a puff-sleeved blouse."""
+    F.top("top", y0=.70, neck=.085)
+    F.sleeves("top", puff=.016, cuff=.004, cuff_slot="trim")
+    F.skirt("skirt", hem=.36, r0=.265, folds=11, amp=.015)
+    F.shell("waist", "main", .021, [lambda P: np.abs(P[:, 1] - .80) - .024], (-.26, .76, -.22), (.26, .84, .25), .0098, .008)
+    bib(F, "main", pocket=False)
+    F.legs_bare("sock")
+    F.boots(.19)
+    peter_pan(F, "trim")
+    bow = su(.008, ell((0, 1.030, .124), (.014, .014, .012)), mir(su(.006, ell((.036, 1.034, .122), (.030, .021, .012), rot(0, -.2, .25)), rc((.008, 1.022, .126), (.028, .972, .138), .008, .013))))
+    F.add("bow", "body", "band", bow, (-.09, .94, .07), (.09, 1.08, .17), .0068)
+    back = su(.01, ell((0, .80, -.150), (.022, .022, .018)), mir(su(.008, ell((.052, .818, -.156), (.046, .029, .017), rot(0, 0, .35)), rc((.012, .79, -.153), (.055, .64, -.200), .011, .020))))
+    F.add("sash", "body", "main", back, (-.13, .59, -.27), (.13, .88, -.08), .0085)
+
+
+def raincoat(F):
+    """A roomy raincoat with a hood, and wellies for the puddles."""
+    skirt = cone((0, 0, 0), .50, .84, .215, .150, sz=.86, folds=6, amp=.008, r=.014)
+    f = su(.05, skirt, si(.014, off(F.torso, .022), lambda P: .74 - P[:, 1], lambda P: P[:, 1] - 1.115))
+    f = sd(.01, f, cone((0, 0, 0), .40, .70, .203, .138, sz=.86, folds=6, amp=.008, r=.01), ell((0, 1.13, .03), (.066, .045, .07)))
+    F.add("coat", "body", "main", f, (-.29, .47, -.26), (.29, 1.15, .27), .0125)
+    line = off(su(.05, skirt, off(F.torso, .022)), .007)
+    F.add("placket", "body", "main", si(.006, line, lambda P: np.abs(P[:, 0]) - .024, lambda P: .505 - P[:, 1], lambda P: P[:, 1] - 1.05, lambda P: -P[:, 2]), (-.05, .48, 0), (.05, 1.08, .27), .0085)
+    F.add("pockets", "body", "main", si(.008, line, lambda P: np.abs(np.abs(P[:, 0]) - .105) - .040, lambda P: np.abs(P[:, 1] - .67) - .036, lambda P: -P[:, 2]), (-.17, .61, 0), (.17, .73, .27), .0085)
+    z = np.linspace(0, .3, 1500)
+    bs = []
+    for y in (.60, .72, .84, .96):
+        P = np.stack([np.zeros(1500), np.full(1500, y), z], 1)
+        bs.append(ell((0, y, z[np.argmin(np.abs(line(P)))]), (.014, .014, .008)))
+    F.add("toggles", "body", "button", un(*bs), (-.03, .57, .05), (.03, .99, .27), .0058)
+    F.sleeves("main", long=True, puff=.014, cuff=.007, cuff_slot="main")
+    hood = su(.03, tor((0, 1.082, -.022), .092, .030, rot(-.30, 0, 0), sx=1.10), ell((0, 1.03, -.135), (.095, .075, .045), rot(.25, 0, 0)))
+    F.add("hood", "body", "main", hood, (-.18, .93, -.22), (.18, 1.18, .13), .0105)
+    F.trousers("legs", waist=.68, cuff=0, r=(.080, .056, .044))
+    F.boots(.16, slot="welly")
+    shaft = si(.010, su(.035, rc((.095, .09, -.010), (.093, .30, .002), .062, .078), rc((.095, .07, -.012), (.095, .12, -.010), .058, .061)), lambda P: P[:, 1] - .300, lambda P: .05 - P[:, 1])
+    shaft = sd(.006, shaft, rc((.093, .27, .002), (.093, .40, .002), .066, .070))
+    F.pair("shaft", "leg", "welly", shaft, (-.02, .03, -.11), (.2, .33, .12), .0108)
+    F.pair("rim", "leg", "trim", tor((.093, .298, .002), .072, .010), (-.02, .27, -.11), (.2, .33, .11), .0085)
+
+
+# ================================================================ extras
+def x_glasses(F):
+    people.glasses(F, .064, slot="frame")
+
+
+def x_halfmoon(F):
+    people.glasses(F, .058, half_moon=True, slot="brass")
+
+
+def _moustache():
+    return mir(lock([H + [.004, -.094, .252], H + [.036, -.101, .247], H + [.068, -.092, .232], H + [.088, -.074, .220]], .011, .004, .0145))
+
+
+def x_moustache(F):
+    F.add("moustache", "head", "hair", _moustache(), (-.13, 1.32, .15), (.13, 1.42, .30), .0068, lambda P: np.ones(len(P)) * .8)
+
+
+def x_beard(F):
+    b = si(.012, off(F.skull, .012), lambda P: P[:, 1] - (H[1] - .158) - np.clip(np.abs(P[:, 0]) - .125, 0, 1) * 1.5, lambda P: -.02 - P[:, 2], lambda P: P[:, 1] - H[1] - .02)
+    b = disp(sd(.012, b, ell(H + [0, -.132, .235], (.066, .024, .06))), lambda P: .002 * np.sin(P[:, 0] * 120) * np.sin(P[:, 1] * 110))
+    F.add("beard", "head", "hair", su(.01, b, _moustache()), (-.29, 1.17, -.05), (.29, 1.52, .31), .0092, lambda P: np.ones(len(P)) * .7)
+
+
+HAIR = dict(tousled=tousled, crop=crop, bob=bob, waves=waves, ponytail=ponytail, braids=braids, curls=curls, buns=buns)
+HATS = dict(straw=h_straw, western=h_western, cap=h_cap, scarf=h_scarf, beanie=h_beanie, flowers=h_flowers)
+OUTFITS = dict(overalls=overalls, flannel=flannel, jumper=jumper, dress=dress, raincoat=raincoat)
+EXTRAS = dict(glasses=x_glasses, halfmoon=x_halfmoon, moustache=x_moustache, beard=x_beard)
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    os.makedirs(out, exist_ok=True)
+    
+    def _farmer():
+        F = Piece("farmer")
+        F.base()
+        own = len(F.parts)
+        tousled(F)
+        torso(F)
+        F.sleeves("top")
+        F.own = own
+        return F
+    todo = {"farmer": _farmer}
+    for k, fn in HAIR.items():
+        todo["hair_" + k] = lambda fn=fn: _with(fn, skin, torso)
+    for k, fn in HATS.items():
+        todo["hat_" + k] = lambda fn=fn: _with(fn, skin, tousled)
+    for k, fn in OUTFITS.items():
+        todo["outfit_" + k] = lambda fn=fn: _with(fn, skin)
+    for k, fn in EXTRAS.items():
+        todo["extra_" + k] = lambda fn=fn: _with(fn, skin)
+
+    def _with(fn, *before):
+        F = Piece("").around(*before)
+        fn(F)
+        return F
+    for k in sys.argv[2:] or todo:
+        F = todo[k]()
+        F.name = k
+        if k == "farmer":
+            # keep only the skin, shaded by everything
+            F.mine = len(F.parts) - F.own
+            F.parts = F.parts[F.own:] + F.parts[:F.own]
+        F.bake(out)

@@ -193,6 +193,79 @@ func _run() -> void:
 		m._pet_dog()
 		await get_tree().create_timer(1.3).timeout
 		await _shot("fp_petting")
+	# the farmer's wardrobe
+	var girl := {"hair": "braids", "hat": "flowers", "outfit": "dress", "main": "e59aa2", "hair_col": "c9562e", "lashes": "long"}
+	var rider := {"hair": "waves", "hat": "western", "outfit": "flannel", "top": "d9584a", "skin": "8a5638", "hair_col": "2c211f"}
+	var rainy := {"hair": "bob", "hat": "none", "outfit": "raincoat", "main": "f3cf7c", "accent": "d9584a", "glasses": "glasses"}
+	var cosy := {"hair": "curls", "hat": "beanie", "outfit": "jumper", "top": "8fbfb0", "main": "3d5578", "beard": "beard"}
+	for v in [["look_you", "You", {}], ["look_hair", "Hair", girl], ["look_hat", "Hat", rider], ["look_clothes", "Clothes", rainy]]:
+		if _want([v[0]]):
+			_wear(v[2])
+			m.hud.open("look", v[1])
+			await _frames(4)
+			await get_tree().create_timer(0.6).timeout
+			await _shot(v[0])
+			m.hud.close_modal()
+	if _want(["look_journal"]):
+		_wear(rider)
+		m.toggle_journal("character")
+		await _frames(20)
+		await _shot("look_journal")
+		m.toggle_journal()
+	for v in [["look_drive", girl], ["look_drive_b", rider]]:
+		if _want([v[0]]):
+			_wear(v[1])
+			G.time = 10 * 60
+			m.player.global_position = m.tractor.global_position + Vector3(2.5, 0, 0)
+			m._enter_tractor()
+			m.yaw = m.tractor.heading + PI + 0.7
+			await _frames(20)
+			var c := Camera3D.new()
+			m.add_child(c)
+			c.global_position = m.tractor.to_global(Vector3(3.4, 2.3, -1.2))
+			c.look_at(m.tractor.to_global(Vector3(0, 1.75, -0.7)))
+			c.current = true
+			await _shot(v[0])
+			c.queue_free()
+			m.cam.current = true
+			m._exit_tractor()
+	for v in [["look_pet", girl], ["look_pet_b", cosy], ["look_walk", rainy], ["look_hand", rider], ["look_hand_b", cosy]]:
+		if not _want([v[0]]):
+			continue
+		_wear(v[1])
+		G.time = 10 * 60
+		var hand: bool = String(v[0]).begins_with("look_hand")
+		G.third_person = not hand
+		m.player.set_first_person(hand)
+		m.player.global_position = Vector3(3, 0, -12)
+		m._pick_slot(3 if hand else 0)
+		if String(v[0]).begins_with("look_pet"):
+			m.dog.global_position = Vector3(3.0, 0, -13.1)
+			await _frames(10)
+			m.dog.global_position = Vector3(3.0, 0, -13.1)
+			m._pet_dog()
+			m.player.face = PI
+			m.player.swing = 0.0
+			var c := Camera3D.new()
+			m.add_child(c)
+			c.global_position = Vector3(5.6, 1.5, -13.4)
+			c.look_at(Vector3(3.0, 0.75, -12.6))
+			c.current = true
+			await get_tree().create_timer(0.9).timeout
+			await _shot(v[0])
+			c.queue_free()
+			m.cam.current = true
+		else:
+			m.yaw = 0.3
+			m.pitch = 0.25
+			await _frames(25)
+			await _shot(v[0])
+		G.third_person = false
+		m.player.set_first_person(true)
+	if _want(["look_mirror"]):
+		m.enter_room(m.home)
+		await _fp_at("look_mirror", m.home.position + Vector3(-3.3, 0, -0.1), m.home.position + Vector3(-5.6, 1.0, -0.35))
+		m.leave_room()
 	if _want(["fp_dock"]):
 		G.time = 10 * 60
 		await _fp_at("fp_dock", m.POND + Vector3(-m.POND_R - 2.5, 0, 3.5), m.POND + Vector3(-m.POND_R + 2.5, 0.3, -2.5))
@@ -345,7 +418,6 @@ func _run() -> void:
 					continue
 				G.time = 22 * 60 if night else 10 * 60
 				var all: Array = g[1] + m.babies[g[2]]
-				print("PEN ", g[0], " ", g[1].size(), " little ", m.babies[g[2]].size())
 				for k in range(all.size()):
 					var sp: float = {"cow": 1.9, "pig": 1.2, "sheep": 1.35, "chicken": 0.7}[g[2]]
 					all[k].position = o + Vector3((k % 4 - 1.5) * sp, 0, -(k / 4) * sp * 1.1 + (sp * 0.9 if k >= g[1].size() else 0.0))
@@ -837,3 +909,8 @@ func _life_shots() -> void:
 	await _fp_at("fp_rabbit", rn.position + Vector3(0.5, 0, 6.5), rn.position + Vector3(0, 0.2, 0))
 	G.time = 22.5 * 60
 	await _fp_at("fp_fireflies", Vector3(60, 0, 43), m.POND + Vector3(0, 0.8, 0))
+
+func _wear(d: Dictionary) -> void:
+	Wardrobe.now = Wardrobe.START.duplicate()
+	Wardrobe.now.merge(d, true)
+	G.look_changed.emit()
