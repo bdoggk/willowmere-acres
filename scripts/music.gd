@@ -28,6 +28,10 @@ func wanted() -> String:
 		return "home"
 	if G.fair_open() and m.player.global_position.distance_to(m.FAIR_AT) < 32.0:
 		return "fair"
+	if G.event_on("pumpkins"):
+		return "pumpkin"
+	if G.event_open() and m.player.global_position.distance_to(m.festive.heart()) < 32.0:
+		return "fair"
 	var hour := G.time / 60.0
 	if G.weather == "rain":
 		return "rain"
@@ -77,7 +81,7 @@ func _process(delta: float) -> void:
 	if fading:
 		p.volume_db = move_toward(p.volume_db, -50.0, delta * 24.0)
 		if p.volume_db <= -49.0:
-			if cur in SEASON + ["rain", "evening"] or (cur == "title" and m.started and played > 0):
+			if cur in SEASON + ["rain", "evening", "pumpkin"] or (cur == "title" and m.started and played > 0):
 				kept = [cur, p.get_playback_position()]
 			elif cur == "title":
 				played = 1

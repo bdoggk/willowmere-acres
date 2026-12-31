@@ -268,6 +268,7 @@ func _run() -> void:
 	await _life_tests()
 	await _mail_tests()
 	await _fair_tests()
+	await _event_tests()
 	_goal_tests()
 	_fish_tests()
 	print("AUTOTEST done")
@@ -668,6 +669,47 @@ func _mail_tests() -> void:
 	G.mail = []
 	G.load_game()
 	print("MAIL survives save/load: ", JSON.stringify(G.mail) == keep, " (", G.mail.size(), " letters)")
+
+## Each season's celebration, played from the board to the keepsake.
+func _event_tests() -> void:
+	var fe: Node3D = m.festive
+	G.keepsakes = []
+	for q in range(4):
+		G.mail = []
+		G.event_log = {}
+		G.day = 1 + q * 7
+		G.time = 22 * 60
+		G.new_day(false)
+		var post: Array = G.mail.map(func(l): return l["title"])
+		G.day = 3 + q * 7
+		G.time = 22 * 60
+		G.new_day(false)
+		var e: Dictionary = G.event()
+		var early := G.event_do(0)
+		G.time = float(e["open"]) * 60.0 + 65.0
+		m._apply_all()
+		await _wait(0.2)
+		var shown: String = fe.shown
+		var solid := 0
+		for b in fe.solids[shown]:
+			solid += 1 if b.collision_layer != 0 else 0
+		var cash := G.money
+		for i in range(int(e["count"])):
+			for step in range(G.event_steps()):
+				G.energy = 100.0
+				G.event_do(i, i % 5 + 1)
+		await _wait(0.1)
+		var again := G.event_do(0)
+		var gift := G.event_gift() if e["key"] in ["snow", "fireworks"] else false
+		print("EVENT ", e["name"], " day ", G.day, " letter ", post, " weather ", G.weather, " early ", early, " | shown ", shown, " solid ", solid, " of ", fe.solids[shown].size(), " tune ", m.sfx.music.wanted(), " | done ", G.event_count(), " of ", e["count"], " paid ", G.money - cash >= float(e["prize"]), " keepsake ", e["hat"] in G.keepsakes, " again ", again, " gift ", gift, " twice ", G.event_gift() if gift else false)
+		m.hud.open("event")
+		await _wait(0.1)
+		m.hud.close_modal()
+	var ups: int = fe.climbers.size() + fe.bursts.size()
+	G.day = 26
+	G.time = 10 * 60
+	await _wait(0.2)
+	print("EVENT over: shown '", fe.shown, "' open ", G.event_open(), " | keepsakes ", G.keepsakes, " | sky ", ups)
 
 func _fair_tests() -> void:
 	var fr: Node3D = m.fair

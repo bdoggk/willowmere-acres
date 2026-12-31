@@ -574,8 +574,52 @@ def fire(i):
     return norm(seamless(x), .6)
 
 
+# ================================================================ the seasonal events
+@sound("rocket")
+def rocket(i):
+    n = int(SR * 1.3)
+    t = np.arange(n) / SR
+    f = curve([(0, 700), (.3, 1300), (1, 2300)], n)
+    wh = (np.sin(TAU * np.cumsum(f * (1 + .02 * np.sin(TAU * 23 * t))) / SR) * .35 + band(noise(n), 900, 6000) * .9) * curve([(0, 0), (.06, .8), (.6, .45), (1, 0)], n)
+    return air(place([(0, puff(.10, 500, 5000, .002, .02, .7)), (.03, wh)], 1.4), 1.0, .2)
+
+
+@takes("boom", 3)
+def boom(i):
+    f = (58, 50, 66)[i]
+    return S.reverb(np.stack([place([(0, tone(f * 2.2, f * .7, .8, .16, harm=(1, .4, .2), v=1.2)), (0, puff(.5, 90, 1500, .002, .07, 1.0)), (.02, puff(.9, 300, 3000, .03, .20, .22))], 1.6)] * 2, 1), 2.6, .42, 2600, .03)[:, 0]
+
+
+@takes("crackle", 2)
+def crackle(i):
+    r = np.random.default_rng(210 + i)
+    x = [(.08 + 1.3 * r.random() ** .8, puff(.03, 1500, 9000, .0004, r.uniform(.002, .006), r.uniform(.15, .8))) for _ in range(110)]
+    return air(place(x, 1.7), 1.6, .3)
+
+
+@takes("carve", 2)
+def carve(i):
+    r = np.random.default_rng(220 + i)
+    saw = [(k * .16 + .01 * r.random(), puff(.14, 350 + 90 * (k % 2), 2600, .03, .045, .6 + .3 * (k % 2))) for k in range(5)]
+    return place(saw + [(.86, tone(260, 150, .16, .03, harm=(1, .4), v=.8)), (.86, puff(.08, 300, 2000, .002, .02, .6))], 1.1)
+
+
+@takes("roll", 2)
+def roll(i):
+    r = np.random.default_rng(230 + i)
+    x = [(.045 * k + .012 * r.random(), puff(.06, 700, 3600, .006, .014, .3 + .6 * np.sin(np.pi * k / 19))) for k in range(20)]
+    return place(x + [(.92, tone(130, 70, .2, .05, v=.9)), (.92, puff(.14, 400, 2500, .004, .03, .7))], 1.2)
+
+
+@sound("bells")
+def bells(i):
+    r = np.random.default_rng(240)
+    x = [(k * .16 + (.05 if k % 2 else 0), S._partials(r.uniform(2900, 3300), .05, .30, [(1, 1, .06), (1.48, .6, .04), (2.3, .3, .02)], .0008, .05) * (.9 if k % 2 == 0 else .55)) for k in range(9)]
+    return air(place(x, 1.9), 1.0, .2)
+
+
 # how loud each family sits, before the game's own mixing
-LEVEL = {"step": -30, "tap": -27, "tool": -26, "open": -27, "close": -28, "toast": -27, "nope": -25, "paper": -28, "peep": -26, "pant": -28, "loop_wind": -30, "loop_crickets": -32, "loop_rain": -27, "loop_lake": -30, "loop_fire": -31,
+LEVEL = {"rocket": -27, "boom": -20, "crackle": -27, "carve": -24, "roll": -25, "bells": -27, "step": -30, "tap": -27, "tool": -26, "open": -27, "close": -28, "toast": -27, "nope": -25, "paper": -28, "peep": -26, "pant": -28, "loop_wind": -30, "loop_crickets": -32, "loop_rain": -27, "loop_lake": -30, "loop_fire": -31,
          "bird": -26, "cuckoo": -30, "owl": -28, "frog": -27, "bee": -29, "talk": -25, "loop_engine": -26, "thunder": -30, "hearts": -25, "seeds": -27}
 
 if __name__ == "__main__":

@@ -29,6 +29,7 @@ var walk_grid: AStarGrid2D
 var drive_grid: AStarGrid2D
 const GRID := 97
 var in_shot := false
+var from_day := 0           # start on this day instead of the first (--from=)
 var last_frame_us := 0
 var last_day := 0
 var check_n := 0
@@ -46,6 +47,8 @@ func _ready() -> void:
 			days = int(a.substr(7))
 		elif a.begins_with("--out="):
 			out = a.substr(6)
+		elif a.begins_with("--from="):
+			from_day = int(a.substr(7))
 		elif a.begins_with("--seed="):
 			seed_n = int(a.substr(7))
 	rng.seed = seed_n * 7919 + persona.hash()
@@ -863,6 +866,13 @@ func _run() -> void:
 		_issue("start", "bug", "Pressing A on the title screen didn't start the game")
 		m.start_game(false)
 	await _close_all()
+	if from_day > 0:
+		G.day = from_day - 1
+		G.time = 22 * 60
+		G.new_day(false)
+		m._apply_all()
+		await _frames(5)
+		await _close_all()
 	last_day = G.day
 	var end_day := G.day + days
 	while G.day < end_day and m.started:
@@ -1076,6 +1086,7 @@ func _day_farmer() -> void:
 			_log("sprayer owned: %s" % G.imps.get("sprayer", false))
 			await _close_all()
 	await _wait_until(18 * 60 + 30)
+	await _evening_event()
 
 ## Hand tools: walk to plots and use the watering can on dry crops.
 func _hand_water(fid: String, n: int) -> void:
@@ -1119,6 +1130,7 @@ func _day_rancher() -> void:
 	await _eat_if_hungry()
 	await _check_mail()
 	await _visit_fair()
+	await _visit_event()
 	# buy animals while there's money
 	if G.money > 300:
 		cur_task = "buying animals"
@@ -1170,6 +1182,7 @@ func _day_rancher() -> void:
 	await _sell_all()
 	await _pet_dog()
 	await _wait_until(18 * 60 + 10)
+	await _evening_event()
 
 func _hand_plant(fid: String, n: int) -> void:
 	var f := _field(fid)
@@ -1305,6 +1318,7 @@ func _day_life() -> void:
 	await _build_project()
 	await _forage(3)
 	await _visit_fair()
+	await _visit_event()
 	await _check_mail()
 	await _chat_villagers()
 	cur_task = "chatting with Rosa"
@@ -1335,6 +1349,7 @@ func _day_life() -> void:
 				break
 		await _close_all()
 	await _wait_until(19 * 60)
+	await _evening_event()
 
 ## Walks to the woodlot and fells up to n grown trees, like a player with the axe.
 func _woodcut(n: int) -> void:
@@ -1438,6 +1453,46 @@ func _chat_villagers() -> void:
 					_log("gave %s to %s (friendship %d -> %d, %s)" % [it, G.CUSTOMERS[id]["name"], f0, int(G.vfriend.get(id, 0)), G.friend_name(id)])
 					await _shot("villager", "Giving a gift to %s" % G.CUSTOMERS[id]["name"])
 			await _close_all()
+
+## On a celebration day, joins in: finds the eggs, lights the rockets, carves or builds.
+func _visit_event() -> void:
+	if not G.is_event_day() or not G.event_open() or G.event_state()["won"]:
+		return
+	var e := G.event()
+	cur_task = "joining in the %s" % e["name"]
+	var label: String = {"eggs": "Pick up the painted egg", "fireworks": "Light the rocket", "pumpkins": "Carve the pumpkin", "snow": "Build the snowman"}[e["key"]]
+	for go in range(int(e["count"]) * G.event_steps()):
+		if not G.event_open() or G.energy < 8.0:
+			break
+		var spot := Vector3.ZERO
+		for it in m.interactables:
+			if it["label"] == label and it["cond"].call() and (spot == Vector3.ZERO or it["pos"].distance_to(m.player.global_position) < spot.distance_to(m.player.global_position)):
+				spot = it["pos"]
+		if spot == Vector3.ZERO:
+			break
+		var before := str(G.event_state()["done"])
+		await _walk_to(spot, 1.6, 120.0)
+		await _face(spot)
+		await _frames(3)
+		if m.cur_inter.get("label", "") != label:
+			await _walk_to(spot, 1.0, 15.0)
+			await _face(spot)
+			await _frames(3)
+		await _press(JOY_BUTTON_X)
+		await _frames(3)
+		if m.hud.cur_kind == "carve" and m.hud.modal.visible:
+			await _menu_press("Cheerful", "Carve")
+			await _close_all()
+		await _frames(3)
+		if str(G.event_state()["done"]) == before:
+			_issue("event", "bug", "Couldn't '%s' at %s (prompt: '%s')" % [label, spot.round(), m.cur_inter.get("label", "")])
+			break
+	_log("%s: %d of %d" % [e["name"], G.event_count(), int(e["count"])])
+
+func _evening_event() -> void:
+	if G.is_event_day() and G.event()["key"] == "fireworks":
+		await _wait_until(20 * 60 + 5)
+	await _visit_event()
 
 ## On fair days, takes a harvest basket to the judging table.
 func _visit_fair() -> void:

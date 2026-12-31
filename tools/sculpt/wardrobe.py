@@ -304,6 +304,97 @@ def h_flowers(F):
 
 
 # ================================================================ outfits
+
+# ---------------- keepsakes from the seasonal events
+def _headband(F, slot):
+    """An alice band over the hair; returns (its middle, a function from angle to a point on it)."""
+    c = H + A([0, .035, -.035])
+    R = rot(-.10, 0, 0)
+    pts = [c + R @ A([np.sin(a) * .280, np.cos(a) * .270, 0]) for a in np.linspace(-1.75, 1.75, 23)]
+    F.add("band", "head", slot, un(*[rc(p, q, .0125, .0125) for p, q in zip(pts, pts[1:])]), (-.34, 1.44, -.16), (.34, 1.92, .12), .0088)
+    return lambda a, r=.274: c + R @ A([np.sin(a) * r, np.cos(a) * r, 0])
+
+
+def h_bunny(F):
+    """Soft bunny ears, one with a flop."""
+    at = _headband(F, "band")
+    up = [at(-.36), at(-.40) + [-.030, .10, -.004], at(-.42) + [-.055, .21, -.014], at(-.42) + [-.062, .295, -.022]]
+    fl = [at(.36), at(.40) + [.030, .10, -.004], at(.42) + [.072, .185, .010], at(.42) + [.155, .165, .045]]
+    outer, inner = [], []
+    for pts, fw in ((up, A([0, .02, 1])), (fl, A([.12, .30, 1]))):
+        pts = spline(A(pts), 6)
+        n = len(pts)
+        w = [.040 + .022 * np.sin(np.pi * min(i / (n - 1) * 1.05, 1)) for i in range(n)]
+        w[-1] = .034
+        outer.append(su(.012, *[ell(p, (a, a, .026), rot(0, 0, 0)) for p, a in zip(pts, w)]))
+        fw = fw / np.linalg.norm(fw)
+        inner.append(su(.010, *[ell(p + fw * .021, (a * .58, a * .58, .017)) for p, a in list(zip(pts, w))[2:-1]]))
+    F.add("ears", "head", "petal", un(*outer), (-.46, 1.70, -.18), (.60, 2.32, .20), .0105)
+    F.add("inner", "head", "bloom_a", un(*inner), (-.46, 1.72, -.16), (.60, 2.30, .22), .0085)
+
+
+def _star(at, r, R):
+    """A plump five-pointed star."""
+    tips = [at + R @ (A([np.sin(t), np.cos(t), 0]) * r) for t in np.arange(5) * 2 * np.pi / 5]
+    return su(.014, ell(at, (r * .52, r * .52, r * .34), R), *[rc(at, t, r * .30, r * .12) for t in tips])
+
+
+def h_stars(F):
+    """Two bouncing stars on springs, and three little ones along the band."""
+    at = _headband(F, "band")
+    wires, stars, eyes = [], [], []
+    for s in (-1, 1):
+        a = at(.42 * s)
+        e = a + [.085 * s, .185, .01]
+        turns = [a + (e - a) * t + A([np.cos(t * 30) * .011, 0, np.sin(t * 30) * .011]) for t in np.linspace(0, 1, 34)]
+        wires += [rc(p, q, .0048, .0048) for p, q in zip(turns, turns[1:])]
+        stars.append(_star(e + [.012 * s, .045, 0], .082, rot(0, .12 * s, -.22 * s)))
+    for k in (-1, 0, 1):
+        eyes.append(_star(at(k * .20) + [0, .006, .012], .030, rot(-.5, 0, -k * .2)))
+    F.add("spring", "head", "brass", un(*wires), (-.34, 1.72, -.14), (.34, 2.02, .10), .0062)
+    F.add("stars", "head", "yolk", un(*stars), (-.42, 1.90, -.12), (.42, 2.16, .12), .0088)
+    F.add("little", "head", "petal", un(*eyes), (-.24, 1.72, -.14), (.24, 1.98, .18), .0062)
+
+
+def h_pumpkin(F):
+    """A squashy pumpkin with the lid still on."""
+    c, tilt = H + A([0, .100, -.018]), -.13
+    L = _hat_space(c, tilt)
+
+    def body(P):
+        q = L(P)
+        a = np.arctan2(q[:, 0], q[:, 2])
+        d = ell((0, .070, -.005), (.325, .185, .325))(q)
+        return d + .020 * (1 - np.abs(np.sin(a * 5))) ** 2 * np.clip(np.hypot(q[:, 0], q[:, 2]) * 6, 0, 1)
+    cut = lambda P: -L(P)[:, 1] + .002
+    F.add("body", "head", "pumpkin", si(.02, body, cut), (-.38, 1.44, -.40), (.38, 1.92, .37), .0118)
+    R = rot(tilt, 0, 0)
+    g = lambda *p: c + R @ A(p)
+    st = spline(A([g(0, .235, 0), g(.004, .29, 0), g(.03, .345, .01), g(.075, .365, .02)]), 5)
+    F.add("stem", "head", "leaf", su(.012, ell(g(0, .245, 0), (.060, .018, .060), R), *[rc(p, q, .028 - .0009 * i, .028 - .0009 * (i + 1)) for i, (p, q) in enumerate(zip(st, st[1:]))]), g(-.10, .19, -.10), g(.14, .42, .12), .0085)
+    curl = [g(.03 + np.cos(t) * .030 + t * .012, .262 + t * .004, .06 + np.sin(t) * .030) for t in np.linspace(0, 9, 36)]
+    F.add("curl", "head", "leaf", un(*[rc(p, q, .0052, .0052) for p, q in zip(curl, curl[1:])], ell(g(-.075, .250, .055), (.055, .010, .036), R @ rot(.2, .7, .25))), g(-.18, .18, -.04), g(.22, .34, .16), .0066)
+
+
+def h_muffs(F):
+    """Fluffy earmuffs on a bow of brass."""
+    c = H + A([0, .0, -.010])
+    pts = [c + A([np.sin(a) * .296, np.cos(a) * .306, -.012]) for a in np.linspace(-1.60, 1.60, 25)]
+    F.add("bow", "head", "trim", un(*[rc(p, q, .0135, .0135) for p, q in zip(pts, pts[1:])]), (-.34, 1.42, -.10), (.34, 1.92, .08), .0088)
+    r = np.random.default_rng(9)
+    puffs = []
+    for s in (-1, 1):
+        p = c + A([.292 * s, -.010, .0])
+        puffs.append(ell(p, (.052, .092, .092)))
+        for k in range(46):
+            y = 1 - 2 * (k + .5) / 46
+            a = k * 2.39996
+            d = A([y, np.sin(a) * np.sqrt(1 - y * y), np.cos(a) * np.sqrt(1 - y * y)])
+            puffs.append(ell(p + d * A([.050, .090, .090]), (.021, .021, .021)))
+    F.add("puffs", "head", "band", su(.008, *puffs), (-.50, 1.28, -.22), (.50, 1.84, .20), .0102)
+
+
+
 def neckerchief(F, slot="band"):
     k = su(.02, tor((0, 1.088, .004), .070, .021, rot(.22, 0, 0), sx=1.08), ell((0, 1.052, .088), (.021, .019, .018)), rc((-.006, 1.045, .092), (-.034, 1.0, .122), .012, .022), rc((.006, 1.045, .092), (.036, 1.004, .120), .012, .020))
     F.add("scarf", "body", slot, k, (-.13, .95, -.12), (.13, 1.15, .17), .0085)
@@ -425,7 +516,8 @@ def x_beard(F):
 
 
 HAIR = dict(tousled=tousled, crop=crop, bob=bob, waves=waves, ponytail=ponytail, braids=braids, curls=curls, buns=buns)
-HATS = dict(straw=h_straw, western=h_western, cap=h_cap, scarf=h_scarf, beanie=h_beanie, flowers=h_flowers)
+HATS = dict(straw=h_straw, western=h_western, cap=h_cap, scarf=h_scarf, beanie=h_beanie, flowers=h_flowers,
+            bunny=h_bunny, stars=h_stars, pumpkin=h_pumpkin, muffs=h_muffs)
 OUTFITS = dict(overalls=overalls, flannel=flannel, jumper=jumper, dress=dress, raincoat=raincoat)
 EXTRAS = dict(glasses=x_glasses, halfmoon=x_halfmoon, moustache=x_moustache, beard=x_beard)
 

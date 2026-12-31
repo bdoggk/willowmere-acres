@@ -500,7 +500,43 @@ def fair():
     return s.mix(.15, 1.2)
 
 
-SONGS = dict(title=title, spring=spring, summer=summer, autumn=autumn, winter=winter, evening=evening, rain=rainy, home=home, fair=fair)
+def pumpkin():
+    """Pumpkin Night: a tiptoeing waltz that is only pretending to be frightening."""
+    A_ = "A4:1 C5:1 E5:1 | D#5:1 E5:2 | F5:1 E5:1 D5:1 | E5:3 | D5:1 F5:1 A5:1 | G#5:1 A5:2 | B4:1 D5:1 C5:.5 B4:.5 | A4:2 r:1"
+    Ac = "Am E7 Dm Am Dm Am E7 Am"
+    B_ = "C5:1 E5:1 G5:1 | C6:2 B5:1 | A5:1 F5:1 C5:1 | F5:3 | D5:1 F5:1 A5:1 | C6:1 A5:1 E5:1 | B4:1 D5:1 G#5:1 | B5:2 r:1"
+    Bc = "C C F F Dm Am E7 E7"
+    s = Song(116, 3, seed=31)
+    oom = [(0, 0, .8, 1)]
+    tip = [(S.block, 1, .22, .3), (S.block, 2, .16, -.3)]
+    s.low("Am E7 Am E7", 0, oom, .5)
+    s.pattern(S.marimba, "Am E7 Am E7", 0, WALTZ, .30, 57, -.2, .4)
+    a = 12
+    for k, (lead, v) in enumerate(((S.clarinet, .46), (S.musicbox, .42), (S.accordion, .34))):
+        s.lead(lead, A_, a, v, .15, legato=.72)
+        s.pattern(S.marimba, Ac, a, WALTZ, .30, 57, -.25, .4)
+        s.low(Ac, a, oom, .5)
+        if k:
+            s.beat(8, a, tip)
+        a += 24
+        if k < 2:
+            s.lead(S.flute if k == 0 else S.clarinet, B_, a, .42, -.1)
+            s.pattern(S.guitar, Bc, a, ROLL3, .32, 57, .3, 1.2)
+            s.low(Bc, a, oom, .5)
+            s.beat(8, a, tip)
+            a += 24
+    s.lead(S.clarinet, A_, a, .46, .15, legato=.72)
+    s.under(S.musicbox, A_, Ac, a, .24, -.3)
+    s.pattern(S.marimba, Ac, a, WALTZ, .30, 57, -.25, .4)
+    s.low(Ac, a, oom, .5)
+    s.beat(8, a, tip)
+    a += 24
+    s.lead(S.musicbox, "E5:1 G#5:1 B5:1 | A5:3", a, .36, 0)
+    s.pattern(S.marimba, "E7 Am", a, [(0, (0, 1, 2), 1)], .3, 57, -.2, 1.5)
+    return s.mix(.22, 1.8, -22)
+
+
+SONGS = dict(title=title, spring=spring, summer=summer, autumn=autumn, winter=winter, evening=evening, rain=rainy, home=home, fair=fair, pumpkin=pumpkin)
 
 
 # ================================================================ little flourishes

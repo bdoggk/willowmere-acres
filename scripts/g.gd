@@ -254,6 +254,8 @@ var mail_sent: Array = []     # keys of one-off letters already delivered
 var thanks_due: Array = []    # customers whose orders you filled today
 var next_chatter := 4         # the day the next chatty letter is due
 var vfriend := {}             # villager id -> friendship points (0..100)
+var event_log := {}           # today's celebration: how far you've got (see event_state)
+var keepsakes := []           # hats won at the seasonal celebrations
 var fair_entered := 0         # the day you last entered a fair basket
 var goals_done: Array = []    # ids of valley goals already rewarded
 var gifted := {}              # villager id -> day you last gave them a gift
@@ -518,6 +520,8 @@ func new_game() -> void:
 	vfriend = {}
 	gifted = {}
 	fair_entered = 0
+	event_log = {}
+	keepsakes = []
 	goals_done = []
 	forage = []
 	spawn_forage()
@@ -1274,6 +1278,9 @@ func new_day(passed_out: bool) -> Array:
 	else:
 		var rain_p: float = float(econ("rain_chance")[SEASON_KEYS[se]])
 		weather = "rain" if r < rain_p else ("cloud" if r < rain_p + 0.25 else "sun")
+	event_log = {}
+	if is_event_day():
+		weather = "snow" if se == 3 else "sun"   # nobody's celebration gets rained off
 	if weather == "rain":
 		for f in FIELDS:
 			if f.get("greenhouse", false):
@@ -1578,7 +1585,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "goals_done": goals_done,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1705,6 +1712,19 @@ func load_game() -> bool:
 			vfriend[id] = clampi(int(vf[id]), 0, 100)
 	gifted = d.get("gifted", {})
 	fair_entered = int(d.get("fair_entered", 0))
+	keepsakes = []
+	for e in FAIRS.get("events", []):
+		if d.get("keepsakes") is Array and e["hat"] in d["keepsakes"]:
+			keepsakes.append(e["hat"])
+	event_log = {}
+	var el: Variant = d.get("event_log")
+	if el is Dictionary and int(el.get("day", 0)) == day and is_event_day() and el.get("done") is Array:
+		event_state()
+		for i in range(mini(el["done"].size(), event_log["done"].size())):
+			event_log["done"][i] = int(el["done"][i])
+		event_log["treats"] = el["treats"] if el.get("treats") is Array else []
+		event_log["gift"] = bool(el.get("gift", false))
+		event_log["won"] = bool(el.get("won", false))
 	goals_done = d.get("goals_done", [])
 	if d.has("forage"):
 		forage = []
@@ -1836,6 +1856,131 @@ func fair_open() -> bool:
 
 func fair(d: int = -1) -> Dictionary:
 	return FAIRS["fairs"][season(d)]
+
+# ---------------- each season's own celebration ----------------
+## Halfway through every season: an egg hunt, fireworks, pumpkins or snowmen
+## (data/festivals.json has the words, festive.gd builds the things).
+func is_event_day(d: int = -1) -> bool:
+	if d < 0:
+		d = day
+	return FAIRS.get("events", []).size() == 4 and (d - 1) % 7 + 1 == int(FAIRS.get("event_day", 0))
+
+func event(d: int = -1) -> Dictionary:
+	return FAIRS["events"][season(d)]
+
+func event_open() -> bool:
+	return is_event_day() and time >= float(event()["open"]) * 60.0 and time < float(event()["close"]) * 60.0
+
+## Is this one ("eggs", "fireworks", "pumpkins" or "snow") going on now?
+func event_on(key: String) -> bool:
+	return event_open() and event()["key"] == key
+
+## Today's progress; starts afresh on every event day.
+func event_state() -> Dictionary:
+	if int(event_log.get("day", 0)) != day:
+		var done := []
+		done.resize(int(event()["count"]))
+		done.fill(0)
+		event_log = {"day": day, "done": done, "treats": [], "gift": false, "won": false}
+	return event_log
+
+## A snowman takes three snowballs; everything else is done in one go.
+func event_steps() -> int:
+	return 3 if event()["key"] == "snow" else 1
+
+func event_count() -> int:
+	return event_state()["done"].filter(func(v): return int(v) >= event_steps()).size()
+
+## Which of the hiding places are used this year.
+func egg_places() -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = day * 7919
+	var all := range(event()["hints"].size())
+	while all.size() > int(event()["count"]):
+		all.remove_at(r.randi() % all.size())
+	return all
+
+## Does number i of today's things. v: how it was done (the face on a pumpkin).
+func event_do(i: int, v: int = 1) -> bool:
+	if not event_open():
+		return false
+	var st := event_state()
+	var e := event()
+	if i < 0 or i >= st["done"].size() or int(st["done"][i]) >= event_steps():
+		return false
+	if e["key"] == "snow":
+		if not use_energy(1.5):
+			return false
+		v = int(st["done"][i]) + 1
+		pass_time(5)
+	st["done"][i] = v
+	fun = minf(100, fun + 3)
+	gain_xp(3)
+	var n := event_count()
+	var of := "%d of %d" % [n, int(e["count"])]
+	match e["key"]:
+		"eggs":
+			sound.emit("pickup")
+			say("You found a painted egg! Inside: %s.  %s" % [_egg_treat(), of])
+		"fireworks":
+			say("Fssss... stand back!  %s lit" % of)
+		"pumpkins":
+			sound.emit("carve")
+			say("What a face!  %s carved" % of)
+		"snow":
+			sound.emit("roll")
+			say(["A good big snowball to start with.", "A round tummy goes on top.", "And a head! This one looks pleased to meet you.  %s" % of][v - 1])
+	if n >= int(e["count"]) and not st["won"]:
+		st["won"] = true
+		money += float(e["prize"])
+		stats["earned"] = float(stats["earned"]) + float(e["prize"])
+		fun = minf(100, fun + 15)
+		gain_xp(40)
+		sound.emit("built")
+		if e["hat"] in keepsakes:
+			say("%s +%s" % [e["done"], money_text(float(e["prize"]))])
+		else:
+			keepsakes.append(e["hat"])
+			say("%s +%s and a keepsake: %s! Try them on at the mirror at home." % [e["done"], money_text(float(e["prize"])), String(e["keepsake"]).to_lower()] if e["hat"] in ["bunny", "muffs"] else "%s +%s and a keepsake: a %s! Try it on at the mirror at home." % [e["done"], money_text(float(e["prize"])), String(e["keepsake"]).to_lower()])
+	return true
+
+## Something small to find: coins, or seeds that will grow now.
+func _egg_treat() -> String:
+	var ks := unlocked_crops().filter(func(c): return in_season(c))
+	if randf() < 0.5 and not ks.is_empty():
+		var k: String = ks.pick_random()
+		seeds[k] = int(seeds.get(k, 0)) + 3
+		return "3 %s seeds" % k
+	var c := 5.0 * (1 + randi() % 4)
+	money += c
+	return money_text(c)
+
+## Trick or treat: one sweet from everybody on Pumpkin Night.
+func treat(id: String) -> void:
+	if not event_on("pumpkins") or id in event_state()["treats"]:
+		return
+	event_state()["treats"].append(id)
+	hunger = minf(100, hunger + 6)
+	fun = minf(100, fun + 5)
+	befriend(id, 1)
+	sound.emit("pickup")
+	say("Trick or treat! %s gives you %s. Fun +5" % [CUSTOMERS[id]["name"], ["a toffee apple", "a sugar mouse", "a twist of fudge", "a gingerbread bat", "a bag of humbugs"][event_state()["treats"].size() % 5]])
+
+## The present with your name on it, or a rug on the bank: once each event.
+func event_gift() -> bool:
+	if not event_open() or event_state()["gift"]:
+		return false
+	event_state()["gift"] = true
+	if event()["key"] == "snow":
+		money += 100.0
+		ferts["basic"] = int(ferts.get("basic", 0)) + 5
+		fun = minf(100, fun + 15)
+		sound.emit("bells")
+		say("To our farmer, with love from the whole valley: %s, 5 bags of fertilizer and a card everyone signed. Fun +15" % money_text(100.0))
+	else:
+		fun = minf(100, fun + 20)
+		say("You lie back on the rug and watch the sky. Fun +20")
+	return true
 
 ## Every kind of good in storage goes into the basket, one of each.
 func fair_basket() -> Array:
@@ -1977,6 +2122,10 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 		post_letter("fair%d" % (day + 2), fl)
 	if is_fair_day():
 		rep.append("Today is the %s! Bring a harvest basket to the market between %s and %s." % [fair()["name"], clock_text(float(FAIRS["open"]) * 60.0), clock_text(float(FAIRS["close"]) * 60.0)])
+	if is_event_day(day + 2):
+		post_letter("event%d" % (day + 2), event(day + 2)["letter"])
+	if is_event_day():
+		rep.append("Today is the %s! It starts at %s." % [event()["name"], clock_text(float(event()["open"]) * 60.0)] if event()["key"] == "eggs" else "Today is %s! It starts at %s." % [event()["name"], clock_text(float(event()["open"]) * 60.0)])
 	var fr: Dictionary = LETTERS.get("friends", {})
 	for id in fr:
 		for l in fr[id]:

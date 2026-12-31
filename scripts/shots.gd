@@ -144,6 +144,7 @@ func _run() -> void:
 		await _fp_at("fp_fair_night", m.fair.SPOT + Vector3(2.5, 0, 6.0), m.fair.SPOT + Vector3(0, 1.6, 0))
 		G.day = 3
 		m._apply_all()
+	await _event_shots()
 	await _woodwork_shots()
 	await _life_shots()
 	for v in [["in_barn", "stable", Vector3(0.6, 0, 4.2), Vector3(0, 1.6, -4), 10], ["in_dairy", "stable", Vector3(-1.5, 0, 3.4), Vector3(6, 1.2, 0.6), 10], ["in_barn_night", "stable", Vector3(2.5, 0, 3.6), Vector3(-3.5, 1.3, -2.5), 21], ["in_coop", "henhouse", Vector3(0.3, 0, 2.9), Vector3(0.2, 1.0, -3.3), 10], ["in_perch", "henhouse", Vector3(1.8, 0, 1.6), Vector3(-3.6, 0.9, -1.2), 10]]:
@@ -914,3 +915,77 @@ func _wear(d: Dictionary) -> void:
 	Wardrobe.now = Wardrobe.START.duplicate()
 	Wardrobe.now.merge(d, true)
 	G.look_changed.emit()
+
+## The seasonal celebrations. ev_<name>
+func _event_shots() -> void:
+	var fe: Node3D = m.festive
+	var names := ["ev_eggs", "ev_egg", "ev_egg_menu", "ev_fire", "ev_bank", "ev_heart", "ev_pump", "ev_pump_night", "ev_carved", "ev_carve_menu", "ev_snow", "ev_snowman", "ev_tree_night", "ev_calendar", "ev_hats"]
+	if not _want(names):
+		return
+	m.sfx.music.p.stop()
+	if _want(["ev_eggs", "ev_egg", "ev_egg_menu", "ev_calendar", "ev_hats"]):
+		await _event_day(4, 10.0)
+		await _fp_at("ev_eggs", fe.GREEN + Vector3(-2.2, 0, 8.4), fe.GREEN + Vector3(0.2, 1.3, 0))
+		await _fp_at("ev_egg", fe.egg_nodes[0].position + Vector3(0.6, 0, 1.7), fe.egg_nodes[0].position + Vector3(0, 0.3, 0))
+		G.event_do(0)
+		G.event_do(1)
+		m.hud.open("event")
+		await _shot("ev_egg_menu")
+		m.hud.close_modal()
+		m.hud.journal.open_journal("calendar")
+		await _shot("ev_calendar")
+		m.hud.journal.close_journal()
+		m.hud.open("look", "Hat")
+		await _shot("ev_hats")
+		m.hud.close_modal()
+	if _want(["ev_fire", "ev_bank", "ev_heart"]):
+		await _event_day(11, 22.0)
+		await _fp_at("ev_bank", Vector3(64.0, 0, 32.4), Vector3(71.0, 1.0, 44.0))
+		for kk in [[0, "ev_fire"], [1, "ev_heart"]]:
+			if not kk[1] in only:
+				continue
+			fe.show_t = 99.0
+			for j in range(3):
+				fe._burst(Vector3(62.0 + 9.0 * j, 20.0 + 4.0 * (j % 2), 64.0), kk[0] + j * 2, -40.0)
+			await _frames(1)
+			fe.set_process(false)
+			for b in fe.bursts:
+				b["mat"].set_shader_parameter("age", 0.95)
+			await _fp_at(kk[1], Vector3(68.0, 0, 32.4), Vector3(71.0, 11.0, 58.0))
+			fe.set_process(true)
+			await _frames(3)
+	if _want(["ev_pump", "ev_pump_night", "ev_carved", "ev_carve_menu"]):
+		await _event_day(18, 16.0)
+		await _fp_at("ev_pump", fe.GREEN + Vector3(-2.2, 0, 8.4), fe.GREEN + Vector3(0.2, 1.3, 0))
+		if "ev_carve_menu" in only:
+			fe.carving = 0
+			m.hud.open("carve")
+			await _shot("ev_carve_menu")
+			m.hud.close_modal()
+		for j in range(6):
+			G.event_do(j, j % 5 + 1)
+		await _event_day(18, 19.6)
+		await _fp_at("ev_pump_night", fe.GREEN + Vector3(-1.2, 0, 6.6), fe.GREEN + Vector3(0.2, 1.0, 0))
+		for j in range(5):
+			fe.gourds[j]["node"].position = fe.PUMPKINS[1] + Vector3((j - 2) * 1.0 + 0.5, 0.25, 1.2)
+			fe.gourds[j]["node"].rotation.y = 0.0
+		await _fp_at("ev_carved", fe.PUMPKINS[1] + Vector3(0.5, 0, 4.4), fe.PUMPKINS[1] + Vector3(0.5, 0.6, 1.2))
+		for j in range(5):
+			fe.gourds[j]["node"].position = fe.PUMPKINS[j]
+	if _want(["ev_snow", "ev_snowman", "ev_tree_night"]):
+		await _event_day(25, 11.0)
+		for j in range(3):
+			for q in range(3):
+				G.event_do(j)
+		await _fp_at("ev_snow", fe.GREEN + Vector3(-3.6, 0, 9.2), fe.GREEN + Vector3(0.2, 1.7, 0))
+		await _fp_at("ev_snowman", Vector3(-8.4, 0, -18.4), fe.SNOWMEN[1] + Vector3(0, 1.3, 0))
+		await _event_day(25, 19.0)
+		await _fp_at("ev_tree_night", fe.TREE + Vector3(-1.4, 0, 7.0), fe.TREE + Vector3(0.1, 2.0, 0))
+
+func _event_day(d: int, h: float) -> void:
+	G.day = d
+	G.time = h * 60.0
+	G.weather = "snow" if G.season() == 3 else "sun"
+	m._apply_all()
+	await _frames(4)
+	G.time = h * 60.0

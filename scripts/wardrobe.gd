@@ -5,7 +5,10 @@ extends RefCounted
 ## the same body, so anything goes with anything.
 
 const HAIRS := [["tousled", "Tousled"], ["crop", "Short"], ["bob", "Bob"], ["waves", "Long waves"], ["ponytail", "Ponytail"], ["braids", "Plaits"], ["curls", "Curls"], ["buns", "Space buns"]]
-const HATS := [["none", "No hat"], ["straw", "Straw hat"], ["western", "Cowboy hat"], ["cap", "Farm cap"], ["scarf", "Headscarf"], ["beanie", "Bobble hat"], ["flowers", "Flower crown"]]
+const HATS := [["none", "No hat"], ["straw", "Straw hat"], ["western", "Cowboy hat"], ["cap", "Farm cap"], ["scarf", "Headscarf"], ["beanie", "Bobble hat"], ["flowers", "Flower crown"],
+	["bunny", "Bunny ears"], ["stars", "Starry headband"], ["pumpkin", "Pumpkin hat"], ["muffs", "Fluffy earmuffs"]]
+## Keepsakes: these have to be won at the seasonal celebrations first.
+const WON := {"bunny": "Painted Egg Hunt, spring 4", "stars": "Fireworks Night, summer 4", "pumpkin": "Pumpkin Night, autumn 4", "muffs": "Snow Day, winter 4"}
 const OUTFITS := [["overalls", "Overalls"], ["flannel", "Checked shirt"], ["jumper", "Cosy jumper"], ["dress", "Pinafore dress"], ["raincoat", "Raincoat"]]
 const GLASSES := [["none", "None"], ["glasses", "Round"], ["halfmoon", "Half-moon"]]
 const BEARDS := [["none", "None"], ["moustache", "Moustache"], ["beard", "Beard"]]
@@ -24,7 +27,7 @@ const COLS := {"skin": SKINS, "hair_col": HAIR_COLS, "eyes": EYES, "main": CLOTH
 
 ## How far each hat comes down (height above the middle of the head, tilt): hair above
 ## that line is tucked away underneath.
-const TUCK := {"straw": [0.105, -0.10], "western": [0.105, -0.10], "cap": [0.108, -0.12], "scarf": [0.118, -0.42], "beanie": [0.092, -0.14]}
+const TUCK := {"straw": [0.105, -0.10], "western": [0.105, -0.10], "cap": [0.108, -0.12], "scarf": [0.118, -0.42], "beanie": [0.092, -0.14], "pumpkin": [0.105, -0.13]}
 
 static var now: Dictionary = START.duplicate()      # what the farmer is wearing
 
@@ -41,10 +44,10 @@ static func tidy(d: Variant) -> Dictionary:
 				out[k] = str(d[k])
 	return out
 
-static func surprise() -> Dictionary:
+static func surprise(won: Array = []) -> Dictionary:
 	var out := {}
 	for k in LISTS:
-		out[k] = LISTS[k].pick_random()[0]
+		out[k] = LISTS[k].filter(func(o): return not WON.has(o[0]) or o[0] in won).pick_random()[0]
 	for k in COLS:
 		out[k] = COLS[k].pick_random()
 	# most people haven't a beard or glasses
@@ -88,6 +91,7 @@ static func _mats(d: Dictionary) -> Dictionary:
 		"trim": ["fdf6e6", "", "weave"], "sock": ["fdf3e2", "", "plain"],
 		"petal": ["fffaf0", "", "plain"], "yolk": ["f0b440", "", "plain"], "leaf": ["7fa85a", "", "plain"],
 		"bloom_a": ["ef9aa6", "", "plain"], "bloom_b": ["f3cf7c", "", "plain"], "bloom_c": ["a996d6", "", "plain"],
+		"pumpkin": ["ee8f3f", "", "plain"],
 		"brass": ["e2b855", "", "metal"], "button": ["f7e9cc", "", "plain"], "frame": ["5a4038", "", "leather"] if Color(d["skin"]).get_luminance() > 0.45 else ["e2b855", "", "metal"],
 		"shoe": ["8a5636", "", "leather"], "sole": ["4b3428", "", "leather"], "welly": [acc, "", "leather"],
 	}

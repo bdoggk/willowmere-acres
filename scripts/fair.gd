@@ -13,6 +13,7 @@ var lights: Array = []           # bulbs: MeshInstance3D with their own emissive
 var bulb_mat: StandardMaterial3D
 var by_season: Array = [[], [], [], []]   # seasonal decorations, shown in their season only
 var shown_day := -1
+var table: Node3D                # the judges' table: only at the fair itself
 
 func _init() -> void:
 	name = "Fair"
@@ -100,6 +101,7 @@ func build() -> void:
 	var tbl := Node3D.new()
 	tbl.position = SPOT
 	root.add_child(tbl)
+	table = tbl
 	# a striped canopy on turned posts shades the whole table
 	for sx in [-1.65, 1.65]:
 		for sz in [-1.0, 0.95]:
@@ -273,7 +275,9 @@ func register(list: Array) -> void:
 	list.append({"pos": SPOT + Vector3(0, 0, 1.3), "r": 2.4, "label": "Fair judging table", "act": func(): m.hud.open("fair"), "cond": func(): return G.fair_open()})
 
 func _process(_delta: float) -> void:
-	var on: bool = m.started and G.fair_open()
+	# the green is dressed up for the seasonal celebrations too, all but the one at the pond
+	var ev: bool = G.is_event_day() and G.event()["key"] != "fireworks" and G.time < float(G.event()["close"]) * 60.0
+	var on: bool = m.started and (G.fair_open() or ev)
 	root.visible = on
 	if not on:
 		return
@@ -283,7 +287,8 @@ func _process(_delta: float) -> void:
 		for s in range(4):
 			for n in by_season[s]:
 				(n as Node3D).visible = s == se
-		banner.text = String(G.fair()["name"]).to_upper()
+		table.visible = not ev
+		banner.text = String(G.event()["name"] if ev else G.fair()["name"]).to_upper()
 		(banner.get_meta("back") as Label3D).text = banner.text
 	var dk: float = 1.0 - float(m.day_f)
 	bulb_mat.emission_energy_multiplier = 0.4 + 3.0 * dk

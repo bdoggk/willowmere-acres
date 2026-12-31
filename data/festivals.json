@@ -1,5 +1,5 @@
 {
- "_about": "The seasonal fair on the last day of each season, by Rosa's market. Bring a harvest basket: one of each kind of good you have (crops, eggs, milk, wool, truffles, honey, fish, forage). The more kinds, the better the ribbon. 'fairs' has one entry per season (spring, summer, autumn, winter). The letter goes out two mornings before; {fair} is replaced with the fair's name.",
+ "_about": "The seasonal fair on the last day of each season, by Rosa's market. Bring a harvest basket: one of each kind of good you have (crops, eggs, milk, wool, truffles, honey, fish, forage). The more kinds, the better the ribbon. 'fairs' has one entry per season (spring, summer, autumn, winter). The letter goes out two mornings before; {fair} is replaced with the fair's name. 'event_day' is the day of each season with that season's own celebration, described in 'events' (spring, summer, autumn, winter): 'count' things to do, 'prize' money and a keepsake 'hat' (see wardrobe.gd) for doing them all, and 'hints' to where they are.",
  "day_of_season": 7,
  "open": 8.0,
  "close": 20.0,
@@ -49,5 +49,147 @@
   "title": "The {fair} is coming",
   "body": "Neighbour,\n\nThe {fair} is the day after tomorrow, right by my stand. Bring a basket with as many different things from your farm as you can manage: crops, eggs, honey, fish, anything you picked in the woods. The judges hand out ribbons and prize money, and the more kinds you bring, the better you'll do.\n\nThere'll be music and the whole valley will be there.\n\nSee you at the fair!\nRosa",
   "gift": {}
- }
+ },
+ "event_day": 4,
+ "events": [
+  {
+   "key": "eggs",
+   "name": "Painted Egg Hunt",
+   "short": "Egg hunt",
+   "open": 8.0,
+   "close": 20.0,
+   "count": 10,
+   "prize": 120,
+   "hat": "bunny",
+   "keepsake": "Bunny ears",
+   "desc": "Everyone in the valley paints an egg, and Mabel hides them all over your farm before breakfast. There is a little something in each one.",
+   "do": "Find 10 painted eggs before {close}.",
+   "unit": "eggs found",
+   "done": "You found every last egg!",
+   "hello": [
+    "Happy egg hunt!",
+    "Found any yet?",
+    "Warm... warmer..."
+   ],
+   "hints": [
+    "Where the letters come in.",
+    "Under the arrows that show the way.",
+    "Keeping the scarecrow company.",
+    "Round the corner from the hens.",
+    "In the shadow of the big red barn.",
+    "At the foot of the tall silo.",
+    "Behind the best tomatoes in the valley.",
+    "Where the ducks can see it.",
+    "Round the back of your own house.",
+    "Beside the fuel pump.",
+    "Outside the pig sty.",
+    "By the sheep meadow gate."
+   ],
+   "letter": {
+    "from": "bakery",
+    "title": "The Painted Egg Hunt",
+    "body": "Dear neighbour,\n\nThe Painted Egg Hunt is the day after tomorrow, and this year it's at your farm! I'll be round before breakfast to hide ten of them. Pop by the board on the green, next to Rosa's stand, if you get stuck: I always leave hints.\n\nThere's a treat in every egg, and a keepsake for anyone who finds the lot.\n\nNo peeking!\nMabel",
+    "gift": {}
+   }
+  },
+  {
+   "key": "fireworks",
+   "name": "Fireworks Night",
+   "short": "Fireworks",
+   "open": 20.0,
+   "close": 24.0,
+   "count": 6,
+   "prize": 150,
+   "hat": "stars",
+   "keepsake": "Starry headband",
+   "desc": "Paper lanterns on the water, a blanket on the bank, and Chef Quint in charge of the rockets. Nobody is quite sure who allowed that.",
+   "do": "Light all 6 rockets on the bank of the pond before {close}.",
+   "unit": "rockets lit",
+   "done": "What a show! The whole valley is cheering.",
+   "hello": [
+    "Ooooh!",
+    "Aaaah!",
+    "Best seats in the valley!"
+   ],
+   "hints": [
+    "The long-tailed one.",
+    "The round one.",
+    "The one tied with ribbon.",
+    "The one that hums.",
+    "The fat one.",
+    "The one Arlo made himself."
+   ],
+   "letter": {
+    "from": "chef",
+    "title": "Fireworks over the pond",
+    "body": "Neighbour!\n\nDay after tomorrow, eight in the evening, your pond. I have rockets. Six very good ones. I'd like you to do the honours, because Dottie says I'm not allowed to hold the matches any more.\n\nWe'll float some lanterns and put a blanket out. Bring nothing but yourself.\n\nArlo Quint",
+    "gift": {}
+   }
+  },
+  {
+   "key": "pumpkins",
+   "name": "Pumpkin Night",
+   "short": "Pumpkin Night",
+   "open": 15.0,
+   "close": 24.0,
+   "count": 6,
+   "prize": 150,
+   "hat": "pumpkin",
+   "keepsake": "Pumpkin hat",
+   "desc": "The one night of the year when it pays to be a bit silly. Carve a face for every pumpkin, light them up, and ask the neighbours for a treat.",
+   "do": "Carve 6 pumpkins before {close}, and say trick or treat to everyone you meet.",
+   "unit": "pumpkins carved",
+   "done": "Every pumpkin is grinning from ear to ear!",
+   "hello": [
+    "Boo!",
+    "Did I scare you?",
+    "Trick or treat!"
+   ],
+   "hints": [
+    "On your own doorstep.",
+    "By the letters.",
+    "Under the signpost.",
+    "Next to the hens.",
+    "Keeping the barn door.",
+    "Beside the market stand."
+   ],
+   "letter": {
+    "from": "inn",
+    "title": "Pumpkin Night is coming!",
+    "body": "Hello my dear,\n\nIt's Pumpkin Night the day after tomorrow! I've had six lovely big ones carted over to your farm, and they'll need faces. Start in the afternoon and they'll be glowing by dusk.\n\nWe'll all be up by the market with our pockets full of sweets, so don't forget to ask.\n\nMind the ghosts,\nDottie",
+    "gift": {}
+   }
+  },
+  {
+   "key": "snow",
+   "name": "Snow Day",
+   "short": "Snow Day",
+   "open": 8.0,
+   "close": 21.0,
+   "count": 3,
+   "prize": 150,
+   "hat": "muffs",
+   "keepsake": "Fluffy earmuffs",
+   "desc": "No lessons, no deliveries, and a tree on the green with a present under it for every single person in the valley.",
+   "do": "Build 3 snowmen before {close}, and open your present under the tree.",
+   "unit": "snowmen built",
+   "done": "Three splendid snowmen, and not one of them is melting!",
+   "hello": [
+    "Happy Snow Day!",
+    "Lovely snowman weather!",
+    "Open your present!"
+   ],
+   "hints": [
+    "On the green, by the tree.",
+    "In your own front yard.",
+    "By the barn, for the cows to look at."
+   ],
+   "letter": {
+    "from": "school",
+    "title": "Snow Day",
+    "body": "Dear farmer,\n\nThe children have voted, and the day after tomorrow is officially a Snow Day. There will be a tree on the green, a present for everybody, and as many snowmen as we can manage. We are three short and you have the best snow.\n\nDo wear something warm on your ears.\n\nYours,\nMr. Penhallow",
+    "gift": {}
+   }
+  }
+ ]
 }

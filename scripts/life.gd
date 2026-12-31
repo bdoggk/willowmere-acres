@@ -69,10 +69,13 @@ func _talk(v: Dictionary) -> void:
 	v["parts"]["talk"] = 2.6
 	m.sfx.speak(String(v["id"]), 1.5)
 	v["parts"]["joy"] = 1.4
+	G.treat(String(v["id"]))
 	v["hello"] = G.day
 
 ## What they call out when they first see you each day.
 func _greeting(k: int) -> String:
+	if G.is_event_day():
+		return String(G.event()["hello"][k % 3])
 	if G.is_fair_day():
 		return ["Happy fair day!", "Isn't this fun?", "Try the pie!"][k % 3]
 	if G.weather == "rain":
@@ -307,6 +310,11 @@ func _build_villagers() -> void:
 		villagers.append({"id": id, "node": holder, "parts": parts, "path": path, "t0": float(c["visit"]) * 60.0, "label": lbl, "entry": {}, "wave": 0.0, "phase": 0.0, "hello": -1, "bub": Folk.bubble(holder, 2.52 if id == "chef" else 2.29)})
 		k += 1
 
+## Round by the east lane to the bank of the pond, a place each.
+func _to_pond(k: int) -> Array:
+	var a := 0.55 + k * 0.24
+	return [Vector3(102.0, 0, ROAD_Z), Vector3(92.0, 0, 6.0), Vector3(88.0, 0, 34.0), POND + Vector3(sin(a), 0, -cos(a)) * (POND_R + 3.6 + 0.9 * (k % 2))]
+
 func _path_len(path: Array) -> float:
 	var l := 0.0
 	for i in range(path.size() - 1):
@@ -331,12 +339,21 @@ func _update_villagers(delta: float) -> void:
 		var node: Node3D = v["node"]
 		var parts: Dictionary = v["parts"]
 		var path: Array = v["path"]
+		var focus := MARKET
+		if G.is_event_day() and G.event()["key"] == "fireworks":
+			path = _to_pond(villagers.find(v))
+			focus = POND
 		var L := _path_len(path)
 		var walk_min := L / WALK
 		# on fair days the whole valley comes early and stays through the afternoon
 		var fair_day := G.is_fair_day()
 		var stay := 420.0 if fair_day else STAY
 		var t := G.time - (570.0 + villagers.find(v) * 9.0 if fair_day else float(v["t0"]))
+		if G.is_event_day():
+			# they set off so as to be there when it opens, and stay till the end
+			var e := G.event()
+			stay = (minf(float(e["close"]), 24.0) - float(e["open"])) * 60.0 - 20.0
+			t = G.time - (float(e["open"]) * 60.0 - walk_min + villagers.find(v) * 9.0)
 		var total := walk_min * 2.0 + stay
 		if t < 0.0 or t > total or not m.started:
 			node.visible = false
@@ -357,10 +374,10 @@ func _update_villagers(delta: float) -> void:
 			moving = false
 			# face whoever is nearby, or the stand
 			var pal: Variant = _neighbour(v)
-			dir = (pp - pos) if pos.distance_to(pp) < 5.0 else (MARKET - pos)
+			dir = (pp - pos) if pos.distance_to(pp) < 5.0 else (focus - pos)
 			if pal != null and pos.distance_to(pp) >= 5.0:
 				# half turned to the stand, half to each other; one speaks, then the other
-				dir = (pal["node"].position - pos).normalized() + (MARKET - pos).normalized() * 0.6
+				dir = (pal["node"].position - pos).normalized() + (focus - pos).normalized() * 0.6
 				var turn := int(G.time / 4.0) % 2 == villagers.find(v) % 2
 				if turn and float(parts["talk"]) <= 0.0:
 					parts["talk"] = 1.2

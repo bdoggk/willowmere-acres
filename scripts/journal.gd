@@ -6,7 +6,7 @@ const ACCENT_HI := UI.CORAL_DK
 const TEXT := UI.INK
 const DIM := UI.SOFT
 const FAINT := UI.EDGE
-const TABS := [["character", "Character"], ["skills", "Skills"], ["stats", "Stats"]]
+const TABS := [["character", "Character"], ["skills", "Skills"], ["calendar", "Calendar"], ["stats", "Stats"]]
 const COL_W := 118.0
 const ROW_H := 112.0
 const NODE := 74.0
@@ -255,6 +255,8 @@ func refresh() -> void:
 			_build_skills()
 		"character":
 			_build_character()
+		"calendar":
+			_build_calendar()
 		"stats":
 			_build_stats()
 
@@ -559,6 +561,77 @@ func _build_character() -> void:
 		r.add_child(h)
 
 # ---------------------------------------------------------------- stats
+const DAY_ICON := {"eggs": "egg", "fireworks": "star", "pumpkins": "pumpkin", "snow": "snow", "fair": "flower"}
+
+## The year at a glance: four weeks, one for each season, with every celebration marked.
+func _build_calendar() -> void:
+	var v := _left_panel()
+	v.add_child(_lbl("What's on", 34, TEXT, serif))
+	v.add_child(_lbl("Year %d in the valley" % G.year(), 17, ACCENT_HI, serif))
+	v.add_child(UI.stitch(400))
+	var start := (G.year() - 1) * 28
+	for se in range(4):
+		for which in ["event", "fair"]:
+			var d: int = start + se * 7 + int(G.FAIRS["event_day" if which == "event" else "day_of_season"])
+			var e: Dictionary = G.event(d) if which == "event" else G.fair(d)
+			var past := d < G.day
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 10)
+			h.custom_minimum_size = Vector2(400, 44)
+			h.modulate.a = 0.55 if past else 1.0
+			var ic := UI.icon(DAY_ICON[e.get("key", "fair")], 26, Color("ee8fa4") if e.get("key") == "eggs" else Color.TRANSPARENT)
+			ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(ic)
+			var t := VBoxContainer.new()
+			t.add_theme_constant_override("separation", -2)
+			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			t.add_child(_lbl(String(e["name"]), 16, TEXT, serif))
+			var sub := "Basket contest and prizes"
+			if which == "event":
+				sub = "Keepsake: %s%s" % [String(e["keepsake"]).to_lower(), "  ·  yours" if e["hat"] in G.keepsakes else ""]
+			t.add_child(_lbl(sub, 12, UI.SAGE_DK if which == "event" and e["hat"] in G.keepsakes else DIM))
+			h.add_child(t)
+			var when := "Today" if d == G.day else ("%s %d" % [G.SEASONS[se], (d - 1) % 7 + 1])
+			var w := _lbl(when, 14, ACCENT_HI if d == G.day else DIM, serif)
+			w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(w)
+			v.add_child(h)
+	v.add_theme_constant_override("separation", 2)
+	var r := VBoxContainer.new()
+	r.add_theme_constant_override("separation", 8)
+	_card(Vector2(32, 56), true).add_child(r)
+	var tints := ["d5ebc6", "fbe7a8", "f7cfa6", "d3e4f5"]
+	for se in range(4):
+		r.add_child(_lbl(G.SEASONS[se], 17, ACCENT_HI if se == G.season() else TEXT, serif))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 7)
+		r.add_child(row)
+		for k in range(1, 8):
+			var d: int = start + se * 7 + k
+			var now := d == G.day
+			var cell := PanelContainer.new()
+			cell.custom_minimum_size = Vector2(62, 62)
+			cell.add_theme_stylebox_override("panel", UI.box(Color(tints[se]) if d >= G.day else Color(tints[se]).lerp(UI.CREAM, 0.6), 14, 6, 3, UI.CORAL if now else UI.EDGE, 4 if now else 2))
+			var c := VBoxContainer.new()
+			c.alignment = BoxContainer.ALIGNMENT_CENTER
+			c.add_theme_constant_override("separation", -1)
+			cell.add_child(c)
+			var n := _lbl(str(k), 15, TEXT if d >= G.day else DIM, serif)
+			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			c.add_child(n)
+			var key := ""
+			if G.is_event_day(d):
+				key = G.event(d)["key"]
+			elif G.is_fair_day(d):
+				key = "fair"
+			if key != "":
+				var ic := UI.icon(DAY_ICON[key], 25, Color("ee8fa4") if key == "eggs" else Color.TRANSPARENT)
+				ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				ic.modulate.a = 1.0 if d >= G.day else 0.6
+				c.add_child(ic)
+			row.add_child(cell)
+
 func _build_stats() -> void:
 	var v := _left_panel()
 	v.add_child(_lbl("Farm records", 34, TEXT, serif))

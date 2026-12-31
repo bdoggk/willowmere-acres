@@ -10,6 +10,7 @@ const SfxScript := preload("res://scripts/sfx.gd")
 const WoodworkScript := preload("res://scripts/woodwork.gd")
 const LifeScript := preload("res://scripts/life.gd")
 const FairScript := preload("res://scripts/fair.gd")
+const FestiveScript := preload("res://scripts/festive.gd")
 const HomeScript := preload("res://scripts/home.gd")
 const StableScript := preload("res://scripts/stable.gd")
 const HenhouseScript := preload("res://scripts/henhouse.gd")
@@ -387,6 +388,7 @@ var sfx: Node
 var woodwork: Node3D
 var life: Node3D
 var fair: Node3D
+var festive: Node3D
 var home: Room
 var stable: Room
 var henhouse: Room
@@ -444,6 +446,10 @@ func _ready() -> void:
 	fair.m = self
 	add_child(fair)
 	fair.build()
+	festive = FestiveScript.new()
+	festive.m = self
+	add_child(festive)
+	festive.build()
 	home = HomeScript.new()
 	stable = StableScript.new()
 	henhouse = HenhouseScript.new()
@@ -469,6 +475,7 @@ func _ready() -> void:
 	woodwork.register(interactables)
 	life.register(interactables)
 	fair.register(interactables)
+	festive.register(interactables)
 	apply_gfx()
 	var scripted := false
 	for a in OS.get_cmdline_user_args():

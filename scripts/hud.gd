@@ -26,6 +26,8 @@ var bold: Font
 var theme_res: Theme
 var root: Control
 var day_lbl: Label
+var event_tag: PanelContainer
+var event_lbl: Label
 var clock_lbl: Label
 var weather_icon: TextureRect
 var money_lbl: Label
@@ -303,6 +305,14 @@ func _build_status() -> void:
 	sh.add_child(UI.icon("star", 16, ACCENT_HI))
 	status_lbl = _head("", 14, INK)
 	sh.add_child(status_lbl)
+	# on a celebration day: how you're getting on
+	event_tag = PanelContainer.new()
+	event_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	event_tag.add_theme_stylebox_override("panel", UI.box(UI.CREAM, 14, 11, 3, UI.CORAL, 2))
+	event_tag.visible = false
+	v.add_child(event_tag)
+	event_lbl = _head("", 14, INK)
+	event_tag.add_child(event_lbl)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(sp)
@@ -509,6 +519,11 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	status_lbl.text = ("%d skill point%s  ·  %s" % [G.skill_points(), "" if G.skill_points() == 1 else "s", G.k("K")]) if G.skill_points() > 0 else ""
 	status_tag.visible = G.skill_points() > 0
 	day_lbl.text = "%s %d" % [G.season_name(), G.day_in_season()]
+	var ev := G.is_event_day() and G.time < float(G.event()["close"]) * 60.0
+	event_tag.visible = ev
+	if ev:
+		var e := G.event()
+		event_lbl.text = "%s  %d/%d" % [e["short"], G.event_count(), int(e["count"])] if G.event_open() else "%s from %s" % [e["short"], G.clock_text(float(e["open"]) * 60.0)]
 	var wn := {"sun": "Sunny", "cloud": "Overcast", "rain": "Rain", "snow": "Snow"}
 	clock_lbl.text = "%s  ·  %s" % [G.clock_text(), wn.get(G.weather, "")]
 	var wi: String = {"sun": "sun", "cloud": "cloud", "rain": "drop", "snow": "snow"}.get(G.weather, "sun")
@@ -794,7 +809,7 @@ func _tabs(list: Array) -> void:
 
 ## The little picture beside each window's title.
 const PAGE_ICON := {"market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
-	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile"}
+	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin"}
 
 func refresh() -> void:
 	var keep := _focus_index()
@@ -833,6 +848,10 @@ func refresh() -> void:
 			_villager()
 		"fair":
 			_fair()
+		"event":
+			_event()
+		"carve":
+			_carve()
 		"report":
 			_report()
 		"help":
@@ -1133,6 +1152,40 @@ func _fair() -> void:
 		for r in rib:
 			_text(String(r))
 
+## The board at a seasonal celebration: what's on, how you're doing, and hints.
+func _event() -> void:
+	if not G.is_event_day():
+		close_modal.call_deferred()
+		return
+	var e := G.event()
+	modal_title.text = String(e["name"])
+	modal_icon.texture = load("res://icons/%s.png" % {"eggs": "egg", "fireworks": "star", "pumpkins": "pumpkin", "snow": "snow"}[e["key"]])
+	modal_icon.modulate = UI.icon_col({"eggs": "egg", "fireworks": "star", "pumpkins": "pumpkin", "snow": "snow"}[e["key"]])
+	_tabs([])
+	_text(String(e["desc"]), 16, INK)
+	var st := G.event_state()
+	var hrs := "%s to %s" % [G.clock_text(float(e["open"]) * 60.0), G.clock_text(float(e["close"]) * 60.0)]
+	_heading("%d of %d %s  ·  %s" % [G.event_count(), int(e["count"]), e["unit"], hrs])
+	_text(String(e["do"]).replace("{close}", G.clock_text(float(e["close"]) * 60.0)))
+	_row("For doing them all", "A keepsake to wear: %s%s" % [String(e["keepsake"]).to_lower(), "  ·  already yours" if e["hat"] in G.keepsakes else ""], [], "Won" if st["won"] else G.money_text(float(e["prize"])))
+	if not st["won"]:
+		var places: Array = G.egg_places() if e["key"] == "eggs" else range(int(e["count"]))
+		_heading("Still to do" if e["key"] != "eggs" else "Mabel's hints")
+		for i in range(places.size()):
+			if int(st["done"][i]) < G.event_steps():
+				_text("·  " + String(e["hints"][places[i]]))
+
+## Pumpkin Night: choose a face.
+func _carve() -> void:
+	modal_title.text = "Carve a pumpkin"
+	_tabs([])
+	_text("The lid's off and the seeds are out. What sort of face shall it have?", 16, INK)
+	for f in [["Cheerful", "Two big eyes and a gappy grin."], ["Cat", "Pointy ears, whiskers and a tiny nose."], ["Sleepy", "Up past its bedtime."], ["Surprised", "It has just seen a ghost."], ["Lovestruck", "Hearts for eyes. For someone sweet."]]:
+		var n: int = ["Cheerful", "Cat", "Sleepy", "Surprised", "Lovestruck"].find(f[0]) + 1
+		_row(f[0], f[1], [["Carve", func():
+			main.festive.carve(n)
+			close_modal(), true]])
+
 ## Talking to a villager: a chat once a day, and a gift of something they love.
 var villager_line := ""
 
@@ -1270,7 +1323,7 @@ void fragment() {
 	hb.add_theme_constant_override("separation", 8)
 	look_side.add_child(hb)
 	for s in [["Turn", func(): mirror.turn(PI / 4.0)], ["Surprise", func():
-		Wardrobe.now = Wardrobe.surprise()
+		Wardrobe.now = Wardrobe.surprise(G.keepsakes)
 		G.look_changed.emit()
 		mirror.beam(false)
 		refresh()]]:
@@ -1301,6 +1354,9 @@ func _choices(title: String, k: String) -> void:
 		var v: String = o[0]
 		var b := Button.new()
 		b.text = o[1]
+		if k == "hat" and Wardrobe.WON.has(v) and not v in G.keepsakes:
+			b.text = "?  " + Wardrobe.WON[v]
+			b.disabled = true
 		b.focus_mode = Control.FOCUS_NONE
 		UI.style_tab(b, Wardrobe.now[k] == v)
 		b.pressed.connect(func(): _pick(k, v))
