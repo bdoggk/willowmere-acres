@@ -240,7 +240,9 @@ func play_pop() -> void:
 	play("tool")
 
 func _fade(p: Node, target: float, delta: float) -> void:
-	p.volume_db = move_toward(p.volume_db, target, delta * 30.0)
+	# only when it changes: every set makes the mixer swap its notes, even for the same number
+	if p.volume_db != target:
+		p.volume_db = move_toward(p.volume_db, target, delta * 30.0)
 	if p.volume_db > -55.0 and not p.playing:
 		p.play()
 	elif p.volume_db <= -59.0 and p.playing:
@@ -258,7 +260,9 @@ func update(delta: float, driving: bool, speed: float, day_f: float, weather: St
 	var hour := G.time / 60.0
 	muffle.cutoff_hz = lerpf(muffle.cutoff_hz, 900.0 if inside else 20000.0, clampf(delta * 5.0, 0.0, 1.0))
 	_fade(engine, -10.0 + minf(absf(speed), 10.0) * 0.35 if (driving and on) else -60.0, delta * 3.0)
-	engine.pitch_scale = 0.85 + minf(absf(speed), 11.0) * 0.075
+	var pitch := 0.85 + minf(absf(speed), 11.0) * 0.075
+	if engine.playing and absf(engine.pitch_scale - pitch) > 0.002:
+		engine.pitch_scale = pitch
 	_fade(rain, (0.0 if not inside else -3.0) if (weather == "rain" and on) else -60.0, delta)
 	_fade(wind, ((0.0 if weather in ["rain", "snow", "cloud"] else -6.0) - (6.0 if inside else 0.0)) if on else -60.0, delta)
 	var dark := day_f < 0.3

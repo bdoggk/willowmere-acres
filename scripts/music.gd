@@ -92,7 +92,9 @@ func _process(delta: float) -> void:
 			cur = ""
 			fading = false
 		return
-	p.volume_db = move_toward(p.volume_db, -26.0 if hush > 0.0 else LEVEL, delta * 14.0)
+	var level := -26.0 if hush > 0.0 else LEVEL
+	if p.volume_db != level:
+		p.volume_db = move_toward(p.volume_db, level, delta * 14.0)
 
 ## A jingle is playing: the band drops back.
 func duck(secs: float) -> void:
