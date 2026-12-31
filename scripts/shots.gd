@@ -116,7 +116,7 @@ func _run() -> void:
 			m.hud.open("mail")
 			await _shot("mail_menu")
 			m.hud.close_modal()
-	if _want(["fp_signpost", "fp_lamps_dusk", "fp_scarecrow", "fp_powerline", "fp_barn", "fp_valley", "fp_chapel"]):
+	if _want(["fp_signpost", "fp_lamps_dusk", "fp_scarecrow", "fp_powerline", "fp_barn", "fp_valley", "fp_chapel", "fp_midnight"]):
 		G.time = 10 * 60
 		await _fp_at("fp_powerline", Vector3(3.0, 0, -45.0), Vector3(-6.0, 4.0, -80.0))
 		await _fp_at("fp_barn", Vector3(-30.0, 0, -22.0), m.BARN + Vector3(0, 5.0, 0))
@@ -126,6 +126,8 @@ func _run() -> void:
 		await _fp_at("fp_scarecrow", Vector3(-21.0, 0, 23.5), Vector3(-24.6, 1.5, 19.6))
 		G.time = 19 * 60 + 50
 		await _fp_at("fp_lamps_dusk", Vector3(-12, 0, -17), Vector3(-40, 2.0, -17))
+		G.time = 23 * 60
+		await _fp_at("fp_midnight", Vector3(3, 0, -8), Vector3(-6, 3.0, -36))
 	if _want(["fp_fair", "fair_menu", "fp_fair_night"]):
 		G.day = 21
 		G.weather = "sun"
@@ -156,6 +158,14 @@ func _run() -> void:
 			await _frames(40)
 			await _fp_at(v[0], rm.position + v[2], rm.position + v[3])
 			m.leave_room()
+	if _want(["fp_flock", "fp_pigs"]):
+		G.pigs = 3
+		G.sheep = 4
+		m._sync_animals()
+		G.time = 10 * 60
+		await _frames(20)
+		await _fp_at("fp_pigs", Vector3(m.PIG_PEN.position.x + 7.5, 0, m.PIG_PEN.position.y + 13.0), Vector3(m.PIG_PEN.position.x + 4.5, 1.2, m.PIG_PEN.position.y + 4.0))
+		await _fp_at("fp_flock", Vector3(m.SHEEP_PEN.end.x - 8, 0, m.SHEEP_PEN.position.y + 17.0), Vector3(m.SHEEP_PEN.end.x - 6, 1.6, m.SHEEP_PEN.position.y + 4.5))
 	if _want(["fp_silo"]):
 		G.time = 10 * 60
 		await _fp_at("fp_silo", m.SILO + Vector3(-3, 0, 17), m.SILO + Vector3(1.5, 5.5, 0))

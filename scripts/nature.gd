@@ -381,3 +381,13 @@ static func bush_mesh() -> ArrayMesh:
 
 static func shrub_mesh() -> ArrayMesh:
 	return leafy(puff_mesh([[Vector3(0, 0.34, 0), 0.36], [Vector3(0.25, 0.28, 0.1), 0.25], [Vector3(-0.24, 0.3, -0.08), 0.25]], 14, 8, 0.03, 5, 0.2), 80, 0.3, 24)
+
+## A posy of flowers planted round pos, spreading r, in mixed colours. Tilted outwards at the edge.
+static func posy(parent: Node3D, pos: Vector3, r: float, n: int, h: float, kind: String = "round", cols: Array = ["ff9fc4", "ffd84f", "fff6e8", "c9a4e8"]) -> void:
+	var list := []
+	for k in range(n):
+		var a := k * 2.4
+		var q := sqrt((k + 0.4) / n)
+		var b := Basis.from_euler(Vector3(sin(a) * q * 0.45, 0, -cos(a) * q * 0.45)) * Basis(Vector3.UP, a)
+		list.append([Transform3D(b.scaled(Vector3.ONE * (1.0 - 0.12 * (k % 3))), pos + Vector3(cos(a) * r * q, 0, sin(a) * r * q)), Color(cols[k % cols.size()]).srgb_to_linear()])
+	scatter(parent, flower(kind, h, h * 0.2), list, B.plant_mat(0.02), true)

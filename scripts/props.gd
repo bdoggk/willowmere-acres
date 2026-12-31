@@ -14,15 +14,15 @@ func _init() -> void:
 	name = "Props"
 
 func build() -> void:
-	var post := B.wmat("boards", "96694a", 1.0, 0.8, 1.0, 0.4)
-	var plank := B.tmat("planks", "c9a676", 0.6, 0.85)
+	var post := B.mat("c98f5c", 0.8)
+	var plank := B.mat("fdf3dc", 0.8)
 	_signpost(post, plank)
 	lamp_mat = StandardMaterial3D.new()
 	lamp_mat.albedo_color = Color("fff1c8")
 	lamp_mat.emission_enabled = true
 	lamp_mat.emission = Color("ffc56e")
 	lamp_mat.emission_energy_multiplier = 0.0
-	var iron := B.mat("2e2a26", 0.5, 0.6)
+	var iron := B.mat("5f8f8a", 0.55, 0.15)
 	var x := -54.0
 	while x <= 54.0:
 		for z in [-23.0, -11.0]:
@@ -80,8 +80,8 @@ func _distant_farms() -> void:
 ## pig and sheep pens beside the sheep fence, ending in a service drop to the back of the farmhouse.
 ## The spots were checked by hand against the pens, sty, sheep shed and farmhouse.
 func _power_line() -> void:
-	var pole_m := B.wmat("boards", "6b5640", 1.2, 0.9, 1.0, 0.6)
-	var arm_m := B.tmat("planks", "5e4a36", 0.8, 0.9)
+	var pole_m := B.mat("a9825f", 0.9)
+	var arm_m := B.mat("96704f", 0.9)
 	var glass := B.mat("7fa89a", 0.15, 0.1)
 	var tops := []
 	var zs := [-44.0, -59.0, -74.0, -89.0, -104.0, -119.0, -135.0, -152.0, -170.0]
@@ -106,8 +106,8 @@ func _power_line() -> void:
 			pts.append(p.position + Basis(Vector3.UP, p.rotation.y) * Vector3(ix, iy + 0.04, iz))
 		# a grey transformer can on the pole nearest the house
 		if i == 0:
-			B.cyl(p, 0.28, 0.28, 0.8, Vector3(0, 6.3, -0.32), B.mat("8a9096", 0.45, 0.5), Vector3.ZERO, 14)
-			B.cyl(p, 0.3, 0.3, 0.05, Vector3(0, 6.72, -0.32), B.mat("7a8086", 0.45, 0.5), Vector3.ZERO, 14)
+			B.cyl(p, 0.28, 0.28, 0.8, Vector3(0, 6.3, -0.32), B.mat("a5cfc0", 0.6), Vector3.ZERO, 22)
+			B.cyl(p, 0.3, 0.3, 0.05, Vector3(0, 6.72, -0.32), B.mat("fdf6e6", 0.6), Vector3.ZERO, 22)
 		tops.append(pts)
 	var parts := []
 	for i in range(tops.size() - 1):
@@ -141,29 +141,34 @@ func _signpost(post: Material, plank: Material) -> void:
 	var s := Node3D.new()
 	s.position = SIGN_AT
 	add_child(s)
-	B.cyl(s, 0.07, 0.09, 2.6, Vector3(0, 1.3, 0), post, Vector3.ZERO, 8)
-	B.cyl(s, 0.11, 0.11, 0.06, Vector3(0, 2.62, 0), post, Vector3.ZERO, 8)
+	B.mesh_inst(s, B.round_cyl(0.1, 0.12, 2.7, 18), Vector3(0, 1.35, 0), post)
+	B.sphere(s, 0.17, Vector3(0, 2.78, 0), B.mat("e0705e", 0.6), Vector3.ONE, 22)
+	for k in range(7):
+		var a := k * TAU / 7.0
+		B.mesh_inst(s, Nature.pebble(k), Vector3(cos(a) * 0.42, 0.04, sin(a) * 0.42), B.mat("d9cdb8", 0.9), Vector3(0, a, 0)).scale = Vector3(0.2, 0.13, 0.17)
+	Nature.posy(s, Vector3.ZERO, 0.32, 10, 0.4)
 	var dests := [["Market", Vector3(28, 0, -27)], ["Woodlot", Vector3(-71, 0, 64)], ["Pond", Vector3(70, 0, 52)], ["Farmhouse", Vector3(0, 0, -32)]]
 	for k in range(dests.size()):
 		var target: Vector3 = dests[k][1]
 		var d := target - SIGN_AT
 		var arm := Node3D.new()
-		arm.position = Vector3(0, 2.3 - k * 0.32, 0)
+		arm.position = Vector3(0, 2.45 - k * 0.35, 0)
 		# the board points along its local +x toward the destination
 		arm.rotation.y = atan2(-d.z, d.x)
 		s.add_child(arm)
-		B.box(arm, Vector3(0.95, 0.22, 0.04), Vector3(0.52, 0, 0), plank)
-		B.box(arm, Vector3(0.16, 0.16, 0.04), Vector3(1.0, 0, 0), plank, Vector3(0, 0, PI / 4.0))
+		var paint := B.mat(["f0b5a6", "a9d0b0", "a9cfe0", "f3cf7c"][k], 0.8)
+		B.mesh_inst(arm, B.round_box(Vector3(1.15, 0.29, 0.07), 0.03), Vector3(0.52, 0, 0), paint)
+		B.mesh_inst(arm, B.round_box(Vector3(0.205, 0.205, 0.066), 0.028), Vector3(1.09, 0, 0), paint, Vector3(0, 0, PI / 4.0))
 		for side in [1.0, -1.0]:
 			var l := Label3D.new()
 			l.font = B.font("Fredoka", 600)
 			l.text = String(dests[k][0]).to_upper()
 			l.font_size = 30
 			l.pixel_size = 0.0045
-			l.modulate = Color("3a2a1e")
+			l.modulate = Color("6b4429")
 			l.outline_size = 0
 			l.double_sided = false
-			l.position = Vector3(0.5, 0, 0.025 * side)
+			l.position = Vector3(0.56, 0, 0.038 * side)
 			l.rotation.y = 0.0 if side > 0.0 else PI
 			arm.add_child(l)
 
@@ -171,14 +176,22 @@ func _lamp(p: Vector3, iron: Material, post: Material, face: float) -> void:
 	var n := Node3D.new()
 	n.position = p
 	add_child(n)
-	B.cyl(n, 0.07, 0.1, 3.0, Vector3(0, 1.5, 0), post, Vector3.ZERO, 8)
-	B.box(n, Vector3(0.06, 0.06, 0.7), Vector3(0, 2.9, face * 0.3), iron)
-	B.box(n, Vector3(0.04, 0.4, 0.04), Vector3(0, 2.75, face * 0.12), iron, Vector3(face * 0.8, 0, 0))
-	B.cyl(n, 0.012, 0.012, 0.16, Vector3(0, 2.8, face * 0.6), iron, Vector3.ZERO, 4)
-	B.box(n, Vector3(0.22, 0.04, 0.22), Vector3(0, 2.7, face * 0.6), iron)
-	var glass := B.box(n, Vector3(0.16, 0.24, 0.16), Vector3(0, 2.56, face * 0.6), lamp_mat)
+	# a turned post with a curly arm and a round-bellied lantern
+	B.mesh_inst(n, B.round_cyl(0.08, 0.1, 3.0, 16), Vector3(0, 1.5, 0), iron)
+	B.mesh_inst(n, B.round_cyl(0.17, 0.2, 0.3, 18), Vector3(0, 0.14, 0), iron)
+	B.sphere(n, 0.12, Vector3(0, 3.06, 0), iron, Vector3.ONE, 18)
+	B.cyl(n, 0.13, 0.13, 0.05, Vector3(0, 2.2, 0), iron, Vector3.ZERO, 18)
+	for k in range(6):
+		var a0 := k * PI / 6.0
+		var a1 := (k + 1) * PI / 6.0
+		var p0 := Vector3(0, 2.75 + sin(a0) * 0.28, face * (0.3 - cos(a0) * 0.3))
+		var p1 := Vector3(0, 2.75 + sin(a1) * 0.28, face * (0.3 - cos(a1) * 0.3))
+		var seg := B.cyl(n, 0.032, 0.032, p0.distance_to(p1) + 0.02, (p0 + p1) * 0.5, iron, Vector3.ZERO, 10)
+		seg.basis = Basis(Quaternion(Vector3.UP, (p1 - p0).normalized()))
+	B.cyl(n, 0.05, 0.2, 0.13, Vector3(0, 2.7, face * 0.6), iron, Vector3.ZERO, 20)
+	var glass := B.sphere(n, 0.16, Vector3(0, 2.53, face * 0.6), lamp_mat, Vector3(1, 1.05, 1), 20)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	B.box(n, Vector3(0.2, 0.03, 0.2), Vector3(0, 2.43, face * 0.6), iron)
+	B.cyl(n, 0.12, 0.08, 0.06, Vector3(0, 2.37, face * 0.6), iron, Vector3.ZERO, 18)
 	var l := OmniLight3D.new()
 	l.light_color = Color("ffc979")
 	l.omni_range = 8.0
@@ -188,7 +201,7 @@ func _lamp(p: Vector3, iron: Material, post: Material, face: float) -> void:
 	l.distance_fade_enabled = true
 	l.distance_fade_begin = 40.0
 	l.distance_fade_length = 15.0
-	l.position = Vector3(0, 2.35, face * 0.6)
+	l.position = Vector3(0, 2.25, face * 0.6)
 	l.visible = false
 	n.add_child(l)
 	lamp_lights.append(l)
@@ -198,27 +211,55 @@ func _scarecrow(p: Vector3, post: Material) -> void:
 	s.position = p
 	s.rotation.y = 0.4 if p.x < 0.0 else -0.4
 	add_child(s)
-	B.cyl(s, 0.05, 0.06, 2.1, Vector3(0, 1.05, 0), post, Vector3.ZERO, 6)
-	B.cyl(s, 0.04, 0.04, 1.6, Vector3(0, 1.55, 0), post, Vector3(0, 0, PI / 2.0), 6)
-	var shirt := B.tmat("fabric", "8a4a3a", 1.5, 0.95)
-	B.box(s, Vector3(0.5, 0.6, 0.26), Vector3(0, 1.4, 0), shirt)
+	# a friendly fellow: patched dungarees, straw hands, rosy cheeks and a floppy hat
+	var straw := B.mat("f0d08c", 0.95)
+	var sack := B.tmat("fabric", "f3dcae", 2.0, 0.95)
+	var denim := B.tmat("fabric", "7f9fcf", 1.5, 0.95)
+	var shirt := B.tmat("fabric", "e0705e", 1.5, 0.95)
+	B.mesh_inst(s, B.round_cyl(0.06, 0.07, 2.0, 14), Vector3(0, 1.0, 0), post)
+	B.mesh_inst(s, B.round_box(Vector3(0.62, 0.72, 0.42), 0.19), Vector3(0, 1.38, 0), shirt)
+	B.mesh_inst(s, B.round_box(Vector3(0.66, 0.62, 0.46), 0.18), Vector3(0, 1.04, 0), denim)
+	B.mesh_inst(s, B.round_box(Vector3(0.4, 0.34, 0.1), 0.05), Vector3(0, 1.42, 0.19), denim)
+	B.mesh_inst(s, B.round_box(Vector3(0.2, 0.18, 0.05), 0.022), Vector3(0.14, 1.02, 0.235), B.mat("f3cf7c", 0.9), Vector3(0, 0, 0.15))
 	for sx in [-1.0, 1.0]:
-		B.box(s, Vector3(0.5, 0.17, 0.2), Vector3(sx * 0.48, 1.55, 0), shirt)
-		for j in range(4):
-			B.cyl(s, 0.004, 0.006, 0.18, Vector3(sx * (0.76 + j * 0.01), 1.52 + j * 0.02, -0.04 + j * 0.03), B.mat("d8b866", 0.9), Vector3(0, 0, sx * (1.2 + j * 0.15)), 3)
-	B.box(s, Vector3(0.44, 0.35, 0.24), Vector3(0, 0.95, 0), B.tmat("fabric", "4a5a7a", 1.5, 0.95))
-	B.sphere(s, 0.19, Vector3(0, 1.95, 0), B.tmat("fabric", "d9c08a", 2.0, 0.95), Vector3(1, 1.05, 1), 12)
-	for ex in [-0.07, 0.07]:
-		B.sphere(s, 0.025, Vector3(ex, 1.99, 0.17), B.mat("2a2420"), Vector3.ONE, 6)
-	B.cyl(s, 0.32, 0.32, 0.03, Vector3(0, 2.1, 0), B.mat("c9a35a", 0.9), Vector3(0.1, 0, 0), 14)
-	B.cyl(s, 0.15, 0.17, 0.2, Vector3(0, 2.2, 0), B.mat("c9a35a", 0.9), Vector3(0.1, 0, 0), 12)
+		B.mesh_inst(s, B.round_box(Vector3(0.09, 0.44, 0.07), 0.03), Vector3(sx * 0.17, 1.62, 0.17), denim, Vector3(-0.35, 0, 0))
+		B.sphere(s, 0.035, Vector3(sx * 0.14, 1.53, 0.25), B.mat("f3cf7c", 0.5), Vector3(1, 1, 0.5), 12)
+		B.mesh_inst(s, B.round_cyl(0.13, 0.16, 0.68, 16), Vector3(sx * 0.56, 1.56, 0), shirt, Vector3(0, 0, -sx * 1.45))
+		B.mesh_inst(s, B.round_box(Vector3(0.24, 0.42, 0.3), 0.1), Vector3(sx * 0.17, 0.66, 0), denim)
+		for j in range(7):
+			var a := j * TAU / 7.0
+			B.cyl(s, 0.035, 0.012, 0.26, Vector3(sx * 1.0, 1.61 + sin(a) * 0.06, cos(a) * 0.06), straw, Vector3(cos(a) * 0.35, 0, -sx * (PI / 2.0 - sin(a) * 0.35)), 7)
+			B.cyl(s, 0.012, 0.035, 0.22, Vector3(sx * 0.17 + cos(a) * 0.06, 0.4, sin(a) * 0.06), straw, Vector3(sin(a) * -0.3, 0, cos(a) * 0.3), 7)
+	for j in range(12):
+		var a := j * TAU / 12.0
+		B.cyl(s, 0.045, 0.012, 0.2, Vector3(cos(a) * 0.17, 1.73, sin(a) * 0.15), straw, Vector3(sin(a) * 1.2, 0, -cos(a) * 1.2), 7)
+	B.sphere(s, 0.33, Vector3(0, 2.03, 0), sack, Vector3(1.05, 0.96, 0.98), 28)
+	for ex in [-0.12, 0.12]:
+		B.sphere(s, 0.042, Vector3(ex, 2.07, 0.31), B.mat("4a3230", 0.3), Vector3(1, 1.25, 0.5), 14)
+		B.sphere(s, 0.055, Vector3(ex * 1.6, 1.96, 0.27), B.mat("f2a79e", 0.9), Vector3(1, 0.75, 0.4), 14)
+	B.sphere(s, 0.045, Vector3(0, 1.99, 0.34), B.mat("f0a04c", 0.8), Vector3(1, 0.9, 1.3), 14)
+	for j in range(7):
+		var a := lerpf(-0.9, 0.9, j / 6.0)
+		B.sphere(s, 0.014, Vector3(sin(a) * 0.13, 1.96 - cos(a) * 0.085, 0.305), B.mat("4a3230", 0.6), Vector3.ONE, 8)
+	var hat := B.tmat("straw", "ecc264", 3.0, 0.95)
+	B.mesh_inst(s, B.round_cyl(0.52, 0.56, 0.07, 30), Vector3(0, 2.22, -0.02), hat, Vector3(-0.1, 0, 0.08))
+	B.mesh_inst(s, B.round_cyl(0.2, 0.31, 0.34, 26), Vector3(-0.02, 2.37, -0.04), hat, Vector3(-0.16, 0, 0.14))
+	B.cyl(s, 0.305, 0.32, 0.09, Vector3(0, 2.28, -0.03), B.mat("8fbfb0", 0.85), Vector3(-0.1, 0, 0.08), 26)
+	Nature.posy(s, Vector3(0.24, 2.26, 0.2), 0.05, 3, 0.16, "round", ["ff9fc4", "fff6e8", "ffd84f"])
+	# a crow who isn't the least bit scared
+	var crow := B.mat("5a5470", 0.8)
+	B.sphere(s, 0.1, Vector3(-0.72, 1.79, 0), crow, Vector3(1.25, 0.95, 0.9), 16)
+	B.sphere(s, 0.075, Vector3(-0.63, 1.9, 0), crow, Vector3.ONE, 16)
+	B.cyl(s, 0.0, 0.028, 0.08, Vector3(-0.54, 1.895, 0), B.mat("f0a04c", 0.7), Vector3(0, 0, -PI / 2.0), 10)
+	B.sphere(s, 0.013, Vector3(-0.6, 1.925, 0.06), B.mat("fffaf0", 0.3), Vector3.ONE, 8)
+	B.mesh_inst(s, B.round_box(Vector3(0.16, 0.03, 0.08), 0.013), Vector3(-0.87, 1.8, 0), crow, Vector3(0, 0, -0.25))
 
 func _wheelbarrow(p: Vector3, post: Material) -> void:
 	var w := Node3D.new()
 	w.position = p
 	w.rotation.y = 2.1
 	add_child(w)
-	var tin := B.mat("5f7a8a", 0.5, 0.5)
+	var tin := B.mat("8fbfb0", 0.55)
 	B.box(w, Vector3(0.7, 0.04, 0.9), Vector3(0, 0.5, 0), tin)
 	for sz in [-0.45, 0.45]:
 		B.box(w, Vector3(0.7, 0.3, 0.04), Vector3(0, 0.64, sz), tin, Vector3(sz * 0.4, 0, 0))
@@ -227,7 +268,7 @@ func _wheelbarrow(p: Vector3, post: Material) -> void:
 		B.box(w, Vector3(0.05, 0.05, 1.7), Vector3(sx * 0.8, 0.45, -0.2), post, Vector3(-0.15, 0, 0))
 		B.box(w, Vector3(0.04, 0.4, 0.04), Vector3(sx * 0.8, 0.2, -0.45), post)
 	B.cyl(w, 0.22, 0.22, 0.08, Vector3(0, 0.22, 0.65), B.mat("2a2624", 0.9), Vector3(0, 0, PI / 2.0), 14)
-	B.box(w, Vector3(0.6, 0.18, 0.8), Vector3(0, 0.7, 0), B.mat("d8b866", 0.95))
+	B.box(w, Vector3(0.6, 0.18, 0.8), Vector3(0, 0.7, 0), B.tmat("straw", "ecc97e", 1.5, 0.95))
 
 func _process(_delta: float) -> void:
 	if lamp_mat:

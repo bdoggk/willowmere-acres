@@ -610,11 +610,11 @@ func _update_sky() -> void:
 	sun.rotation = Vector3(-le, az, 0)
 	var sun_col := Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.66, 0.42), dusk * 0.8).lerp(Color(1.0, 0.74, 0.48), golden * 0.7)
 	if night:
-		sun_col = Color(0.55, 0.65, 0.95)
+		sun_col = Color(0.68, 0.76, 1.0)
 	sun.light_color = sun_col
-	sun.light_energy = (lerpf(0.14, 1.32, day_f) + golden * 0.5 if not night else 0.16) * (1.0 - 0.6 * wet)
-	var top := Color("060c20").lerp(Color("3c83cf"), day_f).lerp(Color("6b68b0"), dusk * 0.5).lerp(Color("8f8fd0"), golden * 0.55)
-	var hor := Color("152038").lerp(Color("c6deed"), day_f).lerp(Color("f7a98c"), dusk * 0.65).lerp(Color("ffc79c"), golden * 0.6)
+	sun.light_energy = (lerpf(0.14, 1.32, day_f) + golden * 0.5 if not night else 0.5) * (1.0 - 0.6 * wet)
+	var top := Color("1d2a5c").lerp(Color("3c83cf"), day_f).lerp(Color("6b68b0"), dusk * 0.5).lerp(Color("8f8fd0"), golden * 0.55)
+	var hor := Color("5a6aa0").lerp(Color("c6deed"), day_f).lerp(Color("f7a98c"), dusk * 0.65).lerp(Color("ffc79c"), golden * 0.6)
 	var grey := Color("6f7a84").lerp(Color("a9b3ba"), day_f)
 	top = top.lerp(grey * Color(0.9, 0.92, 0.95), wet * 0.85)
 	hor = hor.lerp(grey, wet * 0.8)
@@ -633,7 +633,7 @@ func _update_sky() -> void:
 	env.fog_density = 0.001 + wet * 0.005 + mist * 0.0012
 	env.fog_height = 1.2
 	env.fog_height_density = mist * 0.22
-	env.ambient_light_energy = lerpf(0.4, 1.22, day_f) + golden * 0.55
+	env.ambient_light_energy = lerpf(1.0, 1.22, day_f) + golden * 0.55
 	var puddles := {"rain": 1.0, "snow": 0.3, "cloud": 0.15}.get(G.weather, 0.0) as float
 	for pm in path_mats:
 		pm.set_shader_parameter("wet", puddles)
@@ -1308,18 +1308,18 @@ func _build_buildings() -> void:
 	var b := Node3D.new()
 	b.position = BARN
 	add_child(b)
-	var red := B.wmat("boards", "cf5a45", 0.4, 0.85, 1.0, 1.0, 0.7, 0.0, "f0c0a8")
+	var red := B.wmat("boards", "db6b55", 0.4, 0.85, 0.8, 0.25)
 	B.box(b, Vector3(14, 6.5, 12), Vector3(0, 3.25, 0), red)
 	B.box(b, Vector3(14.3, 0.5, 12.3), Vector3(0, 0.25, 0), B.wmat("stone", "c4baa8", 0.5, 0.9, 1.4, 0.8, 0.0, 1.0))
 	Roofs.gable(b, 14, 12, 4.8, 6.5, red, "7d6a72", 0.7, 0.85)
-	B.box(b, Vector3(5.4, 5.0, 0.15), Vector3(0, 2.5, 6.03), B.wmat("boards", "bd4a38", 0.6, 0.85, 1.0, 0.8, 0.6, 0.0, "f0c0a8"))
+	B.box(b, Vector3(5.4, 5.0, 0.15), Vector3(0, 2.5, 6.03), B.wmat("boards", "c95a47", 0.6, 0.85, 0.8, 0.25))
 	B.box(b, Vector3(5.8, 0.34, 0.26), Vector3(0, 5.1, 6.1), white)
 	for sx in [-2.75, 0.0, 2.75]:
 		B.box(b, Vector3(0.3, 5.0, 0.24), Vector3(sx, 2.5, 6.12), white)
 	for sgn in [-1.0, 1.0]:
 		for ox in [-1.37, 1.37]:
 			B.box(b, Vector3(0.26, 5.6, 0.16), Vector3(ox, 2.5, 6.14), white, Vector3(0, 0, sgn * 0.5))
-	B.box(b, Vector3(2.2, 1.8, 0.15), Vector3(0, 8.0, 6.03), B.wmat("boards", "bd4a38", 0.6, 0.85, 1.0, 0.8, 0.6, 0.0, "f0c0a8"))
+	B.box(b, Vector3(2.2, 1.8, 0.15), Vector3(0, 8.0, 6.03), B.wmat("boards", "c95a47", 0.6, 0.85, 0.8, 0.25))
 	B.box(b, Vector3(2.4, 2.0, 0.1), Vector3(0, 8.0, 6.0), white)
 	B.solid(b, Vector3(14, 10, 12), Vector3(0, 5, 0))
 	_barn_details(b, red, white)
@@ -1337,7 +1337,7 @@ func _build_buildings() -> void:
 	var c := Node3D.new()
 	c.position = COOP
 	add_child(c)
-	var cream := B.wmat("boards", "f7e2a8", 0.55, 0.85, 1.0, 1.0, 0.5, 0.0, "fff4d8")
+	var cream := B.wmat("boards", "f9e2a4", 0.55, 0.85, 0.8, 0.25)
 	B.box(c, Vector3(6, 0.5, 5), Vector3(0, 0.25, 0), B.mat("7a6a55"))
 	B.box(c, Vector3(6, 2.6, 5), Vector3(0, 1.8, 0), cream)
 	Roofs.gable(c, 6, 5, 1.8, 3.1, cream, "d9705a", 0.55, 0.5)
@@ -1356,40 +1356,66 @@ func _build_buildings() -> void:
 	var p := Node3D.new()
 	p.position = PUMP
 	add_child(p)
-	B.box(p, Vector3(0.9, 1.8, 0.6), Vector3(0, 0.9, 0), B.mat("c8342b", 0.5, 0.2))
-	B.box(p, Vector3(0.6, 0.4, 0.05), Vector3(0, 1.3, 0.31), B.mat("f4f1ea"))
-	B.cyl(p, 0.05, 0.05, 1.0, Vector3(0.5, 1.1, 0.1), B.mat("1f1f1f"), Vector3(0, 0, 0.4), 6)
-	B.cyl(p, 1.0, 1.0, 3.4, Vector3(-2.5, 1.6, 0), B.mat("e8e4da", 0.5, 0.2), Vector3(0, 0, PI / 2.0), 20)
-	for sx in [-3.6, -1.4]:
-		B.box(p, Vector3(0.15, 1.0, 1.4), Vector3(sx, 0.5, 0), B.mat("4a4a4e"))
-	# tank dressing: domed ends, steel bands, a fill cap and vent on top, and a
-	# hose running from the tank to the pump
-	var steel := B.mat("6a6f74", 0.5, 0.5)
-	for ex in [-4.2, -0.8]:
-		B.sphere(p, 1.0, Vector3(ex, 1.6, 0), B.mat("e8e4da", 0.5, 0.2), Vector3(0.28, 1, 1), 20)
-	for bx in [-3.6, -1.4]:
-		B.cyl(p, 1.03, 1.03, 0.08, Vector3(bx, 1.6, 0), steel, Vector3(0, 0, PI / 2.0), 20)
-	B.cyl(p, 0.14, 0.14, 0.14, Vector3(-2.0, 2.62, 0), steel, Vector3.ZERO, 10)
-	B.cyl(p, 0.16, 0.16, 0.04, Vector3(-2.0, 2.7, 0), B.mat("c8342b", 0.5, 0.2), Vector3.ZERO, 10)
-	B.cyl(p, 0.04, 0.04, 0.5, Vector3(-3.1, 2.8, 0), steel, Vector3.ZERO, 6)
-	B.cyl(p, 0.09, 0.0, 0.1, Vector3(-3.1, 3.08, 0), steel, Vector3.ZERO, 8)
-	var hose := B.mat("1f1f1f", 0.6)
-	B.cyl(p, 0.04, 0.04, 0.9, Vector3(-0.85, 0.95, 0), hose, Vector3(0, 0, 0.9), 6)
-	B.cyl(p, 0.04, 0.04, 0.55, Vector3(-0.45, 0.5, 0), hose, Vector3(0, 0, PI / 2.0), 6)
-	# a small warning diamond on the tank's flank
-	B.box(p, Vector3(0.36, 0.36, 0.02), Vector3(-1.1, 1.6, 1.01), B.mat("d93a2a", 0.5), Vector3(0, 0, PI / 4.0))
-	B.box(p, Vector3(0.26, 0.26, 0.02), Vector3(-1.1, 1.6, 1.018), B.mat("f4f1ea", 0.6), Vector3(0, 0, PI / 4.0))
-	# a drip tray and a nozzle hook on the pump
-	B.box(p, Vector3(1.4, 0.04, 1.1), Vector3(0, 0.02, 0.1), steel)
-	B.box(p, Vector3(0.12, 0.2, 0.1), Vector3(0.48, 1.45, 0.2), B.mat("2a2a2a", 0.5))
+	# a plump butter-yellow tank on wooden cradles, with coral hoops and a big round badge
+	var tank := B.mat("f7d27e", 0.5)
+	var coral := B.mat("e0705e", 0.55)
+	var ivy := B.mat("fdf6e6", 0.6)
+	var teal := B.mat("8fbfb0", 0.65)
+	var oak := B.mat("d9a875", 0.75)
+	B.mesh_inst(p, B.round_cyl(1.02, 1.02, 3.3, 40), Vector3(-2.5, 1.65, 0), tank, Vector3(0, 0, PI / 2.0))
+	for ex in [-4.1, -0.9]:
+		B.sphere(p, 1.0, Vector3(ex, 1.65, 0), tank, Vector3(0.42, 1, 1), 36)
+	for bx in [-3.55, -1.45]:
+		B.mesh_inst(p, B.round_cyl(1.08, 1.08, 0.2, 40), Vector3(bx, 1.65, 0), coral, Vector3(0, 0, PI / 2.0))
+		B.mesh_inst(p, B.round_box(Vector3(0.34, 0.95, 1.7), 0.1), Vector3(bx, 0.46, 0), oak)
+		B.mesh_inst(p, B.round_box(Vector3(0.5, 0.18, 2.0), 0.07), Vector3(bx, 0.1, 0), oak)
+	B.cyl(p, 0.2, 0.24, 0.2, Vector3(-2.5, 2.72, 0), ivy, Vector3.ZERO, 22)
+	B.sphere(p, 0.22, Vector3(-2.5, 2.84, 0), coral, Vector3(1, 0.6, 1), 22)
+	B.cyl(p, 0.62, 0.62, 0.1, Vector3(-2.5, 1.65, 1.02), ivy, Vector3(PI / 2.0, 0, 0), 40)
+	B.cyl(p, 0.53, 0.53, 0.1, Vector3(-2.5, 1.65, 1.045), teal, Vector3(PI / 2.0, 0, 0), 40)
+	# a fuel drop on the badge
+	B.sphere(p, 0.19, Vector3(-2.5, 1.72, 1.09), ivy, Vector3(1, 1, 0.35), 24)
+	B.cyl(p, 0.0, 0.165, 0.27, Vector3(-2.5, 1.94, 1.09), ivy, Vector3.ZERO, 24).scale.z = 0.35
 	var dl := Label3D.new()
-	dl.font = B.font("Fredoka", 600)
-	dl.text = "DIESEL"
+	dl.font = B.font("Fredoka", 700)
+	dl.text = "FUEL"
 	dl.font_size = 64
-	dl.pixel_size = 0.006
-	dl.modulate = Color("8c3b2c")
-	dl.position = Vector3(-2.5, 1.6, 1.02)
+	dl.pixel_size = 0.0036
+	dl.outline_size = 0
+	dl.double_sided = false
+	dl.modulate = Color("fdf6e6")
+	dl.position = Vector3(-2.5, 1.36, 1.105)
 	p.add_child(dl)
+	# the pump: round-shouldered, with a glowing globe, a dial and a looped hose
+	B.mesh_inst(p, B.round_box(Vector3(1.5, 0.16, 1.2), 0.07), Vector3(0, 0.07, 0.05), B.mat("d9cdb8", 0.9))
+	B.mesh_inst(p, B.round_box(Vector3(0.95, 1.75, 0.68), 0.2), Vector3(0, 0.98, 0), coral)
+	B.mesh_inst(p, B.round_box(Vector3(1.02, 0.2, 0.75), 0.09), Vector3(0, 0.3, 0), ivy)
+	B.mesh_inst(p, B.round_box(Vector3(0.7, 0.5, 0.1), 0.05), Vector3(0, 0.78, 0.33), ivy)
+	B.cyl(p, 0.31, 0.31, 0.08, Vector3(0, 1.4, 0.34), ivy, Vector3(PI / 2.0, 0, 0), 32)
+	B.cyl(p, 0.25, 0.25, 0.08, Vector3(0, 1.4, 0.355), teal, Vector3(PI / 2.0, 0, 0), 32)
+	B.mesh_inst(p, B.round_box(Vector3(0.04, 0.2, 0.03), 0.014), Vector3(0.05, 1.46, 0.405), ivy, Vector3(0, 0, -0.6))
+	B.cyl(p, 0.13, 0.17, 0.12, Vector3(0, 1.9, 0), ivy, Vector3.ZERO, 22)
+	var globe := StandardMaterial3D.new()
+	globe.albedo_color = Color("fff1cf")
+	globe.emission_enabled = true
+	globe.emission = Color("ffd995")
+	globe.emission_energy_multiplier = 0.55
+	globe.roughness = 0.3
+	B.sphere(p, 0.27, Vector3(0, 2.17, 0), globe, Vector3.ONE, 28)
+	var hose := B.mat("5f7f86", 0.6)
+	var hang: Array = [Vector3(0.46, 1.2, 0.05), Vector3(0.72, 0.95, 0.08), Vector3(0.84, 0.6, 0.12), Vector3(0.78, 0.36, 0.17), Vector3(0.64, 0.42, 0.22), Vector3(0.58, 0.8, 0.24), Vector3(0.56, 1.25, 0.22)]
+	for k in range(hang.size() - 1):
+		var h0: Vector3 = hang[k]
+		var h1: Vector3 = hang[k + 1]
+		var tube := B.cyl(p, 0.045, 0.045, h0.distance_to(h1), (h0 + h1) * 0.5, hose, Vector3.ZERO, 12)
+		tube.basis = Basis(Quaternion(Vector3.UP, (h1 - h0).normalized()))
+		B.sphere(p, 0.046, h1, hose, Vector3.ONE, 12)
+	B.mesh_inst(p, B.round_box(Vector3(0.13, 0.32, 0.12), 0.04), Vector3(0.56, 1.38, 0.2), ivy)
+	B.cyl(p, 0.06, 0.06, 0.62, Vector3(-0.6, 0.55, 0), hose, Vector3(0, 0, PI / 2.0), 12)
+	# a flower tub to soften the corner
+	B.cyl(p, 0.4, 0.31, 0.46, Vector3(-4.75, 0.23, 0.9), oak, Vector3.ZERO, 24)
+	B.cyl(p, 0.42, 0.42, 0.07, Vector3(-4.75, 0.4, 0.9), ivy, Vector3.ZERO, 24)
+	Nature.posy(p, Vector3(-4.75, 0.44, 0.9), 0.32, 11, 0.42)
 	B.solid(p, Vector3(5, 3, 2.2), Vector3(-1.5, 1.5, 0))
 	# ---- market stand ----
 	var m := Node3D.new()
@@ -1986,7 +2012,7 @@ func _apply_decor() -> void:
 # Fences, pond
 # =====================================================================
 func _fence_line(a: Vector3, e: Vector3, gap_at: float = -1.0) -> void:
-	var wood := B.tmat("planks", "c9a06e", 0.5, 0.85)
+	var wood := B.mat("d9b083", 0.8)
 	var len := a.distance_to(e)
 	var n := int(len / 2.5)
 	var rot := atan2(e.x - a.x, e.z - a.z)
@@ -1994,7 +2020,7 @@ func _fence_line(a: Vector3, e: Vector3, gap_at: float = -1.0) -> void:
 		var t := float(k) / n
 		if gap_at >= 0 and absf(t - gap_at) * len < 2.0:
 			continue
-		B.mesh_inst(self, B.round_cyl(0.13, 0.15, 1.42, 9), a.lerp(e, t) + Vector3(0, 0.71, 0), wood)
+		B.mesh_inst(self, B.round_cyl(0.13, 0.15, 1.42, 14), a.lerp(e, t) + Vector3(0, 0.71, 0), wood)
 	for k in range(n):
 		var t0 := float(k) / n
 		var t1 := float(k + 1) / n
@@ -2020,15 +2046,19 @@ func _build_fences() -> void:
 	var q1 := Vector3(hr.end.x, 0, hr.position.y)
 	var q2 := Vector3(hr.end.x, 0, hr.end.y)
 	var q3 := Vector3(hr.position.x, 0, hr.end.y)
+	# a low picket fence with round-topped pales, a pastel one here and there
 	for seg in [[q0, q1], [q1, q2], [q3, q0]]:
 		var a: Vector3 = seg[0]
 		var e: Vector3 = seg[1]
-		var n := int(a.distance_to(e) / 0.5)
+		var turn := atan2(e.x - a.x, e.z - a.z)
+		var n := int(a.distance_to(e) / 0.27)
 		for k in range(n + 1):
-			B.box(self, Vector3(0.05, 0.9, 0.05), a.lerp(e, float(k) / n) + Vector3(0, 0.45, 0), B.mat("9a9488", 0.7, 0.2))
-	_chicken_wire([[q0, q1], [q1, q2], [q3, q0]])
+			var pc: String = ["fdf6e6", "fdf6e6", "a5cfc0", "fdf6e6", "f3cf7c", "fdf6e6", "f0b5a6"][k % 7]
+			B.mesh_inst(self, B.round_box(Vector3(0.05, 0.8 + 0.05 * (k % 2), 0.17), 0.024), a.lerp(e, float(k) / n) + Vector3(0, 0.44, 0), B.mat(pc, 0.8), Vector3(0, turn, 0))
+		for y in [0.28, 0.62]:
+			B.mesh_inst(self, B.round_box(Vector3(0.06, 0.09, a.distance_to(e)), 0.028), (a + e) * 0.5 + Vector3(0, y, 0), B.mat("d9b083", 0.8), Vector3(0, turn, 0))
 	# hen yard: hanging-style feeder, a fount waterer, a dust bath and scattered straw
-	var galv := B.tmat("metal", "b8bcc0", 0.3, 0.4, 0.7)
+	var galv := B.mat("8fb8b4", 0.45)
 	var fd := Vector3(hr.end.x - 2.5, 0, hr.position.y + 4.5)
 	B.cyl(self, 0.42, 0.45, 0.08, fd + Vector3(0, 0.12, 0), galv, Vector3.ZERO, 20)
 	B.cyl(self, 0.16, 0.2, 0.55, fd + Vector3(0, 0.45, 0), galv, Vector3.ZERO, 16)
@@ -2065,57 +2095,9 @@ func _build_fences() -> void:
 	_build_sty()
 	_build_sheep_shed()
 	# water trough in the cow pen
-	B.box(self, Vector3(3, 0.6, 0.9), Vector3(-40, 0.3, -60), B.mat("8a8f96", 0.4, 0.6))
-	B.box(self, Vector3(2.8, 0.05, 0.7), Vector3(-40, 0.58, -60), B.mat("6f9fb8", 0.1))
-	B.box(self, Vector3(2.5, 1.2, 1.6), Vector3(-66, 0.6, -56), B.mat("d8c06a", 0.95))
-
-## Diamond-mesh chicken wire stretched between the hen yard's stakes, with a top wire.
-func _chicken_wire(segs: Array) -> void:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for i in range(32):
-		for w in range(2):
-			img.set_pixel((i + w) % 32, i, Color(0.78, 0.78, 0.74, 1))
-			img.set_pixel((31 - i + w) % 32, i, Color(0.78, 0.78, 0.74, 1))
-	img.generate_mipmaps()
-	var wm := StandardMaterial3D.new()
-	wm.albedo_texture = ImageTexture.create_from_image(img)
-	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	wm.alpha_scissor_threshold = 0.35
-	wm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	wm.metallic = 0.6
-	wm.roughness = 0.45
-	wm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cell := 0.11
-	var top_parts := []
-	for sg in segs:
-		var a: Vector3 = sg[0]
-		var e: Vector3 = sg[1]
-		var ln := a.distance_to(e)
-		var nrm := (e - a).cross(Vector3.UP).normalized()
-		var y0 := 0.04
-		var y1 := 0.86
-		var u1 := ln / cell
-		var v1 := (y1 - y0) / cell
-		var c := [a + Vector3(0, y0, 0), e + Vector3(0, y0, 0), e + Vector3(0, y1, 0), a + Vector3(0, y1, 0)]
-		var uv := [Vector2(0, v1), Vector2(u1, v1), Vector2(u1, 0), Vector2(0, 0)]
-		for i in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(nrm)
-			st.set_uv(uv[i])
-			st.add_vertex(c[i])
-		var d := e - a
-		top_parts.append([B.cyl_mesh(0.012, 0.012, 1.0, 4), Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(1, ln, 1)), a + d * 0.5 + Vector3(0, 0.87, 0)), Color(0.6, 0.6, 0.58)])
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = wm
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	var tw := MeshInstance3D.new()
-	tw.mesh = B.merge(top_parts)
-	tw.material_override = B.mat("9a9488", 0.5, 0.5)
-	add_child(tw)
+	B.box(self, Vector3(3, 0.6, 0.9), Vector3(-40, 0.3, -60), B.mat("8fb8b4", 0.55))
+	B.box(self, Vector3(2.8, 0.05, 0.7), Vector3(-40, 0.59, -60), B.mat("8fcbd8", 0.08))
+	B.mesh_inst(self, B.round_box(Vector3(2.5, 1.2, 1.6), 0.28), Vector3(-66, 0.6, -56), B.tmat("straw", "ecc97e", 0.8, 0.95))
 
 func _pen_fence(rc: Rect2) -> void:
 	var p0 := Vector3(rc.position.x, 0, rc.position.y)
@@ -2133,13 +2115,31 @@ func _build_sty() -> void:
 	var hut := Node3D.new()
 	hut.position = Vector3(rc.position.x + 4.5, 0, rc.position.y + 4.0)
 	add_child(hut)
-	var wood := B.tmat("planks", "c08a5c", 0.5, 0.85)
-	B.box(hut, Vector3(5.0, 2.0, 0.2), Vector3(0, 1.0, -2.0), wood)
-	for sx in [-2.4, 2.4]:
-		B.box(hut, Vector3(0.2, 2.0, 4.0), Vector3(sx, 1.0, 0), wood)
-	B.box(hut, Vector3(1.6, 1.2, 0.2), Vector3(-1.7, 0.6, 2.0), wood)
-	B.box(hut, Vector3(1.6, 1.2, 0.2), Vector3(1.7, 0.6, 2.0), wood)
-	Roofs.gable(hut, 5.4, 4.4, 1.0, 2.0, wood, "8a9a6a", 0.3, 0.5)
+	var wood := B.mat("e8b9ae", 0.85)
+	var white := B.mat("fdf6e6", 0.75)
+	# rosy boards, a wide round-shouldered doorway and a heart over it
+	for k in range(13):
+		var bm := B.mat("eec3b8" if k % 2 == 0 else "e6b2a6", 0.85)
+		B.mesh_inst(hut, B.round_box(Vector3(0.39, 2.05, 0.2), 0.06), Vector3(-2.31 + k * 0.385, 1.02, -2.0), bm)
+		if absf(-2.31 + k * 0.385) > 0.95:
+			B.mesh_inst(hut, B.round_box(Vector3(0.39, 2.05, 0.2), 0.06), Vector3(-2.31 + k * 0.385, 1.02, 2.0), bm)
+	for k in range(10):
+		for sx in [-2.4, 2.4]:
+			B.mesh_inst(hut, B.round_box(Vector3(0.2, 2.05, 0.4), 0.06), Vector3(sx, 1.02, -1.78 + k * 0.395), B.mat("eec3b8" if k % 2 == 0 else "e6b2a6", 0.85))
+	for sx in [-2.45, 2.45]:
+		for sz in [-2.03, 2.03]:
+			B.mesh_inst(hut, B.round_cyl(0.16, 0.18, 2.1, 16), Vector3(sx, 1.05, sz), white)
+	for sx in [-0.9, 0.9]:
+		B.mesh_inst(hut, B.round_box(Vector3(0.2, 1.75, 0.3), 0.07), Vector3(sx, 0.87, 2.02), white)
+	B.mesh_inst(hut, B.round_box(Vector3(2.05, 0.36, 0.3), 0.12), Vector3(0, 1.83, 2.02), white)
+	Roofs.gable(hut, 5.4, 4.4, 1.2, 2.0, wood, "8fbfa8", 0.42, 0.5)
+	for sx in [-0.13, 0.13]:
+		B.sphere(hut, 0.2, Vector3(sx, 2.58, 2.24), B.mat("e0705e", 0.7), Vector3(1, 1, 0.3), 20)
+	B.mesh_inst(hut, B.round_box(Vector3(0.285, 0.285, 0.11), 0.03), Vector3(0, 2.46, 2.24), B.mat("e0705e", 0.7), Vector3(0, 0, PI / 4.0))
+	for sx in [-1.7, 1.7]:
+		B.mesh_inst(hut, B.round_box(Vector3(1.0, 0.24, 0.3), 0.07), Vector3(sx, 0.95, 2.24), B.mat("d9a875", 0.75))
+		Nature.posy(hut, Vector3(sx - 0.22, 1.03, 2.24), 0.14, 5, 0.32, "tulip")
+		Nature.posy(hut, Vector3(sx + 0.22, 1.03, 2.24), 0.14, 5, 0.32)
 	B.solid(self, Vector3(5.0, 3.0, 4.2), hut.position + Vector3(0, 1.5, 0))
 	# straw bedding inside the hut, spilling out of the doorway
 	var srng2 := RandomNumberGenerator.new()
@@ -2158,14 +2158,14 @@ func _build_sty() -> void:
 	B.mesh_inst(hut, B.merge(bed), Vector3.ZERO, bed_m, Vector3.ZERO, false)
 	# galvanised water trough by the fence
 	var tp := Vector3(rc.position.x + 2.5, 0, rc.end.y - 3.0)
-	var galv := B.tmat("metal", "9aa2a6", 0.3, 0.45, 0.6, 0.6)
+	var galv := B.mat("8fb8b4", 0.55)
 	B.box(self, Vector3(1.6, 0.4, 0.06), tp + Vector3(0, 0.22, 0.32), galv)
 	B.box(self, Vector3(1.6, 0.4, 0.06), tp + Vector3(0, 0.22, -0.32), galv)
 	for ex in [-0.79, 0.79]:
 		B.box(self, Vector3(0.06, 0.4, 0.7), tp + Vector3(ex, 0.22, 0), galv)
 	B.box(self, Vector3(1.6, 0.04, 0.7), tp + Vector3(0, 0.04, 0), galv)
 	var wtr := StandardMaterial3D.new()
-	wtr.albedo_color = Color("3b5a5c")
+	wtr.albedo_color = Color("7fc0d0")
 	wtr.roughness = 0.05
 	wtr.metallic_specular = 0.8
 	B.box(self, Vector3(1.52, 0.02, 0.6), tp + Vector3(0, 0.34, 0), wtr)
@@ -2202,7 +2202,7 @@ func _build_sty() -> void:
 	clod_m.roughness = 0.95
 	clod_m.vertex_color_is_srgb = true
 	B.mesh_inst(self, B.merge(clods), Vector3.ZERO, clod_m, Vector3.ZERO, false)
-	B.box(self, Vector3(2.6, 0.45, 0.8), Vector3(rc.end.x - 3.5, 0.22, rc.position.y + 3), B.tmat("planks", "7a5636", 0.8, 0.85))
+	B.box(self, Vector3(2.6, 0.45, 0.8), Vector3(rc.end.x - 3.5, 0.22, rc.position.y + 3), B.mat("d9a875", 0.8))
 	B.box(self, Vector3(2.4, 0.06, 0.6), Vector3(rc.end.x - 3.5, 0.44, rc.position.y + 3), B.mat("8a7350", 0.9))
 
 ## Sheep shed: open-fronted shelter and a hay rack.
@@ -2211,18 +2211,32 @@ func _build_sheep_shed() -> void:
 	var shed := Node3D.new()
 	shed.position = Vector3(rc.end.x - 6, 0, rc.position.y + 4.5)
 	add_child(shed)
-	var wood := B.tmat("planks", "e3c998", 0.5, 0.85)
-	B.box(shed, Vector3(8.0, 2.6, 0.2), Vector3(0, 1.3, -2.6), wood)
-	for sx in [-3.9, 3.9]:
-		B.box(shed, Vector3(0.2, 2.6, 5.2), Vector3(sx, 1.3, 0), wood)
+	var wood := B.mat("bcd8d8", 0.85)
+	var white := B.mat("fdf6e6", 0.75)
+	for k in range(20):
+		B.mesh_inst(shed, B.round_box(Vector3(0.405, 2.65, 0.2), 0.06), Vector3(-3.8 + k * 0.4, 1.32, -2.6), B.mat("c6dfde" if k % 2 == 0 else "b2d0d1", 0.85))
+	for k in range(13):
+		for sx in [-3.9, 3.9]:
+			B.mesh_inst(shed, B.round_box(Vector3(0.2, 2.65, 0.4), 0.06), Vector3(sx, 1.32, -2.42 + k * 0.4), B.mat("c6dfde" if k % 2 == 0 else "b2d0d1", 0.85))
 	for sx in [-3.9, 0.0, 3.9]:
-		B.box(shed, Vector3(0.22, 2.6, 0.22), Vector3(sx, 1.3, 2.5), wood)
-	Roofs.gable(shed, 8.4, 5.6, 1.2, 2.6, wood, "d9705a", 0.4, 0.6)
+		B.mesh_inst(shed, B.round_cyl(0.15, 0.17, 2.65, 18), Vector3(sx, 1.32, 2.5), white)
+	B.mesh_inst(shed, B.round_box(Vector3(8.2, 0.3, 0.26), 0.1), Vector3(0, 2.55, 2.5), white)
+	for sx in [-3.45, -0.45, 0.45, 3.45]:
+		B.mesh_inst(shed, B.round_box(Vector3(0.15, 1.0, 0.15), 0.05), Vector3(sx, 2.12, 2.5), white, Vector3(0, 0, 0.78 if sx in [-0.45, 3.45] else -0.78))
+	Roofs.gable(shed, 8.4, 5.6, 1.5, 2.6, wood, "d9705a", 0.5, 0.6)
+	# deep straw, and a woolly sheep on the gable
+	B.sphere(shed, 3.4, Vector3(0, 0, -0.2), B.tmat("straw", "ecc97e", 0.7, 0.95), Vector3(1.08, 0.05, 0.68), 30)
+	var cloud := B.mat("fffaf0", 0.95)
+	for c in [Vector3(-0.28, 0, 0), Vector3(0, 0.1, 0), Vector3(0.28, 0, 0), Vector3(-0.14, -0.14, 0), Vector3(0.14, -0.14, 0)]:
+		B.sphere(shed, 0.26, Vector3(0, 3.35, 2.85) + c, cloud, Vector3(1, 1, 0.35), 20)
+	B.sphere(shed, 0.16, Vector3(0.5, 3.42, 2.9), B.mat("6a5650", 0.8), Vector3(1.15, 0.95, 0.5), 18)
+	for lx in [-0.2, 0.16]:
+		B.mesh_inst(shed, B.round_box(Vector3(0.08, 0.26, 0.07), 0.025), Vector3(lx, 3.02, 2.86), B.mat("6a5650", 0.8))
 	B.solid(self, Vector3(8.0, 3.6, 0.6), shed.position + Vector3(0, 1.8, -2.6))
 	_hay_rack(Vector3(rc.position.x + 5, 0, rc.position.y + 6))
 	# galvanised water trough
 	var tp := Vector3(rc.position.x + 9, 0, rc.end.y - 5)
-	var galv := B.tmat("metal", "9aa2a6", 0.3, 0.45, 0.6, 0.6)
+	var galv := B.mat("8fb8b4", 0.55)
 	for dz in [-0.37, 0.37]:
 		B.box(self, Vector3(2.6, 0.5, 0.06), tp + Vector3(0, 0.27, dz), galv)
 		B.box(self, Vector3(2.66, 0.04, 0.05), tp + Vector3(0, 0.52, dz), galv)
@@ -2230,13 +2244,13 @@ func _build_sheep_shed() -> void:
 		B.box(self, Vector3(0.06, 0.5, 0.8), tp + Vector3(ex, 0.27, 0), galv)
 	B.box(self, Vector3(2.6, 0.04, 0.8), tp + Vector3(0, 0.04, 0), galv)
 	var wtr := StandardMaterial3D.new()
-	wtr.albedo_color = Color("3b5a5c")
+	wtr.albedo_color = Color("7fc0d0")
 	wtr.roughness = 0.05
 	B.box(self, Vector3(2.5, 0.02, 0.7), tp + Vector3(0, 0.44, 0), wtr)
 
 ## A slatted wooden hay rack on legs, heaped with loose hay.
 func _hay_rack(p: Vector3) -> void:
-	var post := B.tmat("planks", "8a6a48", 0.8, 0.85)
+	var post := B.mat("d9a875", 0.8)
 	for sx in [-1.2, 1.2]:
 		for sz in [-0.55, 0.55]:
 			B.box(self, Vector3(0.12, 1.3, 0.12), p + Vector3(sx, 0.65, sz), post)

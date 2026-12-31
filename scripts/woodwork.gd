@@ -497,22 +497,76 @@ func _build_picnic() -> Node3D:
 	n.position = PICNIC
 	n.rotation.y = 0.5
 	add_child(n)
-	var wood := B.tmat("planks", "a87e50", 0.6, 0.85)
-	var leg := B.wmat("boards", "7a5638", 1.0, 0.8, 1.0, 0.4)
+	var wood := B.mat("e0b684", 0.8)
+	var leg := B.mat("c98f5c", 0.8)
 	for k in range(4):
-		B.box(n, Vector3(2.1, 0.06, 0.2), Vector3(0, 0.78, -0.33 + k * 0.22), wood)
+		B.mesh_inst(n, B.round_box(Vector3(2.2, 0.08, 0.235), 0.035), Vector3(0, 0.78, -0.36 + k * 0.24), wood)
 	for sz in [-0.85, 0.85]:
-		for k in range(2):
-			B.box(n, Vector3(2.1, 0.05, 0.16), Vector3(0, 0.45, sz - 0.09 + k * 0.18), wood)
+		B.mesh_inst(n, B.round_box(Vector3(2.2, 0.08, 0.38), 0.035), Vector3(0, 0.45, sz), wood)
+		B.mesh_inst(n, B.round_box(Vector3(2.0, 0.09, 0.34), 0.045), Vector3(0, 0.51, sz), B.mat("8fbfb0", 0.9))
 	for sx in [-0.8, 0.8]:
 		for a in [-0.55, 0.55]:
-			B.box(n, Vector3(0.09, 1.0, 0.09), Vector3(sx, 0.4, a * 0.85), leg, Vector3(a * 0.9, 0, 0))
-		B.box(n, Vector3(0.09, 0.08, 2.0), Vector3(sx, 0.4, 0), leg)
-	# a checked cloth, a basket and a jug of lemonade
-	B.box(n, Vector3(0.9, 0.01, 0.75), Vector3(0.2, 0.815, 0), B.tmat("fabric", "d24a3e", 2.0, 0.95))
-	B.cyl(n, 0.2, 0.17, 0.22, Vector3(-0.5, 0.92, 0.05), B.tmat("boards", "c49a5c", 2.0, 0.9), Vector3.ZERO, 10)
-	B.box(n, Vector3(0.04, 0.2, 0.36), Vector3(-0.5, 1.08, 0.05), B.mat("8a6a45"))
-	B.cyl(n, 0.07, 0.08, 0.22, Vector3(0.45, 0.93, -0.15), B.mat("f2e08a", 0.15), Vector3.ZERO, 10)
+			B.mesh_inst(n, B.round_box(Vector3(0.12, 1.0, 0.12), 0.04), Vector3(sx, 0.4, a * 0.85), leg, Vector3(a * 0.9, 0, 0))
+		B.mesh_inst(n, B.round_box(Vector3(0.12, 0.11, 2.0), 0.04), Vector3(sx, 0.38, 0), leg)
+	# a checked cloth hanging over the edges
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in range(64):
+		for x in range(64):
+			var q := int(x < 32) + int(y < 32)
+			img.set_pixel(x, y, Color("fdf6e6").lerp(Color("e0705e"), q * 0.5))
+	img.generate_mipmaps()
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_texture = ImageTexture.create_from_image(img)
+	cloth.uv1_triplanar = true
+	cloth.uv1_scale = Vector3.ONE * 3.6
+	cloth.roughness = 0.95
+	B.mesh_inst(n, B.round_box(Vector3(1.7, 0.02, 1.06), 0.009), Vector3(0, 0.83, 0), cloth)
+	for sz in [-0.53, 0.53]:
+		B.mesh_inst(n, B.round_box(Vector3(1.7, 0.2, 0.02), 0.009), Vector3(0, 0.74, sz), cloth)
+	# a hamper, a pie, lemonade with two glasses, and a slice of melon each
+	var wick := B.tmat("straw", "d9a865", 2.0, 0.9)
+	B.mesh_inst(n, B.round_box(Vector3(0.48, 0.26, 0.34), 0.07), Vector3(-0.55, 0.97, -0.12), wick)
+	B.mesh_inst(n, B.round_box(Vector3(0.5, 0.05, 0.36), 0.022), Vector3(-0.55, 1.1, -0.12), B.mat("c98f5c", 0.8))
+	var grip := TorusMesh.new()
+	grip.inner_radius = 0.15
+	grip.outer_radius = 0.185
+	B.mesh_inst(n, grip, Vector3(-0.55, 1.1, -0.12), B.mat("c98f5c", 0.8), Vector3(PI / 2.0, 0, 0))
+	B.cyl(n, 0.2, 0.15, 0.06, Vector3(0.0, 0.87, 0.15), B.mat("9fb8dc", 0.35), Vector3.ZERO, 26)
+	B.sphere(n, 0.18, Vector3(0.0, 0.89, 0.15), B.mat("e8b066", 0.8), Vector3(1, 0.42, 1), 26)
+	B.sphere(n, 0.05, Vector3(0.0, 0.97, 0.15), B.mat("d9483c", 0.35), Vector3.ONE, 14)
+	B.cyl(n, 0.08, 0.1, 0.26, Vector3(0.5, 0.97, -0.18), B.mat("fbe48a", 0.1), Vector3.ZERO, 22)
+	B.cyl(n, 0.082, 0.082, 0.03, Vector3(0.5, 1.1, -0.18), B.mat("fffdf4", 0.2), Vector3.ZERO, 22)
+	for gx in [0.32, 0.72]:
+		B.cyl(n, 0.045, 0.035, 0.12, Vector3(gx, 0.9, 0.12), B.mat("fbe48a", 0.1), Vector3.ZERO, 16)
+	for q in [[0.55, 0.33, 0.4], [-0.45, 0.3, -0.3]]:
+		var mel := B.cyl(n, 0.13, 0.13, 0.05, Vector3(q[0], 0.88, q[1]), B.mat("7fb86a", 0.6), Vector3(PI / 2.0 - 0.1, q[2], 0), 22)
+		B.cyl(mel, 0.112, 0.112, 0.056, Vector3.ZERO, B.mat("f07f78", 0.5), Vector3.ZERO, 22)
+	# a striped parasol to sit under
+	B.mesh_inst(n, B.round_cyl(0.035, 0.035, 2.0, 12), Vector3(0, 1.75, 0), B.mat("fdf6e6", 0.7))
+	var pr := 1.55
+	for k in range(12):
+		var a := k * TAU / 12.0
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rows := 6
+		for r in range(rows):
+			var r0 := float(r) / rows
+			var r1 := float(r + 1) / rows
+			var q := []
+			for v in [[r0, a], [r0, a + TAU / 12.0], [r1, a + TAU / 12.0], [r1, a]]:
+				q.append(Vector3(cos(v[1]) * v[0] * pr, 0.62 * (1.0 - v[0] * v[0]), sin(v[1]) * v[0] * pr))
+			for t in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(Vector3(q[t].x * 0.7, 1.0, q[t].z * 0.7).normalized())
+				st.add_vertex(q[t])
+		var pm := B.mat("e0705e" if k % 2 == 0 else "fdf6e6", 0.9).duplicate() as StandardMaterial3D
+		pm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		pm.uv1_triplanar = false
+		B.mesh_inst(n, st.commit(), Vector3(0, 2.2, 0), pm)
+		for h2 in [0.25, 0.75]:
+			var sa: float = a + h2 * TAU / 12.0
+			var sc := B.cyl(n, 0.2, 0.2, 0.03, Vector3(cos(sa) * pr * 0.985, 2.19, sin(sa) * pr * 0.985), pm, Vector3.ZERO, 18)
+			sc.basis = Basis(Vector3.UP, PI / 2.0 - sa) * Basis(Vector3.RIGHT, PI / 2.0)
+	B.sphere(n, 0.08, Vector3(0, 2.86, 0), B.mat("f3cf7c", 0.5), Vector3.ONE, 16)
 	B.solid(n, Vector3(2.1, 0.9, 2.0), Vector3(0, 0.45, 0))
 	return n
 
@@ -521,7 +575,7 @@ func _build_compost() -> Node3D:
 	n.position = COMPOST
 	n.rotation.y = PI / 2.0
 	add_child(n)
-	var slat := B.wmat("planks", "8a6a45", 0.6, 0.9, 1.0, 1.0, 0.0, 0.5)
+	var slat := B.mat("d9a875", 0.8)
 	for sx in [-0.8, 0.8]:
 		for k in range(4):
 			B.box(n, Vector3(0.06, 0.16, 1.3), Vector3(sx, 0.12 + k * 0.22, 0), slat)
@@ -530,7 +584,7 @@ func _build_compost() -> Node3D:
 	for k in range(2):
 		B.box(n, Vector3(1.66, 0.16, 0.06), Vector3(0, 0.12 + k * 0.22, 0.65), slat)
 	for p in [Vector3(-0.8, 0.5, -0.65), Vector3(0.8, 0.5, -0.65), Vector3(-0.8, 0.5, 0.65), Vector3(0.8, 0.5, 0.65)]:
-		B.box(n, Vector3(0.1, 1.0, 0.1), p, B.mat("5a4030"))
+		B.box(n, Vector3(0.1, 1.0, 0.1), p, B.mat("fdf6e6", 0.75))
 	var soil := StandardMaterial3D.new()
 	soil.albedo_color = Color("5e4532")
 	soil.roughness = 1.0
@@ -557,24 +611,23 @@ func _build_hives() -> Node3D:
 	var n := Node3D.new()
 	n.position = HIVES
 	add_child(n)
-	var stand := B.wmat("boards", "96694a", 1.0, 0.8, 1.0, 0.4)
+	var stand := B.mat("c98f5c", 0.8)
 	bees = []
-	var cols := ["f4efe2", "f2dc8c", "dfe8dc"]
+	var cols := ["f0b5a6", "f6d57e", "a5cfc0"]
 	for k in range(3):
 		var h := Node3D.new()
 		h.position = Vector3(-1.8 + k * 1.8, 0, 0)
 		h.rotation.y = (k - 1) * 0.12
 		n.add_child(h)
-		var paint := B.wmat("planks", cols[k], 0.5, 0.8, 0.8, 0.7, 0.25, 0.0, "c8b89a")
+		var paint := B.mat(cols[k], 0.75)
 		B.box(h, Vector3(0.8, 0.08, 0.7), Vector3(0, 0.35, 0), stand)
 		for sx in [-0.3, 0.3]:
 			for sz in [-0.25, 0.25]:
 				B.box(h, Vector3(0.08, 0.35, 0.08), Vector3(sx, 0.17, sz), stand)
 		for s in range(3):
-			B.box(h, Vector3(0.6, 0.26, 0.5), Vector3(0, 0.53 + s * 0.27, 0), paint)
-			B.box(h, Vector3(0.62, 0.015, 0.52), Vector3(0, 0.4 + s * 0.27, 0), B.mat("a89a7a"))
-		B.box(h, Vector3(0.72, 0.07, 0.62), Vector3(0, 1.235, 0), B.mat("c9785c", 0.7))
-		B.box(h, Vector3(0.66, 0.06, 0.56), Vector3(0, 1.29, 0), B.mat("c9785c", 0.7))
+			B.mesh_inst(h, B.round_box(Vector3(0.68 - s * 0.04, 0.29, 0.56 - s * 0.03), 0.1), Vector3(0, 0.53 + s * 0.27, 0), paint)
+		B.mesh_inst(h, B.round_box(Vector3(0.8, 0.12, 0.7), 0.05), Vector3(0, 1.24, 0), B.mat("fdf6e6", 0.7))
+		B.sphere(h, 0.3, Vector3(0, 1.27, 0), B.mat("d9a875", 0.75), Vector3(1.1, 0.5, 0.95), 22)
 		B.box(h, Vector3(0.3, 0.035, 0.02), Vector3(0, 0.43, 0.255), B.mat("2a2018"))
 		B.box(h, Vector3(0.36, 0.03, 0.1), Vector3(0, 0.41, 0.3), stand)
 		for b in range(4):
@@ -587,12 +640,10 @@ func _build_hives() -> Node3D:
 	# wildflowers around the hives
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31
-	for k in range(26):
+	for k in range(12):
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(1.2, 3.2)
-		var p := Vector3(cos(a) * r, 0, sin(a) * r * 0.7 + 0.4)
-		B.cyl(n, 0.008, 0.012, 0.45, p + Vector3(0, 0.22, 0), B.mat("5a8a3a"), Vector3.ZERO, 4)
-		B.sphere(n, 0.06, p + Vector3(0, 0.46, 0), B.mat(["f2d64b", "9a7cd8", "f4f1ea", "e8873a"][k % 4], 0.7), Vector3(1, 0.6, 1), 6)
+		var r := rng.randf_range(1.5, 3.2)
+		Nature.posy(n, Vector3(cos(a) * r, 0, sin(a) * r * 0.7 + 0.6), 0.32, 6, rng.randf_range(0.35, 0.55), ["round", "tulip", "bell"][k % 3])
 	B.solid(n, Vector3(5.0, 1.4, 0.8), Vector3(0, 0.7, 0))
 	return n
 
@@ -602,21 +653,22 @@ func _build_greenhouse() -> Node3D:
 	var c := Vector3(GH.get_center().x, 0, GH.get_center().y)
 	var w := GH.size.x
 	var d := GH.size.y
-	var frame := B.mat("f2f0ea", 0.5)
+	var frame := B.mat("8fc4b4", 0.6)
+	var cream := B.mat("fdf6e6", 0.7)
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.82, 0.93, 0.96, 0.16)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.roughness = 0.04
 	glass.metallic_specular = 1.0
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var brick := B.wmat("stone", "a8664e", 0.9, 0.9, 1.4, 0.6, 0.0, 0.2)
+	var brick := B.wmat("stone", "e8c8b0", 0.9, 0.9, 1.0, 0.3)
 	var x0 := GH.position.x
 	var x1 := GH.end.x
 	var z0 := GH.position.y
 	var z1 := GH.end.y
 	var door_z := c.z
 	# brick-paved floor and low brick walls
-	B.box(n, Vector3(w, 0.04, d), c + Vector3(0, -0.006, 0), B.tmat("stone", "b09a84", 0.6, 0.95))
+	B.box(n, Vector3(w, 0.04, d), c + Vector3(0, -0.006, 0), B.tmat("stone", "e3cfb4", 0.6, 0.95))
 	var knee := 0.6
 	B.box(n, Vector3(w, knee, 0.22), Vector3(c.x, knee / 2.0, z0), brick)
 	B.box(n, Vector3(w, knee, 0.22), Vector3(c.x, knee / 2.0, z1), brick)
@@ -671,17 +723,64 @@ func _build_greenhouse() -> Node3D:
 		for side in [-1.0, 1.0]:
 			B.box(n, Vector3(0.03, rise * 0.55, half * 0.9), Vector3(x, GH_H + rise * 0.3, c.z + side * half * 0.45), glass)
 		B.box(n, Vector3(0.08, rise, 0.08), Vector3(x, GH_H + rise / 2.0, c.z), frame)
+	# a cream cap on the low walls, scallops along the eaves and golden knobs on the ridge
+	for z in [z0, z1]:
+		B.mesh_inst(n, B.round_box(Vector3(w + 0.3, 0.12, 0.34), 0.05), Vector3(c.x, knee, z), cream)
+	B.mesh_inst(n, B.round_box(Vector3(0.34, 0.12, d), 0.05), Vector3(x0, knee, c.z), cream)
+	for z in [z0 + seg / 2.0, z1 - seg / 2.0]:
+		B.mesh_inst(n, B.round_box(Vector3(0.34, 0.12, seg), 0.05), Vector3(x1, knee, z), cream)
+	for x in [x0, x1]:
+		var ns := int(d / 0.4)
+		for k in range(ns):
+			B.cyl(n, 0.2, 0.2, 0.05, Vector3(x, GH_H + 0.02, z0 + (k + 0.5) * d / ns), cream if k % 2 == 0 else frame, Vector3(0, 0, PI / 2.0), 18)
+		B.sphere(n, 0.16, Vector3(x, GH_RIDGE + 0.22, c.z), B.mat("f3cf6a", 0.4, 0.2), Vector3.ONE, 18)
+	# a sign over the door and a round flower tub each side of it
+	B.mesh_inst(n, B.round_box(Vector3(0.12, 0.5, 2.3), 0.05), Vector3(x1 + 0.12, GH_H + 0.45, c.z), B.mat("c98f5c", 0.75))
+	B.mesh_inst(n, B.round_box(Vector3(0.12, 0.36, 2.14), 0.05), Vector3(x1 + 0.145, GH_H + 0.45, c.z), B.mat("fdf3dc", 0.8))
+	var gl := Label3D.new()
+	gl.font = B.font("Fredoka", 600)
+	gl.text = "Greenhouse"
+	gl.font_size = 64
+	gl.pixel_size = 0.0045
+	gl.outline_size = 0
+	gl.double_sided = false
+	gl.modulate = Color("6b4429")
+	gl.position = Vector3(x1 + 0.215, GH_H + 0.45, c.z)
+	gl.rotation.y = PI / 2.0
+	n.add_child(gl)
+	for sg in [-1.0, 1.0]:
+		var tz: float = c.z + sg * (gap / 2.0 + 0.55)
+		B.cyl(n, 0.38, 0.29, 0.45, Vector3(x1 + 0.6, 0.23, tz), B.mat("e0906e", 0.8), Vector3.ZERO, 24)
+		B.cyl(n, 0.41, 0.41, 0.09, Vector3(x1 + 0.6, 0.43, tz), B.mat("e8a184", 0.8), Vector3.ZERO, 24)
+		Nature.posy(n, Vector3(x1 + 0.6, 0.45, tz), 0.3, 12, 0.45, "tulip" if sg < 0 else "round")
+	# hanging baskets down the middle, with a swag of bulbs between
+	var bulb := StandardMaterial3D.new()
+	bulb.albedo_color = Color("ffeccb")
+	bulb.emission_enabled = true
+	bulb.emission = Color("ffca80")
+	bulb.emission_energy_multiplier = 1.4
+	var nb := 4
+	for k in range(nb):
+		var bx := x0 + w * (k + 0.5) / nb
+		B.cyl(n, 0.012, 0.012, 1.3, Vector3(bx, GH_RIDGE - 0.65, c.z), cream, Vector3.ZERO, 6)
+		B.sphere(n, 0.28, Vector3(bx, GH_RIDGE - 1.42, c.z), B.mat("c98f5c", 0.85), Vector3(1, 0.75, 1), 22)
+		var fern := B.mesh_inst(n, B.fern_mesh(16, 0.62, k), Vector3(bx, GH_RIDGE - 1.3, c.z), B.plant_mat(0.03))
+		fern.scale = Vector3(1, 1.2, 1)
+		Nature.posy(n, Vector3(bx, GH_RIDGE - 1.32, c.z), 0.3, 14, 0.24, "round", ["ff9fc4", "fff6e8", "c9a4e8", "ffb48f"])
+	for k in range(41):
+		var t := k / 40.0
+		B.sphere(n, 0.04, Vector3(lerpf(x0, x1, t), GH_RIDGE - 0.12 - absf(sin(t * PI * nb)) * 0.28, c.z + 0.05), bulb, Vector3(1, 1.25, 1), 8).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# potting bench and pots along the west wall
-	var top := B.tmat("planks", "b89464", 0.6, 0.8)
-	B.box(n, Vector3(0.7, 0.06, 4.0), Vector3(x0 + 0.55, 0.85, c.z), top)
+	var top := B.mat("d9a875", 0.75)
+	B.mesh_inst(n, B.round_box(Vector3(0.75, 0.09, 4.1), 0.035), Vector3(x0 + 0.55, 0.85, c.z), top)
 	for z in [c.z - 1.8, c.z + 1.8]:
-		B.box(n, Vector3(0.6, 0.85, 0.06), Vector3(x0 + 0.55, 0.42, z), top)
+		B.mesh_inst(n, B.round_box(Vector3(0.6, 0.85, 0.1), 0.03), Vector3(x0 + 0.55, 0.42, z), top)
 	for k in range(6):
-		var pz := c.z - 1.6 + k * 0.62
-		B.cyl(n, 0.11, 0.08, 0.16, Vector3(x0 + 0.55, 0.96, pz), B.mat("b5603a", 0.8), Vector3.ZERO, 10)
-		B.sphere(n, 0.12, Vector3(x0 + 0.55, 1.1, pz), B.mat(["4f8a3c", "5f9a3a", "3f7a34"][k % 3], 0.8), Vector3(1, 0.8, 1), 8)
+		var pz := c.z - 1.6 + k * 0.64
+		B.cyl(n, 0.15, 0.11, 0.2, Vector3(x0 + 0.55, 0.99, pz), B.mat(["e0906e", "8fbfb0", "f3cf7c"][k % 3], 0.7), Vector3.ZERO, 20)
+		Nature.posy(n, Vector3(x0 + 0.55, 1.07, pz), 0.08, 5, 0.3, ["round", "tulip", "bell"][k % 3])
 	# watering can by the door
-	B.cyl(n, 0.14, 0.15, 0.3, Vector3(x1 - 0.5, 0.17, z1 - 0.5), B.mat("5f8f70", 0.4, 0.5), Vector3.ZERO, 12)
+	B.cyl(n, 0.14, 0.15, 0.3, Vector3(x1 - 0.5, 0.17, z1 - 0.5), B.mat("8fbfb0", 0.5), Vector3.ZERO, 12)
 	# walls you can't walk through (with the doorway open)
 	B.solid(n, Vector3(w, 2.6, 0.2), Vector3(c.x, 1.3, z0))
 	B.solid(n, Vector3(w, 2.6, 0.2), Vector3(c.x, 1.3, z1))
