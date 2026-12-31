@@ -13,6 +13,7 @@ const LOOK := {
 	"leaf": [["7fb356", "a4cc6a", "5f9a48"], 14, 0.05, 2.4, 50.0, 4.5, 0.8, 0.35],
 	"gold": [["ffe48a", "fff6cf", "ffc94f"], 10, 0.032, 1.5, 60.0, -0.4, 0.9, 0.5],
 	"snow": [["ffffff", "eef6ff", "dcebfa"], 22, 0.045, 2.0, 60.0, 5.0, 0.8, 0.4],
+	"confetti": [["ee7a6a", "f9cf62", "7fbfe0", "97cc7e", "d7a0e0", "fff4e0"], 70, 0.05, 4.2, 50.0, 2.6, 2.2, 0.3],
 	"chip": [["e8c79a", "c98f5c", "f3dcb8"], 14, 0.045, 2.2, 55.0, 8.0, 0.6, 0.9],
 }
 
@@ -60,6 +61,8 @@ func _make(kind: String) -> CPUParticles3D:
 	var mesh: Mesh = B.sph_mesh(s, s * 2.0, 10)
 	if kind == "leaf":
 		mesh = B.sph_mesh(s, s * 0.5, 10)
+	elif kind == "confetti":
+		mesh = B.round_box(Vector3(s * 1.3, s * 0.12, s), 0.002)
 	elif kind == "chip":
 		mesh = B.round_box(Vector3(s * 1.8, s * 0.5, s))
 	p.mesh = mesh

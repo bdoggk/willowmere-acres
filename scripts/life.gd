@@ -74,6 +74,11 @@ func _talk(v: Dictionary) -> void:
 
 ## What they call out when they first see you each day.
 func _greeting(k: int) -> String:
+	if G.party_on():
+		var id: String = villagers[posmod(k - G.day, villagers.size())]["id"]
+		if id == G.birthday():
+			return String(G.BDAYS["people"][id]["party"])
+		return ["Happy birthday to you!", "It's your party!", "Many happy returns!"][k % 3] if G.birthday() == "you" else ["Isn't it a lovely party?", "Save me some cake!", "Have you brought a present?"][k % 3]
 	if G.is_event_day():
 		return String(G.event()["hello"][k % 3])
 	if G.is_fair_day():
@@ -85,6 +90,10 @@ func _greeting(k: int) -> String:
 	if G.time < 720:
 		return ["Good morning!", "Morning, farmer!", "Hello there!"][k % 3]
 	return ["Good afternoon!", "Hello, farmer!", "Lovely day!"][k % 3] if G.time < 1080 else ["Good evening!", "Evening, farmer!", "What a sunset!"][k % 3]
+
+## Is someone talking already? At a party they take turns.
+func _chatter() -> bool:
+	return m.party.singing() or villagers.any(func(v): return float(v["bub"]["t"]) > 1.2)
 
 ## Two friends waiting at the stand turn to each other and natter.
 func _neighbour(v: Dictionary) -> Variant:
@@ -343,6 +352,10 @@ func _update_villagers(delta: float) -> void:
 		if G.is_event_day() and G.event()["key"] == "fireworks":
 			path = _to_pond(villagers.find(v))
 			focus = POND
+		var bash := G.birthday() != ""
+		if bash:
+			path = m.party.way(v["id"], path[0].x, ROAD_Z)
+			focus = m.party.SPOT
 		var L := _path_len(path)
 		var walk_min := L / WALK
 		# on fair days the whole valley comes early and stays through the afternoon
@@ -354,6 +367,11 @@ func _update_villagers(delta: float) -> void:
 			var e := G.event()
 			stay = (minf(float(e["close"]), 24.0) - float(e["open"])) * 60.0 - 20.0
 			t = G.time - (float(e["open"]) * 60.0 - walk_min + villagers.find(v) * 9.0)
+		elif bash:
+			# round the table by the time the party starts, until it's over
+			stay = (float(G.BDAYS["close"]) - float(G.BDAYS["open"])) * 60.0 - 8.0
+			t = G.time - (float(G.BDAYS["open"]) * 60.0 - walk_min - 8.0 + villagers.find(v) * 3.0)
+		Folk.party_hat(parts, G.party_on())
 		var total := walk_min * 2.0 + stay
 		if t < 0.0 or t > total or not m.started or G.visitor() == v["id"]:
 			node.visible = false
@@ -401,7 +419,7 @@ func _update_villagers(delta: float) -> void:
 		v["phase"] = ph
 		v["still"] = not moving
 		# the first time you come near each day they beam, wave and call out
-		if m.started and int(v["hello"]) != G.day and pos.distance_to(pp) < 7.0 and not m.indoors:
+		if m.started and int(v["hello"]) != G.day and pos.distance_to(pp) < 7.0 and not m.indoors and not (bash and _chatter()):
 			v["hello"] = G.day
 			v["wave"] = 2.2
 			parts["joy"] = 1.6
@@ -410,6 +428,7 @@ func _update_villagers(delta: float) -> void:
 			Folk.say(v["bub"], _greeting(villagers.find(v) + G.day), 3.4)
 		(v["bub"]["node"] as Node3D).position.y = (2.52 if v["id"] == "chef" else 2.29) + (0.42 if (parts["brolly"] as Node3D).visible else 0.0)
 		Folk.update_bubble(v["bub"], delta)
+		(parts["root"] as Node3D).rotation.z = lerpf((parts["root"] as Node3D).rotation.z, sin(G.ticks() / 1000.0 * 4.1) * 0.07 if m.party.singing() and not moving else 0.0, clampf(delta * 6.0, 0.0, 1.0))
 		var wave := float(v["wave"])
 		parts["busy_r"] = wave > 0.0
 		Folk.animate(parts, delta, ph, moving)
@@ -421,7 +440,9 @@ func _update_villagers(delta: float) -> void:
 			parts["arm_r"].rotation.x = lerp_angle(parts["arm_r"].rotation.x, -2.5, clampf(delta * 10.0, 0.0, 1.0))
 			parts["arm_r"].rotation.z = 0.25 + sin(wave * 10.0) * 0.22
 			Folk.set_bend(parts, "arm_r", -0.35)
-		(v["label"] as Label3D).visible = pos.distance_to(pp) < 7.0 and float(v["bub"]["t"]) <= 0.0
+		# above the paper hats, and only close to at a party, where it gets crowded
+		(v["label"] as Label3D).position.y = (2.18 if v["id"] == "chef" else 1.95) + (0.34 if G.party_on() else 0.0)
+		(v["label"] as Label3D).visible = pos.distance_to(pp) < (2.4 if G.party_on() else 7.0) and float(v["bub"]["t"]) <= 0.0
 		var e: Dictionary = v["entry"]
 		if not e.is_empty():
 			e["pos"] = pos

@@ -6,7 +6,7 @@ const ACCENT_HI := UI.CORAL_DK
 const TEXT := UI.INK
 const DIM := UI.SOFT
 const FAINT := UI.EDGE
-const TABS := [["character", "Character"], ["skills", "Skills"], ["fish", "Fish book"], ["calendar", "Calendar"], ["stats", "Stats"]]
+const TABS := [["character", "Character"], ["skills", "Skills"], ["friends", "Friends"], ["fish", "Fish book"], ["calendar", "Calendar"], ["stats", "Stats"]]
 const COL_W := 118.0
 const ROW_H := 112.0
 const NODE := 74.0
@@ -255,6 +255,8 @@ func refresh() -> void:
 			_build_skills()
 		"character":
 			_build_character()
+		"friends":
+			_build_friends()
 		"fish":
 			_build_fish()
 		"calendar":
@@ -401,6 +403,71 @@ func _build_skills() -> void:
 
 # ---------------------------------------------------------------- the fish book
 const SEASON_COL := ["8fc46a", "f3b94a", "dd7f45", "86b6d6"]
+
+## Everyone in the valley: how well you know them, their birthday, and what they like.
+func _build_friends() -> void:
+	var holder := CenterContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(holder)
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UI.card(26, 22, 14, 0.97))
+	holder.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	pc.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	head.add_child(_lbl("Friends in the valley", 26, TEXT, serif))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sp)
+	head.add_child(_lbl("%d of %d favourite presents found" % [G.favs.size(), G.BDAYS["people"].size()], 16, ACCENT_HI, serif))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	v.add_child(grid)
+	for id in G.BDAYS["people"]:
+		var c: Dictionary = G.CUSTOMERS[id]
+		var known: bool = id in G.favs
+		var today: bool = G.birthday() == id
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(366, 206)
+		cell.add_theme_stylebox_override("panel", UI.box(Color.WHITE, 18, 14, 11, UI.CORAL if today else UI.EDGE, 3 if today else 2))
+		grid.add_child(cell)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 6)
+		cell.add_child(cv)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 12)
+		cv.add_child(top)
+		top.add_child(Portrait.snap(main.hud, id, 84))
+		var t := VBoxContainer.new()
+		t.add_theme_constant_override("separation", 0)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(t)
+		t.add_child(_lbl(String(c["name"]), 19, TEXT, serif))
+		t.add_child(_lbl(G.friend_label() if id == "rosa" else G.friend_name(id), 13, DIM))
+		var hearts := HBoxContainer.new()
+		hearts.add_theme_constant_override("separation", 1)
+		for i in range(10):
+			var got := clampf((G.friendship(id) - i * 10) / 10.0, 0.0, 1.0)
+			hearts.add_child(UI.icon("heart", 18, UI.TRACK.lerp(UI.icon_col("heart"), 1.0 if got >= 1.0 else (0.45 if got > 0.0 else 0.0))))
+		t.add_child(hearts)
+		for r in [["Birthday", "Today!" if today else G.bday_text(G.bday_at(id)), today], ["Favourite", String(G.ITEMS[G.fav_of(id)]["name"]) if known else "? ? ?   " + String(G.BDAYS["people"][id]["hint"]), known],
+				["Also likes", ", ".join(c["likes"].filter(func(i): return i != G.fav_of(id) or not known).slice(0, 4).map(func(i): return String(G.ITEMS[i]["name"]).to_lower())), false]]:
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 8)
+			var k := _lbl(r[0], 13, ACCENT_HI, serif)
+			k.custom_minimum_size = Vector2(72, 0)
+			k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			h.add_child(k)
+			var l := _lbl(r[1], 13, TEXT if r[2] else DIM)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size = Vector2(250, 0)
+			h.add_child(l)
+			cv.add_child(h)
 
 func _build_fish() -> void:
 	var holder := CenterContainer.new()
@@ -669,6 +736,8 @@ func _build_calendar() -> void:
 			w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(w)
 			v.add_child(h)
+	v.add_child(UI.stitch(400))
+	v.add_child(_lbl("Faces are birthdays. " + ("The heart is yours: %s." % G.bday_text(G.my_bday) if G.my_bday > 0 else "Choose yours at the mirror at home."), 13, DIM))
 	v.add_theme_constant_override("separation", 2)
 	var r := VBoxContainer.new()
 	r.add_theme_constant_override("separation", 8)
@@ -697,6 +766,17 @@ func _build_calendar() -> void:
 				key = G.event(d)["key"]
 			elif G.is_fair_day(d):
 				key = "fair"
+			var who := ""
+			for id in G.BDAYS["people"]:
+				if G.bday_at(id) == se * 7 + k:
+					who = id
+			if G.my_bday == se * 7 + k:
+				who = "farmer"
+			if who != "":
+				var pic := CenterContainer.new()
+				pic.add_child(Portrait.snap(main.hud, who, 34) if who != "farmer" else UI.icon("heart", 28))
+				pic.modulate.a = 1.0 if d >= G.day else 0.6
+				c.add_child(pic)
 			if key != "":
 				var ic := UI.icon(DAY_ICON[key], 25, Color("ee8fa4") if key == "eggs" else Color.TRANSPARENT)
 				ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

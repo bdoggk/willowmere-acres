@@ -103,6 +103,7 @@ func _run() -> void:
 	await _pond_shots()
 	await _tour_shots()
 	await _visit_shots()
+	await _party_shots()
 	await _fp("fp_board", Vector3(23.4, 0, -22.4), 0.26, 0.12, 0)
 	if only.is_empty() or "orders_menu" in only:
 		m.hud.open("orders")
@@ -1163,3 +1164,48 @@ func _visit_shots() -> void:
 			G.third_person = false
 			m.player.set_first_person(true)
 		v.finish()
+
+## Birthday parties on the green, hats and all, and the pages that go with them.
+func _party_shots() -> void:
+	var p: Node3D = m.party
+	for q in [["bakery", 6], ["rosa", 9], ["inn", 12], ["school", 16], ["chef", 20], ["weaver", 23]]:
+		var id: String = q[0]
+		if not _want(["bday_" + id, "bday_close_" + id, "bday_sing_" + id, "bday_cake_" + id, "bday_gift_" + id]):
+			continue
+		m.hud.close_modal()
+		await _event_day(int(q[1]), 11.0)
+		await _frames(6)
+		await _fp_at("bday_" + id, p.SPOT + Vector3(-1.1, 0, 6.4), p.SPOT + Vector3(0, 1.35, 0))
+		await _fp_at("bday_close_" + id, p.SPOT + Vector3(0.2, 0, 2.7), p.SPOT + Vector3(0, 1.2, -0.8))
+		if _want(["bday_gift_" + id]):
+			G.inv[G.fav_of(id)] = 3
+			m.hud.villager_id = id
+			m.hud.open("market" if id == "rosa" else "villager", "Rosa" if id == "rosa" else "")
+			await _shot("bday_gift_" + id)
+			m.hud.close_modal()
+		if _want(["bday_sing_" + id, "bday_cake_" + id]):
+			p.sing()
+			p.sing_t = p.SONG * 0.8
+			await _frames(6)
+			await _fp_at("bday_sing_" + id, p.SPOT + Vector3(0.5, 0, 3.6), p.SPOT + Vector3(0, 1.4, -0.6))
+			p.sing_t = p.SONG
+			await _frames(8)
+			await _fp_at("bday_cake_" + id, p.SPOT + Vector3(0.5, 0, 3.2), p.SPOT + Vector3(0, 1.2, -0.4))
+	if _want(["friends_page", "bday_calendar", "bday_look", "bday_hat"]):
+		m.hud.close_modal()
+		G.favs = ["bakery", "inn"]
+		G.vfriend = {"bakery": 64, "inn": 35, "school": 12, "weaver": 8, "chef": 0}
+		G.my_bday = 10
+		await _event_day(9, 8.0)
+		m.hud.journal.open_journal("friends")
+		await _shot("friends_page")
+		m.hud.journal.open_journal("calendar")
+		await _shot("bday_calendar")
+		m.hud.journal.close_journal()
+		G.keepsakes = ["party"]
+		G.set_look("hat", "party")
+		m.hud.open("look", "You")
+		await _frames(3)
+		m.hud.scroll.scroll_vertical = 9999
+		await _shot("bday_look")
+		m.hud.close_modal()

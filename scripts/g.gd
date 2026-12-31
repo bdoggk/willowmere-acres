@@ -32,6 +32,11 @@ var TUTORIAL := {}
 var visit := {}             # today's visitor: {day, id, at, until, wish, met, shown, tea, gone}
 var next_visit := 3
 var invited := ""           # who you've asked round for tomorrow
+var BDAYS := {}
+var my_bday := 0            # your own birthday, 1..28 round the year (0: you haven't said)
+var my_party := 0           # the last day the valley threw a party for you
+var party := {}             # {day, sung, gifts}: today's party
+var favs: Array = []        # whose favourite present you have found out
 var tour := {}              # Rosa's tour: {on, step, got, seen, gift}
 var fish_log := {}          # the fish book: kind -> {n, best (cm)}
 var FIELDS: Array = []
@@ -53,7 +58,7 @@ var VISITS := {}            # who drops in at the farm, what they bring and what
 var NEIGHBOURS := {}        # the neighbours' farms and what there is to help with
 var FAIRS := {}             # the seasonal fair and its basket contest
 var GOALS: Array = []       # long-term valley goals shown in the journal
-const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas"]
+const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas", "parties"]
 var PROJECTS: Array = []
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
@@ -170,6 +175,7 @@ func load_data() -> void:
 		if not k in FISH:
 			data_errors.append("fish.json: \"%s\" needs an entry in items.json with \"fish\": true" % k)
 	VISITS = _read("visits.json", ["come", "stay"])
+	BDAYS = _read("birthdays.json", ["open", "close"])
 	NEIGHBOURS = _read("neighbours.json", ["walk", "open", "close", "farms", "letter"])
 	FAIRS = _read("festivals.json", ["open", "close"])
 	GOALS = _read("goals.json", []).get("goals", [])
@@ -549,6 +555,10 @@ func new_game() -> void:
 	visit = {}
 	next_visit = int(VISITS.get("first_day", 3))
 	invited = ""
+	my_bday = 0
+	my_party = 0
+	party = {}
+	favs = []
 	fair_entered = 0
 	event_log = {}
 	help_log = {}
@@ -1389,6 +1399,11 @@ func new_day(passed_out: bool) -> Array:
 		var rain_p: float = float(econ("rain_chance")[SEASON_KEYS[se]])
 		weather = "rain" if r < rain_p else ("cloud" if r < rain_p + 0.25 else "sun")
 	event_log = {}
+	if my_bday > 0 and (day - 1) % 28 + 1 == my_bday and (my_party == 0 or day - my_party >= 21):
+		my_party = day
+	party = {}
+	if birthday() != "" and weather == "rain":
+		weather = "cloud"   # nobody's cake gets soggy
 	if is_event_day():
 		weather = "snow" if se == 3 else "sun"   # nobody's celebration gets rained off
 	if weather == "rain":
@@ -1702,7 +1717,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "fish_log": fish_log, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "keepsakes": keepsakes, "goals_done": goals_done,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "fish_log": fish_log, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1834,6 +1849,17 @@ func load_game() -> bool:
 		if d.get("keepsakes") is Array and k in d["keepsakes"]:
 			keepsakes.append(k)
 	next_visit = int(d.get("next_visit", day + 1))
+	my_bday = int(d.get("my_bday", 0))
+	if my_bday != 0 and not (my_bday in free_days()):
+		my_bday = 0
+	my_party = int(d.get("my_party", 0))
+	party = {}
+	if d.get("party") is Dictionary and int(d["party"].get("day", 0)) == day:
+		party = {"day": day, "sung": bool(d["party"].get("sung", false)), "gifts": int(d["party"].get("gifts", 0))}
+	favs = []
+	for id in BDAYS["people"]:
+		if d.get("favs") is Array and id in d["favs"]:
+			favs.append(id)
 	invited = str(d.get("invited", ""))
 	if not VISITS["people"].has(invited):
 		invited = ""
@@ -1910,10 +1936,18 @@ func load_game() -> bool:
 	return true
 
 # ---------------- villager friendships ----------------
-func befriend(id: String, pts: int) -> void:
+func befriend(id: String, pts: int) -> int:
 	if has_skill("good_neighbour"):
 		pts = ceili(pts * 1.5)
-	vfriend[id] = mini(100, int(vfriend.get(id, 0)) + pts)
+	if id == "rosa":
+		friend = mini(100, friend + pts)
+	else:
+		vfriend[id] = mini(100, int(vfriend.get(id, 0)) + pts)
+	return pts
+
+## Friendship points with anyone, Rosa too.
+func friendship(id: String) -> int:
+	return friend if id == "rosa" else int(vfriend.get(id, 0))
 
 func friend_level(id: String) -> int:
 	var p := int(vfriend.get(id, 0))
@@ -1925,10 +1959,103 @@ func friend_name(id: String) -> String:
 ## Things in your storage this villager would love: the goods they order.
 func gift_options(id: String) -> Array:
 	var out := []
+	var best := fav_of(id)
+	if best != "" and int(inv.get(best, 0)) > 0:
+		out.append(best)
 	for it in CUSTOMERS.get(id, {}).get("likes", []):
-		if int(inv.get(it, 0)) > 0:
+		if int(inv.get(it, 0)) > 0 and it != best:
 			out.append(it)
 	return out
+
+## The one present they love best of all.
+func fav_of(id: String) -> String:
+	return String(BDAYS["people"].get(id, {}).get("fav", ""))
+
+## What a present is worth to them today, before any skills: favourites count double, and so do birthdays.
+func gift_worth(id: String, item: String) -> int:
+	return FRIEND_GIFT * (2 if item == fav_of(id) else 1) * (2 if birthday() == id else 1)
+
+# ---------------- birthdays ----------------
+## Whose birthday it is on day d: a neighbour's id, "you", or "".
+func birthday(d: int = -1) -> String:
+	if d < 0:
+		d = day
+	if d == my_party or (d > day and my_bday > 0 and (d - 1) % 28 + 1 == my_bday and (my_party == 0 or d - my_party >= 21)):
+		return "you"
+	for id in BDAYS["people"]:
+		if bday_at(id) == (d - 1) % 28 + 1:
+			return id
+	return ""
+
+## Their birthday as a day of the year, 1 to 28.
+func bday_at(id: String) -> int:
+	var p: Dictionary = BDAYS["people"][id]
+	return int(p["season"]) * 7 + int(p["day"])
+
+func bday_text(at: int) -> String:
+	return "%s %d" % [SEASONS[int((at - 1) / 7.0)], (at - 1) % 7 + 1]
+
+## Days of the year with nothing on, any of which could be your birthday.
+func free_days() -> Array:
+	var out := []
+	var taken: Array = BDAYS["people"].keys().map(func(id): return bday_at(id))
+	for at in range(1, 29):
+		if not is_event_day(at) and not is_fair_day(at) and not at in taken:
+			out.append(at)
+	return out
+
+## Moves your birthday on or back to the next free day.
+func turn_bday(step: int) -> void:
+	var f := free_days()
+	var i := f.find(my_bday)
+	my_bday = f[posmod(i + step, f.size())] if i >= 0 else f[posmod(f.bsearch((day - 1) % 28 + 2), f.size())]
+
+func party_on() -> bool:
+	return birthday() != "" and time >= float(BDAYS["open"]) * 60.0 and time < float(BDAYS["close"]) * 60.0
+
+func party_state() -> Dictionary:
+	if int(party.get("day", 0)) != day:
+		party = {"day": day, "sung": false, "gifts": 0}
+	return party
+
+## Whose party it is, for a label: "Mabel's" or "Your".
+func party_whose() -> String:
+	return "Your" if birthday() == "you" else first_name(birthday()) + "'s"
+
+func _new_day_birthday(rep: Array) -> void:
+	var soon := birthday(day + 2)
+	if BDAYS["people"].has(soon):
+		post_letter("bday_" + soon, BDAYS["people"][soon]["letter"])
+	var who := birthday()
+	var hrs := "%s to %s" % [clock_text(float(BDAYS["open"]) * 60.0), clock_text(float(BDAYS["close"]) * 60.0)]
+	if who == "you":
+		rep.append("Happy birthday! There's a party for you on the green by the market, %s." % hrs)
+		for id in BDAYS["people"]:
+			if id == "rosa" or friend_level(id) >= 1:
+				var c: Dictionary = BDAYS["people"][id]["card"].duplicate()
+				c["from"] = id
+				post_letter("card_" + id, c)
+	elif who != "":
+		rep.append("It's %s's birthday! There's a party on the green by the market, %s." % [CUSTOMERS[who]["name"], hrs])
+
+## The song is sung and the candles are out: cake for everybody.
+func party_cake() -> bool:
+	if not party_on() or party_state()["sung"]:
+		return false
+	party["sung"] = true
+	var who := birthday()
+	fun = minf(100, fun + float(BDAYS["fun"]) * (2.0 if who == "you" else 1.0))
+	hunger = minf(100, hunger + float(BDAYS["hunger"]))
+	for id in BDAYS["people"]:
+		befriend(id, int(BDAYS["friend"]) if id == who else int(BDAYS["guests"]))
+	stats["parties"] = int(stats.get("parties", 0)) + 1
+	gain_xp(10)
+	say("%s  Fun +%d, Hunger +%d" % ["A big slice of your own birthday cake!" if who == "you" else "Cake with %s and friends." % first_name(who), int(BDAYS["fun"]) * (2 if who == "you" else 1), int(BDAYS["hunger"])])
+	if not "party" in keepsakes:
+		keepsakes.append("party")
+		say("You get to keep the party hat! Try it on at the mirror at home.")
+	pass_time(float(BDAYS["minutes"]))
+	return true
 
 func can_gift(id: String) -> bool:
 	return int(gifted.get(id, 0)) != day
@@ -1941,12 +2068,23 @@ func give_gift(id: String, item: String) -> String:
 		return ""
 	inv[item] = int(inv[item]) - 1
 	gifted[id] = day
-	befriend(id, FRIEND_GIFT)
+	var best: bool = item == fav_of(id)
+	var bash: bool = birthday() == id
+	var pts := befriend(id, gift_worth(id, item))
 	fun = minf(100, fun + 3)
+	if bash:
+		party_state()["gifts"] = int(party["gifts"]) + 1
 	var lines := ["Oh, %s! You remembered.", "For me? I do love %s.", "You shouldn't have. I adore %s!"]
 	var nm := String(ITEMS[item]["name"]).to_lower()
 	var line: String = lines[(day + id.length()) % lines.size()] % nm
-	say("%s loved the %s.  Friendship +%d" % [CUSTOMERS[id]["name"], nm, FRIEND_GIFT])
+	if best:
+		line = String(BDAYS["people"][id]["thanks"])
+		if not id in favs:
+			favs.append(id)
+			say("You found %s's favourite present!" % first_name(id))
+	elif bash:
+		line = "A birthday present! And %s, too. You're very kind." % nm
+	say("%s loved the %s.  Friendship +%d" % [CUSTOMERS[id]["name"], nm, pts])
 	sound.emit("friend")
 	stats["gifts"] = int(stats.get("gifts", 0)) + 1
 	return line
@@ -1954,7 +2092,7 @@ func give_gift(id: String, item: String) -> String:
 # ---------------- valley goals ----------------
 func goal_value(kind: String) -> float:
 	match kind:
-		"harvested", "orders", "fish", "wood", "foraged", "teas":
+		"harvested", "orders", "fish", "wood", "foraged", "teas", "parties":
 			return float(stats.get(kind, 0))
 		"earned":
 			return float(stats.get("earned", 0.0))
@@ -2074,7 +2212,7 @@ func visit_wishes(id: String) -> Array:
 
 ## Nobody calls on a fair or festival day: they're all at the market.
 func can_invite(id: String) -> bool:
-	return invited == "" and friend_level(id) >= 2 and VISITS["people"].has(id) and not is_event_day(day + 1) and not is_fair_day(day + 1)
+	return invited == "" and friend_level(id) >= 2 and VISITS["people"].has(id) and not is_event_day(day + 1) and not is_fair_day(day + 1) and birthday(day + 1) == ""
 
 func invite(id: String) -> String:
 	if not can_invite(id):
@@ -2092,7 +2230,7 @@ func _new_day_visit(rep: Array) -> void:
 	visit = {}
 	var who := invited
 	invited = ""
-	if is_event_day() or is_fair_day():
+	if is_event_day() or is_fair_day() or birthday() != "":
 		return
 	if who == "":
 		if day < next_visit or tour.get("on", false):
@@ -2427,6 +2565,7 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 		post_letter("event%d" % (day + 2), event(day + 2)["letter"])
 	if is_event_day():
 		rep.append("Today is the %s! It starts at %s." % [event()["name"], clock_text(float(event()["open"]) * 60.0)] if event()["key"] == "eggs" else "Today is %s! It starts at %s." % [event()["name"], clock_text(float(event()["open"]) * 60.0)])
+	_new_day_birthday(rep)
 	if day >= 3 and not ("neighbours" in mail_sent) and NEIGHBOURS.has("letter"):
 		mail_sent.append("neighbours")
 		post_letter("neighbours", NEIGHBOURS["letter"])

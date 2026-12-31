@@ -13,6 +13,7 @@ const FairScript := preload("res://scripts/fair.gd")
 const TourScript := preload("res://scripts/tour.gd")
 const PondScript := preload("res://scripts/pond.gd")
 const VisitsScript := preload("res://scripts/visits.gd")
+const PartyScript := preload("res://scripts/party.gd")
 const NeighboursScript := preload("res://scripts/neighbours.gd")
 const FestiveScript := preload("res://scripts/festive.gd")
 const HomeScript := preload("res://scripts/home.gd")
@@ -395,6 +396,7 @@ var woodwork: Node3D
 var life: Node3D
 var fair: Node3D
 var festive: Node3D
+var party: Node3D
 var neighbours: Node3D
 var visits: Node3D
 var tour: Node3D               # Rosa's tour for a new farm
@@ -466,6 +468,10 @@ func _ready() -> void:
 	neighbours.m = self
 	add_child(neighbours)
 	neighbours.build()
+	party = PartyScript.new()
+	party.m = self
+	add_child(party)
+	party.build()
 	visits = VisitsScript.new()
 	visits.m = self
 	add_child(visits)
@@ -502,6 +508,7 @@ func _ready() -> void:
 	festive.register(interactables)
 	neighbours.register(interactables)
 	visits.register(interactables)
+	party.register(interactables)
 	pond.register(interactables)
 	apply_gfx()
 	var scripted := false
@@ -1049,8 +1056,8 @@ func _build_nature() -> void:
 	gmm.instance_count = gpts.size()
 	for i in range(gpts.size()):
 		var s := rng.randf_range(0.7, 1.5)
-		if gpts[i].distance_squared_to(VisitsScript.TEA) < 8.0:
-			s = 0.001   # kept short round the tea table
+		if gpts[i].distance_squared_to(VisitsScript.TEA) < 8.0 or gpts[i].distance_squared_to(PartyScript.SPOT) < 10.0:
+			s = 0.001   # kept short round the tea table and on the green
 		gmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), gpts[i]))
 		gmm.set_instance_color(i, GRASS_LO.lerp(GRASS_HI, rng.randf()))
 	grass_inst = MultiMeshInstance3D.new()
@@ -3654,6 +3661,7 @@ func _new_day(passed_out: bool) -> void:
 		tractor.speed = 0
 		_exit_tractor()
 	visits.reset()
+	party.reset()
 	pond.leave(true)
 	if neighbours.here != "":
 		neighbours.leave(true)
@@ -3716,6 +3724,7 @@ func start_game(load_save: bool) -> void:
 	leave_room()
 	neighbours.leave(true)
 	visits.reset()
+	party.reset()
 	pond.leave(true)
 	# an old save may have left you where the pond is now
 	if Vector2(G.player_pos.x - POND.x, G.player_pos.z - POND.z).length() < POND_R + 0.2:
@@ -4258,15 +4267,15 @@ func _process(delta: float) -> void:
 	# Rosa idles
 	Folk.animate(rosa, delta, 0.0, false)
 	(rosa["root"] as Node3D).rotation.y = sin(now * 0.4) * 0.12
-	var at_stand: bool = player.global_position.distance_to(MARKET) < 9.0 and not driving
+	var at_stand: bool = player.global_position.distance_to(rosa["node"].position) < 9.0 and not driving
 	Folk.look_at(rosa, face_pos() if at_stand else null, delta)
 	if at_stand and rosa_hello != G.day and not indoors:
 		rosa_hello = G.day
 		rosa_wave = 2.0
 		rosa["joy"] = 1.6
 		rosa["talk"] = 1.4
-		sfx.speak("rosa", 1.1, MARKET + Vector3(0, 1.6, -1.4))
-		Folk.say(rosa_bub, ["Fresh today!", "There you are!", "Hello, sunshine!", "Come and see!"][G.day % 4], 3.2)
+		sfx.speak("rosa", 1.1, rosa["node"].position + Vector3(0, 1.5, 0))
+		Folk.say(rosa_bub, String(G.BDAYS["people"]["rosa"]["party"]) if G.party_on() and G.birthday() == "rosa" else ("Happy birthday to you!" if G.party_on() and G.birthday() == "you" else ["Fresh today!", "There you are!", "Hello, sunshine!", "Come and see!"][G.day % 4]), 3.2)
 	Folk.update_bubble(rosa_bub, delta)
 	rosa["busy_r"] = rosa_wave > 0.0
 	if rosa_wave > 0.0:

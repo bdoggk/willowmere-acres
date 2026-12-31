@@ -73,6 +73,7 @@
    "target": 5,
    "reward": 200
   },
+  {"id": "parties", "title": "Hip hip hooray", "desc": "Share the cake at 3 birthday parties.", "kind": "parties", "target": 3, "reward": 300},
   {
    "id": "landowner",
    "title": "Landowner",

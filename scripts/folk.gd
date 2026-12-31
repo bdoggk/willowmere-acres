@@ -533,6 +533,31 @@ static func dress_for(p: Dictionary, wet: bool, cold: bool) -> void:
 		(p["scarf"] as Node3D).visible = cold
 
 ## A cream speech bubble over someone's head. Returns {node, text, t}.
+## A paper hat for a birthday party, perched on top of whatever they already wear.
+const HAT_AT := {"chef": [Vector3(-0.02, 0.20, -0.03), "7fbfe0", "f9cf62"], "bakery": [Vector3(0, 0.05, 0), "8fc4b8", "ee8a7a"], "weaver": [Vector3(0, 0.0, 0), "f3cf7c", "a99be0"], "rosa": [Vector3.ZERO, "7fbfe0", "f9cf62"], "inn": [Vector3.ZERO, "97cc7e", "f59ab0"], "school": [Vector3.ZERO, "ee7a6a", "f9cf62"]}
+
+static func party_hat(p: Dictionary, on: bool) -> void:
+	if not p.has("paper_hat"):
+		if not on:
+			return
+		var g := Node3D.new()
+		var at: Array = HAT_AT.get(p["id"], HAT_AT["rosa"])
+		g.position = at[0]
+		var from: Node3D = (load("res://models/hat_party.scn") as PackedScene).instantiate()
+		for mi in from.get_child(0).get_children():
+			from.get_child(0).remove_child(mi)
+			mi.owner = null
+			g.add_child(mi)
+			match String(mi.name):
+				"hatdot": mi.material_override = soft_mat(at[1], "fdf6e6", "dots")
+				"petal": mi.material_override = soft_mat("fffaf0")
+				_: mi.material_override = soft_mat(at[2])
+		from.free()
+		p["head"].add_child(g)
+		B.no_gi(g)
+		p["paper_hat"] = g
+	p["paper_hat"].visible = on
+
 static func bubble(parent: Node3D, y: float) -> Dictionary:
 	var n := Node3D.new()
 	n.position = Vector3(0, y, 0)

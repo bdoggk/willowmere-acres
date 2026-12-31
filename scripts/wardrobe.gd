@@ -6,14 +6,14 @@ extends RefCounted
 
 const HAIRS := [["tousled", "Tousled"], ["crop", "Short"], ["bob", "Bob"], ["waves", "Long waves"], ["ponytail", "Ponytail"], ["braids", "Plaits"], ["curls", "Curls"], ["buns", "Space buns"]]
 const HATS := [["none", "No hat"], ["straw", "Straw hat"], ["western", "Cowboy hat"], ["cap", "Farm cap"], ["scarf", "Headscarf"], ["beanie", "Bobble hat"], ["flowers", "Flower crown"],
-	["bunny", "Bunny ears"], ["stars", "Starry headband"], ["pumpkin", "Pumpkin hat"], ["muffs", "Fluffy earmuffs"]]
+	["bunny", "Bunny ears"], ["stars", "Starry headband"], ["pumpkin", "Pumpkin hat"], ["muffs", "Fluffy earmuffs"], ["party", "Party hat"]]
 ## What the colours on the Clothes page paint, for each outfit: main, top and accent.
 const PAINTS := {"overalls": ["Overalls", "Shirt", "Neckerchief"], "flannel": ["Jeans", "Shirt", ""], "jumper": ["Trousers", "Jumper", "Stripes"], "dress": ["Dress", "Blouse", "Bow"], "raincoat": ["Coat", "", "Wellies"],
 	"tee": ["Shorts", "T-shirt", "Shoes"], "sundress": ["Dress", "", "Ribbons"], "cardigan": ["Skirt", "Blouse", "Cardigan"], "waistcoat": ["Waistcoat", "Shirt", "Bow tie"], "duffle": ["Coat", "", "Scarf"],
 	"pyjamas": ["Pyjamas", "", "Slippers"], "smock": ["Smock", "", "Neckerchief"], "poncho": ["Poncho", "Shirt", "Pattern"], "whites": ["Apron", "Tea towel", "Neckerchief"]}
 const LONG := ["raincoat", "duffle", "pyjamas", "smock"]        # sleeves in the main colour
 ## Keepsakes: these have to be won at the seasonal celebrations, or given by a neighbour.
-const WON := {"bunny": "Painted Egg Hunt, spring 4", "stars": "Fireworks Night, summer 4", "pumpkin": "Pumpkin Night, autumn 4", "muffs": "Snow Day, winter 4",
+const WON := {"bunny": "Painted Egg Hunt, spring 4", "stars": "Fireworks Night, summer 4", "pumpkin": "Pumpkin Night, autumn 4", "muffs": "Snow Day, winter 4", "party": "Share the cake at a birthday party",
 	"smock": "A present from Applecross Orchard", "poncho": "A present from Loomfield", "whites": "A present from Quint's Kitchen Garden"}
 const OUTFITS := [["overalls", "Overalls"], ["flannel", "Checked shirt"], ["jumper", "Cosy jumper"], ["dress", "Pinafore dress"], ["raincoat", "Raincoat"],
 	["tee", "Tee and shorts"], ["sundress", "Sundress"], ["cardigan", "Cardigan"], ["waistcoat", "Waistcoat"], ["duffle", "Duffle coat"], ["pyjamas", "Pyjamas"],

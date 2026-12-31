@@ -525,7 +525,8 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	var ev := G.is_event_day() and G.time < float(G.event()["close"]) * 60.0
 	var at: String = main.neighbours.here
 	var call: String = main.visits.tag()
-	event_tag.visible = ev or at != "" or call != ""
+	var bash := G.birthday() != "" and G.time < float(G.BDAYS["close"]) * 60.0
+	event_tag.visible = ev or at != "" or call != "" or bash
 	if at != "":
 		event_lbl.text = "%s  %d/%d" % [G.help_job(at)["short"], G.help_count(at), int(G.neighbour(at)["count"])] if not G.help_state(at)["won"] else "All done here"
 	elif ev:
@@ -533,6 +534,8 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 		event_lbl.text = "%s  %d/%d" % [e["short"], G.event_count(), int(e["count"])] if G.event_open() else "%s from %s" % [e["short"], G.clock_text(float(e["open"]) * 60.0)]
 	elif call != "":
 		event_lbl.text = call
+	elif bash:
+		event_lbl.text = "%s party until %s" % [G.party_whose(), G.clock_text(float(G.BDAYS["close"]) * 60.0)] if G.party_on() else "%s party from %s" % [G.party_whose(), G.clock_text(float(G.BDAYS["open"]) * 60.0)]
 	var wn := {"sun": "Sunny", "cloud": "Overcast", "rain": "Rain", "snow": "Snow"}
 	clock_lbl.text = "%s  ·  %s" % [G.clock_text(), wn.get(G.weather, "")]
 	var wi: String = {"sun": "sun", "cloud": "cloud", "rain": "drop", "snow": "snow"}.get(G.weather, "sun")
@@ -1075,6 +1078,7 @@ func _market() -> void:
 			_person("rosa", "Rosa  ·  %s" % G.friend_label(), G.friend,
 				"Rosa runs the stand and knows everyone in the valley. Chat once a day to become friends. Friends get cheaper seeds, better prices and the odd gift.", rosa_line)
 			_row("Have a chat", "Takes 15 minutes. Fun +6.", [["Chat", func(): rosa_line = G.talk_rosa(); booth.beam(), true]])
+			_gifts("rosa")
 			_heading("Orders")
 			_text("Rosa pins orders from around the valley on the board beside the stand: %d up right now. Your reputation: %s." % [G.orders.size(), G.rep_name()])
 
@@ -1289,20 +1293,45 @@ func _villager() -> void:
 		_row("Coming round tomorrow", "%s is looking forward to it." % G.first_name(villager_id), [])
 	elif G.can_invite(villager_id) and not main.visits.calling(villager_id):
 		_row("Ask them round", "Invite %s to your farm tomorrow." % G.first_name(villager_id), [["Invite", func(): villager_line = G.invite(villager_id); booth.beam(), true]])
-	_heading("Give a gift")
+	_gifts(villager_id)
+
+## Presents, for anyone in the valley.
+func _gifts(id: String) -> void:
+	var c: Dictionary = G.CUSTOMERS[id]
+	var who := G.first_name(id)
+	_heading("Give a birthday present" if G.birthday() == id else "Give a gift")
 	var likes: Array = c.get("likes", [])
 	var names := likes.map(func(it): return String(G.ITEMS[it]["name"]).to_lower())
-	var opts := G.gift_options(villager_id)
-	if not G.can_gift(villager_id):
+	if id == "rosa":
+		names = names.slice(0, 5)
+	var opts := G.gift_options(id)
+	if not G.can_gift(id):
 		_text("You've given %s a gift today. Come back tomorrow." % c["name"])
 		return
 	if opts.is_empty():
-		_text("%s loves %s. Bring one along next time." % [c["name"], ", ".join(names)])
+		_text("%s loves %s. Bring one along next time." % [who, ", ".join(names)])
+		_fav_hint(id)
 		return
+	if G.birthday() == id:
+		_text("Presents count double on a birthday.")
+	_fav_hint(id)
 	for it in opts:
 		var item: String = it
-		_row("Give %s" % String(G.ITEMS[item]["name"]).to_lower(), "You have %d. Friendship +%d, Fun +3." % [int(G.inv[item]), G.FRIEND_GIFT],
-			[["Give", func(): villager_line = G.give_gift(villager_id, item); booth.beam(), true]])
+		var note := ""
+		if item == G.fav_of(id):
+			note = "Their favourite!  " if id in G.favs else "You have a feeling about this one.  "
+		_row("Give %s" % String(G.ITEMS[item]["name"]).to_lower(), "%sYou have %d. Friendship +%s, Fun +3." % [note, int(G.inv[item]), "?" if item == G.fav_of(id) and not id in G.favs else str(G.gift_worth(id, item))],
+			[["Give", func():
+				var said := G.give_gift(id, item)
+				if id == "rosa":
+					rosa_line = said
+				else:
+					villager_line = said
+				booth.beam(), true]])
+
+func _fav_hint(id: String) -> void:
+	if not id in G.favs:
+		_text("There's one thing they love even more. %s" % G.BDAYS["people"][id]["hint"])
 
 ## They're at your farm: show them round, have tea, or say goodbye.
 func _calling() -> void:
@@ -1341,6 +1370,7 @@ func _look() -> void:
 			_choices("Lashes", "lashes")
 			_choices("Glasses", "glasses")
 			_choices("Beard", "beard")
+			_bday_row()
 		"Hair":
 			_choices("Style", "hair")
 			_swatches("Colour", "hair_col")
@@ -1354,6 +1384,27 @@ func _look() -> void:
 			for k in range(3):
 				if words[k] != "":
 					_swatches(words[k], ["main", "top", "accent"][k])
+
+## Your birthday, on any day of the year with nothing else on.
+func _bday_row() -> void:
+	_heading("Birthday")
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	for k in [["Earlier", -1], ["", 0], ["Later", 1]]:
+		if k[1] == 0:
+			var l := _head(G.bday_text(G.my_bday) if G.my_bday > 0 else "Not chosen yet", 18, INK)
+			l.custom_minimum_size = Vector2(150, 0)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			h.add_child(l)
+			continue
+		var b := Button.new()
+		b.text = k[0]
+		b.focus_mode = Control.FOCUS_NONE
+		var step: int = k[1]
+		b.pressed.connect(func(): G.turn_bday(step); refresh())
+		h.add_child(b)
+	content.add_child(h)
+	_text("There's a party for you on the green every year.")
 
 func _build_mirror() -> void:
 	mirror = Portrait.new()
@@ -1840,6 +1891,8 @@ func _help_body() -> void:
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops outdoors (not in a greenhouse). Use winter to chop wood, build, fish and care for your animals.", 16, INK)
 	_heading("Life")
 	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. Biscuit the dog loves a pet. If you stay up past 2am, you'll pass out.", 16, INK)
+	_heading("Birthdays")
+	_text("Everyone in the valley has a birthday, with a party on the green by the market from 10am to 6pm. Sing, share the cake, and bring a present: it counts double that day. The Friends page in your journal has the dates, and hints about the one thing each neighbour loves best. Set your own birthday at the mirror at home.", 16, INK)
 	_heading("Visitors")
 	_text("Every few days a neighbour drops in. They wait by your porch with a present, love to be shown round, and stay for tea in the garden. Friends you know well can be asked round for tomorrow: talk to them at the market. If you're out, they leave a note in the mailbox.", 16, INK)
 	_heading("Woodcutting and building")

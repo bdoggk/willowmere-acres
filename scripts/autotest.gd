@@ -719,7 +719,7 @@ func _neighbour_tests() -> void:
 	m.leave_room()
 	for q in range(4):
 		for key in ["orchard", "loom", "kitchen"]:
-			G.day = 2 + q * 7
+			G.day = 3 + q * 7      # nobody's birthday
 			G.time = 10 * 60
 			m._apply_all()
 			G.help_log.erase(key)

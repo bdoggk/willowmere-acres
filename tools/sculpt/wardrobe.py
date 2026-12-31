@@ -356,6 +356,26 @@ def h_stars(F):
     F.add("little", "head", "petal", un(*eyes), (-.24, 1.72, -.14), (.24, 1.98, .18), .0062)
 
 
+def h_party(F):
+    """A jaunty spotted paper cone with a ruffle and a pompom."""
+    c = H + A([.075, .235, .0])
+    R = rot(-.06, 0, -.24)
+    L = lambda P: (P - c) @ R
+    F.add("cone", "head", "hatdot", (lambda f: lambda P: f(L(P)))(cone((0, 0, 0), .0, .315, .138, .012, r=.008)), (-.16, 1.62, -.24), (.36, 2.06, .24), .0086)
+    ruff, tufts = [], []
+    for k in range(18):
+        a = k * 2 * np.pi / 18
+        ruff.append(ell(c + R @ A([np.sin(a) * .139, .012, np.cos(a) * .139]), (.029, .024, .029)))
+    F.add("ruffle", "head", "bloom_b", su(.008, *ruff), (-.16, 1.58, -.24), (.36, 1.86, .24), .0086)
+    p = c + R @ A([0, .328, 0])
+    for k in range(44):
+        y = 1 - 2 * (k + .5) / 44
+        a = k * 2.39996
+        d = A([np.sin(a) * np.sqrt(1 - y * y), y, np.cos(a) * np.sqrt(1 - y * y)])
+        tufts.append(ell(p + d * .041, (.014, .014, .014)))
+    F.add("pompom", "head", "petal", su(.006, ell(p, (.044, .044, .044)), *tufts), p - .08, p + .08, .0078)
+
+
 def h_pumpkin(F):
     """A squashy pumpkin with the lid still on."""
     c, tilt = H + A([0, .100, -.018]), -.13
@@ -700,7 +720,7 @@ def x_beard(F):
 
 HAIR = dict(tousled=tousled, crop=crop, bob=bob, waves=waves, ponytail=ponytail, braids=braids, curls=curls, buns=buns)
 HATS = dict(straw=h_straw, western=h_western, cap=h_cap, scarf=h_scarf, beanie=h_beanie, flowers=h_flowers,
-            bunny=h_bunny, stars=h_stars, pumpkin=h_pumpkin, muffs=h_muffs)
+            bunny=h_bunny, stars=h_stars, pumpkin=h_pumpkin, muffs=h_muffs, party=h_party)
 OUTFITS = dict(overalls=overalls, flannel=flannel, jumper=jumper, dress=dress, raincoat=raincoat,
                tee=tee, sundress=sundress, cardigan=cardigan, pyjamas=pyjamas, duffle=duffle, waistcoat=waistcoat, smock=smock, poncho=poncho, whites=whites)
 EXTRAS = dict(glasses=x_glasses, halfmoon=x_halfmoon, moustache=x_moustache, beard=x_beard)

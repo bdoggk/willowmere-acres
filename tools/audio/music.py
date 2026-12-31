@@ -548,7 +548,22 @@ def jingle(notes, inst, spb=.12, wet=.2, v=.6, level=-20):
     return x
 
 
+def _cheers():
+    """A birthday song of our own: once round the cake, and everybody in on the last line."""
+    t = "G4:1 C5:1 E5:1 | G5:2 E5:1 | F5:1 D5:1 F5:1 | E5:3 | A5:1 A5:1 G5:.5 F5:.5 | G5:1 E5:1 C5:1 | D5:1 E5:1 D5:1 | C5:3"
+    c = "C C G7 C F C G7 C"
+    s = Song(152, 3, seed=6)
+    s.lead(S.accordion, t, 0, .44, .1, 0, .85)
+    s.lead(S.musicbox, t, 0, .26, -.2, 12, .9)
+    s.pattern(S.guitar, c, 0, WALTZ, .36, 60, -.3, .5)
+    s.low(c, 0, [(0, 0, .8, 1)], .5)
+    for i, m in enumerate(("C6", "E6", "G6")):
+        s.play(S.bell, midi(m), 21 + i * .5, 3, .2, .2 - .2 * i, 1, .002)
+    return s.mix(.2, 1.4, -20)
+
+
 JINGLES = dict(
+    cheers=lambda: _cheers(),
     level=lambda: _level(),
     morning=lambda: jingle([(0, "D5", 2), (2, "B4", 1), (3, "D5", 1), (4, "G5", 6), (4.1, "B4", 6), (4.2, "D5", 6)], S.kalimba, .17),
     sleep=lambda: jingle([(0, "G5", 3), (3, "E5", 3), (6, "D5", 3), (9, "B4", 8), (9.2, "G4", 8)], S.musicbox, .20, .35, .5, -23),

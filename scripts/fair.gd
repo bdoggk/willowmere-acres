@@ -277,7 +277,7 @@ func register(list: Array) -> void:
 func _process(_delta: float) -> void:
 	# the green is dressed up for the seasonal celebrations too, all but the one at the pond
 	var ev: bool = G.is_event_day() and G.event()["key"] != "fireworks" and G.time < float(G.event()["close"]) * 60.0
-	var on: bool = m.started and (G.fair_open() or ev)
+	var on: bool = m.started and (G.fair_open() or ev or G.party_on())
 	root.visible = on
 	if not on:
 		return
@@ -287,8 +287,8 @@ func _process(_delta: float) -> void:
 		for s in range(4):
 			for n in by_season[s]:
 				(n as Node3D).visible = s == se
-		table.visible = not ev
-		banner.text = String(G.event()["name"] if ev else G.fair()["name"]).to_upper()
+		table.visible = G.is_fair_day()
+		banner.text = String("Happy birthday!" if G.birthday() != "" else (G.event()["name"] if ev else G.fair()["name"])).to_upper()
 		(banner.get_meta("back") as Label3D).text = banner.text
 	var dk: float = 1.0 - float(m.day_f)
 	bulb_mat.emission_energy_multiplier = 0.4 + 3.0 * dk

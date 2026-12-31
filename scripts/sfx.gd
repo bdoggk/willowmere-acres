@@ -2,7 +2,7 @@ extends Node
 ## Everything you hear but the music (that's music.gd): footsteps, tools, animals, people,
 ## the menus, the tractor and the weather. The sounds are made by tools/audio/effects.py.
 
-const JINGLES := ["level", "morning", "sleep", "built", "letter", "friend"]
+const JINGLES := ["level", "morning", "sleep", "built", "letter", "friend", "cheers"]
 const READY := ["step_grass", "step_dirt", "step_wood", "step_snow", "hoe", "seeds", "water", "harvest", "fert", "chop", "tap", "tool", "toast", "open", "close", "coin", "buy", "nope", "pickup",
 	"talk", "bird", "moo", "oink", "baa", "cluck", "quack", "peep", "bark", "pant", "hearts", "engine_start", "lever", "door_open", "door_close", "rooster", "owl", "frog", "rocket", "boom", "crackle", "carve", "roll", "bells"]
 const DIR := "res://audio/"

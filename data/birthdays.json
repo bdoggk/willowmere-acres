@@ -1,0 +1,61 @@
+{
+	"_about": "Birthdays: one party each on the green by Rosa's stand. 'open' and 'close' are the party's hours. For each neighbour: 'season' (0 spring to 3 winter) and 'day' of that season (not the celebration day or the fair day), 'fav' is the present they love best of all (any item), 'hint' is what the Friends page says until you have found it, 'thanks' is what they say when they get it, 'party' is what they call out at their party, 'letter' goes out two mornings before from a friend of theirs, and 'card' is what they send you on your own birthday with its 'gift'. 'fun', 'hunger', 'minutes', 'friend' and 'guests' are for sharing the cake: friendship for the birthday person and for each guest.",
+	"open": 10.0,
+	"close": 18.0,
+	"minutes": 30,
+	"fun": 15,
+	"hunger": 20,
+	"friend": 6,
+	"guests": 2,
+	"song": ["Happy, happy birthday!", "Another year in bloom!", "Hip hip...", "Hooray!"],
+	"people": {
+		"rosa": {
+			"season": 1, "day": 2, "fav": "sunflower",
+			"hint": "Something tall that follows the sun.",
+			"thanks": "Sunflowers! My grandmother grew a whole wall of them. You've made my year.",
+			"party": "A party? For me? Oh, you lot!",
+			"letter": {"from": "bakery", "title": "Rosa's birthday", "body": "Dear neighbour,\n\nHush now, but it's Rosa's birthday the day after tomorrow! I'm sure Rosa thinks nobody has remembered. We're having cake on the green beside the market stand from ten o'clock.\n\nIf you'd like to bring a present, Rosa does go soft over anything tall and yellow from the garden.\n\nDo come!\nMabel", "gift": {}},
+			"card": {"title": "Happy birthday, neighbour!", "body": "Happy birthday!\n\nThis valley was a quieter place before you came, and I don't mean that as a compliment to it. There's cake on the green from ten o'clock and I'm shutting the stand for it, so you had better turn up.\n\nWith love,\nRosa", "gift": {"money": 100}}
+		},
+		"bakery": {
+			"season": 0, "day": 6, "fav": "strawberry",
+			"hint": "Red, sweet, and perfect on top of a tart.",
+			"thanks": "Strawberries! Oh, I could weep. These are going straight into a tart, and the first slice is yours.",
+			"party": "I baked my own cake. I couldn't help it!",
+			"letter": {"from": "rosa", "title": "It's nearly Mabel's birthday", "body": "Neighbour,\n\nMabel Hollis has a birthday the day after tomorrow. We're putting a table out on the green by my stand, from ten until six, and everyone's coming.\n\nA little present goes a long way on a birthday. Between you and me, Mabel would swap the whole bakery for a bowl of fresh strawberries. Eggs or honey would do nicely too.\n\nSee you there!\nRosa", "gift": {}},
+			"card": {"title": "A birthday bake", "body": "Many happy returns, dear!\n\nI've been up since three with your cake. I shan't say what's in it, but do bring an appetite to the green.\n\nLots of love,\nMabel", "gift": {"item": "strawberry", "n": 6}}
+		},
+		"school": {
+			"season": 2, "day": 2, "fav": "honey",
+			"hint": "Made by a million visits to flowers.",
+			"thanks": "Honey! Do you know, a bee makes a twelfth of a teaspoon in its whole life? I shall savour every drop.",
+			"party": "The children made the paper chains. All forty of them.",
+			"letter": {"from": "inn", "title": "Shh! A birthday", "body": "Hello you!\n\nIt's Mr. Penhallow's birthday the day after tomorrow, and the schoolchildren have been sworn to secrecy, which means everybody knows. Party on the green at ten!\n\nIf you want to bring something, just remember who never stops talking about bees.\n\nDottie", "gift": {}},
+			"card": {"title": "Many happy returns", "body": "To our farmer,\n\nThe class has calculated that you have now gone round the sun one more time, a journey of 584 million miles. We trust you are not too tired for cake.\n\nThe enclosed is from the school garden.\n\nT. Penhallow", "gift": {"item": "carrot", "n": 8}}
+		},
+		"inn": {
+			"season": 1, "day": 5, "fav": "rainbow_trout",
+			"hint": "Something from the pond with every colour on it.",
+			"thanks": "A rainbow trout! Look at it shine! I've half a mind to frame it instead of frying it.",
+			"party": "Drinks are on the inn today!",
+			"letter": {"from": "chef", "title": "For Dottie", "body": "Friend,\n\nThe day after tomorrow is Dottie Fenwick's birthday. The party is on the green from ten o'clock, and I am in charge of the sandwiches, so they will be good.\n\nA present? For Dottie, always something from the water. If you should land a trout with a rainbow on its side, you will be a friend for life.\n\nArlo", "gift": {}},
+			"card": {"title": "Happy birthday, you!", "body": "It's your BIRTHDAY!\n\nI've told every guest at the inn and they're all coming to the green to see who grows their breakfast. Wear something nice. Or don't, it's your day!\n\nBig hugs,\nDottie", "gift": {"item": "honey", "n": 2}}
+		},
+		"weaver": {
+			"season": 3, "day": 2, "fav": "lavender",
+			"hint": "Purple, and it keeps the moths away.",
+			"thanks": "Lavender. Breathe in, that's summer, that is. I'll sew it into every blanket this winter.",
+			"party": "I knitted the tablecloth. Mind the cake!",
+			"letter": {"from": "school", "title": "A birthday to mark", "body": "To the farmer at Willowmere,\n\nMay I draw your attention to the day after tomorrow, which is the birthday of Odessa Marsh? We shall gather on the green from ten o'clock, well wrapped up.\n\nShould you be thinking of a present, wool is always welcome, but the weaving shed has smelled of lavender for as long as I can remember.\n\nT. Penhallow", "gift": {}},
+			"card": {"title": "Something warm for your birthday", "body": "Happy birthday, dear.\n\nI'd have knitted you a year's worth of sunshine if I could find the needles for it. Have this instead, and come and be sung at on the green.\n\nWarmly,\nOdessa", "gift": {"item": "wool", "n": 2}}
+		},
+		"chef": {
+			"season": 2, "day": 6, "fav": "truffle",
+			"hint": "The pigs find it before anyone else does.",
+			"thanks": "A truffle. A TRUFFLE! Nobody speak. Give me a moment alone with it.",
+			"party": "Nobody tell me what is in the cake. I will guess!",
+			"letter": {"from": "weaver", "title": "Arlo's birthday", "body": "Hello there,\n\nChef Arlo Quint has a birthday the day after tomorrow. \"No fuss,\" says Arlo, and has said it to everyone twice, so we are having a party on the green from ten.\n\nYou keep pigs, or you might one day. What they dig up in the woods would make Arlo's whole year.\n\nWarmly,\nOdessa", "gift": {}},
+			"card": {"title": "To the source of all good things", "body": "My friend,\n\nA cook is only as good as the farmer behind the kitchen door. So today we raise our spoons to you!\n\nCome hungry.\n\nArlo", "gift": {"item": "mushroom", "n": 4}}
+		}
+	}
+}
