@@ -344,6 +344,7 @@ var driver: Dictionary
 var highlight: Node3D
 var fishing := {}
 var bobber: Node3D
+var sparks: Sparks
 var boat: Node3D            # bobs beside the dock
 var toast_cd := {}
 var unloading := false
@@ -535,7 +536,7 @@ func _build_env() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_blur = 1.2
+	sun.shadow_blur = 2.0
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.2
 	add_child(sun)
@@ -547,7 +548,8 @@ func apply_gfx() -> void:
 	env.ssr_enabled = q >= 2
 	env.volumetric_fog_enabled = q >= 2
 	env.glow_enabled = q >= 1
-	sun.light_angular_distance = 0.5 if q >= 2 else 0.0
+	# (a sun with a width gives speckled shadows; an even blur is smooth)
+	sun.light_angular_distance = 0.0
 	sun.directional_shadow_max_distance = [70.0, 120.0, 160.0, 200.0][q]
 	# Ultra: stronger screen-space bounce light and sharper, longer-reaching shadows
 	env.ssil_intensity = 1.2 if q >= 3 else 0.8
@@ -1302,7 +1304,7 @@ func _build_buildings() -> void:
 		B.cyl(h, 0.012, 0.012, 0.75, Vector3(bx, 3.05, 7.35), white, Vector3.ZERO, 6)
 		B.sphere(h, 0.26, Vector3(bx, 2.55, 7.35), B.mat("c98f5c", 0.85), Vector3(1, 0.75, 1), 22)
 		B.mesh_inst(h, Nature.shrub_mesh(), Vector3(bx, 2.5, 7.35), fern_m).scale = Vector3(0.75, 0.6, 0.75)
-		Nature.wild(h, Vector3(bx, 2.68, 7.35), 0.32, 14, 0.24, "round", ["ff9fc4", "fff6e8", "ffb48f"])
+		Nature.roses(h, Vector3(bx, 2.72, 7.35), 0.31, 18, 0.065, ["ff9fc4", "fff6e8", "ffb48f"])
 	# climbing roses up the two middle posts and over the steps
 	for sx in [-2.0, 2.0]:
 		for k in range(6):
@@ -1310,7 +1312,7 @@ func _build_buildings() -> void:
 			var ra: float = k * 1.9 + sx
 			var rp := Vector3(sx + cos(ra) * 0.1, ry - 0.12, 7.5 + sin(ra) * 0.1)
 			B.mesh_inst(h, Nature.shrub_mesh(), rp, fern_m, Vector3(0, ra, 0)).scale = Vector3.ONE * (0.5 - k * 0.025)
-			Nature.wild(h, rp + Vector3(0, 0.03, 0), 0.26, 9, 0.3, "round", ["ff8fa3", "ffc2cb", "fff6e8"])
+			Nature.roses(h, rp + Vector3(0, 0.13, 0), 0.2, 8, 0.055, ["ff8fa3", "ffc2cb", "fff6e8"])
 	# gutters and downpipes
 	var tin := B.mat("fdf6e6", 0.6)
 	for gz in [-4.95, 4.95]:
@@ -2574,7 +2576,7 @@ func _pond_plants(rng: RandomNumberGenerator) -> void:
 		var hgt := rng.randf_range(1.3, 1.8)
 		var off := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12))
 		cparts.append([B.cyl_mesh(0.008, 0.014, hgt, 4), B.xf(off + Vector3(0, hgt / 2.0, 0)), Color(0.45, 0.55, 0.28)])
-		cparts.append([B.sph_mesh(0.055, 0.3, 8), B.xf(off + Vector3(0, hgt - 0.18, 0)), Color(0.3, 0.13, 0.05)])
+		cparts.append([B.sph_mesh(0.055, 0.3, 18), B.xf(off + Vector3(0, hgt - 0.18, 0)), Color(0.3, 0.13, 0.05)])
 		cparts.append([B.cyl_mesh(0.0, 0.006, 0.12, 3), B.xf(off + Vector3(0, hgt - 0.01, 0)), Color(0.55, 0.5, 0.35)])
 	var cmesh := B.merge(cparts)
 	var cpts := []
@@ -2817,6 +2819,19 @@ func _make_precip(is_snow: bool) -> GPUParticles3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color = Color(1, 1, 1, 0.9) if is_snow else Color(0.8, 0.86, 0.94, 0.22)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED if is_snow else BaseMaterial3D.BILLBOARD_FIXED_Y
+	if is_snow:
+		# round, feathery flakes
+		var gt := GradientTexture2D.new()
+		var gr := Gradient.new()
+		gr.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+		gr.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.85), Color(1, 1, 1, 0)])
+		gt.gradient = gr
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 32
+		gt.height = 32
+		m.albedo_texture = gt
 	q.material = m
 	p.draw_pass_1 = q
 	p.emitting = false
@@ -2824,6 +2839,8 @@ func _make_precip(is_snow: bool) -> GPUParticles3D:
 	return p
 
 func _build_weather() -> void:
+	sparks = Sparks.new()
+	add_child(sparks)
 	rain = _make_precip(false)
 	snow = _make_precip(true)
 
@@ -3084,6 +3101,7 @@ func _start_fishing() -> void:
 	player.do_swing()
 	bobber.global_position = player.global_position + to.normalized() * 4.5 + Vector3(0, 0.08, 0)
 	bobber.visible = true
+	sparks.burst("water", bobber.global_position - Vector3(0, 0.8, 0))
 	fishing = {"state": "wait", "t": randf_range(2.5, 7.0) * (0.5 if G.has_skill("angler") else 1.0)}
 
 func _reel() -> void:
@@ -3210,6 +3228,10 @@ func _use_tool() -> void:
 	if r == "ok":
 		G.pass_time(1)
 		sfx.play_pop()
+		var at: Vector3 = f.cell_center(i)
+		sparks.burst(["leaf", "soil", "seed", "water", "fert"][tool], at)
+		if tool == 0:
+			sparks.burst("gold", at)
 	else:
 		_explain(r)
 

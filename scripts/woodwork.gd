@@ -131,6 +131,8 @@ func chop(i: int) -> void:
 	_hold_axe()
 	G.pass_time(G.chop_cfg("minutes"))
 	m.sfx.play_chop()
+	var way: Vector3 = m.player.global_basis.z
+	m.sparks.burst("chip", m.player.global_position + way * 1.1)
 	swings[i] = int(swings.get(i, 0)) + 1
 	var need := int(G.chop_cfg("swings"))
 	if int(swings[i]) >= need:

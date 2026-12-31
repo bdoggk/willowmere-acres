@@ -392,6 +392,28 @@ static func posy(parent: Node3D, pos: Vector3, r: float, n: int, h: float, kind:
 		list.append([Transform3D(b.scaled(Vector3.ONE * (1.0 - 0.12 * (k % 3))), pos + Vector3(cos(a) * r * q, 0, sin(a) * r * q)), Color(cols[k % cols.size()]).srgb_to_linear()])
 	return scatter(parent, flower(kind, h, h * 0.2), list, B.plant_mat(0.02), true)
 
+## Plump roses dotted over a leafy ball of radius r (each bloom about s across its middle).
+static var _rose: ArrayMesh
+static func roses(parent: Node3D, pos: Vector3, r: float, n: int, s: float, cols: Array) -> void:
+	if _rose == null:
+		var parts := [[B.sph_mesh(0.62, 1.1, 14), B.xf(Vector3(0, 0.3, 0)), Color(0.86, 0.86, 0.86)]]
+		for k in range(5):
+			var a := k * TAU / 5.0
+			parts.append([B.sph_mesh(0.52, 0.8, 12), B.xf(Vector3(cos(a) * 0.55, 0.05, sin(a) * 0.55)), Color.WHITE])
+		_rose = B.merge(parts)
+	var list := []
+	for k in range(n):
+		# evenly over the sphere, leaving out the underside
+		var y := 1.0 - 1.45 * (k + 0.5) / n
+		var a := k * 2.39996
+		var q := sqrt(maxf(1.0 - y * y, 0.0))
+		var d := Vector3(cos(a) * q, y, sin(a) * q)
+		var b := Basis(Quaternion(Vector3.UP, d)) if d.y > -0.99 else Basis.IDENTITY
+		list.append([Transform3D(b.scaled(Vector3.ONE * s * (1.0 - 0.12 * (k % 3))), pos + d * r), Color(cols[k % cols.size()]).srgb_to_linear()])
+	var mi := scatter(parent, _rose, list, B.plant_mat(0.0, 0.0), true)
+	mi.add_to_group("bloom")
+	mi.visible = G.season() != 3
+
 ## A posy growing outdoors: gone in winter (main toggles the "bloom" group).
 static func wild(parent: Node3D, pos: Vector3, r: float, n: int, h: float, kind: String = "round", cols: Array = ["ff9fc4", "ffd84f", "fff6e8", "c9a4e8"]) -> void:
 	var mi := posy(parent, pos, r, n, h, kind, cols)

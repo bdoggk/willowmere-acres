@@ -214,6 +214,22 @@ func _run() -> void:
 			G.day = day0
 			G.weather = "sun"
 			m._apply_all()
+	for k in ["soil", "seed", "water", "fert", "leaf", "chip"]:
+		if _want(["burst_" + k]):
+			G.time = 10 * 60
+			m.player.global_position = Vector3(3, 0, -12)
+			m.yaw = 0.0
+			m.pitch = 0.5
+			m.tool = ["leaf", "soil", "seed", "water", "fert", "chip"].find(k) % 5
+			await _frames(14)
+			m.sparks.burst(k, Vector3(2.6, 0, -14.4))
+			if k == "leaf":
+				m.sparks.burst("gold", Vector3(2.6, 0, -14.4))
+			await get_tree().process_frame
+			Engine.time_scale = 0.08   # slow motion, or slow machines miss it
+			await get_tree().create_timer(0.12).timeout
+			await _shot("burst_" + k)
+			Engine.time_scale = 1.0
 	if _want(["fp_silo"]):
 		G.time = 10 * 60
 		await _fp_at("fp_silo", m.SILO + Vector3(-3, 0, 17), m.SILO + Vector3(1.5, 5.5, 0))
