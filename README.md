@@ -106,6 +106,8 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   Applecross Orchard (Mabel), Loomfield (Odessa) or Quint's Kitchen Garden (Arlo). Each has something to help with
   once a day: apple trees to look after, lost lambs to lead home, or a list of vegetables to pick. You're paid,
   fed and sent home with something from the farm, and the first time with a new outfit. They're home from 6am to 8pm.
+- **Visitors:** every few days a neighbour walks up to your porch with a present. Show them round (they follow you), then
+  share a pot of tea in the garden. Ask friends round for tomorrow by talking to them at the market.
 - **Seasonal fairs:** on the last day of every season (days 7, 14, 21 and 28) the valley gathers by Rosa's
   market under bunting and string lights: the Blossom, Midsummer, Harvest and Lantern fairs. Bring a harvest
   basket with one of each good you have; the more kinds, the better the ribbon (bronze, silver, gold, grand
@@ -146,6 +148,7 @@ All of the game is in `scripts/`:
 - `tour.gd`: Rosa's tour for a new farm (lessons and words in `data/tutorial.json`)
 - `film.gd`: films the how-to videos in `videos/` by playing the game; run `tools/film.sh NAME...` after a change to how something looks
 - `neighbours.gd`: the three neighbours' farms and the signpost that takes you there (words and pay in `data/neighbours.json`)
+- `visits.gd`: neighbours who drop in: the walk up the road, following you about, and the tea table (words in `data/visits.json`)
 - `festive.gd`: each season's own celebration on day 4: the Painted Egg Hunt, Fireworks Night, Pumpkin Night and Snow Day (words and prizes in `data/festivals.json`)
 - `props.gd`: roadside dressing: signpost, lamp posts, scarecrows, wheelbarrow, the power line to the farmhouse, and the neighbouring farms and chapel on the hills
 - `field.gd`: fields and crops
