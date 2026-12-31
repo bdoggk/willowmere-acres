@@ -3192,9 +3192,10 @@ var line_bits: Array = []
 func _draw_line() -> void:
 	var from: Node3D = player.hands.tip if player.hands.visible else player.rod_tip
 	var on := not fishing.is_empty() and from != null and is_instance_valid(from)
+	bobber.scale = Vector3.ONE * (1.7 if G.third_person else 1.0)
 	if on and line_bits.is_empty():
 		for k in range(8):
-			var bit := B.cyl(self, 0.004, 0.004, 1.0, Vector3.ZERO, B.mat("fffaf0", 0.6), Vector3.ZERO, 5)
+			var bit := B.cyl(self, 0.005, 0.005, 1.0, Vector3.ZERO, B.mat("fffaf0", 0.6), Vector3.ZERO, 5)
 			bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			line_bits.append(bit)
 	for bit in line_bits:
@@ -3205,12 +3206,13 @@ func _draw_line() -> void:
 	var e := bobber.global_position + Vector3(0, 0.1, 0)
 	var sag := 0.08 if fishing["state"] == "bite" else 0.45
 	var last := a
+	var thick := 2.4 if G.third_person else 1.0   # seen from further off
 	for k in range(line_bits.size()):
 		var t := float(k + 1) / line_bits.size()
 		var p := a.lerp(e, t) - Vector3(0, sin(t * PI) * sag, 0)
 		var d := p - last
 		var ln := maxf(d.length(), 0.001)
-		line_bits[k].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d / ln)) * Basis.from_scale(Vector3(1, ln, 1)), (p + last) * 0.5)
+		line_bits[k].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d / ln)) * Basis.from_scale(Vector3(thick, ln, thick)), (p + last) * 0.5)
 		last = p
 
 func _sit_bench() -> void:
@@ -4189,6 +4191,11 @@ func _process(delta: float) -> void:
 			pond.row(inp, delta)
 		else:
 			player.walk(dir, run, delta)
+			if not fishing.is_empty() and player.swing <= 0.0:
+				# the rod held up over the water, dipping when something bites
+				var arm_r: Node3D = player.parts["arm_r"]
+				arm_r.rotation = Vector3(-0.85 + (0.14 * sin(now * 26.0) if fishing["state"] == "bite" else 0.03 * sin(now * 1.6)), 0.0, 0.05)
+				Folk.set_bend(player.parts, "arm_r", -0.35)
 		face_hold = maxf(0.0, face_hold - delta)
 		if showcase or pond.aboard:
 			pass

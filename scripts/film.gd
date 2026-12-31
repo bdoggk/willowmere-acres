@@ -420,8 +420,8 @@ func _fishing() -> void:
 	_start_at(p, m.POND)
 	var d: Vector3 = (m.POND - p).normalized()
 	var side := d.rotated(Vector3.UP, PI / 2.0)
-	off = side * 4.4 + d * 3.4 + Vector3(0, 2.0, 0)
-	at = d * 1.7 + Vector3(0, 0.9, 0)
+	off = side * 6.2 + d * 2.6 + Vector3(0, 2.0, 0)
+	at = d * 2.1 + Vector3(0, 0.95, 0)
 	await _begin()
 	await _roll(0.4)
 	await _tap(KEY_E)
@@ -429,11 +429,10 @@ func _fishing() -> void:
 	await _roll(2.7)
 	seed(11)
 	await _tap(KEY_E)
-	off = side * 1.0 + d * 5.4 + Vector3(0, 1.9, 0)
+	off = side * 3.2 + d * 4.4 + Vector3(0, 1.9, 0)
 	at = Vector3(0, 1.75, 0)
-	m.yaw = m.player.face   # the fish turns to face the camera
 	if is_instance_valid(m.pond.catch_node):
-		m.pond.catch_node.rotation.y = 0.0
+		m.pond.catch_node.rotation.y = 0.6
 	await _roll(2.4)
 
 func _boat() -> void:
@@ -462,15 +461,15 @@ func _chop() -> void:
 	var bd := INF
 	for i in range(m.woodwork.pts.size()):
 		var q: Vector3 = m.woodwork.pts[i][0]
-		var dd := q.distance_to(Vector3(-62, 0, 56))
+		var dd := q.distance_to(Vector3(-64, 0, 44))
 		if dd < bd:
 			bd = dd
 			best = i
 	var tr: Vector3 = m.woodwork.pts[best][0]
 	tr.y = 0
 	_start_at(tr + Vector3(0.6, 0, -4.0), tr)
-	off = Vector3(5.6, 3.0, -4.4)
-	at = Vector3(-0.2, 2.0, 1.6)
+	off = Vector3(5.0, 1.9, -5.4)
+	at = Vector3(-0.4, 1.9, 1.2)
 	await _begin()
 	await _walk(tr + Vector3(0.2, 0, -1.5), 0.35, 2.5)
 	_face(tr)

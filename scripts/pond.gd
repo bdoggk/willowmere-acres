@@ -334,7 +334,7 @@ func show_catch(k: String, cm: float) -> void:
 	var third: bool = G.third_person
 	if third:
 		m.player.add_child(n)
-		n.position = Vector3(0, 2.75, 0)
+		n.position = Vector3(0, 2.5, 0)
 		n.rotation.y = m.yaw - m.player.rotation.y
 	else:
 		m.cam.add_child(n)

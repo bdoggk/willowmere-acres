@@ -688,6 +688,8 @@ func _check_state() -> void:
 		elif absf(p.x) > m.BOUND + 0.6 or absf(p.z) > m.BOUND + 0.6:
 			_issue("out_of_bounds", "bug", "%s is outside the farm at (%d, %d)" % [nd.name, int(p.x), int(p.z)])
 		var ground: float = m.room.position.y if m.indoors and nd in [m.player, m.dog] else 0.0
+		if not m.indoors and nd == m.player:
+			ground = m.pond.deck(p) if not m.pond.aboard else p.y
 		if absf(p.y - ground) > 0.3:
 			_issue("height", "bug", "%s is floating or sunk: y = %.2f" % [nd.name, p.y])
 	if m.driving == m.player.visible:
