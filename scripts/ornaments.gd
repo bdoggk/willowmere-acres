@@ -390,17 +390,17 @@ func _topball() -> void:
 
 func _topbunny() -> void:
 	_cyl(0.5, 0.52, 0.1, Vector3(0, 0.05, 0), "7a5a42", Vector3.ZERO, 26, 1.0)
-	_green([[Vector3(0, 0.45, -0.05), 0.42], [Vector3(0, 0.98, 0.08), 0.3], [Vector3(0, 0.55, 0.05), 0.36],
+	_green([[Vector3(0, 0.45, -0.05), 0.42], [Vector3(0, 0.98, 0.08), 0.3], [Vector3(0, 0.55, 0.04), 0.27],
 		[Vector3(-0.24, 0.16, 0.26), 0.15], [Vector3(0.24, 0.16, 0.26), 0.15], [Vector3(0, 0.4, -0.45), 0.14]], a, 110, 0.17)
-	for sx in [-1.0, 1.0]:       # long ears, one of them flopping
-		for k in range(4):
-			_ball(0.1 - 0.012 * k, Vector3(sx * (0.13 + 0.03 * k + (0.05 * k if sx > 0 and k > 1 else 0.0)), 1.28 + 0.13 * k - (0.05 * k if sx > 0 and k > 1 else 0.0), 0.05), a, Vector3(1, 1.15, 0.75), 0.9)
-		_ball(0.05, Vector3(sx * 0.17, 1.46, 0.115), b, Vector3(0.9, 2.3, 0.5), 0.9)
+	# long ears, one of them flopping over
+	for q in [[Vector3(-0.15, 1.45, 0.05), 0.24, 2.9], [Vector3(0.14, 1.36, 0.05), -0.2, 2.0], [Vector3(0.29, 1.5, 0.07), -1.45, 1.7]]:
+		_ball(0.11, q[0], a, Vector3(1, q[2], 0.6), 0.9).rotation.z = q[1]
+		_ball(0.065, q[0] + Vector3(0, 0, 0.035), "ffb9c8", Vector3(1, float(q[2]) * 1.25, 0.6), 0.9).rotation.z = q[1]
 	_ball(0.045, Vector3(0, 0.99, 0.41), "ff9fb4", Vector3.ONE, 0.5, 12)
 	for sx in [-0.12, 0.12]:
 		_ball(0.04, Vector3(sx, 1.08, 0.36), "4a3630", Vector3.ONE, 0.3, 12)
-	_hoop(0.22, 0.045, Vector3(0, 0.76, 0.05), "e8705e", Vector3(0.12, 0, 0))
-	_ball(0.075, Vector3(0, 0.72, 0.31), "e8705e", Vector3(1.7, 0.9, 0.6), 0.9, 12)
+	_hoop(0.27, 0.05, Vector3(0, 0.77, 0.05), "e8705e", Vector3(0.12, 0, 0))
+	_ball(0.085, Vector3(0, 0.74, 0.35), "e8705e", Vector3(1.7, 0.9, 0.6), 0.9, 12)
 
 func _rosearch() -> void:
 	for sz in [-0.28, 0.28]:
