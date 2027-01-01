@@ -537,6 +537,82 @@ func _furnish() -> void:
 	h.arrange.stop()
 	await _roll(0.8)
 
+func _cook() -> void:
+	G.inv["egg"] = 3
+	G.inv["milk"] = 2
+	G.inv["wheat"] = 9
+	G.inv["potato"] = 6
+	G.xp = G.xp_for(4) + 5.0
+	G.hunger = 30.0
+	G.new_recipes()
+	m.enter_room(m.home)
+	var o: Vector3 = m.home.position
+	_start_at(o + Vector3(2.2, 0, -1.7), o + Vector3(4.6, 0, -2.5))
+	own = false
+	G.third_person = false
+	m.set_third_person(false)
+	m.pitch = 0.2
+	await _begin()
+	show_hud = true
+	await _roll(0.9)
+	m.hud.dish = "potato_soup"
+	m.hud.open("home", "Kitchen")
+	_window()
+	await _roll(0.8)
+	m.hud.dish = "pancakes"
+	m.hud.refresh()
+	await _roll(0.9)
+	await _click("Pack for later", 1.0)
+	await _click("Cook", 1.0)
+	m.hud.close_modal()
+	ptr.visible = false
+	crop_to = Rect2(0, 0, 1280, 720)
+	var y0 := _yaw_to(o + Vector3(4.6, 0, -2.5))
+	var y1 := _yaw_to(o + Vector3(3.5, 0, 1.0))
+	await _roll(1.6, func(t: float):
+		m.yaw = lerp_angle(y0, y1, smoothstep(0.0, 1.0, t))
+		m.pitch = lerpf(0.2, 0.36, t))
+	await _roll(1.2)
+
+func _garden() -> void:
+	G.money = 5000.0
+	G.garden = [{"id": "picket", "c": 0, "x": 5.0, "z": -10.6, "t": 0, "w": 0}, {"id": "picket", "c": 0, "x": 7.0, "z": -10.6, "t": 0, "w": 0}, {"id": "roundbed", "c": 1, "x": 10.6, "z": -9.0, "t": 0, "w": 0}]
+	m.garden.furnish()
+	m.dog.position = Vector3(3.2, 0, -7.0)
+	_start_at(Vector3(4.6, 0, -5.4), Vector3(9.4, 0, -8.6))
+	own = false
+	G.third_person = false
+	m.set_third_person(false)
+	m.pitch = 0.3
+	await _begin()
+	show_hud = true
+	await _roll(0.5)
+	await _tap(KEY_G)
+	m.hud.open("garden", "Water and light")
+	_window()
+	await _roll(0.9)
+	await _press_at(Vector2(620, 560), func():
+		G.buy_furniture("lilypool")
+		m.hud.close_modal()
+		m.garden.plot.fetch(G.shed.size() - 1), 0.1)
+	ptr.visible = false
+	crop_to = Rect2(0, 0, 1280, 720)
+	var y0: float = m.yaw
+	var y1 := _yaw_to(Vector3(8.0, 0, -7.9))
+	await _roll(1.5, func(t: float):
+		m.yaw = lerp_angle(y0, y1, smoothstep(0.0, 1.0, t))
+		m.pitch = lerpf(0.3, 0.42, t))
+	await _roll(0.3)
+	for i in range(2):
+		await _tap(KEY_R)
+		await _roll(0.4)
+	await _tap(KEY_Q)
+	await _roll(0.5)
+	await _tap(KEY_E)
+	await _roll(0.9)
+	m.garden.plot.stop()
+	await _roll(1.2)
+
 func _chop() -> void:
 	var best := 0
 	var bd := INF

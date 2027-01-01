@@ -151,6 +151,8 @@ func _run() -> void:
 	await _event_shots()
 	await _farm_shots()
 	await _furniture_shots()
+	await _kitchen_shots()
+	await _garden_shots()
 	await _horse_shots()
 	await _town_shots()
 	await _woodwork_shots()
@@ -1373,6 +1375,105 @@ func _horse_shots() -> void:
 	m.set_third_person(false)
 
 ## The farmhouse as you move in, moving a chair, a room full of new things, and the catalogue.
+## A garden laid out in front of the farmhouse and along the lane.
+const GARDEN_DEMO := [["rosearch", 0, -3.9, -21.6, 2], ["fountain", 0, -6.4, -23.6, 0], ["roundbed", 1, -5.6, -21.5, 0], ["lamp", 0, -7.0, -21.2, 0],
+	["gtable", 0, 6.4, -23.2, 0], ["topbunny", 0, 8.9, -22.2, 0], ["barrel", 2, 3.3, -22.6, 0], ["birdtable", 0, 10.6, -24.4, 0], ["gnome", 0, 4.3, -21.4, 0], ["longbed", 0, 7.0, -21.1, 0], ["pinwheel", 0, 8.6, -21.1, 0],
+	["gazebo", 0, 12.4, 3.2, 0], ["lilypool", 0, 7.5, 1.5, 0], ["firepit", 0, 8.0, 6.5, 0], ["strings", 1, 8.0, 9.2, 0], ["deckchair", 3, 5.8, 7.6, 1], ["hammock", 3, 13.0, 9.0, 1], ["windmill", 0, 15.8, -1.6, 0], ["well", 0, 6.0, -3.4, 0],
+	["kennel", 0, 10.8, -5.0, 0], ["flamingo", 0, 9.4, 1.4, 1], ["toadstools", 0, 5.2, 4.2, 0], ["scare", 0, 14.8, -6.4, 0], ["henstatue", 0, 4.6, 11.4, 0], ["topball", 0, 9.9, -2.6, 0], ["topball", 0, 14.2, -2.8, 0], ["sundial", 1, 17.0, 4.2, 0], ["barrow", 0, 4.4, -7.0, 1], ["sbath", 0, 15.6, 6.6, 0],
+	["gbench", 0, 12.4, -0.6, 0], ["hedge", 0, 18.5, 8.0, 2], ["hedge", 0, 18.5, 10.0, 2], ["hedge", 0, 18.5, 6.0, 2], ["pumpkins", 1, 8.8, -7.6, 0], ["gswing", 0, 14.6, 13.0, 0], ["blanket", 1, 8.8, 13.0, 1], ["stones", 0, 4.8, 1.4, 2], ["paving", 0, 8.0, 4.4, 0], ["decking", 0, 11.5, 12.2, 0], ["picket", 0, 4.4, 14.6, 0], ["picket", 0, 6.4, 14.6, 0], ["picket", 0, 8.4, 14.6, 0]]
+
+func _garden_shots() -> void:
+	var names := ["garden_front", "garden_lane", "garden_lane2", "garden_night", "garden_winter", "garden_hold", "garden_bad", "page_garden", "garden_third", "garden_pool"]
+	if not only.is_empty() and names.filter(func(n): return n in only).is_empty():
+		return
+	m.hud.close_modal()
+	await _event_day(3, 10.5)
+	G.money = 5000.0
+	G.garden = GARDEN_DEMO.map(func(q): return {"id": q[0], "c": q[1], "x": float(q[2]), "z": float(q[3]), "t": q[4], "w": 0})
+	for i in range(G.garden.size()):
+		var rest: Array = G.garden.duplicate()
+		var it: Dictionary = rest.pop_at(i)
+		var tr: String = m.garden.plot.trouble(it, rest)
+		if tr != "":
+			print("GARDEN ", it["id"], " ", it["x"], ",", it["z"], ": ", tr)
+	m.garden.furnish()
+	await _frames(20)
+	if _want(["garden_front"]):
+		await _fp_at("garden_front", Vector3(-3.0, 0, -14.5), Vector3(-5.5, 1.0, -24))
+	if _want(["garden_lane"]):
+		await _fp_at("garden_lane", Vector3(2.8, 0, -4.5), Vector3(11, 0.6, 3.5))
+	if _want(["garden_lane2"]):
+		await _fp_at("garden_lane2", Vector3(3.0, 0, 9.5), Vector3(13, 0.5, 2.0))
+	if _want(["garden_pool"]):
+		await _fp_at("garden_pool", Vector3(5.2, 0, 3.6), Vector3(7.6, 0.1, 1.4))
+	if _want(["garden_third"]):
+		m.set_third_person(true)
+		await _fp_at("garden_third", Vector3(5.5, 0, 5.6), Vector3(12, 1.0, 2.0))
+		m.set_third_person(false)
+	if _want(["garden_hold", "garden_bad"]):
+		G.shed = [{"id": "henstatue", "c": 3}]
+		m.garden.plot.fetch(0)
+		for i in range(6):
+			await _fp_at("" if i < 5 else "garden_hold", Vector3(3.0, 0, -9.0), Vector3(7.4, 0.0, -10.4))
+		await _fp_at("garden_bad", Vector3(3.0, 0, -9.0), Vector3(6.2, 0.0, -4.0))
+		m.garden.plot.cancel()
+		m.garden.plot.stop()
+	if _want(["page_garden"]):
+		m.hud.open("garden")
+		await _frames(12)
+		await _shot("page_garden")
+		m.hud.close_modal()
+	if _want(["garden_night"]):
+		await _event_day(3, 21.5)
+		await _frames(40)
+		await _fp_at("garden_night", Vector3(3.0, 0, 9.5), Vector3(13, 0.5, 2.0))
+	if _want(["garden_winter"]):
+		await _event_day(23, 11.0)
+		await _frames(20)
+		await _fp_at("garden_winter", Vector3(2.8, 0, -4.5), Vector3(11, 0.6, 3.5))
+	G.garden = []
+	G.shed = []
+	m.garden.furnish()
+
+func _kitchen_shots() -> void:
+	var names := ["page_kitchen", "page_kitchen2", "supper", "supper_feast", "lunch_tag"]
+	if not only.is_empty() and names.filter(func(n): return n in only).is_empty():
+		return
+	m.hud.close_modal()
+	await _event_day(3, 18.0)
+	var h: Node3D = m.home
+	var o: Vector3 = h.position
+	G._load_home({})
+	h.furnish()
+	m.enter_room(h)
+	for k in ["egg", "milk", "wheat", "mushroom", "potato", "carrot"]:
+		G.inv[k] = 6
+	G.xp = G.xp_for(5) + 10.0
+	G.fish_log = {"perch": {"n": 2, "best": 20.0}, "trout": {"n": 1, "best": 30.0}, "rudd": {"n": 1, "best": 12.0}, "bream": {"n": 1, "best": 22.0}}
+	G.cook(G.recipe("omelette"))
+	G.cook(G.recipe("pancakes"), true)
+	G.cook(G.recipe("pancakes"))
+	m.hud.dish = "pancakes"
+	await _frames(20)
+	if _want(["supper"]):
+		await _fp_at("supper", o + Vector3(1.6, 0, 1.6), o + Vector3(3.6, 0.8, 0.9))
+	if _want(["supper_feast"]):
+		G.served = "feast"
+		await _fp_at("supper_feast", o + Vector3(2.2, 0, 1.5), o + Vector3(3.6, 0.8, 0.9))
+	m.hud.open("home", "Kitchen")
+	await _frames(12)
+	if _want(["page_kitchen"]):
+		await _shot("page_kitchen")
+	m.hud.scroll.scroll_vertical = 520
+	await _frames(6)
+	if _want(["page_kitchen2"]):
+		await _shot("page_kitchen2")
+	m.hud.close_modal()
+	m.leave_room()
+	if _want(["lunch_tag"]):
+		await _fp_at("lunch_tag", Vector3(4, 0, -12), Vector3(0, 2, -30))
+	G._load_cookbook({})
+
 func _furniture_shots() -> void:
 	var names := ["furn_start", "furn_hold", "furn_bad", "furn_wall", "furn_full", "furn_full2", "furn_full3", "furn_night", "furn_third", "page_furniture", "page_furniture_walls"]
 	if not only.is_empty() and names.filter(func(n): return n in only).is_empty():

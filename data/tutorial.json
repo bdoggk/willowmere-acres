@@ -90,6 +90,13 @@
    "keys": [["E", "Pick up, put down"], ["R", "Turn"], ["Q", "Colour"], ["X", "To the attic"]],
    "pad": [["X", "Pick up, put down"], ["D-pad down", "Turn"], ["Y", "Colour"], ["D-pad up", "To the attic"]]
   },
+		"cook": {"title": "The cookbook", "icon": "pot", "video": "cook",
+			"say": "Cook at the stove with what you grow. A good meal gives you a little boost for a few hours: quick feet, green fingers, better luck with the fish. Pack a meal for later and eat it out in the fields. New recipes come from friends, practice and the seasons.",
+			"keys": [["E", "Use the stove"], ["F", "Eat your packed lunch"]], "pad": [["X", "Use the stove"], ["D-pad left", "Eat your packed lunch"]]},
+		"garden": {"title": "Your garden", "icon": "flower", "video": "garden",
+			"say": "Out on the farm, open the garden catalogue. Choose something, look where you want it and put it down. Green means it fits. Fences and hedges click together. Things you don't need wait in the shed.",
+			"keys": [["G", "The garden catalogue"], ["E", "Pick up, put down"], ["R", "Turn"], ["Q", "Colour"], ["X", "To the shed"]],
+			"pad": [["D-pad right", "The garden catalogue"], ["X", "Pick up, put down"], ["D-pad down", "Turn"], ["Y", "Colour"], ["D-pad up", "To the shed"]]},
 		"friends": {"title": "Friends and gifts", "icon": "heart", "video": "friends",
 			"say": "Neighbours drop by during the day. Have a chat and bring them something they love. Good friends write letters and send presents. Look out for fairs, celebrations and their farms down the lane.",
 			"keys": [["E", "Talk"]], "pad": [["X", "Talk"]]}

@@ -13,18 +13,6 @@
 			"desc": "Warm light on the porch after dark."
 		},
 		{
-			"id": "bench",
-			"name": "Garden bench",
-			"price": 150,
-			"desc": "Sit and watch the fields to restore Fun."
-		},
-		{
-			"id": "birdbath",
-			"name": "Stone birdbath",
-			"price": 90,
-			"desc": "Songbirds visit the front yard."
-		},
-		{
 			"id": "fence",
 			"name": "White picket fence",
 			"price": 260,

@@ -2,7 +2,7 @@ class_name Arrange
 extends Node3D
 ## Moving the furniture about in the farmhouse. Look at a piece and pick it up; it floats where
 ## you're looking until you put it down. Green means it fits. home.gd owns the room and draws
-## the pieces; what stands where is G.home, and whatever isn't out is in the attic, G.attic.
+## the pieces; what stands where is G.home, and whatever isn't out is in the attic, away().
 
 const STEP := 0.1                  # pieces settle on a 10 cm grid
 const CELL := 0.2                  # how finely the way through the room is checked
@@ -48,6 +48,19 @@ func _init(room: Node3D) -> void:
 		mt.albedo_color = c
 		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+## What's out, and what's put away. The garden has its own (see plot.gd).
+func out() -> Array:
+	return G.home
+
+func away() -> Array:
+	return G.attic
+
+func most() -> int:
+	return int(G.FURNITURE["full"])
+
+func store() -> String:
+	return "attic"
 
 # ------------------------------------------------------------------ where things fit
 static func half(it: Dictionary) -> Vector2:
@@ -199,9 +212,9 @@ func reachable(list: Array, plan: PackedByteArray) -> bool:
 
 ## A free spot on the floor next to a piece (or by the door, if there isn't one).
 func next_to(id: String) -> Vector3:
-	for o in G.home:
+	for o in out():
 		if o["id"] == id:
-			var p := _beside(walkable(floor_plan(G.home)), Vector2(o["x"], o["z"]), half(o), int(o["t"]))
+			var p := _beside(walkable(floor_plan(out())), Vector2(o["x"], o["z"]), half(o), int(o["t"]))
 			if p != Vector2.INF:
 				return Vector3(p.x, 0, p.y)
 	return Vector3(0, 0, home.half.y - 1.3)
@@ -235,30 +248,30 @@ func _keys() -> void:
 	if d["cols"].size() > 1:
 		list.append(["Q", String(d["cols"][int(held["c"])]["name"])])
 	if not d.get("keep", false):
-		list.append(["X", "To the attic"])
+		list.append(["X", "To the %s" % store()])
 	list.append(["Esc", "Never mind"])
 	m.hud.set_keys(list)
 
 ## Takes a piece out of the attic and into your arms.
 func fetch(k: int) -> void:
-	if k < 0 or k >= G.attic.size():
+	if k < 0 or k >= away().size():
 		return
-	if G.home.size() >= int(G.FURNITURE["full"]):
-		G.say("There's no room for another thing. Put something in the attic first.")
+	if out().size() >= most():
+		G.say("There's no room for another thing. Put something in the %s first." % store())
 		return
 	if not on:
 		start()
 	if not held.is_empty():
 		cancel()
 	_light(-1)
-	held = G.attic[k].duplicate()
-	G.attic.remove_at(k)
+	held = away()[k].duplicate()
+	away().remove_at(k)
 	held.merge({"x": 0.0, "z": 0.0, "t": posmod(int(round(m.yaw / (PI / 4.0))), 8), "w": 0}, true)
 	was = {}
 	_lift()
 
 func _lift() -> void:
-	grid = floor_plan(G.home)
+	grid = floor_plan(out())
 	_draw()
 	m.sfx.play("pickup")
 	_keys()
@@ -276,7 +289,7 @@ func _wash(n: Node, mt: Material) -> void:
 
 func _light(k: int) -> void:
 	for i in [hover, k]:
-		if i >= 0 and i < G.home.size() and home.nodes.size() > i:
+		if i >= 0 and i < out().size() and home.nodes.size() > i:
 			_wash(home.nodes[i], glow if i == k else null)
 	hover = k
 
@@ -287,9 +300,9 @@ func use() -> void:
 			return
 		var k := hover
 		_light(-1)
-		was = G.home[k].duplicate()
+		was = out()[k].duplicate()
 		held = was.duplicate()
-		G.home.remove_at(k)
+		out().remove_at(k)
 		home.furnish()
 		_lift()
 		return
@@ -297,7 +310,7 @@ func use() -> void:
 		G.say(why + ".")
 		G.sound.emit("nope")
 		return
-	G.home.append(held)
+	out().append(held)
 	_done("tap")
 
 func _done(noise: String) -> void:
@@ -313,10 +326,10 @@ func cancel() -> void:
 	if held.is_empty():
 		return
 	if was.is_empty():
-		G.attic.append({"id": held["id"], "c": held["c"]})
-		G.say("%s is waiting in the attic." % G.furniture(held["id"])["name"])
+		away().append({"id": held["id"], "c": held["c"]})
+		G.say("%s is waiting in the %s." % [G.furniture(held["id"])["name"], store()])
 	else:
-		G.home.append(was)
+		out().append(was)
 	_done("tool")
 
 ## X: up to the attic with it.
@@ -328,8 +341,8 @@ func stow() -> void:
 		G.say("You'd miss that one. Find it another spot instead.")
 		G.sound.emit("nope")
 		return
-	G.attic.append({"id": held["id"], "c": held["c"]})
-	G.say("%s: up to the attic." % d["name"])
+	away().append({"id": held["id"], "c": held["c"]})
+	G.say("%s: %s." % [d["name"], "up to the attic" if store() == "attic" else "off to the shed"])
 	_done("tool")
 
 func spin(by: int = 1) -> void:
@@ -354,13 +367,16 @@ func _ray() -> Array:
 	var cam: Camera3D = m.cam
 	return [home.to_local(cam.global_position), -cam.global_basis.z.normalized()]
 
+func reach() -> float:
+	return REACH
+
 func _seen() -> int:
 	var r := _ray()
 	var you := home.to_local(m.player.global_position)
 	var best := -1
 	var bd := 99.0
-	for i in range(G.home.size()):
-		var it: Dictionary = G.home[i]
+	for i in range(out().size()):
+		var it: Dictionary = out()[i]
 		var d := G.furniture(it["id"])
 		var h := half(it)
 		var box: AABB
@@ -377,8 +393,8 @@ func _seen() -> int:
 		var at: Vector3 = tf * (hit as Vector3)
 		var dist := at.distance_to(r[0])
 		if d["kind"] == "rug":
-			dist += 0.02 * (G.home.size() - i)      # the top rug of a pile
-		if dist < bd and Vector2(at.x - you.x, at.z - you.z).length() < REACH:
+			dist += 0.02 * (out().size() - i)      # the top rug of a pile
+		if dist < bd and Vector2(at.x - you.x, at.z - you.z).length() < reach():
 			bd = dist
 			best = i
 	return best
@@ -422,7 +438,7 @@ func _aim() -> void:
 	held["z"] = clampf(snappedf(clampf(c.y, -lim.y, lim.y), STEP), -lim.y, lim.y)
 
 func _check() -> void:
-	why = trouble(held, G.home)
+	why = trouble(held, out())
 	var d := G.furniture(held["id"])
 	if why == "" and d["kind"] == "floor" and float(d["tall"]) > 0.0:
 		var you := home.to_local(m.player.global_position)
@@ -431,7 +447,7 @@ func _check() -> void:
 		else:
 			var plan := grid.duplicate()
 			_stamp(plan, Vector2(held["x"], held["z"]), half(held), int(held["t"]))
-			if not reachable(G.home + [held], plan):
+			if not reachable(out() + [held], plan):
 				why = "You'd never squeeze past"
 	ok = why == ""
 
@@ -441,7 +457,7 @@ func step() -> void:
 		var k := _seen()
 		if k != hover:
 			_light(k)
-		m.hud.set_prompt(G.furniture(G.home[k]["id"])["name"] if k >= 0 else "Look at something to move it")
+		m.hud.set_prompt(G.furniture(out()[k]["id"])["name"] if k >= 0 else "Look at something to move it")
 		return
 	_aim()
 	var you := home.to_local(m.player.global_position)

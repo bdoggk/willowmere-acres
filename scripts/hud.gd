@@ -63,6 +63,8 @@ var rosa_line := ""
 var journal: Control
 var status_tag: PanelContainer
 var status_lbl: Label
+var meal_tag: PanelContainer
+var meal_lbl: Label
 var serif: FontVariation
 var hud_lv: Label
 var hud_xp: ProgressBar
@@ -307,6 +309,16 @@ func _build_status() -> void:
 	sh.add_child(UI.icon("star", 16, ACCENT_HI))
 	status_lbl = _head("", 14, INK)
 	sh.add_child(status_lbl)
+	# what your last good meal is doing for you, and what's in the lunchbox
+	meal_tag = PanelContainer.new()
+	meal_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	meal_tag.add_theme_stylebox_override("panel", UI.box(UI.CREAM, 14, 11, 3, UI.SAGE, 2))
+	v.add_child(meal_tag)
+	var fh := _hbox(5)
+	meal_tag.add_child(fh)
+	fh.add_child(UI.icon("pot", 16))
+	meal_lbl = _head("", 14, INK)
+	fh.add_child(meal_lbl)
 	# on a celebration day: how you're getting on
 	event_tag = PanelContainer.new()
 	event_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -521,6 +533,13 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	hud_xp.value = G.xp - G.xp_for(lv)
 	status_lbl.text = ("%d skill point%s  ·  %s" % [G.skill_points(), "" if G.skill_points() == 1 else "s", G.k("K")]) if G.skill_points() > 0 else ""
 	status_tag.visible = G.skill_points() > 0
+	var eats: Array[String] = []
+	if not G.meal.is_empty():
+		eats.append("%s %dh" % [G.COOKBOOK["perks"][G.meal["perk"]]["name"], ceili(float(G.meal["left"]) / 60.0)])
+	if not G.lunch.is_empty():
+		eats.append("Lunchbox %d  ·  %s" % [G.lunch.size(), G.k("F")])
+	meal_tag.visible = not eats.is_empty()
+	meal_lbl.text = "   ".join(eats)
 	_update_tour_card()
 	day_lbl.text = "%s %d" % [G.season_name(), G.day_in_season()]
 	var ev := G.is_event_day() and G.time < float(G.event()["close"]) * 60.0
@@ -857,7 +876,7 @@ func _tabs(list: Array) -> void:
 	tabs_box.visible = list.size() > 0
 
 ## The little picture beside each window's title.
-const PAGE_ICON := {"market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
+const PAGE_ICON := {"garden": "flower", "market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
 	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "shop": "heart", "quiz": "star", "horse": "heart", "tour": "sun", "toured": "star", "lesson": "leaf"}
 
 func refresh() -> void:
@@ -878,6 +897,8 @@ func refresh() -> void:
 	match cur_kind:
 		"market":
 			_market()
+		"garden":
+			_garden()
 		"home":
 			_home()
 		"sty":
@@ -1778,19 +1799,7 @@ func _home() -> void:
 			_row("Read a book by the window", "1 hour. Fun +25.", [["Read", func(): G.read_book(), true]])
 			_row("Save the game", "The game also saves every morning, when you quit, and every few minutes (%s, Game)." % G.k("Esc"), [["Save", func(): main.save_now(), true]])
 		"Kitchen":
-			_text("Home cooking from your own produce restores the most Hunger.")
-			_row("Pantry snack", "Bread and jam. Free once a day. Hunger +22.", [["Eat", func(): G.pantry_snack(), G.pantry_day != G.day]])
-			for r in G.RECIPES:
-				var rr: Dictionary = r
-				var need := ""
-				if r.has("cost"):
-					need = "Costs $%d" % int(r["cost"])
-				else:
-					var bits := []
-					for k in r["need"]:
-						bits.append("%d %s" % [int(r["need"][k]), "fish" if k == "fish" else G.ITEMS[k]["name"].to_lower()])
-					need = "Needs " + ", ".join(bits)
-				_row(r["name"], "%s  ·  Hunger +%d, Fun +%d" % [need, int(float(r["hunger"]) * (1.3 if G.has_skill("hearty_cook") and not r.has("cost") else 1.0)), int(r["fun"])], [["Cook" if not r.has("cost") else "Order", func(): G.cook(rr), G.can_cook(rr)]])
+			_kitchen()
 		"Furniture":
 			_furniture()
 		"Decorate":
@@ -1839,6 +1848,122 @@ func _home() -> void:
 				fb.append("%s %d" % [G.FERTS[k]["name"], int(G.ferts[k])])
 			_text(", ".join(sb) + "\n" + ", ".join(fb) + "  ·  Feed %d" % G.feed)
 
+var dish := ""                 # the recipe the cookbook is open at
+
+## The cookbook: one recipe laid out at the top, and all the others below it.
+func _kitchen() -> void:
+	G.new_recipes()
+	var list: Array = G.RECIPES.filter(func(r): return r.has("need"))
+	var known: Array = list.filter(func(r): return G.knows(r))
+	if G.recipe(dish).is_empty() or not G.knows(G.recipe(dish)):
+		var ready := known.filter(func(r): return G.can_cook(r))
+		dish = (ready if not ready.is_empty() else known)[0]["id"]
+	_recipe_page(G.recipe(dish))
+	_row("Pantry snack", "Bread and jam. Free once a day. Hunger +22.", [["Eat", func(): G.pantry_snack(), G.pantry_day != G.day]])
+	for r in G.RECIPES:
+		if r.has("cost"):
+			_row(r["name"], "%s  ·  Hunger +%d, Fun +%d" % [r["desc"], int(r["hunger"]), int(r["fun"])], [["Order  $%d" % int(r["cost"]), func(): G.cook(r), G.can_cook(r)]])
+	_heading("Your cookbook  ·  %d of %d cooked" % [G.cooked.size(), list.size()])
+	for q in G.COOKBOOK["rewards"]:
+		if G.cooked.size() < int(q[0]):
+			_text("The village cookery circle sends %s when you've made %d different dishes." % [G.money_text(float(q[1])), int(q[0])])
+			break
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	for r in known + list.filter(func(r): return not G.knows(r)):
+		var id: String = r["id"]
+		var k: bool = G.knows(r)
+		var small: String = str(r["hint"]) if not k else ("Ready to cook" if G.can_cook(r) else ("Cooked %d times" % int(G.cooked[id]) if int(G.cooked.get(id, 0)) > 1 else ("Cooked once" if G.cooked.has(id) else "Not made yet")))
+		var b := _card_button(Vector2(165, 148), k, id == dish)
+		b.pressed.connect(func():
+			dish = id
+			_last_page = ""
+			refresh())
+		var v := _card_column(b)
+		var pic := Dishes.pic(id, 100, k)
+		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(pic)
+		for t in [[r["name"] if k else "? ? ?", 15, INK if k else SOFT], [small, 13, MINT if k and G.can_cook(r) else SOFT]]:
+			var l := _label(t[0], t[1], t[2])
+			l.add_theme_font_override("font", serif)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			v.add_child(l)
+		g.add_child(b)
+	content.add_child(g)
+
+func _recipe_page(r: Dictionary) -> void:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _frame(UI.PAPER, UI.BUTTER_DK, 3, 20, 14))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 16)
+	pc.add_child(hb)
+	var pic := Dishes.pic(r["id"], 190)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(pic)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(v)
+	v.add_child(_head(r["name"], 23, INK))
+	v.add_child(_label(r["desc"], 14, SOFT))
+	var need := HFlowContainer.new()
+	need.add_theme_constant_override("h_separation", 7)
+	need.add_theme_constant_override("v_separation", 5)
+	v.add_child(need)
+	for k in r["need"]:
+		var n := int(r["need"][k])
+		var have: int = G.fish_count() if k == "fish" else int(G.inv.get(k, 0))
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", UI.box(Color("e3efd2") if have >= n else Color("f9dcd3"), 12, 9, 2))
+		chip.add_child(_label("%d %s  (%d)" % [n, "any fish" if k == "fish" else String(G.ITEMS[k]["name"]).to_lower(), have], 14, INK))
+		need.add_child(chip)
+	var gain: Array[String] = ["Hunger +%d" % G.meal_hunger(r), "Fun +%d" % int(r["fun"])]
+	if r.has("energy"):
+		gain.append("Energy +%d" % int(r["energy"]))
+	v.add_child(_label("  ·  ".join(gain), 15, INK))
+	if r.has("perk"):
+		var p: Dictionary = G.COOKBOOK["perks"][r["perk"]]
+		var pl := _label("%s for %d hours: %s" % [p["name"], int(r["hours"]), String(p["desc"])], 14, ACCENT_HI)
+		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(pl)
+	var bs := HBoxContainer.new()
+	bs.add_theme_constant_override("separation", 8)
+	v.add_child(bs)
+	var box := int(G.COOKBOOK["lunchbox"])
+	for q in [["Cook", false, G.can_cook(r)], ["Pack for later  %d/%d" % [G.lunch.size(), box], true, G.can_cook(r) and G.lunch.size() < box]]:
+		var b := Button.new()
+		b.text = q[0]
+		b.disabled = not q[2]
+		b.focus_mode = Control.FOCUS_NONE
+		var pack: bool = q[1]
+		if pack:
+			UI.style_button(b, "sage")
+		b.pressed.connect(func():
+			G.cook(r, pack)
+			refresh())
+		bs.add_child(b)
+	content.add_child(pc)
+
+func _card_button(size: Vector2, on: bool, lit: bool = false) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = size
+	b.disabled = not on
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, _frame(UI.PAPER if st != "hover" and not lit else Color("fdf0cf"), ACCENT if st in ["hover", "focus"] or lit else UI.EDGE, 2, 18, 10))
+	return b
+
+func _card_column(b: Button) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", -2)
+	b.add_child(v)
+	return v
+
 ## Rearranging the farmhouse, what's in the attic, and the catalogue.
 func _furniture() -> void:
 	var arr: Arrange = main.home.arrange
@@ -1872,6 +1997,39 @@ func _furniture() -> void:
 							refresh()])
 		_cards(list)
 
+## The garden: move what's out, fetch things from the shed, and the catalogue.
+func _garden() -> void:
+	modal_title.text = "Your Garden"
+	_tabs(["Flowers and green", "Sit and rest", "Paths and fences", "Water and light", "Fun things"])
+	var plot: Plot = main.garden.plot
+	_row("Move things about", "Look at a piece and press %s to pick it up. Turn it with %s, and change its colour with %s." % [G.k("E"), G.k("R"), G.k("Q")], [["Start", func():
+		close_modal()
+		plot.start(), not G.garden.is_empty()]])
+	if not G.shed.is_empty():
+		_heading("In the shed")
+		_cards(range(G.shed.size()).map(func(k: int) -> Array:
+			return [G.furniture(G.shed[k]["id"]), "Bring it out", true, func():
+				close_modal()
+				plot.fetch(k)]))
+	_heading("The garden catalogue")
+	_text("Put things anywhere on your own land. Every %d pieces make home a little more comfortable. You have %d out." % [int(G.GARDEN["per_comfort"]), G.garden.size()])
+	var list := []
+	for id in GARDEN_TABS[cur_tab]:
+		var d := G.furniture(id)
+		var pr := int(d["price"])
+		list.append([d, G.money_text(pr), G.money >= pr, func():
+			if G.buy_furniture(d["id"]):
+				close_modal()
+				plot.fetch(G.shed.size() - 1)])
+	_cards(list)
+
+const GARDEN_TABS := {
+	"Flowers and green": ["roundbed", "longbed", "barrel", "barrow", "rosearch", "hedge", "topball", "topbunny", "toadstools", "pumpkins"],
+	"Sit and rest": ["gbench", "deckchair", "hammock", "gswing", "gtable", "blanket", "gazebo"],
+	"Paths and fences": ["picket", "stones", "paving", "decking"],
+	"Water and light": ["lamp", "strings", "firepit", "fountain", "lilypool", "well"],
+	"Fun things": ["gnome", "flamingo", "pinwheel", "scare", "birdtable", "sbath", "sundial", "kennel", "henstatue", "windmill"]}
+
 ## Picture cards, three to a row: [piece, small text, can press, what it does].
 func _cards(list: Array) -> void:
 	var g := GridContainer.new()
@@ -1879,18 +2037,9 @@ func _cards(list: Array) -> void:
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	for c in list:
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(222, 176)
-		b.disabled = not c[2]
+		var b := _card_button(Vector2(222, 176), c[2])
 		b.tooltip_text = c[0]["desc"]
-		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			b.add_theme_stylebox_override(st, _frame(UI.PAPER if st != "hover" else Color("fdf0cf"), ACCENT if st in ["hover", "focus"] else UI.EDGE, 2, 18, 10))
-		var v := VBoxContainer.new()
-		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_theme_constant_override("separation", -2)
-		b.add_child(v)
+		var v := _card_column(b)
 		var pic := TextureRect.new()
 		pic.texture = load("res://icons/furniture/%s.png" % c[0]["id"])
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -2256,7 +2405,7 @@ func _menu() -> void:
 const PAD_CONTROLS := [
 	["On foot", [["Left stick", "Walk  (click it to jog)"], ["Right stick", "Look around  (click it to switch first / third person)"],
 		["X", "Interact, talk, get in the tractor"], ["A", "Use what's in your hand on the plot you look at"],
-		["Hold LT", "Item wheel: point with a stick, let go"], ["LB / RB", "Previous / next tool"], ["Y", "Next seed or fertilizer"], ["D-pad up", "How-to videos"]]],
+		["Hold LT", "Item wheel: point with a stick, let go"], ["LB / RB", "Previous / next tool"], ["Y", "Next seed or fertilizer"], ["D-pad left", "Eat your packed lunch"], ["D-pad right", "Decorate the garden"], ["D-pad down", "Whistle for your horse"], ["D-pad up", "How-to videos"]]],
 	["Tractor", [["Left stick", "Drive"], ["A", "Raise or lower the implement"], ["Hold LT", "Pick an implement"], ["LB / RB", "Previous / next implement"], ["Y", "Next seed"], ["X", "Get out"]]],
 	["Menus", [["Select", "Skills journal"], ["Start", "This menu"], ["D-pad / left stick", "Move between buttons"], ["A", "Press"], ["B", "Back / close"], ["LB / RB", "Switch tab"]]],
 ]
@@ -2270,7 +2419,7 @@ func _menu_controls() -> void:
 	var groups := [
 		["On foot", [["W A S D", "Walk"], ["Shift", "Jog"], ["Mouse", "Look around"], ["V", "First / third person view"], ["Mouse wheel", "Previous / next tool"],
 			["E / right click", "Interact, talk, get in the tractor"], ["Space / left click", "Use what's in your hand"],
-			["Hold Tab", "Item wheel: point and let go"], ["1 - 5", "Quick-pick a tool"], ["Q", "Next seed or fertilizer"]]],
+			["Hold Tab", "Item wheel: point and let go"], ["1 - 5", "Quick-pick a tool"], ["Q", "Next seed or fertilizer"], ["F", "Eat your packed lunch"], ["R", "Whistle for your horse"], ["G", "Decorate the garden"]]],
 		["Tractor", [["W A S D", "Drive"], ["Space", "Raise or lower the implement"], ["Hold Tab", "Pick an implement"], ["Q", "Next seed"], ["E", "Get out"]]],
 		["Menus", [["K", "Skills journal"], ["H", "How to play"], ["F5", "Save now"], ["Esc", "This menu / close menus"]]],
 	]

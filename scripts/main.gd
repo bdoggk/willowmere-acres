@@ -365,6 +365,8 @@ var pine_seeds: Array = []
 var rain: GPUParticles3D
 var snow: GPUParticles3D
 var decor_nodes := {}
+var garden: Garden
+var grass_pts: Array = []      # where every tuft of grass grows
 var lanterns: Array = []
 var barn_light: SpotLight3D
 var barn_bulb: StandardMaterial3D
@@ -503,6 +505,8 @@ func _ready() -> void:
 	tour.m = self
 	add_child(tour)
 	tour.build()
+	garden = Garden.new(self)
+	add_child(garden)
 	horse = HorseScript.new()
 	horse.m = self
 	add_child(horse)
@@ -1080,6 +1084,7 @@ func _build_nature() -> void:
 		if _blocked(x, z, 0.5):
 			continue
 		gpts.append(Vector3(x, 0, z))
+	grass_pts = gpts
 	var gmm := MultiMesh.new()
 	gmm.transform_format = MultiMesh.TRANSFORM_3D
 	gmm.use_colors = true
@@ -2220,32 +2225,6 @@ func _build_decor() -> void:
 		la.add_child(ol)
 		lanterns.append(ol)
 	decor_nodes["lanterns"] = la
-	# bench
-	var be := Node3D.new()
-	be.position = Vector3(9, 0, -22.5)
-	add_child(be)
-	var wood := B.tmat("planks", "c9a06e", 0.5, 0.85)
-	B.box(be, Vector3(2.2, 0.1, 0.55), Vector3(0, 0.55, 0), wood)
-	B.box(be, Vector3(2.2, 0.45, 0.08), Vector3(0, 0.9, -0.28), wood, Vector3(-0.2, 0, 0))
-	for sx in [-0.95, 0.95]:
-		B.box(be, Vector3(0.1, 0.55, 0.5), Vector3(sx, 0.27, 0), B.mat("3a3a3a", 0.5, 0.6))
-	decor_nodes["bench"] = be
-	# birdbath
-	var bb := Node3D.new()
-	bb.position = Vector3(-9, 0, -23)
-	add_child(bb)
-	var stone := B.mat("b8b2a6", 0.9)
-	B.cyl(bb, 0.2, 0.35, 0.9, Vector3(0, 0.45, 0), stone)
-	B.cyl(bb, 0.7, 0.4, 0.2, Vector3(0, 1.0, 0), stone)
-	var water := B.mat("6f9fb8", 0.1, 0.2)
-	B.cyl(bb, 0.6, 0.6, 0.02, Vector3(0, 1.1, 0), water)
-	for k in range(2):
-		var bird := Node3D.new()
-		bird.position = Vector3(0.55 * (1 - 2 * k), 1.12, 0.1)
-		bb.add_child(bird)
-		B.sphere(bird, 0.09, Vector3.ZERO, B.mat(["c8574a", "5a7fb8"][k]), Vector3(1, 1, 1.4), 8)
-		B.sphere(bird, 0.06, Vector3(0, 0.08, 0.08), B.mat(["c8574a", "5a7fb8"][k]), Vector3.ONE, 8)
-	decor_nodes["birdbath"] = bb
 	# picket fence
 	var pf := Node3D.new()
 	add_child(pf)
@@ -3127,8 +3106,8 @@ func _find_interact() -> Dictionary:
 		var pal := _nearest_animal(pp)
 		if not pal.is_empty():
 			cands.append([pal["node"].global_position, 2.3 if pal["kind"] == "cow" else 1.9, {"label": "Pet %s" % pal["name"], "act": func(): _pet_animal(pal)}])
-	if G.decor.get("bench", false) and not indoors:
-		cands.append([decor_nodes["bench"].global_position, 2.2, {"label": "Sit on the bench", "act": _sit_bench}])
+	if not indoors and neighbours.here == "":
+		cands.append_array(garden.offers(pp))
 	if G.decor.get("swing", false) and not indoors:
 		cands.append([HOUSE + Vector3(-3.8, 0, 6.4), 2.0, {"label": "Relax on the porch swing", "act": _use_swing}])
 	var best := {}
@@ -3280,12 +3259,6 @@ func _draw_line() -> void:
 		var ln := maxf(d.length(), 0.001)
 		line_bits[k].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d / ln)) * Basis.from_scale(Vector3(thick, ln, thick)), (p + last) * 0.5)
 		last = p
-
-func _sit_bench() -> void:
-	G.pass_time(30)
-	G.fun = minf(100, G.fun + 18)
-	G.energy = minf(100, G.energy + 4)
-	G.say("You sit and watch the fields sway. Fun +18")
 
 func _use_swing() -> void:
 	G.pass_time(20)
@@ -3622,7 +3595,7 @@ func _tractor_services(delta: float) -> void:
 func save_now(kind: String = "manual") -> bool:
 	if not started:
 		return false
-	home.arrange.stop()      # nothing gets lost while it's in your arms
+	arranger().stop()      # nothing gets lost while it's in your arms
 	store_positions()
 	var ok := G.save_game()
 	autosave_t = 0.0
@@ -3696,7 +3669,7 @@ func leave_room() -> void:
 	was.blink()
 
 func _new_day(passed_out: bool) -> void:
-	home.arrange.stop()
+	arranger().stop()
 	horse.reset()
 	if driving:
 		tractor.speed = 0
@@ -3737,6 +3710,7 @@ func _apply_all() -> void:
 	life.refresh_forage()
 	_apply_season()
 	_apply_decor()
+	garden.furnish()
 	_sync_animals()
 	for f in fields:
 		f.refresh_all()
@@ -3953,6 +3927,10 @@ func _pad_button(e: InputEventJoypadButton) -> void:
 			hud.open_help()
 		JOY_BUTTON_DPAD_DOWN:
 			horse.whistle()
+		JOY_BUTTON_DPAD_LEFT:
+			G.eat_lunch()
+		JOY_BUTTON_DPAD_RIGHT:
+			_garden_key()
 		JOY_BUTTON_LEFT_SHOULDER:
 			_cycle_slot(-1)
 		JOY_BUTTON_RIGHT_SHOULDER:
@@ -4019,11 +3997,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		if mb.pressed and playing and arranging():
 			match mb.button_index:
 				MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT:
-					home.arrange.use()
+					arranger().use()
 				MOUSE_BUTTON_WHEEL_UP:
-					home.arrange.spin(-1)
+					arranger().spin(-1)
 				MOUSE_BUTTON_WHEEL_DOWN:
-					home.arrange.spin(1)
+					arranger().spin(1)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and playing:
 			_interact()
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP and playing:
@@ -4096,28 +4074,42 @@ func _unhandled_input(e: InputEvent) -> void:
 				_next_item()
 			KEY_R:
 				horse.whistle()
+			KEY_F:
+				G.eat_lunch()
+			KEY_G:
+				_garden_key()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 				_pick_slot(k - KEY_1)
 
 ## Moving the furniture about at home (see arrange.gd).
 func arranging() -> bool:
-	return started and home.arrange.on
+	return started and (home.arrange.on or garden.plot.on)
+
+## G: decorate the garden, from anywhere on your own land.
+func _garden_key() -> void:
+	if indoors or neighbours.here != "" or driving or pond.aboard or horse.ridden or visits.seated or not fishing.is_empty():
+		G.say("You can decorate the garden when you're out and about on the farm.")
+		return
+	hud.open("garden")
+
+func arranger() -> Arrange:
+	return garden.plot if garden.plot.on else home.arrange
 
 func _arrange_key(k: Key) -> bool:
 	match k:
 		KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			home.arrange.use()
+			arranger().use()
 		KEY_R:
-			home.arrange.spin()
+			arranger().spin()
 		KEY_Q:
-			home.arrange.recolour()
+			arranger().recolour()
 		KEY_X:
-			home.arrange.stow()
+			arranger().stow()
 		KEY_ESCAPE:
-			if home.arrange.held.is_empty():
-				home.arrange.stop()
+			if arranger().held.is_empty():
+				arranger().stop()
 			else:
-				home.arrange.cancel()
+				arranger().cancel()
 		KEY_TAB, KEY_K, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_H:
 			pass
 		_:
@@ -4387,7 +4379,7 @@ func _process(delta: float) -> void:
 	cur_inter = {} if arranging() else _find_interact()
 	if arranging():
 		if not paused:
-			home.arrange.step()
+			arranger().step()
 	elif not fishing.is_empty():
 		hud.set_prompt(("Fishing...  %s to reel in" % G.k("E")) if fishing["state"] == "wait" else ("Bite!  Press %s or %s now!" % [G.k("E"), G.k("Space")]))
 	elif driving:

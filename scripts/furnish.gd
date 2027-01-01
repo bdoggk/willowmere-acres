@@ -155,12 +155,17 @@ func _table() -> void:
 		var t := k * TAU / 28.0
 		r._soft(g, Vector3(0.235, 0.24 + (k % 2) * 0.03, 0.03), Vector3(cos(t) * 1.0, 0.83, sin(t) * 1.0), cl, 0.012, Vector3(0, PI / 2.0 - t, 0))
 	# a berry pie, two places laid and a jug of flowers
+	var table := g
+	g = Node3D.new()
+	g.name = "Pie"      # makes way for whatever you cook
+	table.add_child(g)
 	B.cyl(g, 0.21, 0.17, 0.07, Vector3(0.32, 0.985, 0.18), B.mat("8fa7cf", 0.3), Vector3.ZERO, 24)
 	B.cyl(g, 0.185, 0.185, 0.03, Vector3(0.32, 1.02, 0.18), B.mat("a3344a", 0.35), Vector3.ZERO, 24)
 	for k in range(5):
 		for q in [0.0, PI / 2.0]:
 			var off := (k - 2) * 0.075
 			_s(Vector3(sqrt(maxf(0.004, 0.19 * 0.19 - off * off)) * 2.0, 0.018, 0.034), Vector3(0.32, 1.042, 0.18) + Vector3(0, 0, off).rotated(Vector3.UP, q), "e6b36a", 0.007, Vector3(0, q, 0), 0.8)
+	g = table
 	for sz in [-1.0, 1.0]:
 		B.cyl(g, 0.17, 0.13, 0.02, Vector3(-0.3, 0.957, sz * 0.62), B.mat("fdf8ec", 0.3), Vector3.ZERO, 24)
 		B.cyl(g, 0.055, 0.048, 0.11, Vector3(0.05, 1.0, sz * 0.7), B.mat("8fb8b4", 0.35), Vector3.ZERO, 16)

@@ -153,7 +153,7 @@ func afloat(delta: float) -> void:
 	swing = maxf(0, swing - delta * 3.0)
 
 func walk(dir: Vector3, run: bool, delta: float) -> void:
-	var spd := 6.5 if run else 4.2
+	var spd := (6.5 if run else 4.2) * (1.15 if G.has_perk("zip") else 1.0)
 	if G.energy < 15:
 		spd *= 0.7
 	var around := _around_tractor(dir, delta)

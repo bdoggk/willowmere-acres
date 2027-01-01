@@ -42,6 +42,9 @@ Handhelds start on Medium graphics. You can change it in Settings (Start).
 | 1 – 5 | Quick-pick a tool (in the tractor: pick an implement) |
 | Q | Next seed type (next fertilizer while holding fertilizer) |
 | Shift | Jog |
+| G | Decorate the garden |
+| F | Eat a packed lunch |
+| R | Whistle for your horse |
 | H | How-to videos and help |
 | K | Farmer menu: character, skills, fish book, calendar, stats (Q/E switch tabs, Enter learns a skill) |
 | F5 | Save now |
@@ -62,6 +65,9 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 | Hold LT | Item wheel: point with a stick and let go |
 | Select | Farmer menu: skills (LT / RT change branch, d-pad picks a skill, A learns it) |
 | D-pad up | How-to videos and help |
+| D-pad right | Decorate the garden |
+| D-pad left | Eat a packed lunch |
+| D-pad down | Whistle for your horse |
 | Start | Settings, saving and How to play |
 | In menus | D-pad or left stick moves, A presses, B goes back, LB / RB switch tabs |
 
@@ -119,6 +125,11 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   it comes to you. Shift gallops, Space jumps, E hops down. Brushing, treats and rides fill its hearts, and each heart
   makes it quicker. It halves the way to the neighbours and the village. Ride the seven jumps in the west meadow
   against the clock for rosettes and a prize each day.
+- **The cookbook:** 27 dishes to cook at the stove, each with its own little boost (quick feet, green fingers, angler's luck and
+  more) for a few hours. Seven are known from the start; the rest come from levels, friends, fishing and the seasons. Pack up to
+  three meals in the lunchbox and eat them anywhere with F. What you cook stands on the kitchen table until morning.
+- **Decorate the garden:** press G out on the farm for 36 pieces in several colours, from stepping stones and rose arches to a
+  gazebo, a fountain and a wishing well. Put them anywhere on your own land; fences and hedges click together, lamps light at dusk.
 - **Furnish the farmhouse:** the easel by the front door has a catalogue of furniture, rugs and pictures. Look at any piece, your
   own bed and table included, and pick it up with E; R turns it, Q changes its colour, X sends it to the attic. Green
   means it fits. You can play the piano, change the record on the gramophone, watch your own fish in the tank and more.
@@ -158,6 +169,8 @@ All of the game is in `scripts/`:
 - `tractor.gd`: the tractor, its trim and the four machines
 - `home.gd`: inside the farmhouse: the room, its lights and the view from the windows
 - `arrange.gd`, `furnish.gd`: moving the furniture about, and drawing each piece (catalogue in `data/furniture.json`)
+- `garden.gd`, `plot.gd`, `ornaments.gd`: the garden, placing its pieces, and drawing them (catalogue in `data/garden.json`)
+- `dishes.gd`: every dish in the cookbook, for its picture and for the kitchen table (recipes in `data/recipes.json`)
 - `horse.gd`: the paddock, your horse, riding and the jumping course (prices, coats and times in `data/horse.json`)
 - `room.gd`: what every walk-in room shares (walls, windows, lamps, doors); `stable.gd` is inside the barn, `henhouse.gd` inside the coop
 - `fair.gd`: the seasonal fair green by the market

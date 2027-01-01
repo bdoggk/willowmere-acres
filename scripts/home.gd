@@ -398,8 +398,28 @@ func furnish() -> void:
 			pendant.position = n.position
 			pend_lamp.position = n.position + Vector3(0, TALL - 1.35, 0)
 		_piece_spot(it, n)
+	supper = ""
 	for k in left:
 		left[k].queue_free()
+
+## Whatever you cooked today stands on the kitchen table.
+const SUPPER := Vector3(0.36, 0.95, 0.12)
+var supper := ""
+var supper_node: Node3D
+func _set_table() -> void:
+	supper = G.served
+	if is_instance_valid(supper_node):
+		supper_node.queue_free()
+	for i in range(G.home.size()):
+		if G.home[i]["id"] == "table" and i < nodes.size():
+			(nodes[i].get_node("Pie") as Node3D).visible = supper == ""
+			if supper == "":
+				return
+			supper_node = Dishes.make(G.recipe(supper)["look"])
+			supper_node.scale = Vector3.ONE * 1.5
+			nodes[i].add_child(supper_node)
+			supper_node.position = SUPPER
+			return
 
 func _piece_spot(it: Dictionary, n: Node3D) -> void:
 	var id: String = it["id"]
@@ -435,6 +455,8 @@ func enjoy(id: String, n: Node3D) -> void:
 func _process(delta: float) -> void:
 	if not visible or m.get("room") != self:
 		return
+	if supper != G.served:
+		_set_table()
 	var t := G.ticks() / 1000.0
 	var h := int(G.time / 60.0)
 	if h != hour:

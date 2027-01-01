@@ -43,6 +43,7 @@ var FIELDS: Array = []
 var IMPLEMENTS := {}
 var IMP_ORDER: Array = []
 var RECIPES: Array = []
+var COOKBOOK := {}          # perks, rewards and the lunchbox (recipes.json)
 var DECOR: Array = []
 var PAINTS: Array = []
 var ROSA_LINES: Array = []
@@ -59,9 +60,10 @@ var NEIGHBOURS := {}        # the neighbours' farms and what there is to help wi
 var TOWN := {}              # Willowmere village: its shops, treats, questions and home styles
 var FAIRS := {}             # the seasonal fair and its basket contest
 var GOALS: Array = []       # long-term valley goals shown in the journal
-const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas", "parties", "wants", "clear_rounds", "horse_hearts", "home_pieces"]
+const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas", "parties", "wants", "clear_rounds", "horse_hearts", "home_pieces", "dishes", "garden_pieces"]
 var PROJECTS: Array = []
 var FURNITURE := {}         # the furniture catalogue, and how the farmhouse starts out
+var GARDEN := {}            # the garden catalogue
 var HORSE := {}             # the riding horse: price, coats, treats and the jumping course
 ## Problems found while loading data files (shown on screen and printed).
 var data_errors: Array = []
@@ -138,7 +140,12 @@ func load_data() -> void:
 	IMPLEMENTS = _read("implements.json", [])
 	_need("implements.json", IMPLEMENTS, ["name", "price", "desc"])
 	IMP_ORDER = IMPLEMENTS.keys()
-	RECIPES = _read("recipes.json", [])
+	COOKBOOK = _read("recipes.json")
+	RECIPES = COOKBOOK.get("recipes", [])
+	for r in RECIPES:
+		for k in ["id", "name", "desc", "hunger", "fun", "look"]:
+			if not r.has(k):
+				data_errors.append("recipes.json: \"%s\" is missing \"%s\"" % [r.get("name", "?"), k])
 	var dec: Dictionary = _read("decor.json", [])
 	DECOR = dec.get("decorations", [])
 	PAINTS = dec.get("paints", [])
@@ -186,6 +193,7 @@ func load_data() -> void:
 			if not ITEMS.has(it):
 				data_errors.append("town.json: \"%s\" buys \"%s\", which isn't in items.json" % [k, it])
 	FURNITURE = _read("furniture.json")
+	GARDEN = _read("garden.json")
 	HORSE = _read("horse.json", ["price", "brush_bond", "pet_bond", "ride_bond", "gold", "silver", "fault", "pay"])
 	for it in HORSE["treats"]:
 		if not ITEMS.has(it):
@@ -270,6 +278,11 @@ var paint := "e9dcc0"
 var friend := 0
 var talked_day := 0
 var pantry_day := 0
+var cooked := {}              # the cookbook: recipe id -> how many times you've made it
+var recipes_told: Array = []  # recipes you've been told you know
+var lunch: Array = []         # packed meals you're carrying (recipe ids)
+var meal := {}                # what your last good meal is doing for you: {perk, left (minutes)}
+var served := ""              # today's dish, on the kitchen table
 var hens_day := 0
 var cows_day := 0
 var orders: Array = []      # the order board: [{who, items: {item: qty}, due, reward, note}]
@@ -297,6 +310,8 @@ var help_log := {}            # helping the neighbours: farm -> {day, done, won,
 var horse := {}               # your riding horse, empty until you bring one home (see _load_horse)
 var home: Array = []          # the furniture that's out: {id, c, x, z, t} or, on a wall, {id, c, w, x, z}
 var attic: Array = []         # furniture put away: {id, c}
+var garden: Array = []        # what stands in the garden: {id, c, x, z, t}
+var shed: Array = []          # garden things put away: {id, c}
 var enjoyed := {}             # piece of furniture -> the day it last cheered you up
 var town_log := {}            # today in the village: {day, sold: {shop: n}, ate, wish, quiz, song, fire}
 var style := {}               # how the farmhouse is done up: {paper, rug, quilt}
@@ -339,7 +354,7 @@ var pad := false
 
 ## The controller button for a keyboard key, in Xbox-style names (A is the bottom
 ## face button). Returns the key itself when playing with keyboard and mouse.
-const PAD_NAMES := {"Shift": "Click the left stick", "R": "D-pad down", "E": "X", "Space": "A", "Q": "Y", "K": "Select", "Esc": "Start", "Tab": "LT", "Enter": "A", "H": "D-pad up", "X": "D-pad up"}
+const PAD_NAMES := {"Shift": "Click the left stick", "R": "D-pad down", "E": "X", "Space": "A", "Q": "Y", "K": "Select", "Esc": "Start", "Tab": "LT", "Enter": "A", "H": "D-pad up", "X": "D-pad up", "F": "D-pad left", "G": "D-pad right"}
 ## The clock that things sway and bob to. When a lesson is being filmed it follows the film.
 var film_ms := -1.0
 func ticks() -> int:
@@ -402,7 +417,7 @@ func gain_xp(v: float) -> void:
 	if v <= 0.0:
 		return
 	var before := level()
-	xp += v
+	xp += v * (1.2 if has_perk("bright") else 1.0)
 	var after := level()
 	if after > before:
 		say("Level up! You are now level %d and have %d skill points. Press %s to unlock new seeds and skills." % [after, skill_points(), k("K")])
@@ -442,7 +457,7 @@ func fuel_mult() -> float:
 	return 0.65 if has_skill("frugal_engine") else 1.0
 
 func yield_mult() -> float:
-	return 1.25 if has_skill("bountiful") else 1.0
+	return (1.25 if has_skill("bountiful") else 1.0) * (1.2 if has_perk("green") else 1.0)
 
 const SETTINGS_PATH := "user://settings.cfg"
 const GFX_NAMES := ["Low", "Medium", "High", "Ultra"]
@@ -534,6 +549,7 @@ func new_game() -> void:
 	friend = 0
 	talked_day = 0
 	pantry_day = 0
+	_load_cookbook({})
 	hens_day = 0
 	cows_day = 0
 	weather = "sun"
@@ -584,6 +600,7 @@ func new_game() -> void:
 	help_log = {}
 	horse = {}
 	_load_home({})
+	_load_garden({})
 	town_log = {}
 	style = {"paper": "", "rug": "", "quilt": ""}
 	styles = []
@@ -639,7 +656,7 @@ func mood() -> float:
 	return (energy + hunger + fun) / 3.0
 
 func comfort() -> int:
-	return decor.size() * (2 if has_skill("cozy_home") else 1) + (2 if built.get("stove", false) else 0) + mini(home_extra() / int(FURNITURE["per_comfort"]), int(FURNITURE["max_comfort"]))
+	return decor.size() * (2 if has_skill("cozy_home") else 1) + (2 if built.get("stove", false) else 0) + mini(home_extra() / int(FURNITURE["per_comfort"]), int(FURNITURE["max_comfort"])) + mini(garden.size() / int(GARDEN["per_comfort"]), int(GARDEN["max_comfort"]))
 
 func mood_label() -> String:
 	var m := mood()
@@ -666,6 +683,8 @@ func price_bonus() -> float:
 		b *= 1.1
 	if has_skill("silver_tongue"):
 		b *= 1.08
+	if has_perk("charm"):
+		b *= 1.06
 	return b
 
 func price(item: String) -> float:
@@ -756,9 +775,15 @@ func spend(amount: float) -> bool:
 
 # ---------------- needs ----------------
 func tick_needs(minutes: float, working: bool) -> void:
+	if not meal.is_empty():
+		meal["left"] = float(meal["left"]) - minutes
+		if float(meal["left"]) <= 0.0:
+			meal = {}
 	var fun_rate := 0.035 * maxf(0.25, 1.0 - 0.07 * comfort())
 	if has_skill("loyal_companion"):
 		fun_rate *= 0.7
+	if has_perk("cosy"):
+		fun_rate *= 0.5
 	var e_rate := 0.035 + (0.03 if working else 0.0)
 	if has_skill("early_riser"):
 		e_rate *= 0.85
@@ -773,7 +798,7 @@ func use_energy(v: float) -> bool:
 		say("You're too tired. Head home for a nap or some sleep.")
 		sound.emit("nope")
 		return false
-	energy = maxf(0, energy - v)
+	energy = maxf(0, energy - v * (0.7 if has_perk("steady") else 1.0))
 	return true
 
 func pass_time(minutes: float) -> void:
@@ -991,21 +1016,86 @@ func refuel(amount: float) -> float:
 	return cost
 
 # ---------------- home ----------------
+func recipe(id: String) -> Dictionary:
+	for r in RECIPES:
+		if r["id"] == id:
+			return r
+	return {}
+
+## Do you know this recipe yet? They come from friends, from practice and with the seasons.
+func knows(r: Dictionary) -> bool:
+	if not r.has("learn") or int(cooked.get(r["id"], 0)) > 0 or r["id"] in recipes_told:
+		return true
+	var l: Dictionary = r["learn"]
+	if l.has("friend"):
+		return (friend if l["friend"] == "rosa" else int(vfriend.get(l["friend"], 0))) >= int(l["at"])
+	if l.has("season"):
+		return season() == int(l["season"]) or day > 28
+	if l.has("level"):
+		return level() >= int(l["level"])
+	if l.has("fish_kinds"):
+		return fish_log.size() >= int(l["fish_kinds"])
+	if l.has("kinds"):
+		return cooked.size() >= int(l["kinds"])
+	for k in ["harvested", "foraged"]:
+		if l.has(k):
+			return int(stats.get(k, 0)) >= int(l[k])
+	return false
+
+## Recipes you've just learned, told once.
+func new_recipes() -> Array:
+	var out := []
+	for r in RECIPES:
+		if r.has("learn") and not r["id"] in recipes_told and knows(r):
+			recipes_told.append(r["id"])
+			out.append(r["name"])
+	return out
+
+func _load_cookbook(d: Dictionary) -> void:
+	cooked = {}
+	recipes_told = []
+	lunch = []
+	meal = {}
+	served = ""
+	if d.get("cooked") is Dictionary:
+		for k in d["cooked"]:
+			if not recipe(str(k)).is_empty():
+				cooked[str(k)] = maxi(1, int(d["cooked"][k]))
+	for q in [["recipes_told", recipes_told, 999], ["lunch", lunch, int(COOKBOOK.get("lunchbox", 3))]]:
+		if d.get(q[0]) is Array:
+			for k in d[q[0]]:
+				if not recipe(str(k)).is_empty() and q[1].size() < int(q[2]):
+					q[1].append(str(k))
+	if d.get("meal") is Dictionary and COOKBOOK.get("perks", {}).has(str(d["meal"].get("perk", ""))):
+		meal = {"perk": str(d["meal"]["perk"]), "left": maxf(0.0, float(d["meal"].get("left", 0.0)))}
+	if not recipe(str(d.get("served", ""))).is_empty():
+		served = str(d["served"])
+
+func has_perk(id: String) -> bool:
+	return meal.get("perk", "") == id
+
 func can_cook(r: Dictionary) -> bool:
 	if r.has("cost"):
 		return money >= float(r["cost"])
+	if not knows(r):
+		return false
 	var need: Dictionary = r["need"]
 	for k in need:
 		if k == "fish":
 			if fish_count() < int(need[k]):
 				return false
-		elif int(inv[k]) < int(need[k]):
+		elif int(inv.get(k, 0)) < int(need[k]):
 			return false
 	return true
 
-func cook(r: Dictionary) -> void:
+## Cooks something, to eat now or to pack in the lunchbox for later.
+func cook(r: Dictionary, pack: bool = false) -> void:
 	if not can_cook(r):
 		say("You're missing ingredients.")
+		return
+	if pack and lunch.size() >= int(COOKBOOK["lunchbox"]):
+		say("Your lunchbox is full.")
+		sound.emit("nope")
 		return
 	if r.has("cost"):
 		money -= float(r["cost"])
@@ -1022,14 +1112,55 @@ func cook(r: Dictionary) -> void:
 						left -= 1
 			else:
 				inv[k] -= int(need[k])
-	var hg := float(r["hunger"]) * (1.3 if has_skill("hearty_cook") and not r.has("cost") else 1.0)
 	pass_time(30)
-	hunger = minf(100, hunger + hg)
-	fun = minf(100, fun + float(r["fun"]))
+	var first := not r.has("cost") and not cooked.has(r["id"])
+	if pack:
+		lunch.append(r["id"])
+		say("%s, packed in your lunchbox. Press %s when you're hungry." % [r["name"], self.k("F")])
+	else:
+		served = r["id"]
+		_eat(r)
 	gain_xp(6)
-	did.emit("eat", 1)
-	say("Mmm, %s. Hunger +%d" % [r["name"].to_lower(), int(hg)])
+	if not r.has("cost"):
+		cooked[r["id"]] = int(cooked.get(r["id"], 0)) + 1
+		if first:
+			gain_xp(12)
+			for q in COOKBOOK["rewards"]:
+				if cooked.size() == int(q[0]):
+					money += float(q[1])
+					say("%d dishes in your cookbook! The village cookery circle sends %s." % [cooked.size(), money_text(float(q[1]))])
+			for n in new_recipes():
+				say("New in your cookbook: %s." % n)
 	sound.emit("cook")
+	world_changed.emit()
+
+func meal_hunger(r: Dictionary) -> int:
+	return int(float(r["hunger"]) * (1.3 if has_skill("hearty_cook") and not r.has("cost") else 1.0))
+
+func _eat(r: Dictionary) -> void:
+	hunger = minf(100, hunger + meal_hunger(r))
+	fun = minf(100, fun + float(r["fun"]))
+	energy = minf(100, energy + float(r.get("energy", 0)))
+	did.emit("eat", 1)
+	var more := ""
+	if r.has("perk"):
+		meal = {"perk": r["perk"], "left": float(r["hours"]) * 60.0}
+		more = "  ·  %s for %d hours" % [COOKBOOK["perks"][r["perk"]]["name"], int(r["hours"])]
+	say("Mmm, %s. Hunger +%d%s" % [r["name"].to_lower(), meal_hunger(r), more])
+
+## Eats the first thing in the lunchbox, wherever you are.
+func eat_lunch() -> bool:
+	if lunch.is_empty():
+		say("Your lunchbox is empty. Cook something at home and pack it for later.")
+		return false
+	if time + 10.0 >= PASS_OUT:
+		say("It's late. Time for bed.")
+		return false
+	var r := recipe(lunch.pop_front())
+	pass_time(10)
+	_eat(r)
+	sound.emit("eat")
+	return true
 
 func pantry_snack() -> void:
 	if pantry_day == day:
@@ -1225,6 +1356,8 @@ func fish_chances(deep: bool = false, ripples: bool = false) -> Dictionary:
 			w *= 2.0
 		if has_skill("angler") and (rare or k == "catfish"):
 			w *= 1.6
+		if rare and has_perk("lucky"):
+			w *= 1.8
 		out[k] = w
 	return out
 
@@ -1411,6 +1544,8 @@ func new_day(passed_out: bool) -> Array:
 		energy = 100.0 if has_skill("early_riser") else clampf(100.0 - late / 6.0, 70, 100)
 		fun = minf(100, fun + 4 * comfort())
 	hunger = maxf(0, hunger - 15)
+	meal = {}
+	served = ""
 	var se := season()
 	if se != old_season:
 		rep.append("%s has arrived!" % SEASONS[se])
@@ -1445,6 +1580,9 @@ func new_day(passed_out: bool) -> Array:
 			for c in cells[f["id"]]:
 				if int(c["s"]) == 2 and randf() < 0.25:
 					c["w"] = true
+	var learned := new_recipes()
+	if not learned.is_empty():
+		rep.append("New in your cookbook: %s." % ", ".join(learned))
 	if grown > 0:
 		rep.append("Your crops grew overnight.")
 	# animals
@@ -1740,10 +1878,10 @@ func save_game() -> bool:
 		"inv": inv, "seeds": seeds, "ferts": ferts, "sel_fert": sel_fert, "feed": feed, "fuel": fuel, "hopper": hopper,
 		"hop_cap": hop_cap, "imps": imps, "chickens": chickens, "cows": cows, "pigs": pigs, "sheep": sheep, "truffle_wait": truffle_wait, "wool_grow": wool_grow, "pigs_day": pigs_day, "sheep_day": sheep_day, "eggs_wait": eggs_wait,
 		"milk_wait": milk_wait, "decor": decor, "paint": paint, "look": Wardrobe.now, "friend": friend, "talked_day": talked_day,
-		"pantry_day": pantry_day, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
+		"pantry_day": pantry_day, "cooked": cooked, "recipes_told": recipes_told, "lunch": lunch, "meal": meal, "served": served, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "town_log": town_log, "horse": horse, "home": home, "attic": attic, "enjoyed": enjoyed, "style": style, "styles": styles, "fish_log": fish_log, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "town_log": town_log, "horse": horse, "home": home, "attic": attic, "garden": garden, "shed": shed, "enjoyed": enjoyed, "style": style, "styles": styles, "fish_log": fish_log, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -1831,12 +1969,14 @@ func load_game() -> bool:
 	eggs_wait = int(d.get("eggs_wait", 0))
 	milk_wait = int(d.get("milk_wait", 0))
 	decor = d.get("decor", {})
+	_load_garden(d)
 	paint = str(d.get("paint", paint))
 	Wardrobe.now = Wardrobe.tidy(d.get("look"))
 	look_changed.emit()
 	friend = int(d.get("friend", 0))
 	talked_day = int(d.get("talked_day", 0))
 	pantry_day = int(d.get("pantry_day", 0))
+	_load_cookbook(d)
 	hens_day = int(d.get("hens_day", 0))
 	cows_day = int(d.get("cows_day", 0))
 	orders = d.get("orders", [])
@@ -2135,8 +2275,12 @@ func goal_value(kind: String) -> float:
 			return float(FIELDS.filter(func(f): return not f.get("greenhouse", false) and owned.get(f["id"], false)).size())
 		"animals":
 			return float(chickens + cows + pigs + sheep)
+		"garden_pieces":
+			return float(garden.size())
 		"home_pieces":
 			return float(home_extra())
+		"dishes":
+			return float(cooked.size())
 		"horse_hearts":
 			return float(horse_hearts())
 		"skills":
@@ -2236,20 +2380,21 @@ func _load_horse(h: Variant) -> void:
 
 # ---------------- the farmhouse furniture ----------------
 func furniture(id: String) -> Dictionary:
-	for f in FURNITURE["pieces"]:
+	for f in FURNITURE["pieces"] + GARDEN["pieces"]:
 		if f["id"] == id:
 			return f
 	return {}
 
-func _piece(v: Variant, out: bool) -> Dictionary:
+func _piece(v: Variant, out: bool, outdoors: bool = false) -> Dictionary:
 	if not v is Dictionary:
 		return {}
 	var d := furniture(str(v.get("id", "")))
-	if d.is_empty():
+	if d.is_empty() or (d in GARDEN["pieces"]) != outdoors:
 		return {}
 	var it := {"id": d["id"], "c": clampi(int(v.get("c", 0)), 0, maxi(0, d["cols"].size() - 1))}
 	if out:
-		it.merge({"x": clampf(float(v.get("x", 0.0)), -5.6, 5.6), "z": clampf(float(v.get("z", 0.0)), -4.2, 4.2), "t": posmod(int(v.get("t", 0)), 8), "w": clampi(int(v.get("w", 0)), 0, 3)})
+		var lim := Vector2(97, 97) if outdoors else Vector2(5.6, 4.2)
+		it.merge({"x": clampf(float(v.get("x", 0.0)), -lim.x, lim.x), "z": clampf(float(v.get("z", 0.0)), -lim.y, lim.y), "t": posmod(int(v.get("t", 0)), 8), "w": clampi(int(v.get("w", 0)), 0, 3)})
 	return it
 
 ## The room as saved, or as it was when you moved in.
@@ -2278,18 +2423,39 @@ func _load_home(d: Dictionary) -> void:
 		if furniture(s["id"]).get("keep", false) and not home.any(func(x): return x["id"] == s["id"]):
 			home.append(_piece(s, true))
 
+## The garden as saved. The bench and birdbath from before you could move things come along.
+func _load_garden(d: Dictionary) -> void:
+	garden = []
+	shed = []
+	if d.get("garden") is Array:
+		for v in d["garden"]:
+			var it := _piece(v, true, true)
+			if not it.is_empty() and garden.size() < int(GARDEN["full"]):
+				garden.append(it)
+	else:
+		for q in [["bench", "gbench", 9.0, -22.5], ["birdbath", "sbath", -7.0, -23.2]]:
+			if decor.get(q[0], false):
+				garden.append({"id": q[1], "c": 0, "x": q[2], "z": q[3], "t": 0, "w": 0})
+	if d.get("shed") is Array:
+		for v in d["shed"]:
+			var it := _piece(v, false, true)
+			if not it.is_empty():
+				shed.append(it)
+
 ## How many more pieces are out than you moved in with.
 func home_extra() -> int:
 	return maxi(0, home.size() - FURNITURE["start"].size())
 
 ## Orders a piece: it goes to the attic, ready to be carried down.
 func buy_furniture(id: String) -> bool:
-	if attic.size() >= 60:
-		say("The attic is full to the rafters.")
+	var outdoors: bool = furniture(id) in GARDEN["pieces"]
+	var put := shed if outdoors else attic
+	if put.size() >= 60:
+		say("The %s is full to the rafters." % ("shed" if outdoors else "attic"))
 		return false
 	if not spend(float(furniture(id)["price"])):
 		return false
-	attic.append({"id": id, "c": 0})
+	put.append({"id": id, "c": 0})
 	gain_xp(6)
 	world_changed.emit()
 	return true
@@ -2307,11 +2473,36 @@ func enjoy(id: String) -> void:
 	enjoyed[id] = day
 	pass_time(mins)
 	var bits: Array[String] = []
-	for k in ["fun", "energy"]:
+	for k in ["fun", "energy", "hunger"]:
 		if u.has(k):
 			set(k, minf(100, float(get(k)) + float(u[k])))
 			bits.append("%s +%d" % [String(k).capitalize(), int(u[k])])
 	say("%s %s" % [u["say"], ", ".join(bits)])
+
+## A coin down the well. Mostly you just feel lucky. Now and then something comes of it.
+func wish() -> void:
+	if int(enjoyed.get("well", 0)) == day:
+		say("One wish a day. It says so on the bucket.")
+		return
+	if not spend(float(GARDEN["wish_price"])):
+		return
+	enjoyed["well"] = day
+	fun = minf(100, fun + 10)
+	var r := randf()
+	if r < 0.12:
+		money += 60.0
+		say("Plop! The bucket comes up with an old purse in it: %s!  Fun +10" % money_text(60))
+	elif r < 0.4:
+		var crops := unlocked_crops()
+		var k: String = crops[randi() % crops.size()]
+		seeds[k] = int(seeds[k]) + 5
+		say("Plop! There's a little packet in the bucket: 5 %s seeds.  Fun +10" % String(CROPS[k]["name"]).to_lower())
+	elif r < 0.55:
+		energy = minf(100, energy + 15)
+		say("Plop! A warm breeze comes up from the well.  Fun +10, Energy +15")
+	else:
+		say("Plop! You're not telling anyone what you wished for.  Fun +10")
+	gain_xp(3)
 
 func buy_horse(coat: int, called: String) -> bool:
 	if not horse.is_empty() or not spend(float(HORSE["price"])):

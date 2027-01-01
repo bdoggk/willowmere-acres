@@ -776,9 +776,8 @@ func _eat_if_hungry() -> void:
 		await _tab("Kitchen")
 		if G.hunger <= 45:
 			if not await _menu_press("Pantry snack", "Eat"):
-				for r in G.RECIPES:
-					if G.can_cook(r) and await _menu_press(String(r["name"]), "Cook"):
-						break
+				if not await _cook_something() and G.money > 200:
+					await _menu_press("Order a pizza", "Order")
 		if G.energy < 25 and G.time < 18 * 60:
 			await _tab("Rest")
 			await _menu_press("Take a nap", "Nap")
@@ -1411,15 +1410,82 @@ func _day_life() -> void:
 					_log("placed %s" % d["name"])
 					break
 		await _tab("Kitchen")
-		for r in G.RECIPES:
-			if G.can_cook(r):
-				await _menu_press(String(r["name"]), "Cook")
-				break
+		await _cook_something(G.lunch.is_empty())
 		await _close_all()
 	await _furnish()
+	await _gardening()
 	await _ride()
 	await _wait_until(19 * 60)
 	await _evening_event()
+
+## Opens the cookbook at the dish it has made least often, and cooks it.
+func _cook_something(pack: bool = false) -> bool:
+	var can: Array = G.RECIPES.filter(func(r): return r.has("need") and G.can_cook(r))
+	if can.is_empty():
+		return false
+	can.sort_custom(func(a, b): return int(G.cooked.get(a["id"], 0)) < int(G.cooked.get(b["id"], 0)))
+	var r: Dictionary = can[0]
+	m.hud.dish = r["id"]
+	m.hud.refresh()
+	await _frames(3)
+	var n := int(G.cooked.get(r["id"], 0))
+	if not await _menu_press(String(r["name"]), "Pack" if pack else "Cook"):
+		_issue("cook", "bug", "%s said it could be cooked, but the button wouldn't press" % r["name"])
+		return false
+	if int(G.cooked.get(r["id"], 0)) != n + 1:
+		_issue("cook", "bug", "Cooked %s but the cookbook didn't notice" % r["name"])
+	_log("cooked %s%s, %d dishes known by heart" % [r["name"], " to take along" if pack else "", G.cooked.size()])
+	return true
+
+## Plants something from the garden catalogue, then eats the packed lunch beside it.
+func _gardening() -> void:
+	cur_task = "decorating the garden"
+	await _close_all()
+	m.player.global_position = Vector3(5.0, 0, -8.0)
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	await _frames(4)
+	if m.hud.cur_kind != "garden" or not m.hud.modal.visible:
+		_issue("garden", "bug", "D-pad right didn't open the garden catalogue")
+		return
+	await _shot("garden_page", "The garden catalogue")
+	await _close_all()
+	var p: Plot = m.garden.plot
+	var had: int = G.garden.size() + G.shed.size()
+	for d in G.GARDEN["pieces"]:
+		if G.money > float(d["price"]) + 400 and G.garden.size() < 20 and not G.garden.any(func(x): return x["id"] == d["id"]):
+			if G.buy_furniture(d["id"]):
+				had += 1
+				p.fetch(G.shed.size() - 1)
+				break
+	if not p.held.is_empty():
+		for i in range(30):
+			if p.ok:
+				await _press(JOY_BUTTON_A)
+				break
+			m.yaw += 0.6
+			m.pitch = 0.2 + 0.1 * (i % 4)
+			if i % 6 == 5:
+				m.player.global_position += Vector3(1.5, 0, 1.0)
+			await _frames(6)
+		await _frames(6)
+		await _shot("garden", "Planted something in the garden")
+	if p.on and not p.held.is_empty():
+		await _press(JOY_BUTTON_B)
+	if p.on:
+		await _press(JOY_BUTTON_B)
+	await _frames(3)
+	if p.on:
+		_issue("garden", "bug", "Pressed B but still gardening")
+		p.stop()
+	if G.garden.size() + G.shed.size() != had:
+		_issue("garden", "bug", "Had %d garden pieces, now %d" % [had, G.garden.size() + G.shed.size()])
+	_log("garden: %d out, %d in the shed" % [G.garden.size(), G.shed.size()])
+	if not G.lunch.is_empty() and G.hunger < 90:
+		var n: int = G.lunch.size()
+		await _press(JOY_BUTTON_DPAD_LEFT)
+		await _frames(3)
+		if G.lunch.size() != n - 1:
+			_issue("lunch", "bug", "D-pad left didn't eat the packed lunch")
 
 ## Orders something for the house, finds it a place, then picks up another piece and puts it back.
 func _furnish() -> void:

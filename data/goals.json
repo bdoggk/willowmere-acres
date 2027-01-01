@@ -1,5 +1,5 @@
 {
- "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills, teas, parties, wants, clear_rounds, horse_hearts) up to 'target', and pays 'reward' the next morning after you reach it.",
+ "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills, teas, parties, wants, clear_rounds, horse_hearts, home_pieces, dishes, garden_pieces) up to 'target', and pays 'reward' the next morning after you reach it.",
  "goals": [
   {
    "id": "first_harvest",
@@ -145,6 +145,22 @@
    "desc": "Put out 10 more pieces of furniture at home.",
    "kind": "home_pieces",
    "target": 10,
+   "reward": 500
+  },
+  {
+   "id": "dishes",
+   "title": "A well-thumbed cookbook",
+   "desc": "Cook 12 different dishes.",
+   "kind": "dishes",
+   "target": 12,
+   "reward": 400
+  },
+  {
+   "id": "garden_pieces",
+   "title": "The prettiest gate in the valley",
+   "desc": "Put out 15 pieces in your garden.",
+   "kind": "garden_pieces",
+   "target": 15,
    "reward": 500
   }
  ]
