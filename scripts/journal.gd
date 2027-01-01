@@ -592,6 +592,7 @@ func _build_nature() -> void:
 	head.add_child(_lbl("%d of %d in the village museum" % [G.museum.size(), G.exhibits()], 16, ACCENT_HI, serif))
 	var grid := GridContainer.new()
 	grid.columns = {"bugs": 6, "animals": 5, "finds": 6}.get(nature_page, 4)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	v.add_child(grid)
