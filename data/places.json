@@ -1,0 +1,176 @@
+{
+ "_about": "Shell Cove and the old mine, two more places the signpost points to (built in cove.gd and mine.gd). 'walk' is the minutes there or back; 'open' and 'close' are the hours you can set off. 'shells' is how many wash up each day, 'after_rain' how many more when it rained or is raining. In the mine, 'levels' run from the top down: 'needs' is how many rocks you must have broken in all before the way down opens, 'rocks' how many there are each day, 'gem' the chance that one is a crystal, and 'ores' how common each ore is there. 'picks' are the pickaxes: 'hits' to break a rock and 'energy' for each rock. Treats work as they do in town.json.",
+ "cove": {
+  "name": "Shell Cove",
+  "walk": 25,
+  "open": 5.5,
+  "close": 22.5,
+  "desc": "Sand, shells and a long wooden jetty. Different fish bite in the sea, and the tide brings new shells every morning.",
+  "host": "nell",
+  "who": "Nell Tolliver",
+  "from": 8,
+  "to": 20,
+  "shells": 9,
+  "after_rain": 3,
+  "shop": "The Crab Shack",
+  "hello": [
+   "Ahoy! Shoes off, that's the rule.",
+   "You brought the sun with you!",
+   "Tide's been generous. Go and look!"
+  ],
+  "lines": [
+   "I rowed here for a weekend. That was eleven years ago.",
+   "Big ones bite off the end of the jetty. They like a bit of depth.",
+   "After a good rain the whole beach is new. Get here early.",
+   "I don't sell shells. I just can't stop buying them.",
+   "That lighthouse hasn't had a keeper since my gran. It still winks at me, though."
+  ],
+  "treats": [
+   {
+    "name": "Strawberry ice",
+    "price": 6,
+    "minutes": 5,
+    "hunger": 8,
+    "fun": 14,
+    "energy": 2,
+    "desc": "Two scoops and a wafer, stuck in at a jaunty angle."
+   },
+   {
+    "name": "Fish and chips",
+    "price": 18,
+    "minutes": 20,
+    "hunger": 55,
+    "fun": 9,
+    "energy": 4,
+    "desc": "In paper, with too much vinegar, which is the right amount."
+   },
+   {
+    "name": "Seaside lemonade",
+    "price": 5,
+    "minutes": 5,
+    "hunger": 3,
+    "fun": 6,
+    "energy": 8,
+    "desc": "So cold it makes your ears ring."
+   }
+  ],
+  "letter": {
+   "from": "nell",
+   "title": "The sea says hello",
+   "body": "Dear farmer,\n\nDottie says you can fish. Dottie says a lot of things, so come and prove it.\n\nI keep the shack at Shell Cove, over the hill from you. There's a jetty, a great deal of sand, and every morning the tide leaves shells all along the beach for anybody who'll bend down. I'll buy what you don't want to keep.\n\nTake the signpost at the end of the road and follow the smell of chips.\n\nAhoy,\nNell Tolliver",
+   "gift": {}
+  }
+ },
+ "mine": {
+  "name": "The Old Mine",
+  "walk": 25,
+  "open": 5.5,
+  "close": 22.0,
+  "desc": "Lantern-lit tunnels full of ore and crystals. Break rocks with your pickaxe, and go deeper as you get to know it.",
+  "host": "gus",
+  "who": "Gus Hatherley",
+  "from": 7,
+  "to": 20,
+  "shop": "Gus's hut",
+  "hello": [
+   "Mind your head! No, lower.",
+   "Kettle's on. Mountain's quiet.",
+   "Evening! Or morning. I lose track in there."
+  ],
+  "lines": [
+   "Forty years I've known that mountain. It still surprises me.",
+   "Crystals glow. If it's glowing, hit it gently. Then hit it again.",
+   "Ore sells at Rosa's stand like anything else. Gems, bring to me.",
+   "Every night the mountain shuffles itself about. Fresh rocks every morning.",
+   "There's a place at the very bottom that looks like the night sky. I don't tell everybody."
+  ],
+  "levels": [
+   {
+    "name": "The Lantern Gallery",
+    "needs": 0,
+    "rocks": 7,
+    "gem": 0.3,
+    "ores": {
+     "copper_ore": 60,
+     "iron_ore": 32,
+     "silver_ore": 8
+    }
+   },
+   {
+    "name": "The Crystal Hollow",
+    "needs": 10,
+    "rocks": 8,
+    "gem": 0.42,
+    "ores": {
+     "copper_ore": 25,
+     "iron_ore": 45,
+     "silver_ore": 25,
+     "gold_ore": 5
+    }
+   },
+   {
+    "name": "The Starry Deep",
+    "needs": 32,
+    "rocks": 8,
+    "gem": 0.5,
+    "ores": {
+     "iron_ore": 35,
+     "silver_ore": 40,
+     "gold_ore": 25
+    }
+   }
+  ],
+  "picks": [
+   {
+    "name": "Old pickaxe",
+    "price": 0,
+    "hits": 3,
+    "energy": 5,
+    "desc": "Gus's spare. It has seen some things.",
+    "col": "a9a4a0"
+   },
+   {
+    "name": "Steel pickaxe",
+    "price": 450,
+    "hits": 2,
+    "energy": 4,
+    "desc": "Two good swings and it's through.",
+    "col": "c9dbe6"
+   },
+   {
+    "name": "Golden pickaxe",
+    "price": 1800,
+    "hits": 1,
+    "energy": 3,
+    "desc": "One tap. It's almost rude.",
+    "col": "f6c84e"
+   }
+  ],
+  "treats": [
+   {
+    "name": "Miner's stew",
+    "price": 16,
+    "minutes": 15,
+    "hunger": 50,
+    "fun": 5,
+    "energy": 12,
+    "desc": "Nobody knows what's in it. Everybody has seconds."
+   },
+   {
+    "name": "Tin mug of tea",
+    "price": 4,
+    "minutes": 5,
+    "hunger": 3,
+    "fun": 4,
+    "energy": 14,
+    "desc": "Strong enough to hold the spoon up."
+   }
+  ],
+  "letter": {
+   "from": "gus",
+   "title": "A spare pickaxe",
+   "body": "Dear farmer,\n\nThey shut the old mine forty years back because the copper ran low. Nobody asked about the crystals.\n\nI still keep the lanterns lit. It's dry, it's safe, and it's prettier than any church. I've a spare pickaxe with your name on it, or there would be if I could spell it.\n\nBreak a few rocks and I'll show you the way down to the good part. Signpost at the end of your road, bottom arm.\n\nBring a biscuit,\nGus Hatherley",
+   "gift": {}
+  }
+ }
+}

@@ -4,7 +4,7 @@ extends Node
 
 const JINGLES := ["level", "morning", "sleep", "built", "letter", "friend", "cheers"]
 const READY := ["step_grass", "step_dirt", "step_wood", "step_snow", "hoe", "seeds", "water", "harvest", "fert", "chop", "tap", "tool", "toast", "open", "close", "coin", "buy", "nope", "pickup",
-	"talk", "bird", "moo", "oink", "baa", "cluck", "quack", "peep", "bark", "pant", "hearts", "engine_start", "lever", "door_open", "door_close", "rooster", "owl", "frog", "rocket", "boom", "crackle", "carve", "roll", "bells", "hoof", "snort", "neigh"]
+	"talk", "bird", "moo", "oink", "baa", "cluck", "quack", "peep", "bark", "pant", "hearts", "engine_start", "lever", "door_open", "door_close", "rooster", "owl", "frog", "rocket", "boom", "crackle", "carve", "roll", "bells", "hoof", "snort", "neigh", "gull", "pick", "rock_break", "crystal"]
 const DIR := "res://audio/"
 const STEREO := 10          # how many plain sounds can play at once
 const PLACED := 12          # and how many that come from somewhere in the world
@@ -22,10 +22,13 @@ var wind: AudioStreamPlayer
 var crickets: AudioStreamPlayer
 var lake: AudioStreamPlayer3D
 var fire: AudioStreamPlayer3D
+var sea: AudioStreamPlayer
+var cave: AudioStreamPlayer
 var muffle: AudioEffectLowPassFilter
 var bird_t := 2.0
 var night_t := 8.0
 var beast_t := 4.0
+var gull_t := 2.0
 var odd_t := 30.0
 var step_n := 0
 var crowed := 0
@@ -34,7 +37,7 @@ var busy_at := -10.0        # when the last proper sound played
 var babble: Array = []      # people speaking: {who, left, t, at}
 
 ## How each person sounds: pitch, and how quickly they chatter.
-const VOICES := {"farmer": [1.12, 1.0], "rosa": [1.10, 1.1], "bakery": [0.98, 0.9], "inn": [1.28, 1.25], "chef": [0.66, 0.95], "weaver": [1.02, 0.8], "school": [0.74, 0.9], "linden": [0.82, 1.15]}
+const VOICES := {"farmer": [1.12, 1.0], "rosa": [1.10, 1.1], "bakery": [0.98, 0.9], "inn": [1.28, 1.25], "chef": [0.66, 0.95], "weaver": [1.02, 0.8], "school": [0.74, 0.9], "linden": [0.82, 1.15], "nell": [1.16, 1.15], "gus": [0.60, 0.8]}
 const CRY := {"cow": "moo", "pig": "oink", "sheep": "baa", "chicken": "cluck", "duck": "quack", "dog": "bark", "horse": "neigh"}
 
 func _ready() -> void:
@@ -59,6 +62,8 @@ func _ready() -> void:
 	rain = _loop("rain", "Ambience")
 	wind = _loop("wind", "Ambience")
 	crickets = _loop("crickets", "Ambience")
+	sea = _loop("sea", "Ambience")
+	cave = _loop("cave", "Effects")
 	lake = _placed("Ambience", 9.0, 55.0)
 	lake.stream = _looped("lake")
 	lake.position = m.POND + Vector3(0, 0.5, 0)
@@ -219,6 +224,8 @@ func _babbling(delta: float) -> void:
 ## What's underfoot at p.
 func ground(p: Vector3) -> String:
 	if m.indoors:
+		return "dirt" if m.neighbours.here == "mine" else "wood"
+	if m.neighbours.here == "cove" and m.neighbours.cove.on_jetty:
 		return "wood"
 	if G.season() == 3 and G.weather != "rain":
 		return "snow"
@@ -268,6 +275,13 @@ func update(delta: float, driving: bool, speed: float, day_f: float, weather: St
 	var dark := day_f < 0.3
 	var warm: bool = G.season() != 3 and weather != "snow"
 	_fade(crickets, (-2.0 if G.season() == 1 else -6.0) if (dark and on and warm and weather != "rain") else -60.0, delta)
+	var there: String = m.neighbours.here if m.started else ""
+	# the sea is loudest at the water's edge
+	var off := 0.0
+	if there == "cove":
+		off = clampf((m.player.global_position.z - m.neighbours.cove.n.global_position.z + 9.0) / 40.0, 0.0, 1.0)
+	_fade(sea, lerpf(2.0, -12.0, off) if there == "cove" and on else -60.0, delta)
+	_fade(cave, 0.0 if there == "mine" and inside and on else -60.0, delta * 2.0)
 	_fade(lake, 2.0 if m.started and not inside and G.season() != 3 else -60.0, delta)
 	if inside and m.room.hearth != Vector3.INF:
 		fire.global_position = m.room.global_transform * m.room.hearth
@@ -285,6 +299,12 @@ func update(delta: float, driving: bool, speed: float, day_f: float, weather: St
 			at("bird", m.rig.global_position + Vector3(cos(a) * 14.0, 6.0, sin(a) * 14.0), rng.randf_range(0.0, 7.0), 1.0, "Ambience")
 	if not m.started:
 		return
+	if there == "cove" and day_f > 0.3:
+		gull_t -= delta
+		if gull_t <= 0.0:
+			gull_t = rng.randf_range(5.0, 16.0)
+			var a := rng.randf() * TAU
+			at("gull", m.rig.global_position + Vector3(cos(a) * 16.0, 7.0, sin(a) * 16.0 - 8.0), rng.randf_range(0.0, 7.0), 1.0, "Ambience")
 	odd_t -= delta
 	if odd_t <= 0.0:
 		odd_t = rng.randf_range(35.0, 80.0)

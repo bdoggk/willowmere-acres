@@ -282,6 +282,16 @@ func hold(k: int) -> void:
 			_tube(t, [Vector3(0, -0.3, 0), Vector3(0, 0.2, 0), Vector3(0, 0.72, 0)], [0.018, 0.015, 0.013], honey)
 			net_bag(t, Vector3(0, 0.89, 0), 0.17, Vector3(0, 0, -1), _lit("e0705e", 0.5))
 			_fist(at, 0.018)
+		10:
+			# the pickaxe: a stout handle and a curved head, as good as Gus will sell you
+			var lean := 0.5
+			var at := _upright(REST + Vector3(0.0, 0.03, 0.0), lean, 0.22)
+			t.transform = Transform3D(Basis(Vector3.UP, 0.22) * Basis(Vector3.RIGHT, -lean), at.origin)
+			var iron := _lit(G.pickaxe()["col"], 0.3, 0.35)
+			_tube(t, [Vector3(0, -0.3, 0), Vector3(0, 0.1, 0), Vector3(0, 0.48, 0)], [0.022, 0.019, 0.018], honey)
+			_tube(t, [Vector3(0, 0.34, 0.24), Vector3(0, 0.42, 0.14), Vector3(0, 0.45, 0), Vector3(0, 0.42, -0.14), Vector3(0, 0.34, -0.24)], [0.006, 0.022, 0.030, 0.022, 0.006], iron, 14)
+			B.mesh_inst(t, B.round_box(Vector3(0.062, 0.085, 0.07), 0.016), Vector3(0, 0.45, 0), _lit("e0705e", 0.55), Vector3.ZERO, false)
+			_fist(at, 0.018)
 		9:
 			# the sketchbook, tipped up so you can see the page, with a pencil across it
 			t.transform = Transform3D(Basis(Vector3.UP, 0.22) * Basis(Vector3.RIGHT, 0.55), REST + Vector3(-0.07, 0.10, -0.08))

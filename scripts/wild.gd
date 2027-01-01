@@ -104,7 +104,7 @@ func _show(k: String) -> void:
 		return
 	var f := Critters.model(k)
 	n.add_child(f)
-	if c["group"] == "finds":
+	if c["group"] in ["finds", "shells", "gems"]:
 		f.position.y = -0.45
 	else:
 		var wide: bool = c["look"]["kind"] in ["butterfly", "dragon"]

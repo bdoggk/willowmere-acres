@@ -60,11 +60,12 @@ var NEIGHBOURS := {}        # the neighbours' farms and what there is to help wi
 var TOWN := {}              # Willowmere village: its shops, treats, questions and home styles
 var FAIRS := {}             # the seasonal fair and its basket contest
 var GOALS: Array = []       # long-term valley goals shown in the journal
-const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas", "parties", "wants", "clear_rounds", "horse_hearts", "home_pieces", "dishes", "garden_pieces", "nature", "museum"]
+const GOAL_KINDS := ["harvested", "orders", "fish", "wood", "built", "foraged", "friends", "gold_ribbons", "ribbons", "fields", "animals", "earned", "skills", "teas", "parties", "wants", "clear_rounds", "horse_hearts", "home_pieces", "dishes", "garden_pieces", "nature", "museum", "rocks", "shells"]
 var PROJECTS: Array = []
 var FURNITURE := {}         # the furniture catalogue, and how the farmhouse starts out
 var GARDEN := {}            # the garden catalogue
 var WILD := {}              # the wild things, buried finds and the museum (data/creatures.json)
+var PLACES := {}            # Shell Cove and the old mine (data/places.json)
 var CREATURES := {}         # just the creatures and finds, by id
 var HORSE := {}             # the riding horse: price, coats, treats and the jumping course
 ## Problems found while loading data files (shown on screen and printed).
@@ -196,6 +197,7 @@ func load_data() -> void:
 				data_errors.append("town.json: \"%s\" buys \"%s\", which isn't in items.json" % [k, it])
 	FURNITURE = _read("furniture.json")
 	GARDEN = _read("garden.json")
+	PLACES = _read("places.json", ["cove", "mine"])
 	WILD = _read("creatures.json", ["weight", "hours", "size", "scale"])
 	CREATURES = WILD.get("creatures", {})
 	_need("creatures.json", CREATURES, ["name", "group", "weight", "price", "hint", "note"])
@@ -610,6 +612,7 @@ func new_game() -> void:
 	_load_home({})
 	_load_garden({})
 	town_log = {}
+	_load_places({})
 	style = {"paper": "", "rug": "", "quilt": ""}
 	styles = []
 	fish_log = {}
@@ -1339,12 +1342,12 @@ func order_pool() -> Array:
 
 ## What bites here and now, and how likely each is. deep: out in the middle, where only the
 ## boat goes. ripples: cast into a shoal, where the rare ones gather.
-func fish_chances(deep: bool = false, ripples: bool = false) -> Dictionary:
+func fish_chances(deep: bool = false, ripples: bool = false, sea: bool = false) -> Dictionary:
 	var out := {}
 	var h := fposmod(time / 60.0, 24.0)
 	for k in FISHES:
 		var f: Dictionary = FISHES[k]
-		if not (season() in f["seasons"]) or (f.get("deep", false) and not deep):
+		if f.get("sea", false) != sea or not (season() in f["seasons"]) or (f.get("deep", false) and not deep):
 			continue
 		if f.has("weather") and not (weather in f["weather"]):
 			continue
@@ -1356,7 +1359,7 @@ func fish_chances(deep: bool = false, ripples: bool = false) -> Dictionary:
 				if k != "catfish":
 					continue
 				w *= 0.35
-		if deep and k in ["minnow", "stickleback"]:
+		if deep and k in ["minnow", "stickleback", "sardine"]:
 			continue
 		var rare: bool = f.get("rare", false)
 		if rare and ripples:
@@ -1370,8 +1373,8 @@ func fish_chances(deep: bool = false, ripples: bool = false) -> Dictionary:
 		out[k] = w
 	return out
 
-func roll_fish(deep: bool = false, ripples: bool = false) -> String:
-	var c := fish_chances(deep, ripples)
+func roll_fish(deep: bool = false, ripples: bool = false, sea: bool = false) -> String:
+	var c := fish_chances(deep, ripples, sea)
 	var total := 0.0
 	for k in c:
 		total += c[k]
@@ -1380,7 +1383,7 @@ func roll_fish(deep: bool = false, ripples: bool = false) -> String:
 		r -= c[k]
 		if r <= 0.0:
 			return k
-	return "perch"
+	return "sardine" if sea else "perch"
 
 ## Lands a fish: into the storage and the fish book. Returns {k, cm, new, best, n}.
 func land_fish(k: String) -> Dictionary:
@@ -1397,8 +1400,8 @@ func land_fish(k: String) -> Dictionary:
 	stats["fish"] = int(stats["fish"]) + n
 	var rare: bool = f.get("rare", false)
 	var wild := 2.0 if has_skill("wild_at_heart") else 1.0
-	gain_xp((40.0 if k == "golden_carp" else (18.0 if rare else 8.0)) * wild)
-	fun = minf(100, fun + (20.0 if k == "golden_carp" else (12.0 if rare else 6.0)) * wild)
+	gain_xp((40.0 if k in ["golden_carp", "moonfish"] else (18.0 if rare else 8.0)) * wild)
+	fun = minf(100, fun + (20.0 if k in ["golden_carp", "moonfish"] else (12.0 if rare else 6.0)) * wild)
 	if res["new"]:
 		for r in FISH_REWARDS:
 			if fish_log.size() == int(r[0]):
@@ -1890,7 +1893,7 @@ func save_game() -> bool:
 		"pantry_day": pantry_day, "cooked": cooked, "recipes_told": recipes_told, "lunch": lunch, "meal": meal, "served": served, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
 		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
-		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "town_log": town_log, "horse": horse, "home": home, "attic": attic, "garden": garden, "shed": shed, "enjoyed": enjoyed, "style": style, "styles": styles, "fish_log": fish_log, "nature": nature, "satchel": satchel, "museum": museum, "wings_done": wings_done, "digs": digs, "dig_day": dig_day, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
+		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "town_log": town_log, "horse": horse, "home": home, "attic": attic, "garden": garden, "shed": shed, "enjoyed": enjoyed, "style": style, "styles": styles, "fish_log": fish_log, "nature": nature, "satchel": satchel, "museum": museum, "wings_done": wings_done, "digs": digs, "dig_day": dig_day, "cove": cove, "mining": mining, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
 		"sel_seed": sel_seed, "gifts_given": gifts_given, "xp": xp, "skills": skills,
 		"player_pos": [player_pos.x, player_pos.z], "tractor_pos": [tractor_pos.x, tractor_pos.z],
@@ -2269,7 +2272,7 @@ func give_gift(id: String, item: String) -> String:
 # ---------------- valley goals ----------------
 func goal_value(kind: String) -> float:
 	match kind:
-		"harvested", "orders", "fish", "wood", "foraged", "teas", "parties", "wants", "clear_rounds":
+		"harvested", "orders", "fish", "wood", "foraged", "teas", "parties", "wants", "clear_rounds", "shells":
 			return float(stats.get(kind, 0))
 		"earned":
 			return float(stats.get("earned", 0.0))
@@ -2289,6 +2292,8 @@ func goal_value(kind: String) -> float:
 			return float(nature.size())
 		"museum":
 			return float(museum.size())
+		"rocks":
+			return float(mining["total"])
 		"garden_pieces":
 			return float(garden.size())
 		"home_pieces":
@@ -2322,6 +2327,7 @@ var digs: Array = []        # where the ground twinkles today: [x, z]
 var dig_day := 0
 
 func _load_wild(d: Dictionary) -> void:
+	_load_places(d)
 	nature = {}
 	satchel = {}
 	for t in [["nature", nature], ["satchel", satchel]]:
@@ -2387,9 +2393,12 @@ func keep_wild(k: String) -> void:
 	var wild := 2.0 if has_skill("wild_at_heart") else 1.0
 	gain_xp((24.0 if c.get("rare", false) else (14.0 if fresh else 6.0)) * wild)
 	fun = minf(100, fun + (14.0 if c.get("rare", false) else 6.0) * wild)
-	var what: String = {"bugs": "You caught %s!", "animals": "You sketched %s!", "finds": "You dug up %s!"}[c["group"]]
-	did.emit({"bugs": "bug", "animals": "sketch", "finds": "dig"}[c["group"]], 1)
-	say(what % an(String(c["name"])) + ("  New in your nature book. %s" % ("The museum would love it!" if not k in museum else "") if fresh else ""))
+	var what: String = {"bugs": "You caught %s!", "animals": "You sketched %s!", "finds": "You dug up %s!", "shells": "You picked up %s!", "gems": "%s! It was in there all along."}[c["group"]]
+	did.emit({"bugs": "bug", "animals": "sketch", "finds": "dig", "shells": "shell", "gems": "gem"}[c["group"]], 1)
+	var named := an(String(c["name"])) if c["group"] != "shells" or k != "sea_glass" else "a piece of sea glass"
+	if c["group"] == "gems":
+		named = named[0].to_upper() + named.substr(1)
+	say(what % named + ("  New in your nature book. %s" % ("The museum would love it!" if not k in museum else "") if fresh else ""))
 
 ## Fresh twinkling spots each day, clear of today's forage.
 func spawn_digs() -> void:
@@ -2411,6 +2420,123 @@ func dig_up(i: int) -> String:
 	var k := pick_wild(wild_chances("finds"))
 	keep_wild(k)
 	return k
+
+# ---------------- Shell Cove and the old mine (cove.gd, mine.gd) ----------------
+var cove := {}              # {day, left: [[where, shell], ...]}: what the tide brought today
+var mining := {"day": 0, "salt": 0, "broken": [[], [], []], "total": 0, "pick": 0}
+
+func _load_places(d: Dictionary) -> void:
+	cove = {}
+	mining = {"day": 0, "salt": 0, "broken": [[], [], []], "total": 0, "pick": 0}
+	var c: Variant = d.get("cove")
+	if c is Dictionary and c.get("left") is Array:
+		cove = {"day": int(c.get("day", 0)), "left": []}
+		for q in c["left"]:
+			if q is Array and q.size() == 2 and CREATURES.has(str(q[1])) and CREATURES[str(q[1])]["group"] == "shells":
+				cove["left"].append([int(q[0]), str(q[1])])
+	var o: Variant = d.get("mining")
+	if o is Dictionary:
+		for k in ["day", "salt", "total"]:
+			mining[k] = maxi(0, int(o.get(k, 0)))
+		mining["pick"] = clampi(int(o.get("pick", 0)), 0, PLACES["mine"]["picks"].size() - 1)
+		if o.get("broken") is Array:
+			for l in range(mini(3, o["broken"].size())):
+				if o["broken"][l] is Array:
+					mining["broken"][l] = o["broken"][l].map(func(v): return int(v))
+
+## The tide goes out once a day and leaves shells in some of `places` spots along the sand.
+func shells_today(places: int) -> Array:
+	if int(cove.get("day", 0)) != day:
+		var wet: bool = rained or weather == "rain"
+		var spots := range(places)
+		spots.shuffle()
+		cove = {"day": day, "left": []}
+		var odds := wild_chances("shells")
+		if wet:
+			for k in ["cowrie", "conch", "nautilus"]:
+				odds[k] = float(odds[k]) * 2.0
+		for i in spots.slice(0, int(PLACES["cove"]["shells"]) + (int(PLACES["cove"]["after_rain"]) if wet else 0)):
+			cove["left"].append([int(i), pick_wild(odds)])
+	return cove["left"]
+
+func take_shell(where: int) -> String:
+	for q in cove.get("left", []):
+		if int(q[0]) == where:
+			cove["left"].erase(q)
+			stats["shells"] = int(stats.get("shells", 0)) + 1
+			keep_wild(q[1])
+			return q[1]
+	return ""
+
+## Starts the mine afresh each morning.
+func mine_today() -> Dictionary:
+	if int(mining["day"]) != day:
+		mining["day"] = day
+		mining["salt"] = randi() % 100000
+		mining["broken"] = [[], [], []]
+	return mining
+
+func mine_open(level: int) -> bool:
+	return int(mining["total"]) >= int(PLACES["mine"]["levels"][level]["needs"])
+
+func rocks_left(level: int) -> int:
+	return int(PLACES["mine"]["levels"][level]["rocks"]) - mine_today()["broken"][level].size()
+
+## What's in a rock today: {gem} or {ore}. It was settled in the night, so you can see it coming.
+func rock(level: int, i: int) -> Dictionary:
+	var l: Dictionary = PLACES["mine"]["levels"][level]
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%d/%d/%d" % [int(mine_today()["salt"]), level, i])
+	r.randf()
+	var what := "gem" if r.randf() < float(l["gem"]) else "ore"
+	var odds := {}
+	if what == "ore":
+		odds = l["ores"]
+	else:
+		for k in wing_ids("gems"):
+			if level in CREATURES[k]["levels"]:
+				odds[k] = float(CREATURES[k]["weight"])
+	var all := 0.0
+	for k in odds:
+		all += float(odds[k])
+	var at := r.randf() * all
+	for k in odds:
+		at -= float(odds[k])
+		if at <= 0.0:
+			return {what: k}
+	return {what: odds.keys()[0]}
+
+func pickaxe() -> Dictionary:
+	return PLACES["mine"]["picks"][int(mining["pick"])]
+
+## The last swing: it's in the bag. Returns what you got and how many, or {} if you're worn out.
+func break_rock(level: int, i: int) -> Dictionary:
+	var gone: Array = mine_today()["broken"][level]
+	if i in gone or not use_energy(float(pickaxe()["energy"])):
+		return {}
+	var got := rock(level, i)
+	gone.append(i)
+	mining["total"] = int(mining["total"]) + 1
+	did.emit("rock", 1)
+	if got.has("gem"):
+		keep_wild(got["gem"])
+		return {"k": got["gem"], "n": 1, "gem": true}
+	var n := 1 + (1 if randf() < 0.4 else 0) + (1 if has_perk("lucky") and randf() < 0.5 else 0)
+	var k: String = got["ore"]
+	inv[k] = int(inv.get(k, 0)) + n
+	gain_xp(3.0 + 3.0 * level)
+	say("%s%s." % [String(ITEMS[k]["name"]), " ×%d" % n if n > 1 else ""])
+	return {"k": k, "n": n, "gem": false}
+
+func buy_pick() -> bool:
+	var picks: Array = PLACES["mine"]["picks"]
+	var at := int(mining["pick"]) + 1
+	if at >= picks.size() or not spend(float(picks[at]["price"])):
+		return false
+	mining["pick"] = at
+	say("The %s is yours! %s" % [String(picks[at]["name"]).to_lower(), picks[at]["desc"]])
+	sound.emit("built")
+	return true
 
 func wing_of(k: String) -> String:
 	return "fish" if FISHES.has(k) else String(CREATURES[k]["group"])
@@ -2465,14 +2591,14 @@ func donate(k: String) -> bool:
 func spares(k: String) -> int:
 	return maxi(0, int(satchel.get(k, 0)) - (0 if k in museum else 1))
 
-func sell_spares(k: String) -> void:
+func sell_spares(k: String, rate: float = 1.0) -> void:
 	var n := spares(k)
 	if n <= 0:
 		return
 	satchel[k] = int(satchel[k]) - n
 	if satchel[k] <= 0:
 		satchel.erase(k)
-	var pay := n * float(CREATURES[k]["price"])
+	var pay := roundf(n * float(CREATURES[k]["price"]) * rate)
 	money += pay
 	stats["earned"] = float(stats.get("earned", 0.0)) + pay
 	sound.emit("coin")
@@ -3370,6 +3496,11 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 	if day >= 3 and not ("museum" in mail_sent):
 		mail_sent.append("museum")
 		post_letter("museum", TOWN["museum"]["letter"])
+	for q in [["cove", 4], ["mine", 5]]:
+		if day >= int(q[1]) and not (q[0] in mail_sent):
+			mail_sent.append(q[0])
+			post_letter(q[0], PLACES[q[0]]["letter"])
+			break       # one at a time
 	var fr: Dictionary = LETTERS.get("friends", {})
 	for id in fr:
 		for l in fr[id]:

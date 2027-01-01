@@ -40,7 +40,7 @@
 		"letter": {
 			"from": "linden",
 			"title": "An empty museum",
-			"body": "Dear farmer,\n\nI've taken on the old hall in the village, by the bakery. There's a tank with no fish in it, fifty-eight little name plates with no names, and me.\n\nYou're out of doors all day. Would you keep an eye open? A butterfly from your flowers, a sketch of the fox if it ever holds still, one of each fish from your pond. And those twinkling cracks in the ground are always worth a dig.\n\nWalk, don't jog. They hear you coming.\n\nYours hopefully,\nLinden Penhallow"
+			"body": "Dear farmer,\n\nI've taken on the old hall in the village, by the bakery. There's a tank with no fish in it, eighty-four little name plates with no names, and me.\n\nYou're out of doors all day. Would you keep an eye open? A butterfly from your flowers, a sketch of the fox if it ever holds still, one of each fish from your pond. And those twinkling cracks in the ground are always worth a dig.\n\nWalk, don't jog. They hear you coming.\n\nYours hopefully,\nLinden Penhallow"
 		},
 		"name": "The Village Museum", "host": "linden", "who": "Linden Penhallow", "open": 9, "close": 20,
 		"hello": ["Shh! No, don't shh. Talk as loud as you like. It's only me in here.", "Welcome, welcome! Mind the trilobite.", "I've dusted everything twice. Do come in."],

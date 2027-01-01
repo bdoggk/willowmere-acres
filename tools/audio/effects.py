@@ -608,6 +608,80 @@ def lake(i):
     return norm(seamless(x), .5)
 
 
+@sound("loop_sea")
+def sea(i):
+    """Waves: a long hush that gathers, breaks and draws back over the sand."""
+    d = 21.5
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    r = np.random.default_rng(310)
+    low, mid, hiss = band(r.standard_normal(n), 60, 420), band(r.standard_normal(n), 400, 2200), band(r.standard_normal(n), 2200, 8000)
+    x = low / low.std() * .05
+    for at, v in ((1.0, .8), (6.2, 1.0), (11.0, .7), (15.6, .95)):
+        q = t - at
+        up = 1 / (1 + np.exp(-q * 2.6 + 2.5))
+        brk = up * np.exp(-np.clip(q - 1.5, 0, None) / 1.1)
+        back = up * np.exp(-np.clip(q - 2.2, 0, None) / 1.9)
+        x += v * (low / low.std() * .10 * brk + mid / mid.std() * .11 * brk + hiss / hiss.std() * .045 * back)
+    return norm(seamless(x), .5)
+
+
+@sound("loop_cave")
+def cave(i):
+    """Deep quiet: a breath of air, and drops falling into water a long way off."""
+    d = 17.5
+    n = int(SR * d)
+    r = np.random.default_rng(320)
+    x = np.zeros(n)
+    for _ in range(11):
+        f = r.uniform(700, 1500)
+        y = tone(f, f * r.uniform(1.25, 1.6), .22, .05, .003, v=r.uniform(.25, .8))
+        j = r.integers(0, n - len(y) - SR)
+        x[j:j + len(y)] += y
+    x = S.reverb(np.stack([x, x], 1), 2.6, .5, 4200, .03)[:n, 0]
+    b = band(r.standard_normal(len(x)), 70, 260)
+    return norm(seamless(x + b / b.std() * .012), .5)
+
+
+@takes("gull", 3)
+def gull(i):
+    r = np.random.default_rng(330 + i)
+    out = []
+    at = 0.0
+    for k in range((3, 2, 4)[i]):
+        ln = r.uniform(.26, .36) if k else .46
+        f = r.uniform(1000, 1120)
+        out.append((at, throat([(0, f * .80), (.22, f * 1.22), (.6, f), (1, f * .72)], [(1900, 420, 1), (3300, 600, .5)], ln, [(0, 0), (.08, 1), (.7, .8), (1, 0)], .05, .4, .7, 331 + i + k) * (.9 if k else 1.0)))
+        at += ln + r.uniform(.03, .09)
+    return air(place(out, at + .6), 1.2, .26)
+
+
+@takes("pick", 3)
+def pick(i):
+    """Steel on stone: a bright ring, a knock and a few crumbs."""
+    r = np.random.default_rng(340 + i)
+    f = (2350, 2600, 2480)[i]
+    ring = S._partials(f, .05, .28, [(1, 1, .07), (1.51, .5, .05), (2.37, .3, .03)], .0008, .05) * .32
+    x = [(0, puff(.10, 900, 5200, .001, .018, 1.3)), (0, tone(310, 150, .14, .035, .001, (1, .4), .8)), (0, ring)]
+    x += [(.05 + r.uniform(0, .22), puff(.04, 1500, 6000, .001, .008, r.uniform(.1, .3))) for _ in range(6)]
+    return air(place(x, .8), 1.0, .2)
+
+
+@takes("rock_break", 2)
+def rock_break(i):
+    r = np.random.default_rng(350 + i)
+    x = [(0, puff(.3, 120, 1600, .001, .06, 1.5)), (0, tone(170, 70, .3, .08, .001, (1, .5), 1.0))]
+    x += [(.02 + abs(r.normal(0, .17)), puff(.08, r.uniform(300, 900), r.uniform(2200, 5200), .001, .014, r.uniform(.2, .7))) for _ in range(20)]
+    return air(place(x, 1.1), 1.1, .2)
+
+
+@sound("crystal")
+def crystal(i):
+    notes = (1318.5, 1568, 1975.5, 2637, 3136)
+    x = [(k * .075, S._partials(f, .05, .9, [(1, 1, .35), (2.0, .35, .2), (3.01, .18, .1)], .001, .05) * .5) for k, f in enumerate(notes)]
+    return air(place(x, 1.9), 1.6, .3)
+
+
 @sound("loop_fire")
 def fire(i):
     d = 10.5
@@ -688,7 +762,7 @@ def bells(i):
 
 
 # how loud each family sits, before the game's own mixing
-LEVEL = {"whistle": -26, "neigh": -25, "snort": -28, "hoof": -29, "rocket": -27, "boom": -20, "crackle": -27, "carve": -24, "roll": -25, "bells": -27, "step": -30, "tap": -27, "tool": -26, "open": -27, "close": -28, "toast": -27, "nope": -25, "paper": -28, "peep": -26, "pant": -28, "loop_wind": -30, "loop_crickets": -32, "loop_rain": -27, "loop_lake": -30, "loop_fire": -31,
+LEVEL = {"whistle": -26, "neigh": -25, "snort": -28, "hoof": -29, "rocket": -27, "boom": -20, "crackle": -27, "carve": -24, "roll": -25, "bells": -27, "step": -30, "tap": -27, "tool": -26, "open": -27, "close": -28, "toast": -27, "nope": -25, "paper": -28, "peep": -26, "pant": -28, "loop_wind": -30, "loop_crickets": -32, "loop_rain": -27, "loop_lake": -30, "loop_sea": -27, "loop_cave": -33, "gull": -30, "pick": -24, "rock": -22, "crystal": -25, "loop_fire": -31,
          "bird": -26, "cuckoo": -30, "bong": -27, "piano": -22, "owl": -28, "frog": -27, "bee": -29, "talk": -25, "loop_engine": -26, "thunder": -30, "hearts": -25, "seeds": -27}
 
 if __name__ == "__main__":

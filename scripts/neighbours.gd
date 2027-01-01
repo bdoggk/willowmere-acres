@@ -5,6 +5,8 @@ extends Node3D
 ## at home and something to help with once a day: G keeps count, data/neighbours.json has the words.
 
 const AnimalScript := preload("res://scripts/animal.gd")
+const CoveScript := preload("res://scripts/cove.gd")
+const MineScript := preload("res://scripts/mine.gd")
 const TownScript := preload("res://scripts/town.gd")
 const SIGN := Vector3(60.5, 0, -20.4)
 const REACH := 39.0                         # how far you can wander from the middle
@@ -19,6 +21,8 @@ var farms := {}               # key -> {node, spots, tick, set, host}
 var fade: ColorRect
 var rng := RandomNumberGenerator.new()
 var town: Node3D             # Willowmere village (town.gd), the fourth way the signpost points
+var cove: Node3D             # Shell Cove (cove.gd)
+var mine: Node3D             # the old mine (mine.gd)
 var shown_state := ""
 var trees: Array = []         # apple trees: {ribbon, wet, apples, wrap}
 var lambs: Array = []         # {node, at, state}: 0 lost, 1 following, 2 home
@@ -35,7 +39,7 @@ func _init() -> void:
 	name = "Neighbours"
 
 func centre(key: String) -> Vector3:
-	var v: Vector2 = m.VALLEYS[["orchard", "loom", "kitchen", "town"].find(key)]
+	var v: Vector2 = m.VALLEYS[["orchard", "loom", "kitchen", "town", "cove", "mine"].find(key)]
 	return Vector3(v.x, 0, v.y)
 
 # ---------------------------------------------------------------- the signpost
@@ -47,6 +51,12 @@ func build() -> void:
 	town.m = m
 	town.nb = self
 	add_child(town)
+	cove = CoveScript.new()
+	mine = MineScript.new()
+	for q in [cove, mine]:
+		q.m = m
+		q.nb = self
+		add_child(q)
 	fade = ColorRect.new()
 	fade.color = Color("2a1c14")
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -57,15 +67,15 @@ func build() -> void:
 	n.position = SIGN
 	add_child(n)
 	var post := B.mat("c98f5c", 0.8)
-	B.mesh_inst(n, B.round_cyl(0.10, 0.13, 3.1, 16), Vector3(0, 1.5, 0), post)
-	B.sphere(n, 0.16, Vector3(0, 3.12, 0), B.mat("f3cf6a", 0.5), Vector3.ONE, 18)
+	B.mesh_inst(n, B.round_cyl(0.10, 0.13, 3.5, 16), Vector3(0, 1.7, 0), post)
+	B.sphere(n, 0.16, Vector3(0, 3.52, 0), B.mat("f3cf6a", 0.5), Vector3.ONE, 18)
 	var k := 0
-	for f in [{"name": "Willowmere"}] + (G.NEIGHBOURS["farms"] as Array):
+	for f in [{"name": "Willowmere"}] + (G.NEIGHBOURS["farms"] as Array) + [G.PLACES["cove"], G.PLACES["mine"]]:
 		var arm := Node3D.new()
-		arm.position = Vector3(0, 2.72 - 0.44 * k, 0.10)
-		arm.rotation = Vector3(0, [0.12, -0.30, 0.22, -0.10][k], [-0.02, 0.03, -0.03, 0.02][k])
+		arm.position = Vector3(0, 3.14 - 0.42 * k, 0.10)
+		arm.rotation = Vector3(0, [0.12, -0.30, 0.22, -0.10, 0.28, -0.20][k], [-0.02, 0.03, -0.03, 0.02, -0.02, 0.03][k])
 		n.add_child(arm)
-		var col: String = ["4f93b8", "e0705e", "9a7fc0", "7fae6a"][k]
+		var col: String = ["4f93b8", "e0705e", "9a7fc0", "7fae6a", "3f9fb0", "b0805a"][k]
 		B.mesh_inst(arm, B.round_box(Vector3(1.75, 0.36, 0.08), 0.035), Vector3(0.42, 0, 0), B.mat(col, 0.8))
 		B.mesh_inst(arm, B.round_box(Vector3(0.265, 0.265, 0.078), 0.03), Vector3(1.29, 0, 0), B.mat(col, 0.8), Vector3(0, 0, PI / 4.0))
 		var l := Label3D.new()
@@ -86,13 +96,21 @@ func build() -> void:
 func register(list: Array) -> void:
 	list.append({"pos": SIGN + Vector3(0, 0, 0.5), "r": 2.8, "label": "Read the signpost", "act": func(): m.hud.open("lane")})
 
+## The two places that are nobody's farm.
+const WILDS := ["cove", "mine"]
+
 func info(key: String) -> Dictionary:
-	return G.TOWN if key == "town" else G.neighbour(key)
+	return G.TOWN if key == "town" else (G.PLACES[key] if key in WILDS else G.neighbour(key))
 
 ## Why you can't call round just now, or "".
 func away(key: String) -> String:
 	if key == "town":
 		return town.away()
+	if key in WILDS:
+		var p: Dictionary = G.PLACES[key]
+		if G.time < float(p["open"]) * 60.0:
+			return "It's still dark out. Set off after %s." % G.clock_text(float(p["open"]) * 60.0)
+		return "" if G.time < float(p["close"]) * 60.0 else "It's too late in the day for the walk. Try again in the morning."
 	var who: String = String(G.CUSTOMERS[info(key)["host"]]["name"]).trim_prefix("Chef ").get_slice(" ", 0)
 	if G.event_open():
 		return "%s has gone to %s." % [who, G.event()["name"]]
@@ -122,6 +140,8 @@ func go(key: String) -> void:
 	_solid(f, true)
 	if key == "town":
 		town.arrive()
+	elif key in WILDS:
+		get(key).arrive()
 	else:
 		f["host"]["hello"] = 0
 		Folk.dress_for(f["host"]["parts"], G.weather == "rain", G.season() == 3)
@@ -130,7 +150,7 @@ func go(key: String) -> void:
 	m.sfx.play("step_dirt")
 	_blink()
 	G.say("Welcome to %s!" % info(key)["name"])
-	if key == "town":
+	if key == "town" or key in WILDS:
 		return
 	G.say("%s" % ["You've already helped today, but it's always nice to call round." if G.help_state(key)["won"] else String(G.help_job(key)["ask"])])
 
@@ -155,7 +175,7 @@ func leave(quiet: bool = false) -> void:
 
 ## Minutes on the road: half as long on horseback.
 func _walk(key: String) -> float:
-	return (0.5 if m.horse.ridden else 1.0) * float(G.TOWN["walk"] if key == "town" else G.NEIGHBOURS["walk"])
+	return (0.5 if m.horse.ridden else 1.0) * float(info(key)["walk"] if key == "town" or key in WILDS else G.NEIGHBOURS["walk"])
 
 func _solid(f: Dictionary, on: bool) -> void:
 	for b in (f["node"] as Node3D).find_children("*", "StaticBody3D", true, false):
@@ -184,6 +204,8 @@ func gate() -> Vector3:
 	return centre(here) + GATE
 
 func keep_in(p: Vector3) -> Vector3:
+	if here == "cove":
+		return cove.keep_in(p)
 	var c := centre(here)
 	var d := Vector3(p.x - c.x, 0, p.z - c.z)
 	return c + d.limit_length(REACH)
@@ -209,7 +231,9 @@ func _build_farm(key: String) -> void:
 			_kitchen(f, n)
 		"town":
 			town.build(f, n)
-	_gateway(n, String(info(key)["name"]), {"town": "4f93b8", "orchard": "e0705e", "loom": "9a7fc0", "kitchen": "7fae6a"}[key])
+		"cove", "mine":
+			get(key).build(f, n)
+	_gateway(n, String(info(key)["name"]), {"town": "4f93b8", "orchard": "e0705e", "loom": "9a7fc0", "kitchen": "7fae6a", "cove": "3f9fb0", "mine": "b0805a"}[key])
 	_countryside(f, n)
 	if key == "town":
 		f["leaves"].append_array(town.leaves)
@@ -355,6 +379,7 @@ func _countryside(f: Dictionary, n: Node3D) -> void:
 			if (r as Rect2).grow(pad).has_point(Vector2(x, z)):
 				return false
 		return true
+	var dry: Callable = f.get("dry", func(_x: float, _z: float) -> bool: return true)
 	var tufts := []
 	for k in range(26000):
 		var a := rng.randf() * TAU
@@ -388,6 +413,8 @@ func _countryside(f: Dictionary, n: Node3D) -> void:
 			continue
 		var r := 41.3 + rng.randf_range(-0.4, 0.8)
 		var s := rng.randf_range(1.15, 1.7)
+		if not dry.call(sin(a) * r, cos(a) * r):
+			continue
 		hedge.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * 0.95, s)), Vector3(sin(a) * r, -0.05, cos(a) * r)), rng.randf()])
 	var round_t := []
 	var pine_t := []
@@ -398,6 +425,8 @@ func _countryside(f: Dictionary, n: Node3D) -> void:
 			continue
 		var x := sin(a) * r
 		var z := cos(a) * r
+		if not dry.call(x, z):
+			continue
 		if maxf(absf(x + c.x), absf(z + c.z)) < 112.0 or round_t.size() + pine_t.size() > 210:
 			continue
 		var s := rng.randf_range(0.8, 1.3)
@@ -1022,6 +1051,10 @@ func _process(delta: float) -> void:
 	if here == "town":
 		_dusk()
 		town.tick(delta)
+		return
+	if here in WILDS:
+		_dusk()
+		get(here).tick(delta)
 		return
 	var st := "%d|%s|%s" % [G.day, here, G.help_state(here)]
 	if st != shown_state:

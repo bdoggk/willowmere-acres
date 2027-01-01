@@ -159,5 +159,75 @@
 		"name": "Golden carp",
 		"price": 180,
 		"fish": true
+	},
+	"sardine": {
+		"name": "Sardine",
+		"price": 9,
+		"fish": true
+	},
+	"mackerel": {
+		"name": "Mackerel",
+		"price": 16,
+		"fish": true
+	},
+	"sea_bass": {
+		"name": "Sea bass",
+		"price": 26,
+		"fish": true
+	},
+	"red_mullet": {
+		"name": "Red mullet",
+		"price": 30,
+		"fish": true
+	},
+	"sea_bream": {
+		"name": "Gilt-head bream",
+		"price": 34,
+		"fish": true
+	},
+	"cod": {
+		"name": "Cod",
+		"price": 32,
+		"fish": true
+	},
+	"wrasse": {
+		"name": "Cuckoo wrasse",
+		"price": 44,
+		"fish": true
+	},
+	"pufferfish": {
+		"name": "Pufferfish",
+		"price": 58,
+		"fish": true
+	},
+	"tuna": {
+		"name": "Bluefin tuna",
+		"price": 120,
+		"fish": true
+	},
+	"moonfish": {
+		"name": "Moonfish",
+		"price": 175,
+		"fish": true
+	},
+	"copper_ore": {
+		"name": "Copper ore",
+		"price": 8,
+		"ore": true
+	},
+	"iron_ore": {
+		"name": "Iron ore",
+		"price": 13,
+		"ore": true
+	},
+	"silver_ore": {
+		"name": "Silver ore",
+		"price": 24,
+		"ore": true
+	},
+	"gold_ore": {
+		"name": "Gold ore",
+		"price": 46,
+		"ore": true
 	}
 }

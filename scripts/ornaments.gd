@@ -743,3 +743,28 @@ func _henstatue() -> void:
 		_ball(0.15, Vector3(sx * 0.21, 1.02, -0.05), b, Vector3(0.4, 0.85, 1.3), 0.9, 14)
 		_ball(0.022, Vector3(sx * 0.12, 1.29, 0.27), "6a6258", Vector3.ONE, 0.5, 10)
 	_snow(Vector3(0, 1.38, 0.14), 0.12, 0.4)
+
+func _beachbrolly() -> void:
+	# a patch of sand, a bucket and spade, and a big striped brolly
+	_cyl(0.88, 0.92, 0.05, Vector3(0, 0.025, 0), "f0dcae", Vector3.ZERO, 34, 1.0)
+	_parasol(Vector3.ZERO, 1.05, 2.2)
+	_cyl(0.15, 0.11, 0.22, Vector3(0.48, 0.16, 0.34), "f6cf5a", Vector3.ZERO, 20)
+	_hoop(0.13, 0.012, Vector3(0.48, 0.27, 0.34), "e0705e", Vector3(0.5, 0, 0))
+	_cyl(0.014, 0.014, 0.42, Vector3(0.18, 0.2, 0.56), "fdf6e6", Vector3(0.35, 0, 0.2), 10)
+	_box(Vector3(0.12, 0.16, 0.025), Vector3(0.215, 0.03, 0.49), a, Vector3(0.35, 0, 0.2), 0.012)
+	_ball(0.10, Vector3(-0.5, 0.07, 0.42), "f0dcae", Vector3(1.2, 0.7, 1.2), 1.0)
+
+func _crystals() -> void:
+	for q in [[Vector3(-0.30, 0.08, 0.05), 0.30], [Vector3(0.32, 0.07, 0.10), 0.27], [Vector3(0.02, 0.10, -0.15), 0.36], [Vector3(0.05, 0.05, 0.32), 0.20]]:
+		_ball(q[1], q[0], "a89c9a", Vector3(1.2, 0.6, 1.0), 0.95)
+	var m := Critters.gem_mat(a, 0.22)
+	var m2 := Critters.gem_mat(b, 0.15)
+	for q in [[0.0, -0.08, 0.17, 1.35, 0.03, 0.0], [-0.28, 0.0, 0.13, 0.92, -0.35, 0.1], [0.28, 0.0, 0.14, 0.98, 0.32, 0.05], [0.10, 0.22, 0.10, 0.60, 0.15, 0.5], [-0.14, 0.24, 0.09, 0.50, -0.25, 0.5]]:
+		Critters.crystal(g, Vector3(q[0], 0.12, q[1]), q[2], q[3], Vector3(q[4], 0, q[5]), m if int(float(q[3]) * 100.0) % 2 else m2)
+	var l := OmniLight3D.new()
+	l.light_color = Color(b)
+	l.omni_range = 3.2
+	l.light_energy = 0.0
+	l.position = Vector3(0, 0.9, 0.5)
+	g.add_child(l)
+	glows.append([l, 1.4])

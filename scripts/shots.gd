@@ -155,6 +155,7 @@ func _run() -> void:
 	await _garden_shots()
 	await _horse_shots()
 	await _town_shots()
+	await _far_shots()
 	await _wild_shots()
 	await _woodwork_shots()
 	await _life_shots()
@@ -1324,6 +1325,71 @@ func _wild_shots() -> void:
 		m.neighbours.leave(true)
 
 ## The village by day, by night and in the snow, its three insides and the pages that go with them.
+## Shell Cove and the old mine.
+func _far_shots() -> void:
+	var views := {
+		"cove_in": ["cove", Vector3(0, 0, 24), Vector3(0, 1.6, -10), 10.0, "sun"],
+		"cove_sea": ["cove", Vector3(4, 0, 2), Vector3(8, 1.0, -30), 11.0, "sun"],
+		"cove_shack": ["cove", Vector3(-9.5, 0, 8.5), Vector3(-14, 2.0, 1), 11.0, "sun"],
+		"cove_huts": ["cove", Vector3(18, 0, -8), Vector3(24, 1.6, 3), 14.0, "sun"],
+		"cove_light": ["cove", Vector3(-24, 0, -6), Vector3(-45, 7, -52), 17.5, "sun"],
+		"cove_shells": ["cove", Vector3(-3, 0, -5.0), Vector3(-5.5, 0, -8.6), 9.0, "sun"],
+		"cove_head": ["cove", Vector3(12, 0, -24), Vector3(12, 1.1, -40), 9.0, "sun"],
+		"cove_back": ["cove", Vector3(12, 0, -32), Vector3(0, 2, 0), 15.0, "sun"],
+		"cove_night": ["cove", Vector3(-5, 0, -4), Vector3(-30, 5, -40), 21.6, "sun"],
+		"cove_snow": ["cove", Vector3(0, 0, 16), Vector3(-6, 1.4, -10), 10.0, "snow"],
+		"mine_in": ["mine", Vector3(0, 0, 20), Vector3(0, 3.5, -20), 10.0, "sun"],
+		"mine_door": ["mine", Vector3(1.5, 0, -8), Vector3(0, 2.6, -18), 10.0, "sun"],
+		"mine_hut": ["mine", Vector3(-7.5, 0, 6.5), Vector3(-13, 1.8, -3), 11.0, "sun"],
+		"mine_tower": ["mine", Vector3(3, 0, 5), Vector3(11, 3.2, -7), 15.0, "sun"],
+		"mine_dusk": ["mine", Vector3(-1, 0, 11), Vector3(-7, 1.6, 0), 20.6, "sun"],
+	}
+	var sea := G.cove.duplicate(true)
+	for v in views:
+		if not _want([v]):
+			continue
+		G.day = 4 if views[v][4] == "sun" else 88
+		G.weather = "sun"
+		G.time = 9 * 60
+		m._apply_all()
+		m.neighbours.go(views[v][0])
+		G.time = float(views[v][3]) * 60.0
+		await _frames(6)
+		var c: Vector3 = m.neighbours.centre(views[v][0])
+		await _fp_at(v, c + views[v][1], c + views[v][2])
+		m.neighbours.leave(true)
+	G.cove = sea
+	for l in range(3):
+		for q in [["a", Vector3(0, 0, 9.6), Vector3(0, 1.3, -4)], ["b", Vector3(-6.5, 0, 0.4), Vector3(4, 1.0, -7)], ["c", Vector3(3.6, 0, -4.4), Vector3(-6, 1.4, 3)], ["rock", Vector3.INF, Vector3.ZERO]]:
+			var name_ := "cave%d%s" % [l, q[0]]
+			if not _want([name_]):
+				continue
+			G.day = 4
+			G.time = 10 * 60
+			G.mining = {"day": 4, "salt": 11 + l, "broken": [[], [], []], "total": [3, 14, 50][l], "pick": l}
+			m.neighbours.go("mine")
+			m.neighbours.mine.enter()
+			if l > 0:
+				m.neighbours.mine.climb(l)
+			var r: Node3D = m.room
+			await _frames(4)
+			var from: Vector3 = q[1]
+			var to: Vector3 = q[2]
+			if from == Vector3.INF:
+				var k := 1
+				to = (r.rocks[k]["at"] as Vector3)
+				from = to - Vector3(to.x, 0, to.z - 1.0).normalized() * 2.0
+				to.y = 0.6
+				m.wild.held = 10
+				m.player.set_tool_look(10)
+			await _fp_at(name_, r.position + from, r.position + to)
+			m.wild.held = 0
+			m.leave_room()
+			m.neighbours.leave(true)
+	if _want(["signpost6"]):
+		G.time = 11 * 60
+		await _fp_at("signpost6", m.neighbours.SIGN + Vector3(1.2, 0, 5.2), m.neighbours.SIGN + Vector3(0, 1.9, 0))
+
 func _town_shots() -> void:
 	var t: Node3D = m.neighbours.town
 	var views := {"": [Vector3(0, 0, 33), Vector3(0, 2.4, 0)], "_square": [Vector3(1.5, 0, 6.6), Vector3(-0.5, 2.4, -12)], "_inn": [Vector3(4.0, 0, -11.5), Vector3(0, 3.6, -26)], "_bakery": [Vector3(-9.0, 0, -7.5), Vector3(-18, 2.6, -17)], "_loom": [Vector3(8.6, 0, -8.4), Vector3(18, 2.6, -17)], "_school": [Vector3(8.5, 0, 4.4), Vector3(22, 3.8, 3.2)], "_museum": [Vector3(-10.5, 0, 1.6), Vector3(-26, 3.2, -1.6)], "_cart": [Vector3(-2.0, 0, 0.6), Vector3(-7, 1.4, 3)], "_back": [Vector3(0.5, 0, -19.5), Vector3(-1, 1.6, 8)]}

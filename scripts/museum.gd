@@ -30,6 +30,7 @@ func build_at(at: Vector3, step: Vector3, yaw: float) -> void:
 	_tank()
 	_treasures()
 	_bug_tables()
+	_cases()
 	_gallery()
 	_desk()
 	var hz := half.y
@@ -121,6 +122,32 @@ func _bug_tables() -> void:
 			var pl := _plate(g, Vector3(c.position.x, 0.895, 0.335), Vector3(-0.9, 0, 0), 0.70)
 			_place(id, c, Vector3(0, 0.17, 0.02), 0.45, 0.30, pl, g.position + Vector3(c.position.x, 0, 0.5))
 	_board("bugs", Vector3(5.2, 3.35, 3.1), 0.0)
+
+## The shell shelf and the gem case: two long cloth-topped tables by the front window.
+func _cases() -> void:
+	for r in range(2):
+		var wing: String = ["shells", "gems"][r]
+		var ids := G.wing_ids(wing)
+		var g := _group(Vector3(-5.45, 0, 3.15 + r * 1.95))
+		var wood := B.mat("c98f5c", 0.6)
+		_soft(g, Vector3(4.9, 0.08, 0.78), Vector3(0, 0.82, 0), wood, 0.03)
+		_soft(g, Vector3(4.7, 0.16, 0.66), Vector3(0, 0.72, 0), B.mat(["8fc4d4", "b79ad0"][r], 0.7), 0.03)
+		_soft(g, Vector3(4.76, 0.03, 0.66), Vector3(0, 0.87, -0.02), B.tmat("soil", "f2dcb0", 2.0, 1.0) if r == 0 else _cloth("6a5690", 3.0), 0.012)
+		for sx in [-2.2, 0.0, 2.2]:
+			for sz in [-0.26, 0.26]:
+				B.cyl(g, 0.045, 0.032, 0.68, Vector3(sx, 0.34, sz), wood, Vector3.ZERO, 12)
+		B.solid(self, Vector3(4.9, 1.3, 0.78), g.position + Vector3(0, 0.65, 0))
+		for k in range(ids.size()):
+			var x := -2.08 + k * 0.594
+			var c := _group(Vector3(x, 0.88, -0.06), 0.0, g)
+			if r == 0:
+				B.sphere(c, 0.22, Vector3(0, 0, 0), B.tmat("soil", "f6e4bd", 3.0, 1.0), Vector3(1, 0.20, 0.9), 24)
+			else:
+				_soft(c, Vector3(0.44, 0.10, 0.42), Vector3(0, 0.045, 0), _cloth("f3e4f4", 4.0), 0.045)
+			var pl := _plate(g, Vector3(x, 0.895, 0.345), Vector3(-0.9, 0, 0), 0.54)
+			_place(ids[k], c, Vector3(0, 0.04 if r == 0 else 0.09, 0), 0.2, 0.40, pl, g.position + Vector3(x, 0, 0.55))
+	_board("shells", Vector3(-6.75, 3.0, 5.6), 0.0)
+	_board("gems", Vector3(-4.05, 3.0, 5.6), 0.0)
 
 static var _glass: StandardMaterial3D
 func _bell(c: Node3D) -> void:
@@ -265,7 +292,7 @@ func _add_fish(id: String) -> void:
 	var big := clampf(0.30 + float(G.FISHES[id]["size"][1]) / 170.0, 0.32, 0.95)
 	f.scale = Vector3.ONE * big
 	B.no_gi(piv)
-	var deep := 0.45 + 0.62 * float((k * 7) % 18) / 18.0 * 2.0
+	var deep := 0.45 + 0.62 * float((k * 11) % 28) / 28.0 * 2.0
 	fish.append({"node": piv, "x": -4.8 + fmod(k * 3.7, 9.6), "dir": 1.0 if k % 2 else -1.0, "turn": 0.0, "y": deep, "z": [-0.25, 0.1, 0.42][k % 3], "v": 0.22 + 0.05 * (k % 5), "big": big, "seed": k * 1.7})
 	shown[id] = piv
 

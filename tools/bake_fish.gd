@@ -35,6 +35,8 @@ func _run() -> void:
 	sv.add_child(cam)
 	DirAccess.make_dir_recursive_absolute("res://icons/fish")
 	for k in g.FISHES:
+		if OS.get_environment("SEA") != "" and not g.FISHES[k].get("sea", false):
+			continue
 		var f: Node3D = load("res://scripts/fishes.gd").model(k)
 		cam.size = maxf(maxf(0.62, 1.12 * float(g.FISHES[k]["look"]["h"]) + 0.13), 0.55 * float(g.FISHES[k]["look"]["long"]) + 0.02)
 		f.rotation = Vector3(0.12, -0.12, 0)

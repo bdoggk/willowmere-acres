@@ -8,7 +8,7 @@ var parts := {}
 var _holder: Node3D
 var _rest := 0
 
-const BACKS := {"farmer": "cfe5c0", "rosa": "f7cfa8", "bakery": "f9d9b8", "inn": "bfe0d2", "chef": "f6c9bb", "weaver": "d9cdee", "school": "bcdcec", "linden": "d3e4c0"}
+const BACKS := {"farmer": "cfe5c0", "rosa": "f7cfa8", "bakery": "f9d9b8", "inn": "bfe0d2", "chef": "f6c9bb", "weaver": "d9cdee", "school": "bcdcec", "linden": "d3e4c0", "nell": "bfe3ea", "gus": "ecd6b4"}
 
 func _init() -> void:
 	size = Vector2i(384, 384)

@@ -552,6 +552,10 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 		event_lbl.text = race
 	elif at == "town":
 		event_lbl.text = "In the village"
+	elif at == "cove":
+		event_lbl.text = "Shells today: %d" % G.cove.get("left", []).size()
+	elif at == "mine":
+		event_lbl.text = "Rocks here: %d" % G.rocks_left(int(main.room.level)) if main.indoors else "At the old mine"
 	elif at != "":
 		event_lbl.text = "%s  %d/%d" % [G.help_job(at)["short"], G.help_count(at), int(G.neighbour(at)["count"])] if not G.help_state(at)["won"] else "All done here"
 	elif ev:
@@ -877,7 +881,7 @@ func _tabs(list: Array) -> void:
 
 ## The little picture beside each window's title.
 const PAGE_ICON := {"garden": "flower", "market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
-	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "shop": "heart", "quiz": "star", "horse": "heart", "tour": "sun", "toured": "star", "lesson": "leaf"}
+	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "place": "heart", "shop": "heart", "quiz": "star", "horse": "heart", "tour": "sun", "toured": "star", "lesson": "leaf"}
 
 func refresh() -> void:
 	var keep := _focus_index()
@@ -928,6 +932,8 @@ func refresh() -> void:
 				_museum()
 			else:
 				_shop()
+		"place":
+			_outpost()
 		"quiz":
 			_quiz()
 		"horse":
@@ -1063,7 +1069,12 @@ func _market() -> void:
 		"Sell":
 			_text("Prices change every morning. Happy farmers (Joyful mood) and good friends of Rosa get better prices.")
 			var any := false
-			for k in G.ITEM_ORDER:
+			var listed := false
+			var with_: Array = G.ITEM_ORDER.filter(func(k): return int(G.inv[k]) > 0)
+			for k in with_ + G.ITEM_ORDER.filter(func(k): return int(G.inv[k]) == 0 and not G.FISHES.has(k) and not G.ITEMS[k].has("ore")):
+				if k == (with_[0] if not with_.is_empty() else "") or int(G.inv[k]) == 0 and not listed:
+					_heading("In your storage" if int(G.inv[k]) > 0 else "Today's prices")
+					listed = int(G.inv[k]) == 0
 				var n := int(G.inv[k])
 				var tr := G.trend(k)
 				var arrow := "  ·  up today" if tr > 0 else ("  ·  down today" if tr < 0 else "")
@@ -1278,6 +1289,17 @@ func _lane() -> void:
 		if G.shop_left(k) > 0:
 			asks.append("%s: %d %s" % [String(G.TOWN["shops"][k]["name"]).trim_prefix("The "), G.shop_left(k), String(G.ITEMS[G.shop_want(k)["item"]]["name"]).to_lower()])
 	_row("Walk to the village", shut if shut != "" else ("Wanted today:  " + "  ·  ".join(asks) if not asks.is_empty() else "They've everything they asked for today. Thank you!"), [["Set off", func(): main.neighbours.go("town"), shut == ""]], "")
+	_heading("A bit of adventure")
+	for k in ["cove", "mine"]:
+		var pl: Dictionary = G.PLACES[k]
+		var no: String = main.neighbours.away(k)
+		var news := ""
+		if k == "cove":
+			news = "%d shells on the sand" % G.shells_today(main.neighbours.cove.PLACES).size()
+		else:
+			var lv := range(3).filter(func(l): return G.mine_open(l))
+			news = "%d rocks today" % lv.reduce(func(a, l): return a + G.rocks_left(l), 0)
+		_row("%s  ·  %s" % [pl["name"], pl["who"]], String(pl["desc"]) + ("\n" + no if no != "" else ""), [["Set off", func(): main.neighbours.go(k), no == ""]], news)
 	_heading("The neighbours' farms")
 	_text("It's a %d minute walk to any of them. Each has something to help with once a day, and they always say thank you properly." % int(G.NEIGHBOURS["walk"]), 16, INK)
 	for f in G.NEIGHBOURS["farms"]:
@@ -1286,6 +1308,49 @@ func _lane() -> void:
 		var st := G.help_state(key)
 		_row("%s  ·  %s" % [f["name"], G.CUSTOMERS[f["host"]]["name"]], String(f["desc"]) + "\n" + (why if why != "" else ("You've helped here today. Call round anyway?" if st["won"] else String(G.help_job(key)["ask"]))),
 			[["Set off", func(): main.neighbours.go(key), why == ""]], "Helped today" if st["won"] else ("%d of %d" % [G.help_count(key), int(f["count"])] if G.help_count(key) > 0 else ""))
+
+## What Nell pays for shells, and Gus for crystals, against the museum's price.
+const KEEN := 1.25
+
+## Nell's crab shack at the cove and Gus's table at the mine.
+func _outpost() -> void:
+	var key: String = main.neighbours.here
+	if not G.PLACES.has(key):
+		_text("There's nobody here just now.")
+		return
+	var pl: Dictionary = G.PLACES[key]
+	var id: String = pl["host"]
+	var group := "shells" if key == "cove" else "gems"
+	modal_title.text = String(pl["shop"])
+	_tabs([])
+	var first := String(pl["who"]).get_slice(" ", 0)
+	_asker(id, String(pl["who"]), String(pl["lines"][(G.day + int(G.satchel.size())) % pl["lines"].size()]))
+	if key == "mine":
+		_heading("Pickaxes")
+		for i in range(pl["picks"].size()):
+			var pk: Dictionary = pl["picks"][i]
+			var mine: bool = i <= int(G.mining["pick"])
+			if i < int(G.mining["pick"]):
+				continue
+			_row(pk["name"], "%s  %s to break a rock, %d energy each." % [pk["desc"], ["One swing", "Two swings", "Three swings"][int(pk["hits"]) - 1], int(pk["energy"])],
+				[["In your bag" if mine else "Buy  " + G.money_text(float(pk["price"])), func(): G.buy_pick(); booth_beam(), i == int(G.mining["pick"]) + 1 and G.money >= float(pk["price"])]])
+		_text("You've broken %d rocks so far. %s" % [int(G.mining["total"]), _deeper()], 15, SOFT)
+	_heading("To eat and drink")
+	for t in pl["treats"]:
+		_treat(t)
+	_heading("%s buys %s" % [first, "shells" if key == "cove" else "crystals"])
+	var list := G.wing_ids(group).filter(func(k): return G.spares(k) > 0)
+	if list.is_empty():
+		_text("Nothing to spare just now. The first of each is always kept back for the village museum; the rest fetch a better price here than anywhere.")
+	else:
+		_text("A better price than the museum gives. The first of each is always kept back for its shelves.")
+		_wild_grid(list.map(func(k): return [k, true, "%d for %s" % [G.spares(k), G.money_text(roundf(G.spares(k) * float(G.CREATURES[k]["price"]) * KEEN))], func(): G.sell_spares(k, KEEN); booth_beam()]), 5, 104)
+
+func _deeper() -> String:
+	for l in range(1, 3):
+		if not G.mine_open(l):
+			return "%d more and the way to %s opens." % [int(G.PLACES["mine"]["levels"][l]["needs"]) - int(G.mining["total"]), String(G.PLACES["mine"]["levels"][l]["name"]).replace("The ", "the ")]
+	return "The whole mine is open to you."
 
 var shop_line := ""
 
@@ -1341,7 +1406,7 @@ func _museum() -> void:
 	if G.museum.size() == G.exhibits():
 		words = mu["full"]
 	elif G.museum.is_empty() and wants.is_empty():
-		words = "An empty museum is a sad thing. Fish, bugs, sketches, old bits and bobs out of the ground: bring me one of each!"
+		words = "An empty museum is a sad thing. Fish, bugs, sketches, old bits and bobs out of the ground: shells, crystals: bring me one of each!"
 	elif cur_tab == "Give" and not wants.is_empty():
 		words = "Oh! Is that what I think it is? We haven't got one!"
 	_asker("linden", String(mu["who"]), words)
@@ -1360,7 +1425,7 @@ func _museum() -> void:
 		"Sell spares":
 			var list := G.CREATURES.keys().filter(func(k): return G.spares(k) > 0)
 			if list.is_empty():
-				_text("No spares on you just now. Linden buys extra bugs, sketches and finds for the other museums. The first of each is always kept back for the shelves here.")
+				_text("No spares on you just now. Linden buys extra bugs, sketches, shells, crystals and finds for the other museums. The first of each is always kept back for the shelves here.")
 			else:
 				_text("Linden passes these on to the other museums. The first of each is always kept back for the shelves here.")
 				_wild_grid(list.map(func(k): return [k, true, "%d for %s" % [G.spares(k), G.money_text(G.spares(k) * float(G.CREATURES[k]["price"]))], func(): G.sell_spares(k)]), 5, 104)
@@ -1374,7 +1439,7 @@ func _museum() -> void:
 			if G.museum.size() == G.exhibits():
 				_text("There's nothing left to find. The whole valley is in here, thanks to you.")
 			elif wants.is_empty():
-				_text("Nothing new on you just now. Look for bugs in the flowers and on tree trunks, sketch the wild animals, dig where the ground twinkles, and keep one of each fish you catch. Your nature book in the journal says where and when.")
+				_text("Nothing new on you just now. Look for bugs in the flowers and on tree trunks, sketch the wild animals, dig where the ground twinkles, comb the beach at Shell Cove, break rocks in the old mine, and keep one of each fish you catch. Your nature book in the journal says where and when.")
 			else:
 				_wild_grid(wants.map(func(k): return [k, true, "Give", func(): G.donate(k); booth_beam()]), 5, 104)
 				if wants.size() > 1:
@@ -2128,8 +2193,8 @@ const GARDEN_TABS := {
 	"Flowers and green": ["roundbed", "longbed", "barrel", "barrow", "rosearch", "hedge", "topball", "topbunny", "toadstools", "pumpkins"],
 	"Sit and rest": ["gbench", "deckchair", "hammock", "gswing", "gtable", "blanket", "gazebo"],
 	"Paths and fences": ["picket", "stones", "paving", "decking"],
-	"Water and light": ["lamp", "strings", "firepit", "fountain", "lilypool", "well"],
-	"Fun things": ["gnome", "flamingo", "pinwheel", "scare", "birdtable", "sbath", "sundial", "kennel", "henstatue", "windmill"]}
+	"Water and light": ["lamp", "strings", "firepit", "fountain", "lilypool", "well", "crystals"],
+	"Fun things": ["gnome", "flamingo", "pinwheel", "scare", "birdtable", "sbath", "sundial", "kennel", "henstatue", "windmill", "beachbrolly"]}
 
 ## Picture cards, three to a row: [piece, small text, can press, what it does].
 func _cards(list: Array) -> void:

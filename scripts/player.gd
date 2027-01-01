@@ -137,6 +137,12 @@ func _build_tool(t: Node3D, kind: int) -> void:
 			# the net: a long light pole, a hoop and a soft gauze bag
 			B.cyl(t, 0.018, 0.022, 1.3, Vector3(0, 0, 0.5), B.mat("e0b684", 0.7), Vector3(PI / 2.0, 0, 0), 12)
 			Hands.net_bag(t, Vector3(0, 0, 1.36), 0.22, Vector3(0, -1, 0), B.mat("e0705e", 0.5))
+		10:
+			var pk := Node3D.new()
+			pk.position = Vector3(0, 0, 0.38)
+			pk.rotation.x = PI / 2.0
+			t.add_child(pk)
+			preload("res://scripts/mine.gd").pickaxe(pk, G.pickaxe()["col"])
 		9:
 			# a sketchbook
 			B.mesh_inst(t, B.round_box(Vector3(0.24, 0.03, 0.32), 0.012), Vector3(0, 0.02, 0.1), B.mat("7f9fc4", 0.8))

@@ -592,7 +592,62 @@ def pumpkin():
     return s.mix(.22, 1.8, -22)
 
 
-SONGS = dict(title=title, spring=spring, summer=summer, autumn=autumn, winter=winter, evening=evening, rain=rainy, home=home, fair=fair, pumpkin=pumpkin, village=village, inn=inn)
+def cove():
+    """Shell Cove: an easy sway with a ukulele's lilt, for walking along the edge of the water."""
+    A = "A4:1 C5:.5 D5:.5 F5:1.5 D5:.5 | C5:1 A4:.5 C5:.5 D5:2 | Bb4:1 D5:.5 F5:.5 A5:1.5 G5:.5 | G5:3 r:1 | A5:1 G5:.5 F5:.5 D5:1.5 F5:.5 | C5:1 D5:.5 F5:.5 A4:2 | Bb4:1 A4:.5 G4:.5 C5:1 E5:1 | F5:3 r:1"
+    Ac = "F Dm Bbmaj7 C F Am7 Gm7 F"
+    B_ = "D5:1.5 E5:.5 F5:1 A5:1 | G5:1 E5:1 C5:2 | D5:1.5 E5:.5 F5:1 C6:1 | Bb5:1 A5:1 G5:2 | A5:1.5 F5:.5 D5:1 F5:1 | E5:1 C5:1 G5:2 | F5:1 D5:1 Bb4:1 D5:1 | C5:3 r:1"
+    Bc = "Dm Am7 Bbmaj7 C Dm Am7 Gm7 C7"
+    s = Song(92, swing=.56, seed=51)
+    sway = [(0, (0, 1, 2), .6), (1.5, (0, 1, 2), .8), (2.5, (0, 1, 2), .6), (3.5, (0, 1, 2), .7)]
+    oom = [(0, 0, 1.3, 1), (2.5, 1, 1.2, .8)]
+    dr = [(S.shaker, 0, .14, -.4), (S.shaker, 1, .20, -.4), (S.shaker, 2, .14, -.4), (S.shaker, 3, .20, -.4), (S.block, 1.5, .14, .4), (S.block, 3, .11, .4)]
+    s.pattern(S.guitar, "F Dm Bbmaj7 C7", 0, sway, .34, 62, -.25, .5)
+    s.low("F Dm Bbmaj7 C7", 0, oom, .42)
+    a = 16
+    for k, (t, c, lead, v) in enumerate(((A, Ac, S.flute, .44), (A, Ac, S.marimba, .46), (B_, Bc, S.clarinet, .42), (A, Ac, S.flute, .44), (B_, Bc, S.accordion, .34), (A, Ac, S.clarinet, .44))):
+        s.lead(lead, t, a, v, .12, 0, .92)
+        s.pattern(S.guitar, c, a, sway, .34, 62, -.25, .5)
+        if t is B_:
+            s.pad(S.strings, c, a, .22)
+            s.pattern(S.marimba, c, a, ARP, .16, 65, .4)
+        s.low(c, a, oom, .44)
+        if k:
+            s.beat(8, a, dr)
+        a += 32
+    s.lead(S.musicbox, "C5:1 F5:1 A5:1 C6:1 | F5:4", a, .32, .1)
+    s.pattern(S.guitar, "Bbmaj7 F", a, sway[:1], .34, 62, -.25, 1.5)
+    s.low("Bbmaj7 F", a, oom[:1], .44)
+    return s.mix(.24, 2.0, -22)
+
+
+def mine():
+    """Down the old mine: slow drops of bells in a big dark room, and something glittering."""
+    A = "E5:2 B5:1 A5:1 | F#5:3 r:1 | G5:2 D5:1 E5:1 | B4:3 r:1 | C5:1 E5:1 G5:1 B5:1 | A5:3 F#5:1 | G5:1 F#5:1 E5:1 D5:1 | E5:3 r:1"
+    Ac = "Em9 Bm7 Cmaj7 G Am7 D Cmaj7 Em"
+    B_ = "G5:2 B5:2 | A5:1 F#5:1 D5:2 | E5:2 G5:2 | F#5:3 r:1 | C5:1 E5:1 A5:2 | B5:1 A5:1 F#5:2 | E5:2 D5:1 B4:1 | E5:3 r:1"
+    Bc = "Cmaj9 D Em7 Bm7 Am7 D Cmaj7 Em"
+    s = Song(66, seed=52)
+    drip = [(0, (0,), .9), (1, (2,), .55), (1.5, (1,), .6), (2.5, (2,), .6), (3.5, (1,), .45)]
+    slow = [(0, 0, 3.4, 1)]
+    s.pattern(S.marimba, "Em9 Cmaj7", 0, drip, .24, 64, -.35, 1.2)
+    s.pad(S.strings, "Em9 Cmaj7", 0, .22)
+    s.low("Em9 Cmaj7", 0, slow, .34)
+    a = 8
+    for k, (t, c, lead, v) in enumerate(((A, Ac, S.musicbox, .40), (B_, Bc, S.flute, .36), (A, Ac, S.clarinet, .34), (A, Ac, S.musicbox, .40))):
+        s.lead(lead, t, a, v, .1)
+        s.pattern(S.marimba, c, a, drip, .22, 64, -.35, 1.2)
+        s.pad(S.strings, c, a, .26)
+        s.low(c, a, slow, .36)
+        if k >= 2:
+            s.under(S.musicbox, t, c, a, .12, .4)
+        a += 32
+    s.lead(S.musicbox, "B5:2 G5:2 | E5:4", a, .34, .1)
+    s.pad(S.strings, "Cmaj7 Em", a, .22)
+    return s.mix(.42, 3.4, -23)
+
+
+SONGS = dict(cove=cove, mine=mine, title=title, spring=spring, summer=summer, autumn=autumn, winter=winter, evening=evening, rain=rainy, home=home, fair=fair, pumpkin=pumpkin, village=village, inn=inn)
 
 
 # ================================================================ little flourishes

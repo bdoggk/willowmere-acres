@@ -31,6 +31,8 @@ const ICON_COL := {
 
 ## Which icon suits a menu row, by a word in its title.
 const WORD_ICON := {
+	"sardine": "fish", "mackerel": "fish", "sea bass": "fish", "red mullet": "fish", "sea bream": "fish", "cod": "fish", "wrasse": "fish", "pufferfish": "fish", "tuna": "fish", "moonfish": "fish",
+	"ore": "star",
 	"wheat": "wheat", "potato": "potato", "potatoes": "potato", "carrot": "carrot", "carrots": "carrot", "corn": "corn",
 	"tomato": "tomato", "tomatoes": "tomato", "strawberry": "berry", "strawberries": "berry", "blackberry": "berry", "blackberries": "berry",
 	"holly": "berry", "pumpkin": "pumpkin", "pumpkins": "pumpkin", "sunflower": "flower", "sunflowers": "flower", "honey": "flower",

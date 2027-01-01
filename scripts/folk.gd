@@ -418,7 +418,7 @@ static func set_bend(p: Dictionary, limb: String, a: float) -> void:
 		h.rotation.x = a
 
 # ------------------------------------------------------------------ things they carry and wear
-const TRIM := {"bakery": ["e59aa2", "fff8ea"], "school": ["4f9a90", "f3cf7c"], "inn": ["8d62a8", "f6ead2"], "chef": ["d9584a", "fdf6e6"], "weaver": ["7fa86a", "8f7fc4"], "rosa": ["e8804a", "fdf6e6"], "linden": ["5f8f6c", "f6d98a"]}
+const TRIM := {"bakery": ["e59aa2", "fff8ea"], "school": ["4f9a90", "f3cf7c"], "inn": ["8d62a8", "f6ead2"], "chef": ["d9584a", "fdf6e6"], "weaver": ["7fa86a", "8f7fc4"], "rosa": ["e8804a", "fdf6e6"], "linden": ["5f8f6c", "f6d98a"], "nell": ["4f93b8", "fff8ea"], "gus": ["e0a24a", "fdf6e6"]}
 
 ## Puts something fitting in their left hand: bread, books, flowers, vegetables or wool.
 static func give(p: Dictionary) -> void:
@@ -534,7 +534,7 @@ static func dress_for(p: Dictionary, wet: bool, cold: bool) -> void:
 
 ## A cream speech bubble over someone's head. Returns {node, text, t}.
 ## A paper hat for a birthday party, perched on top of whatever they already wear.
-const HAT_AT := {"chef": [Vector3(-0.02, 0.20, -0.03), "7fbfe0", "f9cf62"], "bakery": [Vector3(0, 0.05, 0), "8fc4b8", "ee8a7a"], "weaver": [Vector3(0, 0.0, 0), "f3cf7c", "a99be0"], "rosa": [Vector3.ZERO, "7fbfe0", "f9cf62"], "inn": [Vector3.ZERO, "97cc7e", "f59ab0"], "school": [Vector3.ZERO, "ee7a6a", "f9cf62"], "linden": [Vector3.ZERO, "97cc7e", "f9cf62"]}
+const HAT_AT := {"chef": [Vector3(-0.02, 0.20, -0.03), "7fbfe0", "f9cf62"], "bakery": [Vector3(0, 0.05, 0), "8fc4b8", "ee8a7a"], "weaver": [Vector3(0, 0.0, 0), "f3cf7c", "a99be0"], "rosa": [Vector3.ZERO, "7fbfe0", "f9cf62"], "inn": [Vector3.ZERO, "97cc7e", "f59ab0"], "school": [Vector3.ZERO, "ee7a6a", "f9cf62"], "linden": [Vector3.ZERO, "97cc7e", "f9cf62"], "nell": [Vector3(0, 0.0, 0), "7fbfe0", "ee7a6a"], "gus": [Vector3(-0.02, 0.20, -0.03), "f9cf62", "7fbfe0"]}
 
 static func party_hat(p: Dictionary, on: bool) -> void:
 	if not p.has("paper_hat"):

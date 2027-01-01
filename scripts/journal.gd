@@ -189,6 +189,10 @@ func move_sel(dir: Vector2) -> void:
 
 ## Controller: previous or next skill branch (selects that branch's first skill).
 func cycle_branch(d: int) -> void:
+	if tab == "fish":
+		fish_page = "sea" if fish_page == "pond" else "pond"
+		refresh()
+		return
 	if tab == "nature":
 		var pages := NATURE.map(func(p): return p[0])
 		nature_page = pages[(pages.find(nature_page) + d + pages.size()) % pages.size()]
@@ -492,7 +496,14 @@ func _build_fish() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
 	v.add_child(head)
-	head.add_child(_lbl("Fish of Willowmere pond", 26, TEXT, serif))
+	for pg in [["pond", "Pond fish"], ["sea", "Sea fish"]]:
+		var of_it: Array = G.FISHES.keys().filter(func(k): return G.FISHES[k].has("sea") == (pg[0] == "sea"))
+		var btn := Button.new()
+		btn.text = "%s  %d/%d" % [pg[1], of_it.filter(func(k): return G.fish_log.has(k)).size(), of_it.size()]
+		UI.style_tab(btn, pg[0] == fish_page, 18)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.pressed.connect(func(): fish_page = pg[0]; refresh())
+		head.add_child(btn)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
@@ -504,12 +515,14 @@ func _build_fish() -> void:
 			break
 	head.add_child(_lbl("%d of %d kinds%s" % [got, G.FISHES.size(), next], 16, ACCENT_HI, serif))
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 6 if fish_page == "pond" else 5
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	v.add_child(grid)
-	var now := G.fish_chances(true)
+	var now := G.fish_chances(true, false, fish_page == "sea")
 	for k in G.FISHES:
+		if G.FISHES[k].has("sea") != (fish_page == "sea"):
+			continue
 		var f: Dictionary = G.FISHES[k]
 		var known := G.fish_log.has(k)
 		var cell := PanelContainer.new()
@@ -541,12 +554,13 @@ func _build_fish() -> void:
 			dot.custom_minimum_size = Vector2(10, 10)
 			dot.add_theme_stylebox_override("panel", UI.box(Color(SEASON_COL[s]) if s in f["seasons"] else Color("efe4cd"), 5))
 			dots.add_child(dot)
-	var foot := _lbl("Green frames can bite right now. The dots are spring, summer, autumn and winter.", 13, DIM)
+	var foot := _lbl(("Green frames can bite right now. " if fish_page == "pond" else "Cast from the beach or the jetty at Shell Cove. Green frames can bite right now. ") + "The dots are spring, summer, autumn and winter.", 13, DIM)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(foot)
 
 var nature_page := "bugs"
-const NATURE := [["bugs", "Bugs"], ["animals", "Wild animals"], ["finds", "Buried finds"]]
+const NATURE := [["bugs", "Bugs"], ["animals", "Animals"], ["finds", "Buried finds"], ["shells", "Shells"], ["gems", "Crystals"]]
+var fish_page := "pond"
 
 ## Everything wild: what you've met, and where and when to look for the rest.
 func _build_nature() -> void:
@@ -577,14 +591,14 @@ func _build_nature() -> void:
 	head.add_child(sp)
 	head.add_child(_lbl("%d of %d in the village museum" % [G.museum.size(), G.exhibits()], 16, ACCENT_HI, serif))
 	var grid := GridContainer.new()
-	grid.columns = 6 if nature_page != "animals" else 5
+	grid.columns = {"bugs": 6, "animals": 5, "finds": 6}.get(nature_page, 4)
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	v.add_child(grid)
 	for k in G.wing_ids(nature_page):
 		var c: Dictionary = G.CREATURES[k]
 		var known: bool = G.nature.has(k)
-		var now: bool = nature_page != "finds" and G.wild_about(k)
+		var now: bool = c.has("seasons") and G.wild_about(k)
 		var cell := PanelContainer.new()
 		cell.custom_minimum_size = Vector2(180 if nature_page != "animals" else 214, 0)
 		cell.add_theme_stylebox_override("panel", UI.box(Color.WHITE if known else UI.CREAM, 16, 8, 6, UI.SAGE if now else UI.EDGE, 2))
@@ -594,11 +608,11 @@ func _build_nature() -> void:
 		cell.add_child(cv)
 		var mid := CenterContainer.new()
 		cv.add_child(mid)
-		mid.add_child(Critters.pic(k, known, {"bugs": 72, "animals": 108, "finds": 108}[nature_page]))
+		mid.add_child(Critters.pic(k, known, {"bugs": 72, "animals": 108, "finds": 108, "shells": 108, "gems": 108}[nature_page]))
 		var nm := _lbl(c["name"] if known else "? ? ?", 16, TEXT if known else DIM, serif)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cv.add_child(nm)
-		var verb: String = {"bugs": "Caught", "animals": "Sketched", "finds": "Dug up"}[nature_page]
+		var verb: String = {"bugs": "Caught", "animals": "Sketched", "finds": "Dug up", "shells": "Picked up", "gems": "Chipped out"}[nature_page]
 		var line := String(c["hint"])
 		if known:
 			line = "%s %d  ·  %s" % [verb, int(G.nature[k]), "in the museum" if k in G.museum else ("for the museum!" if int(G.satchel.get(k, 0)) > 0 else "museum needs one")]
@@ -608,7 +622,7 @@ func _build_nature() -> void:
 		hl.custom_minimum_size = Vector2(162 if nature_page != "animals" else 196, 34)
 		hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cv.add_child(hl)
-		if nature_page != "finds":
+		if c.has("seasons"):
 			var dots := HBoxContainer.new()
 			dots.alignment = BoxContainer.ALIGNMENT_CENTER
 			dots.add_theme_constant_override("separation", 5)
@@ -618,7 +632,7 @@ func _build_nature() -> void:
 				dot.custom_minimum_size = Vector2(10, 10)
 				dot.add_theme_stylebox_override("panel", UI.box(Color(SEASON_COL[s]) if s in c["seasons"] else Color("efe4cd"), 5))
 				dots.add_child(dot)
-	var foot := _lbl({"bugs": "Green frames are about right now. Walk, don't jog: they hear you coming. The dots are spring, summer, autumn and winter.", "animals": "Green frames are about right now. Stand still and sketch from a little way off. The dots are spring, summer, autumn and winter.", "finds": "Look for cracked earth with a twinkle in it. There are three fresh spots on the farm every day."}[nature_page], 13, DIM)
+	var foot := _lbl({"bugs": "Green frames are about right now. Walk, don't jog: they hear you coming. The dots are spring, summer, autumn and winter.", "animals": "Green frames are about right now. Stand still and sketch from a little way off. The dots are spring, summer, autumn and winter.", "finds": "Look for cracked earth with a twinkle in it. There are three fresh spots on the farm every day.", "shells": "The tide leaves fresh shells at Shell Cove every morning, and more of the good ones after rain. Take the signpost at the end of your road.", "gems": "Crystals glow among the rocks in the old mine, and there are fresh ones every morning. The best are at the bottom."}[nature_page], 13, DIM)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(foot)
 
