@@ -324,18 +324,6 @@ def lever(i):
 
 
 # ================================================================ animals
-@takes("bark", 3)
-def bark(i):
-    f = (1.0, 1.1, .93)[i]
-    one = lambda s: throat([(0, 300 * f), (.25, 520 * f), (1, 270 * f)], [([(0, 500), (.3, 1000), (1, 600)], 260, 1), (1900, 500, .4), (3200, 700, .15)], .15, [(0, 0), (.07, 1), (.5, .7), (1, 0)], .16, .5, .8, s)
-    return air(place([(0, one(i)), (.21, one(i + 5) * .85)] if i != 2 else [(0, one(i))], .42), .5, .12)
-
-
-@sound("pant")
-def pant(i):
-    return norm(place([(k * .24, puff(.16, 900 + 500 * (k % 2), 3600, .05, .04, .6)) for k in range(5)], 1.3), .5)
-
-
 @takes("moo", 3)
 def moo(i):
     p = (1.0, 1.12, .9)[i]
@@ -762,7 +750,7 @@ def bells(i):
 
 
 # how loud each family sits, before the game's own mixing
-LEVEL = {"whistle": -26, "neigh": -25, "snort": -28, "hoof": -29, "rocket": -27, "boom": -20, "crackle": -27, "carve": -24, "roll": -25, "bells": -27, "step": -30, "tap": -27, "tool": -26, "open": -27, "close": -28, "toast": -27, "nope": -25, "paper": -28, "peep": -26, "pant": -28, "loop_wind": -30, "loop_crickets": -32, "loop_rain": -27, "loop_lake": -30, "loop_sea": -27, "loop_cave": -33, "gull": -30, "pick": -24, "rock": -22, "crystal": -25, "loop_fire": -31,
+LEVEL = {"whistle": -26, "neigh": -25, "snort": -28, "hoof": -29, "rocket": -27, "boom": -20, "crackle": -27, "carve": -24, "roll": -25, "bells": -27, "step": -30, "tap": -27, "tool": -26, "open": -27, "close": -28, "toast": -27, "nope": -25, "paper": -28, "peep": -26, "loop_wind": -30, "loop_crickets": -32, "loop_rain": -27, "loop_lake": -30, "loop_sea": -27, "loop_cave": -33, "gull": -30, "pick": -24, "rock": -22, "crystal": -25, "loop_fire": -31,
          "bird": -26, "cuckoo": -30, "bong": -27, "piano": -22, "owl": -28, "frog": -27, "bee": -29, "talk": -25, "loop_engine": -26, "thunder": -30, "hearts": -25, "seeds": -27}
 
 if __name__ == "__main__":

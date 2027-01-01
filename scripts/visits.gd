@@ -316,8 +316,6 @@ func tea() -> void:
 	m.pitch = 0.10
 	m.player.face = PI / 2.0
 	m.rig.global_position = m.player.global_position + Vector3(0, m.EYE, 0)
-	m.dog.position = TEA + Vector3(-0.5, 0, 1.7)
-	m.dog.target = m.dog.position
 	m.neighbours._blink()
 	m.sfx.play("water", -8.0)
 

@@ -1,5 +1,5 @@
 extends Node3D
-## Wandering animal (chicken, cow, pig, sheep) or the farm dog that follows the player.
+## A wandering animal: chicken, cow, pig or sheep.
 
 var kind := "chicken"
 var parts := {}
@@ -7,7 +7,6 @@ var pen := Rect2()
 var target := Vector3.ZERO
 var wait := 0.0
 var walk_t := 0.0
-var follow: Node3D
 var rng := RandomNumberGenerator.new()
 var happy_t := 0.0
 var rng_seed := 0
@@ -17,7 +16,6 @@ var watch: Node3D          # the farmer, to look round at
 var nap := 0.0
 var snore_t := 0.0
 var indoor := false
-var dash := 8.0             # how fast the dog can run: quicker when you're riding
 var eager := false          # runs flat out to keep up with whoever it follows
 
 ## How far each sinks down when it settles for the night.
@@ -39,8 +37,6 @@ func setup(k: String, area: Rect2, seed_v: int, young: bool = false) -> void:
 			parts = B.pig(self, rng)
 		"sheep":
 			parts = B.sheep(self, rng)
-		"dog":
-			parts = B.dog(self)
 	if baby:
 		Folk.make_baby(parts, kind)
 		scale = Vector3.ONE * float(BABY_SIZE[kind]) * rng.randf_range(0.94, 1.06)
@@ -53,33 +49,9 @@ func _rand_point() -> Vector3:
 	return Vector3(rng.randf_range(pen.position.x, pen.end.x), 0, rng.randf_range(pen.position.y, pen.end.y))
 
 func _process(delta: float) -> void:
-	var spd := {"chicken": 1.1, "cow": 0.7, "pig": 0.9, "sheep": 0.75, "dog": 4.6}[kind] as float
+	var spd := {"chicken": 1.1, "cow": 0.7, "pig": 0.9, "sheep": 0.75}[kind] as float
 	var dest := target
-	if kind == "dog" and follow:
-		var fp := follow.global_position
-		var d := fp.distance_to(position)
-		if d > 3.2:
-			dest = fp
-			wait = 0
-			spd = clampf(d * 1.4, 2.0, dash)
-		else:
-			spd = 1.4
-			if target.distance_to(fp) > 2.9:
-				target = fp + Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
-			dest = target
-	if snug_t > 0.0 and kind == "dog" and follow:
-		# trots round to stand in front of you and look up
-		snug_t -= delta
-		wait = 0.0
-		spd = 4.5
-		var f := follow.global_basis.z
-		dest = follow.global_position + (f * 1.05 + follow.global_basis.x * -0.2)
-		dest.y = 0.0
-		target = dest
-		if dest.distance_to(position) < 0.3:
-			wait = 0.05
-			rotation.y = lerp_angle(rotation.y, atan2(f.x, f.z) + PI - 0.6, clampf(delta * 8.0, 0, 1))
-	var asleep := kind != "dog" and not indoor and (G.time >= 20.5 * 60.0 or G.time < 5.5 * 60.0)
+	var asleep := not indoor and (G.time >= 20.5 * 60.0 or G.time < 5.5 * 60.0)
 	if baby and is_instance_valid(mum) and not asleep:
 		# keep close: run to catch up, then potter round mum's feet
 		var gap := mum.position.distance_to(position)
@@ -90,13 +62,13 @@ func _process(delta: float) -> void:
 			wait = 0.0
 			spd = clampf(gap * 1.3, 1.6, 8.0) if eager else spd * clampf(gap * 0.6, 1.2, 2.6)
 		dest = target
-	if happy_t > 0.0 and kind != "dog" or asleep:
+	if happy_t > 0.0 or asleep:
 		dest = position
 		wait = maxf(wait, 0.3)
 	var to := dest - position
 	to.y = 0
 	var moving := false
-	if wait > 0 and not (kind == "dog" and follow and follow.global_position.distance_to(position) > 3.2):
+	if wait > 0:
 		wait -= delta
 	elif to.length() > 0.3:
 		var step := to.normalized() * spd * delta
@@ -104,13 +76,8 @@ func _process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), clampf(delta * 6.0, 0, 1))
 		moving = true
 	else:
-		if kind != "dog":
-			wait = rng.randf_range(1.5, 6.0)
-			target = _rand_point()
-		else:
-			wait = rng.randf_range(2.0, 5.0)
-			if follow:
-				target = follow.global_position + Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
+		wait = rng.randf_range(1.5, 6.0)
+		target = _rand_point()
 	walk_t += delta * (spd * (3.0 if not baby else 4.6) if moving else 0.0)
 	_pose(delta, moving, asleep)
 
@@ -160,15 +127,12 @@ func _pose(delta: float, moving: bool, asleep: bool) -> void:
 			parts["fleece"].scale = parts["fleece"].scale.lerp(Vector3(1, fs, fs), 0.05)
 		if kind == "pig":
 			parts["tail"].rotation.z = sin(t * (9.0 if happy_t <= 0.0 else 18.0) + own) * 0.4 * (1.0 - lie)
-		elif kind == "dog":
-			parts["tail"].rotation.y = sin(t * (10.0 if happy_t > 0 else 5.0)) * 0.6
-			nod = -0.42 if snug_t > 0 and not moving else -0.2 if happy_t > 0 else 0.0
 	if baby and moving:
 		y += absf(sin(walk_t * 0.9)) * (0.16 if kind != "chicken" else 0.05)   # little ones bound along
-	if happy_t > 0.0 and kind != "dog":
+	if happy_t > 0.0:
 		y += absf(sin(t * 8.0 + own)) * (0.05 if kind == "cow" else 0.11)
 	root.position.y = lerpf(y, -float(LIE.get(kind, 0.0)), lie)
-	root.rotation.z = sin(t * 8.0 + own) * 0.05 if happy_t > 0.0 and kind != "dog" else 0.0
+	root.rotation.z = sin(t * 8.0 + own) * 0.05 if happy_t > 0.0 else 0.0
 	root.scale.y = 1.0 + sin(t * lerpf(2.2, 1.3, lie) + own) * lerpf(0.008, 0.02, lie)   # breathing
 	head.rotation.x = lerpf(head.rotation.x, lerpf(nod, 0.32, lie), ease_k if kind != "chicken" else 1.0)
 	head.rotation.y = lerpf(head.rotation.y, lerpf(turn, 0.35, lie), ease_k)
@@ -202,12 +166,6 @@ func _snore() -> void:
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8).set_delay(1.4)
 	tw.parallel().tween_property(l, "outline_modulate:a", 0.0, 0.8).set_delay(1.4)
 	tw.tween_callback(l.queue_free)
-
-## Comes in front of the player for a cuddle.
-var snug_t := 0.0
-func snuggle() -> void:
-	snug_t = 2.8
-	happy_t = 3.4
 
 func cheer() -> void:
 	happy_t = 3.0

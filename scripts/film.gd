@@ -205,7 +205,6 @@ func _run() -> void:
 	cl.layer = 100
 	add_child(cl)
 	cl.add_child(ptr)
-	m.dog.position = Vector3(6, 0, -18)
 	var t0 := Time.get_ticks_msec()
 	await call("_" + which)
 	print("FILMED %s %d frames in %d s" % [which, n, (Time.get_ticks_msec() - t0) / 1000])
@@ -239,7 +238,6 @@ func _start_at(p: Vector3, look: Vector3) -> void:
 # ---------------------------------------------------------------- the films
 func _walk_about() -> void:
 	_start_at(Vector3(0.5, 0, -24.5), Vector3(0, 0, -10))
-	m.dog.position = Vector3(3.0, 0, -23.5)
 	own = false
 	m.pitch = 0.25
 	await _begin()
@@ -462,7 +460,6 @@ func _ride() -> void:
 	var h: Node3D = m.horse
 	h.body.position = Vector3(-88.5, 0, 26.0)
 	h.state = "stay"
-	m.dog.position = Vector3(-98, 0, 34)
 	_start_at(Vector3(-79.0, 0, 33.5), h.body.position)
 	off = Vector3(3.6, 2.4, 3.6)
 	at = Vector3(-1.0, 1.0, 0)
@@ -583,7 +580,6 @@ func _garden() -> void:
 	G.money = 5000.0
 	G.garden = [{"id": "picket", "c": 0, "x": 5.0, "z": -10.6, "t": 0, "w": 0}, {"id": "picket", "c": 0, "x": 7.0, "z": -10.6, "t": 0, "w": 0}, {"id": "roundbed", "c": 1, "x": 10.6, "z": -9.0, "t": 0, "w": 0}]
 	m.garden.furnish()
-	m.dog.position = Vector3(3.2, 0, -7.0)
 	_start_at(Vector3(4.6, 0, -5.4), Vector3(9.4, 0, -8.6))
 	own = false
 	G.third_person = false
@@ -623,7 +619,6 @@ func _wild() -> void:
 	G.day = 3
 	G.time = 11.0 * 60.0
 	G.nature = {"old_coin": 1, "fox": 1, "peacock_butterfly": 1}
-	m.dog.position = Vector3(0, 0, -20)
 	w.clear()
 	w.look_in = 9999.0
 	var b := Vector3(20, 0, 18)
@@ -650,7 +645,6 @@ func _wild() -> void:
 	await _roll(2.4)
 	# a fox in the long grass
 	rolling = false
-	m.dog.position = Vector3(0, 0, -20)
 	var f := b + Vector3(-3.5, 0, -2.5)
 	_start_at(f + Vector3(1.5, 0, 4.6), f)
 	w.was = Vector3.INF
@@ -673,7 +667,6 @@ func _wild() -> void:
 	w.clear()
 	G.dig_day = G.day
 	G.digs = [[b.x - 1.5, b.z + 2.0]]
-	m.dog.position = Vector3(0, 0, -20)
 	w.refresh()
 	var d := b + Vector3(-1.5, 0, 2)
 	_start_at(d + Vector3(0.6, 0, 1.55), d)

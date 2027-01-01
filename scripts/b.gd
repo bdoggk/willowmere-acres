@@ -589,9 +589,6 @@ static func fern_mesh(fronds: int, length: float, seed_v: int) -> ArrayMesh:
 	return st.commit()
 
 # ---------------- animals (sculpted models, see folk.gd) ----------------
-static func dog(parent: Node3D) -> Dictionary:
-	return Folk.beast(parent, "dog")
-
 static func chicken(parent: Node3D, rng: RandomNumberGenerator) -> Dictionary:
 	return Folk.beast(parent, "chicken", rng.randi() % 4)
 

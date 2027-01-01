@@ -97,7 +97,6 @@ func build_at(at: Vector3, out: Vector3) -> void:
 	ladder = DOWN[level]
 	half = Vector2(15, 15)
 	tall = [4.6, 5.6, 6.6][level]
-	dog_spot = Vector3(1.3, 0, 10.6)
 	bumps.seed = 5 + level
 	bumps.frequency = 0.03
 	rng.seed = 40 + level

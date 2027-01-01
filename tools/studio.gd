@@ -84,8 +84,7 @@ func _run() -> void:
 			f.set_shader_parameter("gaze", Vector2.ZERO)
 		else:
 			match who[i]:
-				"dog": B.dog(h)
-				"calf", "lamb", "piglet", "chick", "pretty_cow", "pretty_pig", "pretty_sheep", "glad_pig", "glad_dog", "glad_cow", "glad_sheep", "glad_chicken", "nap_sheep", "nap_cow":
+				"calf", "lamb", "piglet", "chick", "pretty_cow", "pretty_pig", "pretty_sheep", "glad_pig", "glad_cow", "glad_sheep", "glad_chicken", "nap_sheep", "nap_cow":
 					var grown := who[i].contains("_")
 					var kd: String = who[i].get_slice("_", 1) if grown else {"calf": "cow", "lamb": "sheep", "piglet": "pig", "chick": "chicken"}[who[i]]
 					var pt := Folk.beast(h, kd, i)

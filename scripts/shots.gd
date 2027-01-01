@@ -195,17 +195,6 @@ func _run() -> void:
 		await _shot("fp_fishing")
 		m.fishing = {}
 		m.bobber.visible = false
-	if _want(["fp_petting"]):
-		G.time = 10 * 60
-		m.player.global_position = Vector3(3, 0, -12)
-		m.dog.global_position = Vector3(3.0, 0, -13.6)
-		m.yaw = 0.0
-		m.pitch = 0.2
-		await _frames(20)
-		m.dog.global_position = Vector3(2.9, 0, -13.5)
-		m._pet_dog()
-		await get_tree().create_timer(1.3).timeout
-		await _shot("fp_petting")
 	# the farmer's wardrobe
 	var girl := {"hair": "braids", "hat": "flowers", "outfit": "dress", "main": "e59aa2", "hair_col": "c9562e", "lashes": "long"}
 	var rider := {"hair": "waves", "hat": "western", "outfit": "flannel", "top": "d9584a", "skin": "8a5638", "hair_col": "2c211f"}
@@ -253,10 +242,7 @@ func _run() -> void:
 		m.player.global_position = Vector3(3, 0, -12)
 		m._pick_slot(3 if hand else 0)
 		if String(v[0]).begins_with("look_pet"):
-			m.dog.global_position = Vector3(3.0, 0, -13.1)
 			await _frames(10)
-			m.dog.global_position = Vector3(3.0, 0, -13.1)
-			m._pet_dog()
 			m.player.face = PI
 			m.player.swing = 0.0
 			var c := Camera3D.new()
@@ -356,8 +342,6 @@ func _run() -> void:
 	if _want(["wild_finds", "wild_birds", "wild_flutter"]):
 		G.time = 10 * 60
 		var o := Vector3(3, 0, -16)
-		m.dog.set_process(false)
-		m.dog.global_position = Vector3(40, 0, 40)
 		var lf = m.life
 		var made := []
 		for k in ["mushroom", "blackberry", "holly", "branch"]:
@@ -385,7 +369,6 @@ func _run() -> void:
 				(w[0] as Node3D).rotation.z = 0.35 * float(w[1])
 		await _fp_at("wild_flutter", o + Vector3(0, 0, 1.6), o + Vector3(0, 1.4, 0.4))
 		lf.set_process(true)
-		m.dog.set_process(true)
 	if _want(["fp_sale"]):
 		for f in m.fields:
 			if f.sign_node and float(f.def["price"]) > 0.0:
@@ -665,13 +648,6 @@ func _run() -> void:
 			pg.rotation.y = yw + 0.5
 			await _shot("pig_face")
 			pg.set_process(true)
-			if only.is_empty() or "dog_face" in only:
-				m.dog.set_process(false)
-				m.dog.global_position = pp + Vector3(-sin(yw), 0, -cos(yw)) * 1.6
-				m.dog.rotation.y = yw + 0.6
-				m.pitch = 0.45
-				await _shot("dog_face")
-				m.dog.set_process(true)
 			if (only.is_empty() or "cow_face" in only) and not m.cows.is_empty():
 				var cw: Node3D = m.cows[0]
 				cw.set_process(false)
@@ -1539,7 +1515,6 @@ func _horse_shots() -> void:
 		await _fp_at("horse_arch", a.origin - a.basis.z * 7.0, a.origin + Vector3(0, 1.6, 0))
 	G.horse["mane"] = 2
 	G.world_changed.emit()
-	m.dog.position = Vector3(-55, 0, -16)
 	h.mount()
 	for v in [["horse_ride", 6.5, 0.7, true, 0.0], ["horse_gallop", 11.4, 2.2, true, 0.0], ["horse_jump", 11.0, 1.35, true, 0.8], ["horse_first", 7.0, 0.0, false, 0.0]]:
 		if not _want([v[0]]):

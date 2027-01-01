@@ -2,7 +2,7 @@ extends Room
 ## Inside the dairy barn: four stalls with name boards, a milking corner and a hay loft.
 ## Milk waiting to be collected stands in bottles on the shelf.
 
-const NAMES := ["Clover", "Maple", "Daisy", "Biscuit Jr."]
+const NAMES := ["Clover", "Maple", "Daisy", "Hazel"]
 const AnimalScript := preload("res://scripts/animal.gd")
 
 var herd: Array = []
@@ -15,8 +15,6 @@ func build() -> void:
 	tall = 5.0
 	begin(m.BARN)
 	outside = m.BARN + Vector3(0, 0, 9.0)
-	dog_spot = Vector3(3.3, 0, 4.1)
-	dog_lift = 0.06
 	var honey := B.mat("d9a875", 0.75)
 	var beam := B.mat("b98352", 0.75)
 	var white := B.mat("fdf8ec", 0.65)
@@ -68,7 +66,7 @@ func build() -> void:
 	_soft(pg, Vector3(0.14, 0.26, 0.05), Vector3(-0.24, 1.84, 0.23), B.mat("fbeed2", 0.95), 0.02)
 	_soft(pg, Vector3(0.36, 0.62, 0.09), Vector3(0.24, 1.66, 0.16), _gingham("8fa7cf", 0.14), 0.04)
 	B.cyl(pg, 0.15, 0.11, 0.24, Vector3(0.72, 1.78, 0.22), B.mat("dfe5e6", 0.3, 0.5), Vector3.ZERO, 18)
-	# Biscuit's horse blanket
+	# a folded horse blanket
 	_soft(self, Vector3(1.25, 0.09, 1.0), Vector3(3.3, 0.045, 4.05), _gingham("e0705e", 0.3), 0.04)
 	_lamp(Vector3(0, 2.6, -3.0), "ffd9a8", 7.0, 1.1, 1.0)   # so the cows aren't in the dark under the loft
 	finish()

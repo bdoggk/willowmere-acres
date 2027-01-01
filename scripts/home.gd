@@ -95,7 +95,6 @@ func build() -> void:
 	tall = TALL
 	begin(m.HOUSE)
 	outside = m.HOUSE + Vector3(0, 0, 9.5)
-	dog_lift = 0.08
 	_shell()
 	_hearth()
 	_kitchen()
@@ -389,10 +388,6 @@ func furnish() -> void:
 			if may:
 				lit += 1
 				lamps.append(l)
-		if it["id"] == "dogbed":
-			dog_spot = n.position + Vector3(0, 0, 0.05)
-			if m.get("room") == self:
-				settle_dog(m.dog)
 		if it["id"] == "table" and not hung:
 			hung = true
 			pendant.position = n.position

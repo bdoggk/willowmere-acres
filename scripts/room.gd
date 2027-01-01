@@ -10,8 +10,6 @@ var m: Node3D
 var half := Vector2(5, 4)                 # half the room's width and depth
 var tall := 3.7
 var outside := Vector3.ZERO               # where you stand after stepping out
-var dog_spot := Vector3.ZERO              # where Biscuit settles
-var dog_lift := 0.0
 var spots: Array = []                     # like main.interactables
 var glass: Array = []                     # window view materials
 var beams: Array = []                     # daylight through the windows (SpotLight3D)
@@ -399,22 +397,6 @@ func blink() -> void:
 	tw.tween_property(fade, "modulate:a", 0.0, 0.45)
 	tw.tween_callback(func(): fade.visible = false)
 
-## Biscuit trots in with you and curls up on the cushion.
-func settle_dog(dog: Node3D) -> void:
-	dog.set_process(false)
-	dog.position = position + dog_spot
-	dog.rotation.y = -0.5
-	(dog.parts["root"] as Node3D).position.y = dog_lift
-	var legs: Array = dog.parts["legs"]
-	for i in range(legs.size()):
-		legs[i].rotation.x = -1.35 if i < 2 else 1.35
-
-func wake_dog(dog: Node3D, at: Vector3) -> void:
-	(dog.parts["root"] as Node3D).position.y = 0.0
-	dog.position = at
-	dog.target = at
-	dog.set_process(true)
-
 ## Called every frame while you're indoors, after the sky has been worked out.
 func light(delta: float, day_f: float, sun_col: Color, top: Color, hor: Color) -> void:
 	var t := G.ticks() / 1000.0
@@ -441,10 +423,3 @@ func light(delta: float, day_f: float, sun_col: Color, top: Color, hor: Color) -
 		v.set_shader_parameter("night", dark)
 		v.set_shader_parameter("bright", lerpf(0.8, 1.15, day_f))
 		v.set_shader_parameter("wet", 1.0 if G.weather == "rain" else 0.0)
-	# Biscuit breathes slowly, and wags when you pet him
-	var dog: Node3D = m.dog
-	dog.happy_t = maxf(0.0, dog.happy_t - delta)
-	var glad: bool = dog.happy_t > 0.0
-	(dog.parts["root"] as Node3D).position.y = dog_lift + sin(t * 1.6) * 0.006
-	dog.parts["tail"].rotation.y = sin(t * (11.0 if glad else 1.5)) * (0.6 if glad else 0.15)
-	dog.parts["head"].rotation.x = lerpf(dog.parts["head"].rotation.x, -0.15 if glad else 0.22, clampf(delta * 5.0, 0.0, 1.0))

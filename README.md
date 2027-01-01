@@ -4,7 +4,7 @@ A cozy, realistic-looking 3D farming life sim made with the Godot 4.3 engine.
 It combines big-machine field work (tractor, plow, seeder, harvester, sprayer, fuel,
 grain hopper, silo, market prices, buying land) with home-life sim gameplay
 (needs, mood, cooking, sleeping, decorating and painting your house, a friendship
-with your neighbour Rosa, a dog, animals and fishing).
+with your neighbour Rosa, animals and fishing).
 
 You play in first person on foot (the dot in the middle of the screen is where
 your tools land), and the camera swings out behind the tractor when you drive.
@@ -80,7 +80,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   doze by the fire, decorate at the easel, or look through the farm journal at the desk.
 - **Selling:** Rosa's market stand east of the house. Prices change daily.
 - **Needs:** Energy, Hunger and Fun. Sleep, nap, cook, read, sit on the bench or swing,
-  pet Biscuit the dog, cuddle the hens, brush the cows, fish, chat with Rosa.
+  cuddle the hens, brush the cows, fish, chat with Rosa.
   A Joyful mood gives +10% sale prices.
 - **Seasons:** 7 days each. Frost in winter kills crops outdoors; it's a time to chop wood, build, fish and look after animals (or grow in the greenhouse).
 - **Progression:** buy more fields, a water sprayer, a bigger hopper, hens, cows, pigs, sheep and house decorations.
@@ -150,7 +150,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 - **The village museum:** give Linden one of each bug, sketch, find, shell, crystal and fish, 84 in all. They go on show in the museum, where you
   can walk round and see them: butterflies under glass bells, fish swimming in the big tank. Every wing you finish earns a
   present for the garden, and spares can be sold.
-- **The boat:** walk up the dock and row out (steer with the usual walking controls; Biscuit rides in the bow). Some fish
+- **The boat:** walk up the dock and row out (steer with the usual walking controls). Some fish
   live only in the deep middle, and rare ones gather where you see ripples. Row back to the dock to step ashore.
 - **Rosa's tour:** a new farm starts with an optional tour: twelve short lessons, each with a little video, then you try it
   yourself while an arrow shows where to go. Every video can be watched again under How to play (H, or d-pad up).

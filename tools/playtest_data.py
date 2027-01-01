@@ -16,7 +16,7 @@ from PIL import Image
 
 LABELS = {
     "farmer": ("The farmer", "Drives the tractor: plows, sows with the seeder, waters, harvests, unloads at the silo, refuels and sells at the market."),
-    "rancher": ("The rancher", "Buys animals and feed, does the rounds of the coop, barn, sty and sheep fold, plants by hand from the item wheel and pets the dog."),
+    "rancher": ("The rancher", "Buys animals and feed, does the rounds of the coop, barn, sty and sheep fold, plants by hand from the item wheel."),
     "life": ("The homebody", "Goes through the Settings menu, learns skills in the journal, fishes, chats with Rosa, reads, decorates and cooks."),
     "chaos": ("The button masher", "Presses random buttons and sticks, opens and closes every menu, and never goes to bed, so it passes out each night."),
 }

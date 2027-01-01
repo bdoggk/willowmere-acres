@@ -14,8 +14,6 @@ func build() -> void:
 	tall = 3.4
 	begin(m.COOP)
 	outside = m.COOP + Vector3(-1.4, 0, 4.8)
-	dog_spot = Vector3(2.9, 0, 2.6)
-	dog_lift = 0.03
 	var honey := B.mat("d9a875", 0.75)
 	var white := B.mat("fdf8ec", 0.65)
 	var straw := B.tmat("straw", "f0d08c", 0.8, 0.95)

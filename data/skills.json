@@ -297,16 +297,16 @@
 		},
 		"loyal_companion": {
 			"branch": "husbandry",
-			"name": "Loyal Companion",
+			"name": "Sunny Side",
 			"lvl": 6,
 			"req": "thrifty_feed",
-			"icon": "paw",
+			"icon": "smile",
 			"pos": [
 				1,
 				3
 			],
-			"desc": "Biscuit keeps you cheerful: fun drains 30% slower.",
-			"flavor": "A wagging tail fixes most days."
+			"desc": "You stay cheerful: fun drains 30% slower.",
+			"flavor": "There is nearly always a good bit."
 		},
 		"hearty_cook": {
 			"branch": "homestead",

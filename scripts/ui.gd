@@ -38,7 +38,7 @@ const WORD_ICON := {
 	"holly": "berry", "pumpkin": "pumpkin", "pumpkins": "pumpkin", "sunflower": "flower", "sunflowers": "flower", "honey": "flower",
 	"lavender": "lavender", "egg": "egg", "eggs": "egg", "milk": "bottle", "perch": "fish", "trout": "fish", "catfish": "fish",
 	"sunfish": "fish", "pike": "fish", "carp": "fish", "minnow": "fish", "stickleback": "fish", "rudd": "fish", "bream": "fish", "goldfish": "fish", "eel": "fish", "char": "fish", "salmon": "fish", "koi": "fish", "sturgeon": "fish", "fertilizer": "sack", "feed": "sack", "compost": "compost",
-	"quickgrow": "flask", "hen": "egg", "cow": "bottle", "pig": "paw", "sheep": "paw", "wool": "paw", "dog": "paw",
+	"quickgrow": "flask", "hen": "egg", "cow": "bottle", "pig": "paw", "sheep": "paw", "wool": "paw",
 	"plow": "plow", "seeder": "seeder", "harvester": "harvester", "sprayer": "sprayer", "hopper": "gear",
 	"firewood": "leaf", "everything": "coin", "sleep": "moon", "nap": "moon", "soup": "pot", "pie": "pot", "stew": "pot",
 	"mushroom": "leaf", "mushrooms": "leaf", "truffle": "leaf", "truffles": "leaf",

@@ -586,7 +586,7 @@ func _kennel() -> void:
 	_cyl(0.06, 0.06, 1.7, Vector3(0, 1.57, 0), _dark(b), Vector3(PI / 2.0, 0, 0), 14)
 	_box(Vector3(0.52, 0.17, 0.05), Vector3(0, 0.98, 0.72), "fdf6e6", Vector3.ZERO, 0.02)
 	var l := Label3D.new()
-	l.text = "Biscuit"
+	l.text = "My den"
 	l.font = B.font("Fredoka", 600)
 	l.font_size = 60
 	l.pixel_size = 0.0021

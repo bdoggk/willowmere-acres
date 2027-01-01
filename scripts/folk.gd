@@ -724,7 +724,6 @@ static func look_at(p: Dictionary, target: Variant, delta: float) -> void:
 
 # ------------------------------------------------------------------ animals
 const COATS := {
-	"dog": [{"coat": ["d99a56", "fbeed6"], "ear": ["a8673a"], "band": ["dd4f43"]}],
 	"chicken": [{"coat": ["fbf4e6", "f0dfc4"], "wing": ["f0e2ca"]}, {"coat": ["d98f55", "8a4c30"], "wing": ["b86f40"]},
 		{"coat": ["a2694a", "5a3a34"], "wing": ["84513a"]}, {"coat": ["f3dfb6", "c99a62"], "wing": ["e2c48e"]}],
 	"cow": [{"coat": ["fdf5e8", "5a4744"], "coat2": ["5a4744"], "band": ["d9584a"]}, {"coat": ["b0703f", "fbeed8"], "coat2": ["9a5c32"], "band": ["4f8a84"]},
@@ -866,9 +865,9 @@ static func make_baby(p: Dictionary, kind: String) -> void:
 static func pretty(p: Dictionary, kind: String, seed_v: int, baby: bool) -> void:
 	var head: Node3D = p["head"]
 	var pick := (seed_v * 7919 / 13) % 3
-	if kind in ["pig", "sheep", "cow", "dog"]:
-		var at: Vector3 = {"cow": Vector3(0.158, -0.115, 0.4), "pig": Vector3(0.175, 0.0, 0.255), "sheep": Vector3(0.1, -0.025, 0.235), "dog": Vector3(0.14, 0.1, 0.2)}[kind]
-		var r: float = {"cow": 0.045, "pig": 0.036, "sheep": 0.026, "dog": 0.028}[kind]
+	if kind in ["pig", "sheep", "cow"]:
+		var at: Vector3 = {"cow": Vector3(0.158, -0.115, 0.4), "pig": Vector3(0.175, 0.0, 0.255), "sheep": Vector3(0.1, -0.025, 0.235)}[kind]
+		var r: float = {"cow": 0.045, "pig": 0.036, "sheep": 0.026}[kind]
 		for sx in [-1.0, 1.0]:
 			B.sphere(head, r, at * Vector3(sx, 1, 1), B.mat("f58f8a", 0.9), Vector3(0.55, 0.7, 0.55), 14).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	match kind:

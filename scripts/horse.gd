@@ -268,7 +268,6 @@ func mount() -> void:
 		return
 	m._stop_fishing()
 	ridden = true
-	m.dog.dash = 13.0      # Biscuit keeps up
 	state = "stay"
 	nap = 0.0
 	speed = 0.0
@@ -319,7 +318,6 @@ func dismount(quiet: bool = false) -> void:
 	_end_round()
 	var p := _beside()
 	ridden = false
-	m.dog.dash = 8.0
 	speed = 0.0
 	hop = 0.0
 	vy = 0.0

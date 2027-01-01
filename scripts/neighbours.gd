@@ -189,8 +189,6 @@ func _place_you(p: Vector3, yaw: float) -> void:
 	m.horse.heading = wrapf(yaw + PI, -PI, PI)
 	m.horse.speed = 0.0
 	m.rig.global_position = p + Vector3(0, m.EYE, 0)
-	m.dog.position = p + Vector3(1.4, 0, 0.8)
-	m.dog.target = m.dog.position
 
 func _blink() -> void:
 	fade.visible = true

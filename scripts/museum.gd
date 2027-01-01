@@ -55,7 +55,6 @@ func build_at(at: Vector3, step: Vector3, yaw: float) -> void:
 	_pendant(Vector3(-5.2, 0, 1.0), "5f8f6c", 9.0, 0.9, 2.2)
 	_pendant(Vector3(5.2, 0, 1.0), "5f8f6c", 9.0, 0.9, 2.2)
 	_lamp(Vector3(0, 3.3, 3.4), "ffdfb0", 8.0, 0.5, 1.5)
-	dog_spot = Vector3(1.9, 0, -0.4)
 	finish()
 
 func _board(wing: String, at: Vector3, rot_y: float) -> void:

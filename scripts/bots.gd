@@ -692,7 +692,7 @@ func _check_state() -> void:
 				_issue("out_of_bounds", "bug", "Wandered off from %s at (%d, %d)" % [m.neighbours.here, int(p.x), int(p.z)])
 		elif absf(p.x) > m.BOUND + 0.6 or absf(p.z) > m.BOUND + 0.6:
 			_issue("out_of_bounds", "bug", "%s is outside the farm at (%d, %d)" % [nd.name, int(p.x), int(p.z)])
-		var ground: float = m.room.position.y if m.indoors and nd in [m.player, m.dog] else 0.0
+		var ground: float = m.room.position.y if m.indoors and nd == m.player else 0.0
 		if not m.indoors and nd == m.player:
 			ground = p.y if m.pond.aboard or m.neighbours.here == "cove" else m.pond.deck(p)
 		if absf(p.y - ground) > 0.3:
@@ -1194,7 +1194,6 @@ func _day_rancher() -> void:
 	# a few hand-planted potatoes by the field edge
 	await _hand_plant("A", 6)
 	await _sell_all()
-	await _pet_dog()
 	await _wait_until(18 * 60 + 10)
 	await _evening_event()
 
@@ -1220,18 +1219,6 @@ func _hand_plant(fid: String, n: int) -> void:
 	if done > 0:
 		_log("planted %d plots by hand" % done)
 		await _shot("hand_planting", "Planting by hand at the edge of the field")
-
-func _pet_dog() -> void:
-	cur_task = "petting Biscuit"
-	var f0 := G.fun
-	await _walk_to(m.dog.global_position, 1.8, 40.0)
-	await _face(m.dog.global_position)
-	await _frames(3)
-	if not m.cur_inter.is_empty() and m.cur_inter["label"] == "Pet Biscuit":
-		await _press(JOY_BUTTON_X)
-		await _frames(5)
-		if G.fun <= f0 and f0 < 99:
-			_issue("pet_dog", "possible", "Petting Biscuit didn't raise Fun")
 
 # ---------------------------------------------------------------- life
 func _fish(tries: int) -> void:
@@ -1376,7 +1363,6 @@ func _day_life() -> void:
 	if G.day % 2 == 1:
 		await _settings_tour()
 	await _learn_skills()
-	await _pet_dog()
 	if G.season() != 3:
 		await _hand_plant("A", 4)
 	await _fish(3)
@@ -1994,7 +1980,7 @@ func _visit_town() -> void:
 		for i in [2, 1, 0]:
 			await _walk_to(c + ways[key][i], 0.7, 40.0)
 	await _walk_to(c + Vector3(0, 0, -0.7), 0.5, 20.0)
-	for i in range(5):       # Biscuit may be standing in the way
+	for i in range(5):
 		if not G.town_today()["wish"]:
 			await _face(c + nb.town.SQ)
 			await _wait(0.8)

@@ -197,7 +197,6 @@ func _bakery() -> void:
 	_pot_plant(Vector3(half.x - 0.45, 0, hz - 0.45), 1.3, "f3cf7c", "7fb863")
 	_pendant(Vector3(1.7, 0, -0.6), "e0705e", 7.0, 0.8, 2.2)
 	_pendant(Vector3(-1.6, 0, 1.3), "8fc4b8", 6.5, 0.6, 1.8)
-	dog_spot = Vector3(-1.9, 0, 0.4)
 
 # ------------------------------------------------------------------ the Brambly Inn
 func _inn() -> void:
@@ -291,7 +290,6 @@ func _inn() -> void:
 	_pendant(Vector3(-3.8, 0, 0.3), "8d62a8", 8.0, 0.6, 2.0)
 	_pendant(Vector3(2.4, 0, -1.4), "f3cf7c", 8.0, 0.6, 2.0)
 	_lamp(Vector3(1.0, 2.6, 2.8), "ffd9a8", 6.5, 0.3, 1.0)
-	dog_spot = Vector3(0.6, 0, -2.9)
 
 func _mug(p: Node3D, at: Vector3, k: int) -> void:
 	var mt := B.mat(["e79a8f", "f3cf7c", "8fb8b4", "fdf8ec", "a98fc4"][absi(k) % 5], 0.35)
@@ -385,7 +383,6 @@ func _loom() -> void:
 	_pot_plant(Vector3(-hx + 0.45, 0, -0.9), 1.2, "c9b4e4", "7fb863")
 	_pendant(Vector3(1.8, 0, -0.5), "9a7fc0", 7.0, 0.8, 2.2)
 	_pendant(Vector3(-1.9, 0, 0.8), "7fa86a", 6.5, 0.7, 1.9)
-	dog_spot = Vector3(-1.6, 0, 1.0)
 
 # ------------------------------------------------------------------ the people in it
 ## Who's in the room and ready to sing.

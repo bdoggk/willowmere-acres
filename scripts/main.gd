@@ -377,7 +377,6 @@ var hens: Array = []
 var pigs: Array = []
 var flock: Array = []
 var cows: Array = []
-var dog: Node3D
 var rosa: Dictionary
 var driver: Dictionary
 var highlight: Node3D
@@ -391,7 +390,6 @@ var boat: Node3D            # bobs beside the dock
 var toast_cd := {}
 var unloading := false
 var fueling := false
-var dog_pet_time := -99999.0
 var noise := FastNoiseLite.new()
 var path_noise: Texture2D
 var swing_seat: Node3D
@@ -2849,12 +2847,6 @@ func _build_people() -> void:
 	Folk.wrap_up(rosa)
 	rosa_bub = Folk.bubble(rn, 2.2)
 	rosa["node"] = rn
-	dog = Node3D.new()
-	dog.set_script(AnimalScript)
-	add_child(dog)
-	dog.setup("dog", Rect2(-3, -24, 6, 4), 3)
-	dog.follow = player
-	dog.position = G.player_pos + Vector3(2, 0, 1)
 	_sync_animals()
 
 func _sync_animals() -> void:
@@ -3116,7 +3108,6 @@ func _find_interact() -> Dictionary:
 		cands.append([at, 99.0, {"label": "Drive the tractor", "act": _enter_tractor}])
 	if not indoors:
 		cands.append_array(horse.offers(pp))
-	cands.append([dog.global_position, 2.4, {"label": "Pet Biscuit", "act": _pet_dog}])
 	if not indoors:
 		var pal := _nearest_animal(pp)
 		if not pal.is_empty():
@@ -3137,9 +3128,7 @@ func _find_interact() -> Dictionary:
 			continue
 		var score := d * (1.0 + ang)
 		if String(c[2]["label"]).begins_with("Pet ") and ang > (0.12 if indoors else 0.3):
-			score += 5.0   # he wanders about: only first choice when you look right at him
-		elif c[2]["label"] == "Pet Biscuit" and G.day * 1440.0 + G.time - dog_pet_time < 60.0:
-			score += 5.0   # and once he's had his cuddle, he lets you get at whatever's behind him
+			score += 5.0   # they wander about: only first choice when you look right at them
 		elif c[2].has("aim"):
 			score = 0.5 + minf(d, 9.0) * 0.05 + ang * 7.0   # far off, so it goes by where you look
 		elif c[2].has("keen"):
@@ -3150,24 +3139,11 @@ func _find_interact() -> Dictionary:
 			bs = score
 			best = c[2]
 	var pd := Vector2(pp.x - POND.x, pp.z - POND.z).length()
-	if not indoors and pd > POND_R - 3.6 and pd < POND_R + 2.6 and best.get("label", "Pet Biscuit") == "Pet Biscuit" and _look_angle(POND) < 1.2:
+	if not indoors and pd > POND_R - 3.6 and pd < POND_R + 2.6 and best.is_empty() and _look_angle(POND) < 1.2:
 		best = {"label": "Fish in the pond", "act": _start_fishing}
-	if at_sea() and best.get("label", "Pet Biscuit") == "Pet Biscuit" and neighbours.cove.can_fish(pp) and absf(wrapf(yaw, -PI, PI)) < 1.9:
+	if at_sea() and best.is_empty() and neighbours.cove.can_fish(pp) and absf(wrapf(yaw, -PI, PI)) < 1.9:
 		best = {"label": "Cast into the sea", "act": _start_fishing}
 	return best
-
-func _pet_dog() -> void:
-	# minutes since the game began, so the hour-long wait carries over midnight
-	# correctly (the clock alone resets every morning)
-	var now_min := G.day * 1440.0 + G.time
-	if now_min - dog_pet_time < 60:
-		G.say("Biscuit is still wagging from the last pet.")
-		_cuddle_dog()
-		return
-	dog_pet_time = now_min
-	G.fun = minf(100, G.fun + 10)
-	_cuddle_dog()
-	G.say("Biscuit rolls over for belly rubs. Fun +10")
 
 ## The animal closest to you, grown-ups and little ones alike.
 func _nearest_animal(pp: Vector3) -> Dictionary:
@@ -3209,19 +3185,6 @@ func _pet_animal(pal: Dictionary) -> void:
 		"chicken":
 			if G.hens_day != G.day:
 				G.pet_hens()
-
-## Biscuit comes to you, you look down at him, and he gets a good stroke.
-func _cuddle_dog() -> void:
-	player.pet()
-	sfx.at(["pant", "bark"][randi() % 2], dog.global_position + Vector3(0, 0.6, 0), 1.0)
-	if indoors:
-		dog.cheer()
-		hearts(dog.global_position + Vector3(0, 0.7, 0), 4)
-		return
-	dog.snuggle()
-	if not G.third_person:
-		create_tween().tween_property(self, "pitch", 0.62, 0.45).set_trans(Tween.TRANS_SINE)
-	get_tree().create_timer(0.55).timeout.connect(func(): hearts(dog.global_position + Vector3(0, 0.75, 0)))
 
 static var _heart_tex: ImageTexture
 
@@ -3690,7 +3653,6 @@ func enter_room(r: Room) -> void:
 	pitch = 0.12
 	player.face = PI
 	rig.global_position = player.global_position + Vector3(0, EYE, 0)
-	room.settle_dog(dog)
 	room.blink()
 
 func leave_room() -> void:
@@ -3707,7 +3669,6 @@ func leave_room() -> void:
 	pitch = 0.12
 	player.face = yaw + PI
 	rig.global_position = player.global_position + Vector3(0, EYE, 0)
-	was.wake_dog(dog, player.global_position + Vector3(1.6, 0, 1.0))
 	was.blink()
 
 func _new_day(passed_out: bool) -> void:
@@ -3723,7 +3684,6 @@ func _new_day(passed_out: bool) -> void:
 		leave_room()   # nodded off in the barn or at the inn: you still wake up at home
 	if neighbours.here != "":
 		neighbours.leave(true)
-		dog.position = _doorstep(home.outside) + Vector3(1.6, 0, 1.0)
 	_stop_fishing()
 	player.global_position = _doorstep(home.outside)
 	player.face = 0.0
@@ -3805,7 +3765,6 @@ func start_game(load_save: bool) -> void:
 	tractor.global_position = G.tractor_pos
 	tractor.heading = G.tractor_heading
 	tractor.rotation.y = G.tractor_heading
-	dog.position = G.player_pos + Vector3(2, 0, 1)
 	rig.global_position = G.player_pos + Vector3(0, EYE, 0)
 	yaw = 0.0
 	pitch = 0.12
@@ -3819,6 +3778,8 @@ func start_game(load_save: bool) -> void:
 	pigs = []
 	flock = []
 	_apply_all()
+	if load_save and G.tour.is_empty():
+		hud.open.call_deferred("tour")   # a farm from before there was a tour: offer it once
 	if not load_save:
 		hud.report_lines = [
 			"Welcome to Willowmere Acres! Your grandmother's farm is yours now.",

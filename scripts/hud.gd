@@ -2316,8 +2316,9 @@ func _stop_video() -> void:
 func _tour_welcome() -> void:
 	modal_title.text = "Welcome to Willowmere Acres!"
 	_tabs([])
-	_asker("rosa", "Rosa, from the market stand", "There you are! Your grandmother's farm is yours now, and I'm so glad. Shall I show you how everything works?")
-	_text("You have %s, some wheat and potato seeds, two hens and a trusty tractor." % G.money_text(), 17, INK)
+	_asker("rosa", "Rosa, from the market stand", "There you are! Your grandmother's farm is yours now, and I'm so glad. Shall I show you how everything works?" if G.day < 2 else "You've got on so well here! But I never did show you round properly. Shall I? It only takes a few minutes.")
+	if G.day < 2:
+		_text("You have %s, some wheat and potato seeds, two hens and a trusty tractor." % G.money_text(), 17, INK)
 	_row("Yes, show me round", "Short videos, one thing at a time, and you try each one yourself. Rosa has a present for you at the end.", [["Let's go!", func(): main.tour.begin(), true, true]])
 	_row("I'll find my own way", "You can watch the videos whenever you like: press %s." % G.k("H"), [["Start farming", func(): close_modal(), true]])
 
@@ -2514,7 +2515,7 @@ func _help_body() -> void:
 	_heading("Farming")
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops outdoors (not in a greenhouse). Use winter to chop wood, build, fish and care for your animals.", 16, INK)
 	_heading("Life")
-	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. Biscuit the dog loves a pet. If you stay up past 2am, you'll pass out.", 16, INK)
+	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. If you stay up past 2am, you'll pass out.", 16, INK)
 	_heading("Birthdays")
 	_text("Everyone in the valley has a birthday, with a party on the green by the market from 10am to 6pm. Sing, share the cake, and bring a present: it counts double that day. The Friends page in your journal has the dates, and hints about the one thing each neighbour loves best. Set your own birthday at the mirror at home.", 16, INK)
 	_heading("The village")
@@ -2737,6 +2738,7 @@ func _build_title() -> void:
 	v.add_child(gap)
 	continue_btn = _title_btn(v, "Continue", "sage", func(): main.start_game(true))
 	new_btn = _title_btn(v, "Start a new farm", "sage", _new_farm)
+	_title_btn(v, "How to play", "butter", func(): open("help"))
 	_title_btn(v, "Settings", "butter", func(): open("menu", "Controls"))
 	_title_btn(v, "Quit", "butter", func(): get_tree().quit())
 	var kp := PanelContainer.new()

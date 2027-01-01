@@ -1,5 +1,5 @@
 extends Node3D
-## Life on the water: the rowing boat you can take out (Biscuit rides in the bow), the shadows
+## Life on the water: the rowing boat you can take out the shadows
 ## of fish under the surface, the ripples where shoals gather, and the fish you hold up.
 
 const SIZE := 1.35                 # how much bigger the boat is than its model
@@ -202,7 +202,6 @@ func board() -> void:
 	m.player.collision_layer = 0
 	m.sfx.play("step_wood")
 	m.sfx.play("splash", -8.0)
-	m.dog.set_process(false)
 	Wardrobe.sit(m.player.parts)
 	m.yaw = heading - PI / 2.0
 	m.pitch = 0.14
@@ -224,9 +223,6 @@ func leave(quiet: bool = false) -> void:
 	_pose_oars()
 	Wardrobe.stand(m.player.parts)
 	m.player.collision_layer = 1
-	m.home.wake_dog(m.dog, m._doorstep(ashore()) if not quiet else m.dog.position)
-	m.dog.position.y = 0.0
-	m.dog.rotation.x = 0.0
 	if quiet:
 		return
 	var p: Vector3 = dock.global_transform * Vector3(0.6, 0, 1.0)
@@ -309,18 +305,6 @@ func _ride(_delta: float) -> void:
 			Folk.set_bend(parts, limb, -0.5 + 0.3 * sin(stroke))
 	else:
 		parts["arm_r"].rotation.x = -1.15
-	# Biscuit, up in the bow
-	var dog: Node3D = m.dog
-	var q: Vector3 = boat.global_transform * Vector3(0.74, 0.18, 0)
-	dog.position = q
-	dog.rotation.y = heading + PI / 2.0
-	var legs: Array = dog.parts["legs"]
-	for i in range(legs.size()):
-		legs[i].rotation.x = -0.15 if i < 2 else -1.2
-	dog.happy_t = maxf(0.0, dog.happy_t - _delta)
-	(dog.parts["root"] as Node3D).position.y = 0.0
-	dog.parts["tail"].rotation.y = sin(t * 7.0) * 0.45
-	dog.parts["head"].rotation.y = sin(t * 0.5) * 0.45
 
 # ---------------------------------------------------------------- the catch
 ## Holds the fish up in front of you for a moment.
