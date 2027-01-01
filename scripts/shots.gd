@@ -1359,6 +1359,38 @@ func _far_shots() -> void:
 		await _fp_at(v, c + views[v][1], c + views[v][2])
 		m.neighbours.leave(true)
 	G.cove = sea
+	if _want(["page_shack", "page_gus", "nature_shells", "nature_gems", "fish_sea"]):
+		G.money = 4200.0
+		var n := 0
+		for k in G.CREATURES:
+			if G.CREATURES[k]["group"] in ["shells", "gems"]:
+				n += 1
+				if n % 4 != 0:
+					G.nature[k] = n % 5 + 1
+					G.satchel[k] = 3
+		G.day = 4
+		for v in [["page_shack", "cove"], ["page_gus", "mine"]]:
+			G.time = 11 * 60
+			m.neighbours.go(v[1])
+			await _frames(4)
+			m.hud.open("place")
+			await _shot(v[0])
+			m.hud.close_modal()
+			m.neighbours.leave(true)
+		for g in ["shells", "gems"]:
+			m.hud.journal.nature_page = g
+			m.toggle_journal("nature")
+			await _shot("nature_" + g)
+			m.toggle_journal()
+		n = 0
+		for k in G.FISHES:
+			n += 1
+			if n % 3 != 0:
+				G.fish_log[k] = {"n": n, "best": 30.0}
+		m.hud.journal.fish_page = "sea"
+		m.toggle_journal("fish")
+		await _shot("fish_sea")
+		m.toggle_journal()
 	for l in range(3):
 		for q in [["a", Vector3(0, 0, 9.6), Vector3(0, 1.3, -4)], ["b", Vector3(-6.5, 0, 0.4), Vector3(4, 1.0, -7)], ["c", Vector3(3.6, 0, -4.4), Vector3(-6, 1.4, 3)], ["rock", Vector3.INF, Vector3.ZERO]]:
 			var name_ := "cave%d%s" % [l, q[0]]

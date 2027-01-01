@@ -2430,19 +2430,19 @@ func _load_places(d: Dictionary) -> void:
 	mining = {"day": 0, "salt": 0, "broken": [[], [], []], "total": 0, "pick": 0}
 	var c: Variant = d.get("cove")
 	if c is Dictionary and c.get("left") is Array:
-		cove = {"day": int(c.get("day", 0)), "left": []}
+		cove = {"day": int(str(c.get("day", 0))), "left": []}
 		for q in c["left"]:
-			if q is Array and q.size() == 2 and CREATURES.has(str(q[1])) and CREATURES[str(q[1])]["group"] == "shells":
+			if q is Array and q.size() == 2 and (q[0] is int or q[0] is float) and CREATURES.has(str(q[1])) and CREATURES[str(q[1])]["group"] == "shells":
 				cove["left"].append([int(q[0]), str(q[1])])
 	var o: Variant = d.get("mining")
 	if o is Dictionary:
 		for k in ["day", "salt", "total"]:
-			mining[k] = maxi(0, int(o.get(k, 0)))
-		mining["pick"] = clampi(int(o.get("pick", 0)), 0, PLACES["mine"]["picks"].size() - 1)
+			mining[k] = maxi(0, int(str(o.get(k, 0))))
+		mining["pick"] = clampi(int(str(o.get("pick", 0))), 0, PLACES["mine"]["picks"].size() - 1)
 		if o.get("broken") is Array:
 			for l in range(mini(3, o["broken"].size())):
 				if o["broken"][l] is Array:
-					mining["broken"][l] = o["broken"][l].map(func(v): return int(v))
+					mining["broken"][l] = o["broken"][l].filter(func(v): return v is int or v is float).map(func(v): return int(v))
 
 ## The tide goes out once a day and leaves shells in some of `places` spots along the sand.
 func shells_today(places: int) -> Array:
