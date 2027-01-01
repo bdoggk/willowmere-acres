@@ -688,13 +688,13 @@ func _check_state() -> void:
 		if _bad(p.x) or _bad(p.z):
 			_issue("pos_nan", "bug", "%s position is not a number" % nd.name)
 		elif nd == m.player and m.neighbours.here != "":
-			if not m.indoors and m.neighbours.keep_in(p).distance_to(Vector3(p.x, 0, p.z)) > 0.6:
+			if not m.indoors and _flat(m.neighbours.keep_in(p)).distance_to(_flat(p)) > 0.6:
 				_issue("out_of_bounds", "bug", "Wandered off from %s at (%d, %d)" % [m.neighbours.here, int(p.x), int(p.z)])
 		elif absf(p.x) > m.BOUND + 0.6 or absf(p.z) > m.BOUND + 0.6:
 			_issue("out_of_bounds", "bug", "%s is outside the farm at (%d, %d)" % [nd.name, int(p.x), int(p.z)])
 		var ground: float = m.room.position.y if m.indoors and nd in [m.player, m.dog] else 0.0
 		if not m.indoors and nd == m.player:
-			ground = m.pond.deck(p) if not m.pond.aboard else p.y
+			ground = p.y if m.pond.aboard or m.neighbours.here == "cove" else m.pond.deck(p)
 		if absf(p.y - ground) > 0.3:
 			_issue("height", "bug", "%s is floating or sunk: y = %.2f" % [nd.name, p.y])
 	if m.driving == m.player.visible:
@@ -1387,6 +1387,10 @@ func _day_life() -> void:
 	await _forage(3)
 	if G.day % 2 == 1:
 		await _visit_town()
+	elif G.day % 4 == 2:
+		await _visit_cove()
+	else:
+		await _visit_mine()
 	await _visit_fair()
 	await _visit_event()
 	if G.day % 2 == 0:
@@ -1733,6 +1737,201 @@ func _visit_neighbour(key: String) -> void:
 	await _frames(5)
 	if nb.here != "":
 		_issue("neighbours", "bug", "Couldn't walk home from %s" % key)
+		nb.leave()
+
+## A morning at Shell Cove: shells, a cast off the jetty, something from the shack, and home.
+func _visit_cove() -> void:
+	var nb: Node3D = m.neighbours
+	if nb.away("cove") != "" or G.time > 17.0 * 60.0:
+		return
+	cur_task = "at Shell Cove"
+	if not await _interact_at("Read the signpost"):
+		return
+	await _menu_press("Shell Cove", "Set off")
+	await _frames(5)
+	if nb.here != "cove":
+		_issue("cove", "bug", "Set off for the cove but never got there")
+		await _close_all()
+		return
+	var c: Vector3 = nb.centre("cove")
+	var cv: Node3D = nb.cove
+	await _walk_to(c + Vector3(0, 0, 6.0), 1.2, 30.0)
+	await _shot("cove", "Shell Cove")
+	var had: int = G.cove["left"].size()
+	for i in range(7, 13):
+		if cv.shells[i].visible:
+			var s: Vector3 = cv.shells[i].global_position
+			await _walk_to(s + Vector3(0, 0, 1.0), 0.6, 30.0)
+			await _face(s)
+			await _frames(3)
+			await _press(JOY_BUTTON_X)
+			await _wait(0.6)
+	_log("cove: picked up %d of %d shells" % [had - G.cove["left"].size(), had])
+	if had > 0 and G.cove["left"].size() == had:
+		_issue("cove", "bug", "Couldn't pick up a single shell (prompt '%s')" % m.hud.prompt_lbl.text)
+	await _walk_to(c + Vector3(12, 0, -3.2), 0.7, 30.0)
+	await _walk_to(c + Vector3(12, 0, -34.0), 1.0, 30.0)
+	if not cv.on_jetty:
+		_issue("cove", "bug", "Couldn't walk out along the jetty (at %s)" % (m.player.global_position - c))
+	else:
+		await _face(c + Vector3(12, 0, -60))
+		await _frames(3)
+		await _press(JOY_BUTTON_X)
+		await _frames(4)
+		if m.fishing.is_empty():
+			_issue("cove", "bug", "No cast from the end of the jetty (prompt '%s')" % m.hud.prompt_lbl.text)
+		var t := 0.0
+		var n0 := int(G.stats.get("fish", 0))
+		while not m.fishing.is_empty() and t < 12.0:
+			if m.fishing["state"] == "bite":
+				await _press(JOY_BUTTON_X)
+			await get_tree().process_frame
+			t += dt
+		_log("cove: caught %d" % (int(G.stats.get("fish", 0)) - n0))
+	await _walk_to(c + Vector3(12, 0, -3.2), 0.7, 40.0)
+	await _walk_to(c + Vector3(-5.0, 0, 5.5), 1.0, 40.0)
+	await _outpost_stop("The Crab Shack", c + Vector3(-12.4, 0, 5.4))
+	await _leave_for_home(c)
+
+## Down the old mine: rocks on every level that's open.
+func _visit_mine() -> void:
+	var nb: Node3D = m.neighbours
+	if nb.away("mine") != "" or G.time > 17.0 * 60.0 or G.energy < 30.0:
+		return
+	cur_task = "down the old mine"
+	if not await _interact_at("Read the signpost"):
+		return
+	await _menu_press("The Old Mine", "Set off")
+	await _frames(5)
+	if nb.here != "mine":
+		_issue("mine", "bug", "Set off for the mine but never got there")
+		await _close_all()
+		return
+	var c: Vector3 = nb.centre("mine")
+	await _shot("mine", "The old mine")
+	await _walk_to(c + Vector3(-1.5, 0, 9.0), 1.0, 40.0)
+	await _walk_to(c + Vector3(-1.5, 0, 1.8), 1.0, 40.0)
+	await _outpost_stop("Gus's table", c + Vector3(-7.6, 0, 1.6))
+	await _walk_to(c + Vector3(-1.5, 0, 1.6), 1.0, 40.0)
+	await _walk_to(c + nb.mine.DOOR + Vector3(0, 0, 2.4), 0.8, 40.0)
+	await _face(c + nb.mine.DOOR)
+	await _frames(3)
+	await _press(JOY_BUTTON_X)
+	await _frames(5)
+	if not m.indoors:
+		_issue("mine", "bug", "Couldn't go into the mine (prompt '%s')" % m.hud.prompt_lbl.text)
+		await _leave_for_home(c)
+		return
+	var broke := int(G.mining["total"])
+	for level in range(3):
+		await _shot("cave%d" % level, String(G.PLACES["mine"]["levels"][level]["name"]))
+		for i in range(m.room.rocks.size()):
+			if G.energy < 25.0 or not m.room.rocks[i]["node"].visible:
+				continue
+			var goal: Vector3 = m.room.position + m.room.rocks[i]["at"]
+			if not await _cave_walk(goal, 1.45):
+				_issue("mine", "bug", "Couldn't reach rock %d on level %d (at %s)" % [i, level, m.player.global_position - m.room.position])
+				continue
+			for k in range(4):
+				if m.room.rocks[i]["node"].visible:
+					await _press(JOY_BUTTON_X)
+					await _wait(0.7)
+			if m.room.rocks[i]["node"].visible and G.energy > 6.0:
+				_issue("mine", "bug", "Rock %d on level %d won't break (prompt '%s')" % [i, level, m.hud.prompt_lbl.text])
+		if level == 2 or not G.mine_open(level + 1):
+			break
+		await _cave_walk(m.room.position + m.room.ladder, 1.6)
+		var was: Node3D = m.room
+		await _press(JOY_BUTTON_X)
+		await _frames(5)
+		if m.room == was:
+			_issue("mine", "bug", "Couldn't climb down from level %d (prompt '%s')" % [level, m.hud.prompt_lbl.text])
+			break
+	_log("mine: broke %d rocks, %d in all" % [int(G.mining["total"]) - broke, int(G.mining["total"])])
+	while m.indoors:
+		var was: Node3D = m.room
+		await _cave_walk(was.position + Vector3(0, 0, 12.9), 1.5)
+		await _press(JOY_BUTTON_X)
+		await _frames(5)
+		if m.room == was:
+			_issue("mine", "bug", "Couldn't get out of level %d (at %s, prompt '%s')" % [was.level, m.player.global_position - was.position, m.hud.prompt_lbl.text])
+			m.leave_room()
+	await _leave_for_home(c)
+
+## Feels its way round a cave to within reach of a place, and looks at it.
+func _cave_walk(goal: Vector3, near: float) -> bool:
+	var r: Node3D = m.room
+	var start: Vector3 = m.player.global_position
+	var from := {Vector2i.ZERO: Vector2i.ZERO}
+	var todo := [Vector2i.ZERO]
+	var end := Vector2i(999, 999)
+	while not todo.is_empty():
+		var q: Vector2i = todo.pop_front()
+		var p := start + Vector3(q.x, 0, q.y) * 0.5
+		if Vector2(p.x - goal.x, p.z - goal.z).length() < near:
+			end = q
+			break
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var to: Vector2i = q + d
+			var at := start + Vector3(to.x, 0, to.y) * 0.5
+			if not from.has(to) and _flat(r.keep_in(at)).distance_to(_flat(at)) < 0.05:
+				from[to] = q
+				todo.append(to)
+	if end.x == 999:
+		return false
+	var path := []
+	while end != Vector2i.ZERO:
+		path.push_front(start + Vector3(end.x, 0, end.y) * 0.5)
+		end = from[end]
+	for p in path:
+		var t := 0.0
+		while _flat(m.player.global_position).distance_to(_flat(p)) > 0.35 and t < 1.5:
+			var d := (_flat(p) - _flat(m.player.global_position)).normalized()
+			_move(d)
+			_look_along(d)
+			await get_tree().process_frame
+			t += dt
+	_lstick(Vector2.ZERO)
+	_rstick(Vector2.ZERO)
+	await _face(goal)
+	await _frames(3)
+	return _flat(m.player.global_position).distance_to(_flat(goal)) < near + 0.9
+
+## A treat, a better pickaxe if there's money for one, and the spares sold.
+func _outpost_stop(label: String, stand: Vector3) -> void:
+	var nb: Node3D = m.neighbours
+	var pl: Dictionary = G.PLACES[nb.here]
+	if G.time > float(pl["to"]) * 60.0:
+		return
+	await _walk_to(stand, 0.8, 40.0)
+	for s in nb.spots():
+		if s["label"] == label:
+			await _face(s["pos"])
+	await _frames(3)
+	await _press(JOY_BUTTON_X)
+	await _frames(4)
+	if not m.hud.is_open() or m.hud.cur_kind != "place":
+		_issue(nb.here, "bug", "%s didn't open (prompt '%s')" % [label, m.hud.prompt_lbl.text])
+		await _close_all()
+		return
+	await _menu_press(pl["treats"][0]["name"], "Buy")
+	if nb.here == "mine" and G.money > 2500.0:
+		await _menu_press(pl["picks"][mini(int(G.mining["pick"]) + 1, 2)]["name"], "Buy")
+	await _close_all()
+
+func _leave_for_home(c: Vector3) -> void:
+	var nb: Node3D = m.neighbours
+	if nb.here == "":
+		return
+	var was: String = nb.here
+	await _walk_to(c + Vector3(0, 0, 20.0), 1.5, 60.0)
+	await _walk_to(c + nb.GATE, 1.6, 60.0)
+	await _face(c + nb.GATE)
+	await _frames(3)
+	await _press(JOY_BUTTON_X)
+	await _frames(5)
+	if nb.here != "":
+		_issue(was, "bug", "Couldn't walk home from %s (at %s)" % [was, m.player.global_position - c])
 		nb.leave()
 
 ## Strolls round the village: into every open shop, sells what's wanted, a treat, a wish and home.

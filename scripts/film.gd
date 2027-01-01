@@ -723,6 +723,89 @@ func _museum() -> void:
 	_key(KEY_W, false)
 	await _roll(2.0)
 
+func _cove() -> void:
+	G.day = 3
+	G.time = 9.0 * 60.0
+	m.neighbours.go("cove")
+	var cv: Node3D = m.neighbours.cove
+	var c: Vector3 = m.neighbours.centre("cove")
+	G.cove = {"day": 3, "left": [[9, "scallop"], [12, "cockle"], [6, "conch"], [4, "sea_glass"], [15, "periwinkle"]]}
+	cv.refresh()
+	var s: Vector3 = cv.shells[9].global_position
+	_start_at(s + Vector3(3.6, 0, 4.2), s)
+	off = Vector3(4.6, 2.5, 4.6)
+	at = Vector3(-1.0, 0.8, -2.2)
+	await _begin()
+	await _walk(s + Vector3(0.5, 0, 0.8), 0.3)
+	await _roll(0.2)
+	_face(s)
+	await _tap(KEY_E)
+	off = Vector3(2.6, 1.8, -2.4)
+	at = Vector3(0, 1.5, 0)
+	await _roll(2.2)
+	rolling = false
+	_start_at(c + Vector3(12, 0.78, -33.6), c + Vector3(12, 0, -60))
+	cv.on_jetty = true
+	off = Vector3(-5.4, 2.4, 1.6)
+	at = Vector3(1.0, 1.0, -2.6)
+	for i in range(14):
+		await _shoot()
+	rolling = true
+	await _walk(c + Vector3(12, 0.78, -35.4), 0.3, 3.0)
+	m.yaw = 0.0
+	await _roll(0.2)
+	seed(8)
+	await _tap(KEY_E)
+	m.fishing["t"] = 1.6
+	await _roll(2.3)
+	await _tap(KEY_E)
+	off = Vector3(-2.6, 1.9, -3.6)
+	at = Vector3(0, 1.75, 0)
+	await _roll(2.6)
+
+func _mine() -> void:
+	G.day = 3
+	G.time = 10.0 * 60.0
+	G.mining = {"day": 3, "salt": 11, "broken": [[], [], []], "total": 12, "pick": 1}
+	m.neighbours.go("mine")
+	var mn: Node3D = m.neighbours.mine
+	var c: Vector3 = m.neighbours.centre("mine")
+	_start_at(c + Vector3(0.6, 0, -6.5), c + mn.DOOR)
+	off = Vector3(3.6, 2.2, 7.0)
+	at = Vector3(-0.4, 1.9, -3.5)
+	await _begin()
+	await _walk(c + mn.DOOR + Vector3(0, 0, 2.6), 0.4)
+	await _tap(KEY_E)
+	rolling = false
+	mn.climb(1)
+	var r: Node3D = m.room
+	own = false
+	m.set_third_person(false)
+	G.third_person = false
+	var which_rock := 0
+	for i in range(r.rocks.size()):
+		if G.rock(1, i).has("gem"):
+			which_rock = i
+	var p: Vector3 = r.position + r.rocks[which_rock]["at"]
+	_start_at(r.position + Vector3(0.4, 0, 6.5), r.position + Vector3(-1, 0, -4))
+	m.pitch = 0.05
+	for i in range(18):
+		await _shoot()
+	rolling = true
+	var y0: float = m.yaw
+	await _roll(2.4, func(t: float): m.yaw = y0 + sin(t * PI) * 0.5)
+	rolling = false
+	_start_at(r.keep_in(p + (r.position - p).normalized() * 1.9), p)
+	m.pitch = 0.42
+	for i in range(18):
+		await _shoot()
+	rolling = true
+	await _roll(0.5)
+	for k in range(2):
+		await _tap(KEY_E)
+		await _roll(0.75)
+	await _roll(2.6)
+
 func _chop() -> void:
 	var best := 0
 	var bd := INF

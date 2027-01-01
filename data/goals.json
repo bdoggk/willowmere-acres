@@ -1,5 +1,5 @@
 {
- "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills, teas, parties, wants, clear_rounds, horse_hearts, home_pieces, dishes, garden_pieces) up to 'target', and pays 'reward' the next morning after you reach it.",
+ "_about": "Valley goals: long-term milestones shown in the journal's Stats page. Each counts one 'kind' of progress (harvested, orders, fish, wood, built, foraged, friends, gold_ribbons, ribbons, fields, animals, earned, skills, teas, parties, wants, clear_rounds, horse_hearts, home_pieces, dishes, garden_pieces, nature, museum, rocks, shells) up to 'target', and pays 'reward' the next morning after you reach it.",
  "goals": [
   {
    "id": "first_harvest",
@@ -12,7 +12,7 @@
   {
    "id": "angler",
    "title": "Angler",
-   "desc": "Catch 15 fish in the pond.",
+   "desc": "Catch 15 fish, in the pond or the sea.",
    "kind": "fish",
    "target": 15,
    "reward": 150
@@ -191,6 +191,22 @@
    "desc": "Give the village museum 25 exhibits.",
    "kind": "museum",
    "target": 25,
+   "reward": 600
+  },
+  {
+   "id": "beachcomber",
+   "title": "Beachcomber",
+   "desc": "Pick up 40 shells at Shell Cove.",
+   "kind": "shells",
+   "target": 40,
+   "reward": 400
+  },
+  {
+   "id": "miner",
+   "title": "Heart of the mountain",
+   "desc": "Break 60 rocks in the old mine.",
+   "kind": "rocks",
+   "target": 60,
    "reward": 600
   }
  ]

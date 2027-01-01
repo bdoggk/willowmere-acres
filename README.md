@@ -138,12 +138,16 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   market under bunting and string lights: the Blossom, Midsummer, Harvest and Lantern fairs. Bring a harvest
   basket with one of each good you have; the more kinds, the better the ribbon (bronze, silver, gold, grand
   champion) and the prize money. Rosa writes two days ahead.
-- **Fishing:** eighteen kinds, from minnows to a golden carp. What bites depends on the season, the time of day, the
+- **Shell Cove:** follow the signpost down to the sea. New shells wash up every morning (more after rain), Nell sells ices and
+  buys spare shells, and ten kinds of sea fish bite from the beach and the long jetty.
+- **The old mine:** borrow Gus's pickaxe and break rocks for copper, iron, silver, gold and eight kinds of crystal, all fresh every
+  morning. Break enough and the way down opens: first the Crystal Hollow, then the Starry Deep. Better pickaxes need fewer swings.
+- **Fishing:** eighteen kinds in the pond, from minnows to a golden carp. What bites depends on the season, the time of day, the
   weather and where you cast; the fish book in the journal keeps your record of each, with rewards for filling it.
 - **Wild things:** eighteen bugs and ten wild animals live round the farm, each with its own season, hour and place. Walk, don't
   jog, to get close: bugs go in the net, and animals hold still for your sketchbook if you do too. Dig where the ground twinkles
   (three fresh spots a day) for twelve buried finds. The nature book in the journal says where and when to look.
-- **The village museum:** give Linden one of each bug, sketch, find and fish, 58 in all. They go on show in the museum, where you
+- **The village museum:** give Linden one of each bug, sketch, find, shell, crystal and fish, 84 in all. They go on show in the museum, where you
   can walk round and see them: butterflies under glass bells, fish swimming in the big tank. Every wing you finish earns a
   present for the garden, and spares can be sold.
 - **The boat:** walk up the dock and row out (steer with the usual walking controls; Biscuit rides in the bow). Some fish
@@ -181,6 +185,7 @@ All of the game is in `scripts/`:
 - `room.gd`: what every walk-in room shares (walls, windows, lamps, doors); `stable.gd` is inside the barn, `henhouse.gd` inside the coop
 - `fair.gd`: the seasonal fair green by the market
 - `pond.gd`, `fishes.gd`: the rowing boat, shoals and fish models (kinds in `data/fish.json`; `tools/bake_fish.gd` photographs them for the fish book)
+- `cove.gd`, `mine.gd`, `cave.gd`: Shell Cove, the old mine and its three caves (facts in `data/places.json`)
 - `wild.gd`, `critters.gd`, `museum.gd`: bugs, wild animals and buried finds, how they look, and the museum they go to (all in `data/creatures.json`)
 - `tour.gd`: Rosa's tour for a new farm (lessons and words in `data/tutorial.json`)
 - `film.gd`: films the how-to videos in `videos/` by playing the game; run `tools/film.sh NAME...` after a change to how something looks

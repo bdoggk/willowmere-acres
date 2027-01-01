@@ -220,7 +220,7 @@ void fragment() {
 	float n3 = texture(noise_tex, lp.xz * 1.9).r;
 	if (cov + (n2 - 0.5) * 0.9 + (n3 - 0.5) * 0.35 < 0.5) discard;
 	float d = COLOR.g * 20.0 - 10.0;              // how far past the waterline
-	vec3 c = mix(vec3(0.93, 0.80, 0.57), vec3(0.98, 0.88, 0.68), smoothstep(0.35, 0.65, n1));
+	vec3 c = mix(vec3(0.84, 0.67, 0.43), vec3(0.90, 0.76, 0.53), smoothstep(0.35, 0.65, n1));
 	// soft ridges left by the wind
 	float rid = sin(lp.z * 5.2 + sin(lp.x * 0.5) * 2.2 + n1 * 9.0) * 0.5 + 0.5;
 	c *= 0.965 + 0.05 * rid;
@@ -468,7 +468,7 @@ func _shack(f: Dictionary) -> void:
 		B.mesh_inst(h, B.round_box(Vector3(0.16, 1.7, 0.18), 0.04), Vector3(sx, 2.0, 1.22), white)
 	# the sign: a cheerful red crab
 	var sg := Node3D.new()
-	sg.position = Vector3(0, 4.15, 1.72)
+	sg.position = Vector3(0, 3.92, 2.34)
 	h.add_child(sg)
 	B.mesh_inst(sg, B.round_box(Vector3(3.3, 0.72, 0.12), 0.06), Vector3.ZERO, white)
 	B.mesh_inst(sg, B.round_box(Vector3(3.1, 0.54, 0.12), 0.05), Vector3(0, 0, 0.02), B.mat("3f8fa8", 0.8))
@@ -506,7 +506,7 @@ func _shack(f: Dictionary) -> void:
 	nb._barrel(n, Vector3(-17.3, 0, 5.1))
 	nb._crate(n, Vector3(-16.2, 0, 5.8), 0.4)
 	# Nell leans out beside the hatch
-	host = nb.town.person(h, "nell", Vector3(0.0, 0.18, 0.35), 0.0)
+	host = nb.town.person(h, "nell", Vector3(0.0, 0.56, 0.62), 0.0)
 	nb._spot(f, SHACK + Vector3(1.9, 0, 2.8).rotated(Vector3.UP, 0.0), 2.9, "The Crab Shack", func(): _serve(), func(): return host["node"].visible)
 	f["host"] = host
 

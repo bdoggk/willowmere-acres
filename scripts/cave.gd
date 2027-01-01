@@ -4,9 +4,9 @@ extends Room
 ## G.rock(); mine.gd builds these as you first go down to them.
 
 const LOOKS := [
-	{"wall": ["dcb896", "b99880"], "floor": "e2cba8", "amb": "ffeed8", "amb_e": 0.55, "lamp": "ffd6a0", "fade": "3a2418"},
-	{"wall": ["b99ad0", "8f78b4"], "floor": "b8a2c6", "amb": "dcc4ff", "amb_e": 0.50, "lamp": "e8a8ff", "fade": "2a1c3a"},
-	{"wall": ["5f86b8", "41609a"], "floor": "6d8cb4", "amb": "a4c8ff", "amb_e": 0.46, "lamp": "7fd8ff", "fade": "101c34"},
+	{"wall": ["f0c49a", "cda284"], "floor": "ecd2a8", "amb": "ffe8cc", "amb_e": 0.72, "lamp": "ffcf94", "fade": "3a2418"},
+	{"wall": ["cdbcd8", "a79cc0"], "floor": "dccbdc", "amb": "f0e2ff", "amb_e": 0.58, "lamp": "e8a8ff", "fade": "2a1c3a"},
+	{"wall": ["7f9cc4", "5c78ac"], "floor": "93aaca", "amb": "a4c8ff", "amb_e": 0.46, "lamp": "7fd8ff", "fade": "101c34"},
 ]
 const SHAPES := [
 	[[0.0, 12.2, 2.5], [0.0, 8.0, 2.9], [0.0, 1.0, 6.2], [-8.2, -1.8, 3.6], [7.6, -3.4, 4.0], [0.5, -8.2, 4.2]],
@@ -19,7 +19,7 @@ const ROCKS := [
 	[Vector2(-5.6, 3.6), Vector2(4.6, 4.6), Vector2(11.5, 1.6), Vector2(9.6, 3.2), Vector2(7.5, -5.8), Vector2(-11.4, -5.6), Vector2(-9.0, -7.0), Vector2(-7.9, 0.0)],
 ]
 const DOWN := [Vector3(-1.6, 0, -9.6), Vector3(7.8, 0, -8.4), Vector3.ZERO]
-const ORE_COL := {"copper_ore": "e8804a", "iron_ore": "9fb0bd", "silver_ore": "e8f0f6", "gold_ore": "ffc93c"}
+const ORE_COL := {"copper_ore": "e8804a", "iron_ore": "7f9ac0", "silver_ore": "e8f0f6", "gold_ore": "ffc93c"}
 
 var mine: Node3D
 var level := 0
@@ -219,7 +219,7 @@ func _prop(z: float, x: float, w: float, lit: bool, h: float = 3.0) -> void:
 		B.mesh_inst(self, B.round_cyl(0.15, 0.18, h, 16), Vector3(x + sx * w, h * 0.5, z), wood, Vector3(0, 0, sx * 0.04))
 	B.mesh_inst(self, B.round_cyl(0.17, 0.17, w * 2.0 + 0.9, 16), Vector3(x, h + 0.04, z), wood, Vector3(0, 0, PI / 2.0))
 	if lit:
-		_light(Vector3(x, h - 0.62, z), 8.5, 1.5)
+		_light(Vector3(x, h - 0.62, z), 9.0, 2.0)
 
 func _light(p: Vector3, reach: float, e: float, col: String = "") -> void:
 	var l := _lamp(p - Vector3(0, 0.25, 0), look["lamp"] if col == "" else col, reach, e, e)
@@ -340,9 +340,9 @@ func _gallery() -> void:
 	_prop(8.6, 0.0, 2.35, true)
 	_prop(4.6, 0.0, 3.5, false, 3.4)
 	_prop(-4.9, 0.6, 2.7, true)
-	_light(Vector3(-6.7, 2.5, -1.8), 7.5, 1.4)
-	_light(Vector3(6.6, 2.6, -2.8), 7.5, 1.4)
-	_light(Vector3(-0.6, 3.2, 1.4), 8.5, 1.3)
+	_light(Vector3(-6.7, 2.5, -1.8), 8.5, 2.1)
+	_light(Vector3(6.6, 2.6, -2.8), 8.5, 2.1)
+	_light(Vector3(-0.6, 3.2, 1.4), 9.5, 2.0)
 	for q in [[Vector3(-3.3, 0, 7.4), 0.0], [Vector3(-9.0, 0, 0.4), 1.0]]:
 		mine.nb._barrel(self, q[0])
 	mine.nb._crate(self, Vector3(3.0, 0, 7.0), 0.4)
@@ -362,9 +362,9 @@ func _hollow() -> void:
 		mine._cluster(h, Vector3.ZERO, "c88bff", 1.1, 6, 0.6)
 	for q in [[Vector3(1.2, 0, -6.3), 1.1, "7fe0d0"], [Vector3(1.8, 0, -6.0), 0.7, "7fe0d0"], [Vector3(-5.6, 0, 2.5), 0.9, "8fd8ff"], [Vector3(6.4, 0, 1.2), 1.0, "7fe0d0"], [Vector3(6.8, 0, 0.7), 0.6, "8fd8ff"]]:
 		_shroom(q[0], q[1], q[2])
-	_light(Vector3(-3.0, 2.4, -4.6), 9.0, 1.6, "d79bff")
-	_light(Vector3(4.2, 2.6, -2.0), 9.0, 1.4, "ffa8d8")
-	_light(Vector3(-8.6, 2.0, 2.4), 6.5, 1.3, "b48bff")
+	_light(Vector3(-3.0, 2.4, -4.6), 9.0, 1.7, "e6c2ff")
+	_light(Vector3(4.2, 2.6, -2.0), 9.0, 1.6, "ffc4de")
+	_light(Vector3(-8.6, 2.0, 2.4), 6.5, 1.4, "cdb8ff")
 	_light(Vector3(0.8, 2.4, 6.6), 7.5, 1.3)
 	_pebbles(26)
 	_spikes(8)
@@ -468,12 +468,15 @@ func _boulder(n: Node3D, got: Dictionary, i: int) -> void:
 		mine._cluster(n, Vector3(0, 0.62, 0), Critters.GEM_COL[got["gem"]], 0.66, 7, 0.45)
 		mine._cluster(n, Vector3(0.52, 0.26, 0.40), Critters.GEM_COL[got["gem"]], 0.34, 4, 0.45)
 		return
-	var mt := B.mat(ORE_COL[got["ore"]], 0.28, 0.35)
+	# nuggets with flat faces that wink as you walk by
+	var mt := Critters.gem_mat(ORE_COL[got["ore"]], 0.10)
+	mt.metallic = 0.25
+	var nug := Critters.cut([[0.0, -0.9], [0.8, -0.5], [1.0, 0.1], [0.6, 0.65], [0.0, 0.8]], 7, 0.3)
 	for k in range(13):
 		var a := k * 2.39996
 		var y := 0.12 + 0.052 * k
-		var r := 0.72 * sqrt(maxf(0.05, 1.0 - pow((y - 0.28) / 0.66, 2.0)))
-		B.mesh_inst(n, Nature.pebble(k % 5), Vector3(cos(a) * r, y, sin(a) * r * 0.94), mt, Vector3(k, k * 2.0, 0), false).scale = Vector3.ONE * (0.11 + 0.035 * (k % 3))
+		var r := 0.70 * sqrt(maxf(0.05, 1.0 - pow((y - 0.28) / 0.66, 2.0)))
+		B.mesh_inst(n, nug, Vector3(cos(a) * r, y, sin(a) * r * 0.94), mt, Vector3(k, k * 2.0, 0), false).scale = Vector3.ONE * (0.11 + 0.035 * (k % 3))
 
 ## A swing of the pickaxe at rock i.
 func strike(i: int) -> void:

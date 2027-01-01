@@ -74,7 +74,7 @@ func _rise(x: float, z: float) -> float:
 		foot = lerpf(-19.6, foot, smoothstep(2.2, 3.4, absf(x)))
 	var d := foot - z
 	var side := smoothstep(47.0, 26.0, absf(x))
-	var h := 5.4 * smoothstep(0.0, 2.6, d) + 5.5 * smoothstep(4.0, 9.0, d + sin(x * 0.3) * 1.5) + 7.0 * smoothstep(10.0, 24.0, d + sin(x * 0.19 + 2.0) * 3.0)
+	var h := 5.4 * smoothstep(0.0, 2.6, d) + 7.5 * smoothstep(4.0, 9.5, d + sin(x * 0.3) * 1.5) + 12.0 * smoothstep(10.0, 27.0, d + sin(x * 0.19 + 2.0) * 3.0)
 	return h * side + (sin(x * 0.9 + z * 0.6) + sin(z * 1.1 - x * 0.5)) * 0.22 * smoothstep(0.0, 1.5, d) - 0.3
 
 const HILL_CODE := """
@@ -93,8 +93,8 @@ void fragment() {
 	float n = texture(noise_tex, wp.xz * 0.03 + wp.y * 0.05).r;
 	// soft bands of warm and cool rock
 	float band = sin(wp.y * 1.15 + n * 7.0) * 0.5 + 0.5;
-	vec3 c = mix(vec3(0.78, 0.66, 0.54), vec3(0.66, 0.60, 0.58), band) * (0.55 + 0.55 * s);
-	float up = smoothstep(0.55, 0.78, normalize(wn).y + (n - 0.5) * 0.5);
+	vec3 c = mix(vec3(0.74, 0.55, 0.40), vec3(0.56, 0.47, 0.44), band) * (0.42 + 0.50 * s);
+	float up = smoothstep(0.50, 0.80, normalize(wn).y + (n - 0.5) * 0.9);
 	c = mix(c, mix(grass.rgb * (0.8 + 0.4 * n), vec3(0.93, 0.95, 0.98), snow), up);
 	ALBEDO = c;
 	ROUGHNESS = 0.95;
@@ -119,11 +119,11 @@ func _mountain() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var nx := 190
-	var nz := 110
+	var nz := 132
 	for j in range(nz + 1):
 		for i in range(nx + 1):
 			var x := -47.5 + i * 0.5
-			var z := -15.0 - 0.45 * j
+			var z := -6.0 - 0.45 * j
 			st.add_vertex(Vector3(x, _rise(x, z), z))
 	for j in range(nz):
 		for i in range(nx):
@@ -378,7 +378,24 @@ func _hut(f: Dictionary) -> void:
 	nb._barrel(n, HUT + Vector3(-1.0, 0, 4.1))
 	nb._crate(n, HUT + Vector3(-3.0, 0, 3.6), 0.7)
 	host = nb.town.person(n, "gus", HUT + Vector3(4.7, 0, 1.1), 0.5)
-	# a round helmet with a lamp on it, in place of the cap
+	# a round helmet with a lamp on it, in place of the cook's cap it borrows its looks from
+	var head: Node3D = host["parts"]["head"]
+	(head.get_node("cap") as Node3D).visible = false
+	var hat := Node3D.new()
+	hat.position = Vector3(0, 0.37, -0.02)
+	hat.rotation.x = -0.10
+	head.add_child(hat)
+	var yel := B.mat("f6bf3c", 0.4)
+	B.sphere(hat, 0.315, Vector3.ZERO, yel, Vector3(1.0, 0.86, 1.02), 32)
+	B.cyl(hat, 0.365, 0.38, 0.035, Vector3(0, 0.0, 0.03), yel, Vector3.ZERO, 36)
+	B.mesh_inst(hat, B.round_box(Vector3(0.07, 0.06, 0.56), 0.03), Vector3(0, 0.255, -0.02), yel)
+	B.cyl(hat, 0.07, 0.08, 0.07, Vector3(0, 0.13, 0.30), B.mat("5b6a72", 0.4, 0.3), Vector3(PI / 2.0 - 0.25, 0, 0), 22)
+	var lit := StandardMaterial3D.new()
+	lit.albedo_color = Color("fff6da")
+	lit.emission_enabled = true
+	lit.emission = Color("ffe2a0")
+	B.sphere(hat, 0.058, Vector3(0, 0.137, 0.325), lit, Vector3(1, 1, 0.5), 18)
+	B.no_gi(hat)
 	B.solid_cyl(n, 0.42, 1.7, HUT + Vector3(4.7, 0.85, 1.1))
 	nb._spot(f, HUT + Vector3(5.6, 0, 2.8), 2.9, "Gus's table", _serve, func(): return host["node"].visible)
 	f["host"] = host
