@@ -1,0 +1,40 @@
+{
+ "_about": "The village festival in the square on day 'day' of every season, from 'open' to 'close' (scripts/festival.gd builds it and runs the games). 'seasons' has its name, colours and three things to eat for spring, summer, autumn and winter. 'games' are what each costs, and how many goes you get for it. 'prizes' are paid for in tickets: a 'piece' from garden.json or furniture.json, 'seeds' for this season, or a 'hamper' of things from the farm. Sky lanterns go up from 'lanterns' o'clock.",
+ "day": 3,
+ "open": 11.0,
+ "close": 22.0,
+ "lanterns": 19.0,
+ "lantern_fun": 20,
+ "minutes": 10,
+ "seasons": [
+  {"name": "Spring Fling", "cols": ["f59ab0", "fdf6e6", "9ccf7c", "f9cf62"], "line": "Ribbons, blossom and a great deal of cake.",
+   "foods": [{"name": "Strawberry fritters", "price": 8, "minutes": 5, "fun": 10, "desc": "Dusted with sugar, and so are you."}, {"name": "Elderflower fizz", "price": 6, "minutes": 5, "fun": 8, "desc": "It tickles."}, {"name": "Blossom bun", "price": 9, "minutes": 5, "fun": 11, "desc": "Pink icing, one sugared petal."}]},
+  {"name": "Summer Jamboree", "cols": ["ffb84f", "fdf6e6", "6fb0d2", "ee7a6a"], "line": "The whole village in its best hat.",
+   "foods": [{"name": "Corn on a stick", "price": 8, "minutes": 5, "fun": 10, "desc": "Dripping with butter. Bring a napkin."}, {"name": "Ice lolly", "price": 6, "minutes": 5, "fun": 8, "desc": "Race the sun to the last bite."}, {"name": "Strawberries and cream", "price": 10, "minutes": 5, "fun": 12, "desc": "Somebody always asks for seconds. It's Linden."}]},
+  {"name": "Harvest Hop", "cols": ["e8804a", "fdf6e6", "c9584a", "f3cf6a"], "line": "Golden light, crunchy leaves and a fiddle going like the clappers.",
+   "foods": [{"name": "Toffee apple", "price": 7, "minutes": 5, "fun": 10, "desc": "Louder than the band."}, {"name": "Roast chestnuts", "price": 6, "minutes": 5, "fun": 8, "desc": "A paper cone to warm your hands."}, {"name": "Pumpkin doughnut", "price": 9, "minutes": 5, "fun": 11, "desc": "Cinnamon all the way through."}]},
+  {"name": "Winter Warmer", "cols": ["8fb8e0", "fdf6e6", "d9584a", "7fb3a6"], "line": "Mittens on, lanterns lit, everybody dancing to keep warm.",
+   "foods": [{"name": "Hot chocolate", "price": 8, "minutes": 5, "fun": 12, "desc": "More marshmallow than mug."}, {"name": "Mince pie", "price": 7, "minutes": 5, "fun": 9, "desc": "Mabel won't say how many she's made. Hundreds."}, {"name": "Gingerbread star", "price": 6, "minutes": 5, "fun": 8, "desc": "Too pretty to eat, for about a second."}]}
+ ],
+ "games": {
+  "hoopla": {"name": "Ring toss", "price": 5, "goes": 5, "host": "school", "label": "Play ring toss", "how": "Drop a ring when it's over a bottle. Gold bottles are worth more."},
+  "ducks": {"name": "Hook-a-duck", "price": 5, "goes": 5, "host": "weaver", "label": "Play hook-a-duck", "how": "Dip your hook as a duck floats under it. The gold one is quick!"},
+  "striker": {"name": "Test your strength", "price": 5, "goes": 3, "host": "chef", "label": "Test your strength", "how": "Swing when the needle is in the green. Right at the top rings the bell."},
+  "dance": {"name": "The village dance", "price": 0, "goes": 1, "host": "inn", "label": "Join the dance", "how": "Press each arrow as it reaches the ring."}
+ },
+ "hello": {"school": "Roll up! Five rings, seven bottles!", "weaver": "Mind the splash, dear.", "chef": "Show me those muscles!", "bakery": "Something sweet, love?", "linden": "Tickets, please! Oh, what fun.", "inn": "Come and dance!"},
+ "prizes": [
+  {"id": "seeds", "name": "Lucky seed bag", "tickets": 6, "desc": "Fifteen seeds of something that grows now."},
+  {"id": "hamper", "name": "Festival hamper", "tickets": 12, "desc": "Honey, strawberries, lemons and a dozen eggs."},
+  {"id": "ducklamp", "piece": true, "tickets": 20, "desc": "A glowing duck for the farmhouse."},
+  {"id": "partylanterns", "piece": true, "tickets": 28, "desc": "Paper lanterns on a tall pole, for the garden."},
+  {"id": "bigbear", "piece": true, "tickets": 36, "desc": "A bear as big as you are. It will want its own chair."},
+  {"id": "carousel", "piece": true, "tickets": 55, "desc": "The grand prize: a little carousel that really goes round."}
+ ],
+ "letter": {
+  "from": "inn",
+  "title": "The {fest} is coming",
+  "body": "Dear farmer,\n\nThe day after tomorrow is the {fest}, right here in the village square! {line}\n\nThere'll be stalls and games from eleven in the morning. Win tickets and swap them for prizes. The band plays till ten, there's dancing in front of the stage, and after dark we send up the sky lanterns.\n\nTake the signpost at the end of your lane. Wear comfy shoes!\nDottie",
+  "gift": {}
+ }
+}

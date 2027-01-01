@@ -5,7 +5,7 @@ extends Node
 
 const SEASON := ["spring", "summer", "autumn", "winter"]
 const LEVEL := -3.0
-const PLACES := ["home", "fair", "village", "inn", "cove", "mine"]     # tunes that belong to a place, not the hour
+const PLACES := ["home", "fair", "village", "inn", "cove", "mine", "festival"]     # tunes that belong to a place, not the hour
 
 var m: Node
 var p: AudioStreamPlayer
@@ -27,6 +27,8 @@ func wanted() -> String:
 		return "title"
 	if m.indoors and m.room == m.home:
 		return record if record != "" and G.home.any(func(x): return x["id"] == "gramophone") else "home"
+	if m.neighbours.here == "town" and G.fest_open() and not m.indoors:
+		return "festival"
 	if m.neighbours.here == "town":
 		if m.indoors and m.room.get("kind") == "inn" and G.song_time():
 			return "inn"
@@ -56,7 +58,7 @@ func _at_once(a: String, b: String) -> bool:
 		return false
 	return b in PLACES or a in PLACES or (a == "title" and played == 0)
 
-const RECORDS := [["", "The house tune"], ["spring", "Spring in the valley"], ["summer", "Long summer days"], ["autumn", "Falling leaves"], ["winter", "First snow"], ["rain", "Rain on the roof"], ["evening", "Fireflies"], ["village", "The village green"], ["inn", "The song at the inn"], ["fair", "Fair day"], ["cove", "Salt on the breeze"], ["mine", "Lanterns below"], ["title", "The Willowmere tune"]]
+const RECORDS := [["", "The house tune"], ["spring", "Spring in the valley"], ["summer", "Long summer days"], ["autumn", "Falling leaves"], ["winter", "First snow"], ["rain", "Rain on the roof"], ["evening", "Fireflies"], ["village", "The village green"], ["inn", "The song at the inn"], ["fair", "Fair day"], ["festival", "Dancing in the square"], ["cove", "Salt on the breeze"], ["mine", "Lanterns below"], ["title", "The Willowmere tune"]]
 var spun := ""              # the tune playing, if it is a record
 var record := ""            # what's on the gramophone
 
@@ -86,7 +88,7 @@ func _process(delta: float) -> void:
 		if cur == "title" and not m.started:
 			rest = 5.0
 		else:
-			rest = {"home": 9.0, "fair": 4.0, "village": 9.0, "inn": 4.0, "cove": 14.0, "mine": 12.0}.get(cur, randf_range(16.0, 38.0))
+			rest = {"home": 9.0, "fair": 4.0, "festival": 1.5, "village": 9.0, "inn": 4.0, "cove": 14.0, "mine": 12.0}.get(cur, randf_range(16.0, 38.0))
 			if not cur in PLACES:
 				played += 1
 		cur = ""

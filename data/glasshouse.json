@@ -1,0 +1,19 @@
+{
+ "_about": "The greenhouse's ten big pots and its comforts (scripts/glasshouse.gd draws them). A plant costs 'price', fruits for the first time after 'first' nights and then every 'every' nights, 'n' at a time, whatever the season. Each needs an entry in items.json under its own id. 'extras' are the things you can add.",
+ "pots": 10,
+ "refund": 0.5,
+ "plants": {
+  "lemon": {"name": "Lemon tree", "fruit": "lemons", "price": 120, "first": 3, "every": 2, "n": 3, "desc": "Smells of sunshine, even in January."},
+  "fig": {"name": "Fig tree", "fruit": "figs", "price": 150, "first": 4, "every": 2, "n": 3, "desc": "Big floppy leaves with sweet surprises underneath."},
+  "banana": {"name": "Banana palm", "fruit": "bananas", "price": 180, "first": 4, "every": 3, "n": 6, "desc": "Mind your head on the bunches."},
+  "pineapple": {"name": "Pineapple", "fruit": "pineapples", "price": 220, "first": 5, "every": 3, "n": 2, "desc": "A very grand hat on a very spiky plant."},
+  "dragonfruit": {"name": "Dragon fruit cactus", "fruit": "dragon fruit", "price": 260, "first": 5, "every": 3, "n": 3, "desc": "No dragons. Only a little prickly."},
+  "vanilla": {"name": "Vanilla orchid", "fruit": "vanilla pods", "price": 320, "first": 6, "every": 3, "n": 2, "desc": "Climbs its pole, flowers, and makes the whole place smell of ice cream."}
+ },
+ "extras": [
+  {"id": "mist", "name": "Misting pipes", "price": 900, "desc": "Every greenhouse bed is watered for you, every morning."},
+  {"id": "warm", "name": "Potbelly stove", "price": 1200, "desc": "Cosy and warm: beds grow faster, and the pots fruit a night sooner."},
+  {"id": "chair", "name": "Hanging chair", "price": 400, "desc": "A basket chair in the corner, for sitting among the lemons. Fun +12 once a day.", "fun": 12, "minutes": 20},
+  {"id": "wings", "name": "Butterfly house", "price": 650, "desc": "A little box on the wall, and a dozen butterflies who've decided to stay. The pots give one more fruit."}
+ ]
+}

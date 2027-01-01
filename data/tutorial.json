@@ -110,7 +110,7 @@
 			"say": "Gus lends you a pickaxe. Break the rocks for ore, and the glowing ones for crystals. There are new rocks every morning. Sell ore to Rosa and spare crystals to Gus. Break enough and he opens the way down to somewhere even prettier.",
 			"keys": [["E", "Swing the pickaxe"]], "pad": [["X", "Swing the pickaxe"]]},
 		"friends": {"title": "Friends and gifts", "icon": "heart", "video": "friends",
-			"say": "Neighbours drop by during the day. Have a chat and bring them something they love. Good friends write letters and send presents. Look out for fairs, celebrations and their farms down the lane.",
+			"say": "Neighbours drop by during the day. Have a chat and bring them something they love. Good friends write letters and send presents. Look out for the village festival on day 3 of each season, fairs, celebrations and their farms down the lane.",
 			"keys": [["E", "Talk"]], "pad": [["X", "Talk"]]}
 	}
 }

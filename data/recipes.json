@@ -1,7 +1,7 @@
 {
- "_about": "The cookbook. 'need' is what goes in ('fish' is any fish); 'fun' is what it gives back. 'perk' lasts 'hours' (see 'perks'). 'learn' is how you find the recipe: level, harvested, foraged, fish_kinds, kinds (different dishes cooked), season (0 spring to 3 winter) or friend with 'at' points; without it you know it from the start. 'look' is how dishes.gd draws it: the kind of dish and its colours. 'rewards' are [different dishes cooked, money]. 'lunchbox' is how many meals you can carry.",
+ "_about": "The cookbook. 'need' is what goes in ('fish' is any fish); 'fun' is what it gives back. 'perk' lasts 'hours' (see 'perks'). 'learn' is how you find the recipe: level, harvested, foraged, fish_kinds, kinds (different dishes cooked), picked (a greenhouse fruit), season (0 spring to 3 winter) or friend with 'at' points; without it you know it from the start. 'look' is how dishes.gd draws it: the kind of dish and its colours. 'rewards' are [different dishes cooked, money]. 'lunchbox' is how many meals you can carry.",
  "lunchbox": 3,
- "rewards": [[6, 100], [14, 300], [27, 1500]],
+ "rewards": [[6, 100], [14, 300], [27, 1500], [33, 1000]],
  "perks": {
   "zip": {"name": "Quick feet", "desc": "You walk faster."},
   "steady": {"name": "Good and hearty", "desc": "Work takes a third less time."},
@@ -39,6 +39,12 @@
   {"id": "pumpkin_pie", "name": "Pumpkin pie", "desc": "One slice is never the end of it.", "need": {"pumpkin": 1, "egg": 2, "wheat": 3}, "fun": 36, "perk": "cosy", "hours": 8, "learn": {"level": 9}, "hint": "Reach level 9", "look": ["pie", "dfa25a", "ee8a34"]},
   {"id": "salmon", "name": "Poached salmon", "desc": "For evenings when you use the nice plates.", "need": {"salmon": 1, "potato": 2}, "fun": 30, "perk": "lucky", "hours": 8, "learn": {"fish_kinds": 10}, "hint": "Catch 10 kinds of fish", "look": ["fish", "ff9d7a", "8fbf62"]},
   {"id": "truffle_pasta", "name": "Truffle pasta", "desc": "The pigs would like some credit.", "need": {"truffle": 1, "wheat": 3, "egg": 1}, "fun": 36, "perk": "charm", "hours": 8, "learn": {"level": 12}, "hint": "Reach level 12", "look": ["pasta", "f9e3a6", "5a4036", "fff6e0"]},
+  {"id": "lemonade", "name": "Greenhouse lemonade", "desc": "Summer in a jug, whatever the calendar says.", "need": {"lemon": 3, "honey": 1}, "fun": 30, "perk": "zip", "hours": 7, "learn": {"picked": "lemon"}, "hint": "Pick a greenhouse lemon", "look": ["jug", "ffe98a", "ffd23f"]},
+  {"id": "banana_bread", "name": "Banana bread", "desc": "The browner the banana, the better the bread.", "need": {"banana": 3, "wheat": 2, "egg": 1}, "fun": 28, "perk": "steady", "hours": 8, "learn": {"picked": "banana"}, "hint": "Pick greenhouse bananas", "look": ["bread", "b9743a", "f6dc8a"]},
+  {"id": "fig_tart", "name": "Honeyed fig tart", "desc": "Cut it in quarters. Then there are only three to share.", "need": {"fig": 3, "honey": 1, "wheat": 2}, "fun": 34, "perk": "charm", "hours": 7, "learn": {"picked": "fig"}, "hint": "Pick a greenhouse fig", "look": ["pie", "e6b36a", "a8486a"]},
+  {"id": "pineapple_cake", "name": "Pineapple cake", "desc": "Upside down on purpose.", "need": {"pineapple": 1, "egg": 2, "wheat": 2, "milk": 1}, "fun": 38, "perk": "bright", "hours": 8, "learn": {"picked": "pineapple"}, "hint": "Pick a greenhouse pineapple", "look": ["cake", "ffe08a", "ffb52e"]},
+  {"id": "dragon_sorbet", "name": "Dragon fruit sorbet", "desc": "Pinker than anything has a right to be.", "need": {"dragonfruit": 2, "lemon": 1}, "fun": 34, "perk": "lucky", "hours": 7, "learn": {"picked": "dragonfruit"}, "hint": "Pick a greenhouse dragon fruit", "look": ["ice", "f0489a", "fff3f8"]},
+  {"id": "vanilla_custard", "name": "Vanilla custard", "desc": "Yellow, wobbly and gone in a minute.", "need": {"vanilla": 1, "milk": 2, "egg": 2}, "fun": 38, "perk": "cosy", "hours": 9, "learn": {"picked": "vanilla"}, "hint": "Pick a greenhouse vanilla pod", "look": ["soup", "ffe594", "fff8dc", "8a5a3c"]},
   {"id": "feast", "name": "The valley feast", "desc": "Everything good about the farm, on one table.", "need": {"pumpkin": 1, "potato": 2, "corn": 2, "fish": 1, "honey": 1}, "fun": 63, "perk": "bright", "hours": 12, "learn": {"kinds": 18}, "hint": "Cook 18 different dishes", "look": ["feast", "c9853f", "6fae52", "ffd23f"]}
  ]
 }

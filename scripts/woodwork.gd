@@ -31,6 +31,7 @@ var lamp: OmniLight3D
 var pile_shown := -1
 var smoke: GPUParticles3D
 var bees: Array = []
+var inside: Glasshouse           # the pots and comforts in the greenhouse
 
 func _init() -> void:
 	name = "Woodwork"
@@ -196,6 +197,9 @@ func _fell(i: int) -> void:
 
 # ------------------------------------------------------------------ buildings
 func build_all() -> void:
+	inside = Glasshouse.new()
+	inside.m = m
+	add_child(inside)
 	_build_shop()
 	_build_site()
 	_build_smoke()
@@ -203,6 +207,7 @@ func build_all() -> void:
 
 ## The interactables this adds to main's list. "cond" hides one when it doesn't apply.
 func register(list: Array) -> void:
+	inside.register(list)
 	list.append({"pos": SHOP + Vector3(-0.6, 0, 1.2), "r": 3.0, "label": "Workbench", "act": func(): m.hud.open("build")})
 	list.append({"pos": HIVES, "r": 3.6, "label": "Beehives", "act": G.collect_honey, "cond": func(): return G.built.get("beehives", false)})
 	list.append({"pos": COMPOST, "r": 2.6, "label": "Compost bin", "act": G.collect_compost, "cond": func(): return G.built.get("compost", false)})
@@ -231,6 +236,7 @@ func refresh_builds() -> void:
 		elif not want and nodes.has(id):
 			nodes[id].queue_free()
 			nodes.erase(id)
+	inside.refresh()
 	site.visible = not G.built.get("greenhouse", false)
 	_update_pile()
 	refresh_trees()

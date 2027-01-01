@@ -1373,7 +1373,9 @@ func _day_life() -> void:
 	await _woodcut(3)
 	await _build_project()
 	await _forage(3)
-	if G.day % 2 == 1:
+	if G.is_fest_day():
+		await _visit_festival()
+	elif G.day % 2 == 1:
 		await _visit_town()
 	elif G.day % 4 == 2:
 		await _visit_cove()
@@ -1449,7 +1451,7 @@ func _gardening() -> void:
 	var p: Plot = m.garden.plot
 	var had: int = G.garden.size() + G.shed.size()
 	for d in G.GARDEN["pieces"]:
-		if G.money > float(d["price"]) + 400 and G.garden.size() < 20 and not G.garden.any(func(x): return x["id"] == d["id"]):
+		if int(d["price"]) > 0 and G.money > float(d["price"]) + 400 and G.garden.size() < 20 and not G.garden.any(func(x): return x["id"] == d["id"]):
 			if G.buy_furniture(d["id"]):
 				had += 1
 				p.fetch(G.shed.size() - 1)
@@ -1921,6 +1923,62 @@ func _leave_for_home(c: Vector3) -> void:
 	if nb.here != "":
 		_issue(was, "bug", "Couldn't walk home from %s (at %s)" % [was, m.player.global_position - c])
 		nb.leave()
+
+## The village festival: a go at every game, a dance, something to eat and a prize.
+func _visit_festival() -> void:
+	var nb: Node3D = m.neighbours
+	if nb.away("town") != "" or G.time > 20.0 * 60.0:
+		return
+	if G.time < float(G.FEST["open"]) * 60.0:
+		G.time = float(G.FEST["open"]) * 60.0
+	cur_task = "visiting the festival"
+	if not await _interact_at("Read the signpost"):
+		return
+	await _menu_press("Walk to the village", "Set off")
+	await _frames(5)
+	if nb.here != "town" or not nb.town.fest.on():
+		_issue("festival", "bug", "Set off for the festival but it isn't there")
+		await _close_all()
+		return
+	var c: Vector3 = nb.centre("town")
+	await _shot("festival", "The %s" % G.fest()["name"])
+	var ways := {"food": [Vector3(0, 0, 14)], "prizes": [Vector3(0, 0, 14)], "hoopla": [Vector3(0, 0, 0.6), Vector3(-3.9, 0, -4)], "ducks": [Vector3(0, 0, 0.6), Vector3(3.9, 0, -4)], "striker": [Vector3(0, 0, 0.6), Vector3(-3.9, 0, -4), Vector3(-2.6, 0, -10.5)], "dance": [Vector3(0, 0, 0.6), Vector3(-3.9, 0, -4)]}
+	for key in ["hoopla", "ducks", "striker", "dance", "food", "prizes"]:
+		var at: Vector3 = nb.town.fest.DANCE if key == "dance" else nb.town.fest.STALLS[key][0]
+		for w in ways[key]:
+			await _walk_to(c + w, 0.8, 40.0)
+		var out: Vector3 = Vector3.ZERO if key == "dance" else Basis(Vector3.UP, nb.town.fest.STALLS[key][1]) * Vector3(0, 0, 2.7)
+		await _walk_to(c + at + out, 1.0, 50.0)
+		await _face(c + at)
+		await _frames(3)
+		await _press(JOY_BUTTON_X)
+		await _frames(4)
+		if key in ["food", "prizes"]:
+			if m.hud.cur_kind != "festival" or not m.hud.is_open():
+				_issue("festival", "bug", "Nothing opened at the %s stall (prompt '%s')" % [key, m.hud.prompt_lbl.text])
+			elif key == "food":
+				await _menu_press(G.fest()["foods"][0]["name"], "Buy")
+			else:
+				await _menu_press("Lucky seed bag", "6 tickets")
+			await _close_all()
+		elif not nb.town.fest.playing():
+			if G.money >= 5.0:
+				_issue("festival", "bug", "Pressed X but %s didn't start (prompt '%s')" % [key, m.hud.prompt_lbl.text])
+		else:
+			var had: int = G.tickets
+			var from: float = G.ticks()
+			while nb.town.fest.playing() and G.ticks() - from < 90000.0:
+				await _press([JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN].pick_random() if key == "dance" else JOY_BUTTON_A)
+				await _wait(0.3)
+			if nb.town.fest.playing():
+				_issue("festival", "bug", "%s never ended" % key)
+				nb.town.fest.games.stop()
+			_log("%s: %d tickets" % [key, G.tickets - had])
+		for w in ways[key]:
+			await _walk_to(c + w, 0.8, 40.0)
+	await _walk_to(c + Vector3(0, 0, 14), 1.2, 60.0)
+	nb.leave()
+	await _frames(5)
 
 ## Strolls round the village: into every open shop, sells what's wanted, a treat, a wish and home.
 func _visit_town() -> void:

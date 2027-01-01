@@ -114,6 +114,8 @@ func away(key: String) -> String:
 	var who: String = String(G.CUSTOMERS[info(key)["host"]]["name"]).trim_prefix("Chef ").get_slice(" ", 0)
 	if G.event_open():
 		return "%s has gone to %s." % [who, G.event()["name"]]
+	if G.fest_open():
+		return "%s has gone to the %s in the village." % [who, G.fest()["name"]]
 	if G.fair_open():
 		return "%s has gone to the fair." % who
 	if G.party_on():
@@ -156,6 +158,8 @@ func go(key: String) -> void:
 
 ## Back to the signpost. quiet: whisked home by bedtime rather than walking.
 func leave(quiet: bool = false) -> void:
+	if here == "town" and town.fest.playing():
+		town.fest.games.stop()
 	if here == "":
 		return
 	var f: Dictionary = farms[here]

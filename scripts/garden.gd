@@ -202,6 +202,10 @@ func _process(delta: float) -> void:
 			match String(q[1]):
 				"spin":
 					p.rotation.z = -t * k * (1.6 if G.weather in ["rain", "snow"] else 1.0)
+				"twirl":
+					p.rotation.y = t * k * (1.0 + 1.5 * minf(1.0, go))
+				"bob":
+					p.position.y = 0.09 * sin(t * (1.8 + 1.4 * minf(1.0, go)) + k)
 				"sway":
 					p.rotation.x = sin(t * 1.7) * (0.03 + 0.22 * minf(1.0, go))
 				"swing":

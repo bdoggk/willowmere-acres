@@ -4,6 +4,7 @@ extends Node3D
 ## (neighbours.gd keeps it in its valley and brings you there and back); the insides are in
 ## shop.gd. What you've done there today is G.town_today(), the words are in data/town.json.
 
+const FestivalScript := preload("res://scripts/festival.gd")
 const ShopScript := preload("res://scripts/shop.gd")
 const SQ := Vector3(0, 0, -4)          # the middle of the square
 const SQ_R := 11.0
@@ -17,6 +18,7 @@ const CART := Vector3(-6.4, 0, 2.8)
 
 var m: Node3D
 var nb: Node3D
+var fest: Node3D             # the festival in the square, see festival.gd
 var n: Node3D                 # the village, in its valley
 var folk: Array = []          # who's out of doors: {id, node, parts, ...}, like a farm's host
 var rooms := {}               # bakery, inn, loom -> Room
@@ -56,6 +58,7 @@ func arrive() -> void:
 		h["hello"] = 0
 		Folk.dress_for(h["parts"], G.weather == "rain" and not h.has("room"), G.season() == 3 and not h.has("room"))
 	tick(0.0)
+	fest.refresh()
 
 func _everyone() -> Array:
 	var all := folk.duplicate()
@@ -65,7 +68,7 @@ func _everyone() -> Array:
 
 ## Is this neighbour somewhere else altogether just now?
 func gone(id: String) -> bool:
-	return G.event_open() or G.fair_open() or G.party_on() or G.visitor() == id and not G.visit["gone"]
+	return G.event_open() or G.fest_open() or G.fair_open() or G.party_on() or G.visitor() == id and not G.visit["gone"]
 
 func is_open(key: String) -> bool:
 	return shut(key) == ""
@@ -76,6 +79,8 @@ func about(key: String) -> Dictionary:
 
 func shut(key: String) -> String:
 	var s := about(key)
+	if G.fest_open():
+		return "%s is shut for the %s. Everybody's out in the square!" % [s["name"], G.fest()["name"]]
 	if gone(s["host"]):
 		return "%s is out. There's a note on the door: back tomorrow." % (String(s["who"]).get_slice(" ", 0) if s.has("who") else G.first_name(s["host"]))
 	if G.time < float(s["open"]) * 60.0 or G.time >= float(s["close"]) * 60.0:
@@ -129,6 +134,12 @@ func build(f: Dictionary, at: Node3D) -> void:
 	_fountain(f)
 	_cart(f)
 	_green(f)
+	fest = FestivalScript.new()
+	fest.m = m
+	fest.nb = nb
+	fest.town = self
+	n.add_child(fest)
+	fest.register(f)
 	for a in [0.55, 1.5, 2.6, -0.55, -1.5, -2.6]:
 		_lamp_post(SQ + Vector3(sin(a), 0, cos(a)) * (SQ_R - 0.7))
 	for z in [14.0, 22.0]:
@@ -810,6 +821,7 @@ func tick(delta: float) -> void:
 		if m.room is ShopScript:
 			m.room.tick(delta)
 		return
+	fest.tick(delta)
 	for h in folk:
 		var hours := [8.0, 17.0] if h["id"] == "school" else [float(G.TOWN["soup"]["open"]), float(G.TOWN["soup"]["close"])]
 		var on: bool = not gone(h["id"]) and G.time >= hours[0] * 60.0 and G.time < hours[1] * 60.0

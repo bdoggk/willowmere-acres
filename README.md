@@ -102,6 +102,9 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   woodshed east of the house and build a picnic table by the pond, a compost bin (free fertilizer every morning),
   beehives (honey to sell or deliver), a wood stove (home comfort, brighter winter mornings) and a
   greenhouse whose 12 beds grow any crop in any season, safe from the winter frost. Spare lumber sells as firewood.
+- **The greenhouse:** besides the beds it has ten big pots for lemon, fig, banana, pineapple, dragon fruit and vanilla plants, which
+  fruit again and again all year. Buy them at the potting bench, along with misters, warm pipes, a peacock chair and butterflies.
+  Picking fruit teaches you six new dishes.
 - **A living valley:** every morning wild things turn up around the farm, the woodlot and the pond: mushrooms
   (spring, autumn), blackberries (summer, autumn), holly (winter) and fallen branches (lumber). Look for the
   little twinkle in the grass. Mushroom soup and blackberry pie use them. Villagers from the order board walk in
@@ -125,7 +128,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   it comes to you. Shift gallops, Space jumps, E hops down. Brushing, treats and rides fill its hearts, and each heart
   makes it quicker. It halves the way to the neighbours and the village. Ride the seven jumps in the west meadow
   against the clock for rosettes and a prize each day.
-- **The cookbook:** 27 dishes to cook at the stove, each with its own little boost (quick feet, green fingers, angler's luck and
+- **The cookbook:** 33 dishes to cook at the stove, each with its own little boost (quick feet, green fingers, angler's luck and
   more) for a few hours. Seven are known from the start; the rest come from levels, friends, fishing and the seasons. Pack up to
   three meals in the lunchbox and eat them anywhere with F. What you cook stands on the kitchen table until morning.
 - **Decorate the garden:** press G out on the farm for 37 pieces in several colours, from stepping stones and rose arches to a
@@ -134,6 +137,9 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   own bed and table included, and pick it up with E; R turns it, Q changes its colour, X sends it to the attic. Green
   means it fits. You can play the piano, change the record on the gramophone, watch your own fish in the tank and more.
   Every three extra pieces add a little comfort.
+- **The village festival:** on day 3 of every season the village is out in the square from 11am to 10pm: the Spring Fling, Summer
+  Jamboree, Harvest Hop and Winter Warmer. Play ring toss, hook-a-duck and the strength tester, or dance to the band (press the arrows as they
+  reach the ring), and swap your tickets for prizes you can't buy, up to a carousel for the garden. From 7pm, send up a sky lantern.
 - **Seasonal fairs:** on the last day of every season (days 7, 14, 21 and 28) the valley gathers by Rosa's
   market under bunting and string lights: the Blossom, Midsummer, Harvest and Lantern fairs. Bring a harvest
   basket with one of each good you have; the more kinds, the better the ribbon (bronze, silver, gold, grand
@@ -191,6 +197,8 @@ All of the game is in `scripts/`:
 - `film.gd`: films the how-to videos in `videos/` by playing the game; run `tools/film.sh NAME...` after a change to how something looks
 - `neighbours.gd`: the three neighbours' farms and the signpost that takes you there (words and pay in `data/neighbours.json`)
 - `town.gd`, `shop.gd`, `bakes.gd`: the village square, the insides of its three shops, and bread and cakes (words, prices, questions and home styles in `data/town.json`)
+- `festival.gd`, `fest_games.gd`: the village festival: stalls, band, dancers and lanterns, and the four games (words, costs and prizes in `data/festival.json`)
+- `glasshouse.gd`: the fruit trees and comforts inside the greenhouse (plants and prices in `data/glasshouse.json`)
 - `visits.gd`: neighbours who drop in: the walk up the road, following you about, and the tea table (words in `data/visits.json`)
 - `party.gd`: birthday parties on the green: the table, cake, balloons and the song (dates, presents and words in `data/birthdays.json`)
 - `festive.gd`: each season's own celebration on day 4: the Painted Egg Hunt, Fireworks Night, Pumpkin Night and Snow Day (words and prizes in `data/festivals.json`)

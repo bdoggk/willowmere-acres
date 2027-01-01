@@ -3108,7 +3108,7 @@ func _look_angle(p: Vector3) -> float:
 ## What you can interact with: near you and roughly in front of you. Things
 ## right next to you count even when slightly to the side.
 func _find_interact() -> Dictionary:
-	if driving:
+	if driving or fest_game():
 		return {}
 	if horse.ridden:
 		return horse.choice()
@@ -3921,6 +3921,9 @@ func _pad_button(e: InputEventJoypadButton) -> void:
 		return
 	if not started:
 		return
+	if fest_game():
+		fest_game().button(b)
+		return
 	if arranging():
 		var key: int = {JOY_BUTTON_A: KEY_E, JOY_BUTTON_X: KEY_E, JOY_BUTTON_Y: KEY_Q, JOY_BUTTON_DPAD_DOWN: KEY_R, JOY_BUTTON_LEFT_SHOULDER: KEY_R, JOY_BUTTON_RIGHT_SHOULDER: KEY_R, JOY_BUTTON_DPAD_UP: KEY_X, JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_START: KEY_ESCAPE, JOY_BUTTON_BACK: KEY_TAB}.get(b, 0)
 		if key != 0:
@@ -3993,6 +3996,9 @@ func _pad_frame(delta: float, paused: bool) -> void:
 	if hud.modal.visible:
 		hud.scroll.scroll_vertical += int(rs.y * 1100.0 * delta)
 		return
+	if fest_game():
+		fest_game().stick(ls)
+		return
 	if paused or showcase:
 		return
 	if rs != Vector2.ZERO:
@@ -4042,6 +4048,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				hud.wheel.step(1)
 			return
 		if arranging() and not hud.is_open() and _arrange_key(k):
+			return
+		if fest_game() and not hud.is_open():
+			fest_game().key(k)
 			return
 		if k == KEY_TAB and started and not hud.is_open():
 			open_wheel()
@@ -4095,6 +4104,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 				_pick_slot(k - KEY_1)
 
+## The game you're playing at the village festival, or null (see fest_games.gd).
+func fest_game() -> Node3D:
+	if neighbours == null or neighbours.here != "town" or neighbours.town.fest == null or not neighbours.town.fest.playing():
+		return null
+	return neighbours.town.fest.games
+
 ## Moving the furniture about at home (see arrange.gd).
 func arranging() -> bool:
 	return started and (home.arrange.on or garden.plot.on)
@@ -4132,6 +4147,9 @@ func _arrange_key(k: Key) -> bool:
 
 ## E / controller X: reel in, get out of the tractor, or use whatever you're next to.
 func _interact() -> void:
+	if fest_game():
+		fest_game().press()
+		return
 	if not fishing.is_empty():
 		_reel()
 	elif driving:
@@ -4232,6 +4250,9 @@ func toggle_journal(start_tab: String = "") -> void:
 	hud.journal.open_journal(start_tab)
 
 func _primary() -> void:
+	if fest_game():
+		fest_game().press()
+		return
 	if not fishing.is_empty():
 		_reel()
 	elif driving:
@@ -4309,6 +4330,8 @@ func _process(delta: float) -> void:
 		highlight.visible = false
 	else:
 		var dir := Vector3.ZERO
+		if fest_game():
+			inp = Vector2.ZERO
 		if inp.length() > 0:
 			# full speed for keys; a stick walks slower when pushed gently
 			inp = inp.limit_length(1.0) if G.pad else inp.normalized()
@@ -4338,7 +4361,7 @@ func _process(delta: float) -> void:
 				arm_r.rotation = Vector3(-0.85 + (0.14 * sin(now * 26.0) if fishing["state"] == "bite" else 0.03 * sin(now * 1.6)), 0.0, 0.05)
 				Folk.set_bend(player.parts, "arm_r", -0.35)
 		face_hold = maxf(0.0, face_hold - delta)
-		if showcase or pond.aboard or visits.seated or horse.ridden:
+		if showcase or pond.aboard or visits.seated or horse.ridden or fest_game():
 			pass
 		elif not G.third_person:
 			player.face = yaw + PI
@@ -4348,7 +4371,7 @@ func _process(delta: float) -> void:
 			player.face = lerp_angle(player.face, yaw + PI, clampf(delta * 18.0, 0, 1))
 		player.rotation.y = player.face
 		# what's in hand: the rod while fishing, a bare hand to pet, the axe while chopping
-		var look: int = 0 if horse.ridden or arranging() else 6 if not fishing.is_empty() else (7 if player.hands.petting > 0.0 else (5 if woodwork.axe_t > 0.0 else (wild.held if wild.held > 0 else tool)))
+		var look: int = 0 if horse.ridden or arranging() or fest_game() else 6 if not fishing.is_empty() else (7 if player.hands.petting > 0.0 else (5 if woodwork.axe_t > 0.0 else (wild.held if wild.held > 0 else tool)))
 		if player.vm_kind != look:
 			player.set_tool_look(look)
 		player.hands.bite = 1.0 if fishing.get("state", "") == "bite" else 0.0
@@ -4435,7 +4458,7 @@ func _indoor_light(delta: float) -> void:
 
 func _cam_apply(delta: float) -> void:
 	var follow: bool = started and G.third_person and not showcase and not driving
-	var third := not started or showcase or driving or follow
+	var third := not started or showcase or driving or follow or fest_game() != null
 	# up in the saddle everything is seen from higher, and from a little further back
 	var saddle: float = 0.62 + horse.hop * 0.7 if started and horse.ridden else 0.0
 	if started:

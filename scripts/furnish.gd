@@ -589,3 +589,47 @@ static func _ring(rad: float, thick: float) -> TorusMesh:
 	t.rings = 20
 	t.ring_segments = 8
 	return t
+
+# ---------------------------------------------------------------- won at the village festival
+func _ducklamp() -> void:
+	B.mesh_inst(g, B.round_cyl(0.24, 0.27, 0.12, 30), Vector3(0, 0.06, 0), B.mat("b98458", 0.7))
+	var body := StandardMaterial3D.new()
+	body.albedo_color = Color(a)
+	body.roughness = 0.35
+	body.emission_enabled = true
+	body.emission = Color(a).lerp(Color("ffb050"), 0.35)
+	body.emission_energy_multiplier = 0.32
+	B.sphere(g, 0.25, Vector3(0, 0.36, 0), body, Vector3(0.95, 0.85, 1.12), 32)
+	B.sphere(g, 0.17, Vector3(0, 0.66, 0.1), body, Vector3.ONE, 28)
+	B.sphere(g, 0.1, Vector3(0, 0.44, -0.27), body, Vector3(0.8, 0.9, 1.0), 20).rotation.x = 0.6
+	for s in [-1.0, 1.0]:
+		B.sphere(g, 0.14, Vector3(s * 0.21, 0.38, -0.02), body, Vector3(0.4, 0.75, 1.15), 20)
+		B.sphere(g, 0.022, Vector3(s * 0.075, 0.70, 0.245), B.mat("2f2224", 0.15), Vector3.ONE, 14)
+		B.sphere(g, 0.008, Vector3(s * 0.068, 0.708, 0.265), B.mat("ffffff", 0.3), Vector3.ONE, 8)
+	B.sphere(g, 0.075, Vector3(0, 0.635, 0.27), B.mat(b, 0.4), Vector3(1.0, 0.42, 1.1), 20)
+	for k in range(3):
+		B.sphere(g, 0.04, Vector3((k - 1) * 0.03, 0.835 - absf(k - 1.0) * 0.01, 0.06), body, Vector3(0.5, 1.2, 0.6), 12)
+	_glow(Vector3(0, 0.9, 0.35), 4.0, 0.25, 1.5, "ffd48a")
+
+func _bigbear() -> void:
+	var fur := r._cloth(a, 2.4)
+	var pale := r._cloth(b, 2.4)
+	B.sphere(g, 0.42, Vector3(0, 0.44, 0), fur, Vector3(1.0, 1.02, 0.9), 34)
+	B.sphere(g, 0.31, Vector3(0, 0.42, 0.14), pale, Vector3(0.95, 1.05, 0.85), 30)
+	B.sphere(g, 0.34, Vector3(0, 1.06, 0.02), fur, Vector3(1.08, 0.98, 0.95), 34)
+	B.sphere(g, 0.155, Vector3(0, 0.99, 0.27), pale, Vector3(1.1, 0.85, 0.85), 26)
+	B.sphere(g, 0.05, Vector3(0, 1.05, 0.395), B.mat("4a322c", 0.35), Vector3(1.25, 0.85, 0.7), 18)
+	B.mesh_inst(g, B.round_box(Vector3(0.012, 0.06, 0.012), 0.005), Vector3(0, 0.99, 0.402), B.mat("4a322c", 0.7))
+	for s in [-1.0, 1.0]:
+		B.sphere(g, 0.13, Vector3(s * 0.27, 1.34, 0.0), fur, Vector3(1, 1, 0.6), 24)
+		B.sphere(g, 0.08, Vector3(s * 0.27, 1.34, 0.055), pale, Vector3(1, 1, 0.45), 20)
+		B.sphere(g, 0.036, Vector3(s * 0.135, 1.13, 0.30), B.mat("2f2224", 0.12), Vector3(1, 1.1, 0.7), 18)
+		B.sphere(g, 0.012, Vector3(s * 0.125, 1.145, 0.326), B.mat("ffffff", 0.3), Vector3.ONE, 10)
+		B.sphere(g, 0.05, Vector3(s * 0.22, 1.02, 0.275), B.mat("f2a79e", 0.9), Vector3(1, 0.7, 0.3), 14)
+		B.sphere(g, 0.155, Vector3(s * 0.41, 0.58, 0.14), fur, Vector3(0.85, 1.55, 0.9), 24).rotation = Vector3(-0.5, 0, s * 0.45)
+		B.sphere(g, 0.2, Vector3(s * 0.27, 0.19, 0.33), fur, Vector3(0.92, 0.92, 1.35), 26).rotation.y = s * 0.28
+		B.sphere(g, 0.12, Vector3(s * 0.335, 0.20, 0.575), pale, Vector3(1, 1.1, 0.35), 20).rotation.y = s * 0.28
+	# a big soft bow
+	for s in [-1.0, 1.0]:
+		B.sphere(g, 0.11, Vector3(s * 0.12, 0.775, 0.335), B.mat("e0605a", 0.85), Vector3(1.15, 0.75, 0.4), 20).rotation.z = s * 0.3
+	B.sphere(g, 0.05, Vector3(0, 0.775, 0.37), B.mat("c94a48", 0.8), Vector3.ONE, 16)

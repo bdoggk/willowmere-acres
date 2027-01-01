@@ -81,6 +81,8 @@ func _greeting(k: int) -> String:
 		return ["Happy birthday to you!", "It's your party!", "Many happy returns!"][k % 3] if G.birthday() == "you" else ["Isn't it a lovely party?", "Save me some cake!", "Have you brought a present?"][k % 3]
 	if G.is_event_day():
 		return String(G.event()["hello"][k % 3])
+	if G.is_fest_day():
+		return ["Off to the festival!", "See you in the square!", "Save me a dance!"][k % 3]
 	if G.is_fair_day():
 		return ["Happy fair day!", "Isn't this fun?", "Try the pie!"][k % 3]
 	if G.weather == "rain":
@@ -373,7 +375,7 @@ func _update_villagers(delta: float) -> void:
 			t = G.time - (float(G.BDAYS["open"]) * 60.0 - walk_min - 8.0 + villagers.find(v) * 3.0)
 		Folk.party_hat(parts, G.party_on())
 		var total := walk_min * 2.0 + stay
-		if t < 0.0 or t > total or not m.started or G.visitor() == v["id"]:
+		if t < 0.0 or t > total or not m.started or G.fest_open() or G.visitor() == v["id"]:
 			node.visible = false
 			v["still"] = false
 			continue

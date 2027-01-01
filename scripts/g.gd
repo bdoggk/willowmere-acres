@@ -208,6 +208,14 @@ func load_data() -> void:
 	for it in HORSE["treats"]:
 		if not ITEMS.has(it):
 			data_errors.append("horse.json: treat \"%s\" isn't in items.json" % it)
+	GLASS = _read("glasshouse.json", ["pots", "refund", "price", "first", "every", "n", "fun", "minutes"])
+	for k in GLASS["plants"]:
+		if not ITEMS.has(k):
+			data_errors.append("glasshouse.json: \"%s\" has no sell price in items.json" % k)
+	FEST = _read("festival.json", ["day", "open", "close", "lanterns", "lantern_fun", "minutes", "price", "goes", "tickets", "fun"])
+	for pz in FEST["prizes"]:
+		if pz.get("piece", false) and furniture(pz["id"]).is_empty():
+			data_errors.append("festival.json: prize \"%s\" isn't in furniture.json or garden.json" % pz["id"])
 	FAIRS = _read("festivals.json", ["open", "close"])
 	GOALS = _read("goals.json", []).get("goals", [])
 	for gl in GOALS:
@@ -558,6 +566,8 @@ func new_game() -> void:
 	sheep_day = 0
 	sheep_shorn_day = -1
 	decor = {}
+	_load_glass({})
+	_load_fest({})
 	paint = "e9dcc0"
 	friend = 0
 	talked_day = 0
@@ -1028,6 +1038,8 @@ func knows(r: Dictionary) -> bool:
 		return fish_log.size() >= int(l["fish_kinds"])
 	if l.has("kinds"):
 		return cooked.size() >= int(l["kinds"])
+	if l.has("picked"):
+		return int(picked.get(l["picked"], 0)) > 0
 	for k in ["harvested", "foraged"]:
 		if l.has(k):
 			return int(stats.get(k, 0)) >= int(l[k])
@@ -1317,6 +1329,9 @@ func order_pool() -> Array:
 	for k in FORAGE:
 		if k != "branch" and season() in FORAGE[k] and int(stats.get("foraged", 0)) >= 3:
 			pool.append(k)
+	for k in GLASS["plants"]:
+		if int(picked.get(k, 0)) > 0 and pots.any(func(p): return p.get("k", "") == k):
+			pool.append(k)
 	pool.append_array(["perch", "trout"])
 	if int(stats.get("fish", 0)) >= 5:
 		pool.append("catfish")
@@ -1408,6 +1423,10 @@ func _order_qty(it: String) -> int:
 			return 3 + randi() % 4
 		"pumpkin":
 			return 4 + randi() % 6
+		"lemon", "fig", "banana":
+			return 4 + randi() % 5
+		"pineapple", "vanilla", "dragonfruit":
+			return 1 + randi() % 3
 		"perch", "trout", "rudd", "bream":
 			return 2 + randi() % 3
 		"catfish", "pike":
@@ -1521,7 +1540,7 @@ func new_day(passed_out: bool) -> Array:
 		for c in cells[f["id"]]:
 			if int(c["s"]) == 2 and not c["d"]:
 				var was_ripe := is_ripe(c)
-				c["g"] = float(c["g"]) + growth_per_night(bool(c["w"]), fert_of(c))
+				c["g"] = float(c["g"]) + growth_per_night(bool(c["w"]), fert_of(c)) * (1.35 if glass and glass_has("warm") else 1.0)
 				if not was_ripe:
 					grown += 1
 				if winter_coming and not glass:
@@ -1556,7 +1575,7 @@ func new_day(passed_out: bool) -> Array:
 	party = {}
 	if birthday() != "" and weather == "rain":
 		weather = "cloud"   # nobody's cake gets soggy
-	if is_event_day():
+	if is_event_day() or is_fest_day():
 		weather = "snow" if se == 3 else "sun"   # nobody's celebration gets rained off
 	if weather == "rain":
 		for f in FIELDS:
@@ -1571,6 +1590,7 @@ func new_day(passed_out: bool) -> Array:
 			for c in cells[f["id"]]:
 				if int(c["s"]) == 2 and randf() < 0.25:
 					c["w"] = true
+	_new_day_glass(rep)
 	var learned := new_recipes()
 	if not learned.is_empty():
 		rep.append("New in your cookbook: %s." % ", ".join(learned))
@@ -1869,7 +1889,7 @@ func save_game() -> bool:
 		"hop_cap": hop_cap, "imps": imps, "chickens": chickens, "cows": cows, "pigs": pigs, "sheep": sheep, "truffle_wait": truffle_wait, "wool_grow": wool_grow, "pigs_day": pigs_day, "sheep_day": sheep_day, "eggs_wait": eggs_wait,
 		"milk_wait": milk_wait, "decor": decor, "paint": paint, "look": Wardrobe.now, "friend": friend, "talked_day": talked_day,
 		"pantry_day": pantry_day, "cooked": cooked, "recipes_told": recipes_told, "lunch": lunch, "meal": meal, "served": served, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
-		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "forage": forage, "chatted": chatted,
+		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "pots": pots, "glass_extras": glass_extras, "picked": picked, "tickets": tickets, "fest_log": fest_today(), "fest_best": fest_best, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
 		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "town_log": town_log, "horse": horse, "home": home, "attic": attic, "garden": garden, "shed": shed, "enjoyed": enjoyed, "style": style, "styles": styles, "fish_log": fish_log, "nature": nature, "satchel": satchel, "museum": museum, "wings_done": wings_done, "digs": digs, "dig_day": dig_day, "cove": cove, "mining": mining, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
@@ -1981,6 +2001,8 @@ func load_game() -> bool:
 	honey_wait = int(d.get("honey_wait", 0))
 	compost_wait = int(d.get("compost_wait", 0))
 	picnic_day = int(d.get("picnic_day", 0))
+	_load_glass(d)
+	_load_fest(d)
 	chatted = d.get("chatted", {})
 	mail = []
 	for l in d.get("mail", []):
@@ -2004,7 +2026,7 @@ func load_game() -> bool:
 			keepsakes.append(k)
 	next_visit = int(d.get("next_visit", day + 1))
 	my_bday = int(d.get("my_bday", 0))
-	if my_bday != 0 and not (my_bday in free_days()):
+	if my_bday != 0 and not (my_bday in free_days()) and not (my_bday <= 28 and is_fest_day(my_bday)):
 		my_bday = 0
 	my_party = int(d.get("my_party", 0))
 	party = {}
@@ -2156,7 +2178,7 @@ func free_days() -> Array:
 	var out := []
 	var taken: Array = BDAYS["people"].keys().map(func(id): return bday_at(id))
 	for at in range(1, 29):
-		if not is_event_day(at) and not is_fair_day(at) and not at in taken:
+		if not is_event_day(at) and not is_fest_day(at) and not is_fair_day(at) and not at in taken:
 			out.append(at)
 	return out
 
@@ -2729,6 +2751,8 @@ func home_extra() -> int:
 func buy_furniture(id: String) -> bool:
 	var outdoors: bool = furniture(id) in GARDEN["pieces"]
 	var put := shed if outdoors else attic
+	if float(furniture(id)["price"]) <= 0.0:
+		return false              # won, or came with the house: never for sale
 	if put.size() >= 60:
 		say("The %s is full to the rafters." % ("shed" if outdoors else "attic"))
 		return false
@@ -3097,7 +3121,7 @@ func visit_wishes(id: String) -> Array:
 
 ## Nobody calls on a fair or festival day: they're all at the market.
 func can_invite(id: String) -> bool:
-	return invited == "" and friend_level(id) >= 2 and VISITS["people"].has(id) and not is_event_day(day + 1) and not is_fair_day(day + 1) and birthday(day + 1) == ""
+	return invited == "" and friend_level(id) >= 2 and VISITS["people"].has(id) and not is_event_day(day + 1) and not is_fest_day(day + 1) and not is_fair_day(day + 1) and birthday(day + 1) == ""
 
 func invite(id: String) -> String:
 	if not can_invite(id):
@@ -3115,7 +3139,7 @@ func _new_day_visit(rep: Array) -> void:
 	visit = {}
 	var who := invited
 	invited = ""
-	if is_event_day() or is_fair_day() or birthday() != "":
+	if is_event_day() or is_fest_day() or is_fair_day() or birthday() != "":
 		return
 	if who == "":
 		if day < next_visit or tour.get("on", false):
@@ -3441,6 +3465,17 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 		post_letter("fair%d" % (day + 2), fl)
 	if is_fair_day():
 		rep.append("Today is the %s! Bring a harvest basket to the market between %s and %s." % [fair()["name"], clock_text(float(FAIRS["open"]) * 60.0), clock_text(float(FAIRS["close"]) * 60.0)])
+	# a new farm's first morning has no post, so its first festival is announced the day before
+	var near: int = 1 if day == 2 and is_fest_day(3) else 2
+	if is_fest_day(day + near):
+		var vl: Dictionary = FEST["letter"].duplicate()
+		for k in ["title", "body"]:
+			vl[k] = String(vl[k]).replace("{fest}", fest(day + near)["name"]).replace("{line}", fest(day + near)["line"])
+			if near == 1:
+				vl[k] = String(vl[k]).replace("The day after tomorrow", "Tomorrow")
+		post_letter("fest%d" % (day + near), vl)
+	if is_fest_day():
+		rep.append("Today is the %s in the village square, %s to %s. Take the signpost down the lane!" % [fest()["name"], clock_text(float(FEST["open"]) * 60.0), clock_text(float(FEST["close"]) * 60.0)])
 	if is_event_day(day + 2):
 		post_letter("event%d" % (day + 2), event(day + 2)["letter"])
 	if is_event_day():
@@ -3482,3 +3517,232 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 		rep.append("A letter from %s is waiting in the mailbox." % letter_from(mail[mail.size() - 1]))
 	elif n > 1:
 		rep.append("%d letters are waiting in the mailbox." % n)
+
+# ---------------- the greenhouse: fruit all year round ----------------
+var GLASS := {}
+var pots: Array = []            # ten big pots: {} or {"k": plant, "g": nights grown, "ready": fruit on it}
+var glass_extras: Array = []    # the comforts you've added
+var picked := {}                # how much of each greenhouse fruit you've ever picked
+
+func _load_glass(d: Dictionary) -> void:
+	pots = []
+	glass_extras = []
+	picked = {}
+	var had: Array = d["pots"] if d.get("pots") is Array else []
+	for i in range(int(GLASS["pots"])):
+		var p: Variant = had[i] if i < had.size() else {}
+		if p is Dictionary and GLASS["plants"].has(str(p.get("k", ""))):
+			pots.append({"k": str(p["k"]), "g": maxi(0, int(p.get("g", 0))), "ready": bool(p.get("ready", false))})
+		else:
+			pots.append({})
+	for x in GLASS["extras"]:
+		if d.get("glass_extras") is Array and x["id"] in d["glass_extras"]:
+			glass_extras.append(x["id"])
+	if d.get("picked") is Dictionary:
+		for k in d["picked"]:
+			if GLASS["plants"].has(k):
+				picked[k] = int(d["picked"][k])
+
+func glass_has(id: String) -> bool:
+	return built.get("greenhouse", false) and id in glass_extras
+
+func glass_extra(id: String) -> Dictionary:
+	for x in GLASS["extras"]:
+		if x["id"] == id:
+			return x
+	return {}
+
+func empty_pot() -> int:
+	for i in range(pots.size()):
+		if pots[i].is_empty():
+			return i
+	return -1
+
+## Nights until pot i has fruit to pick (0 = now).
+func pot_wait(i: int) -> int:
+	var p: Dictionary = pots[i]
+	if p.is_empty() or p["ready"]:
+		return 0
+	var d: Dictionary = GLASS["plants"][p["k"]]
+	return maxi(1, int(d["first"]) - (1 if glass_has("warm") else 0) - int(p["g"]))
+
+func pot_fruit(k: String) -> int:
+	return int(GLASS["plants"][k]["n"]) + (1 if glass_has("wings") else 0)
+
+## Plants a sapling in pot i, or in the first empty pot.
+func plant_pot(k: String, i: int = -1) -> bool:
+	if i < 0 or i >= pots.size() or not pots[i].is_empty():
+		i = empty_pot()
+	if i < 0:
+		say("All ten pots are full. Dig one up to make room.")
+		return false
+	if not spend(float(GLASS["plants"][k]["price"])):
+		return false
+	pots[i] = {"k": k, "g": 0, "ready": false}
+	gain_xp(8)
+	sound.emit("seeds")
+	say("%s planted. First fruit in %d nights." % [GLASS["plants"][k]["name"], pot_wait(i)])
+	world_changed.emit()
+	return true
+
+func pick_pot(i: int) -> bool:
+	if i < 0 or i >= pots.size() or pots[i].is_empty() or not pots[i]["ready"]:
+		return false
+	var k: String = pots[i]["k"]
+	var d: Dictionary = GLASS["plants"][k]
+	var n := pot_fruit(k)
+	inv[k] = int(inv[k]) + n
+	picked[k] = int(picked.get(k, 0)) + n
+	pots[i]["ready"] = false
+	pots[i]["g"] = int(d["first"]) - int(d["every"])
+	gain_xp(6)
+	fun = minf(100, fun + 2)
+	sound.emit("harvest")
+	say("+%d %s" % [n, String(ITEMS[k]["name"]).to_lower()])
+	if not new_recipes().is_empty():
+		say("A new recipe for your cookbook!")
+	world_changed.emit()
+	return true
+
+func dig_pot(i: int) -> void:
+	if i < 0 or i >= pots.size() or pots[i].is_empty():
+		return
+	pick_pot(i)
+	var d: Dictionary = GLASS["plants"][pots[i]["k"]]
+	var back := float(d["price"]) * float(GLASS["refund"])
+	money += back
+	pots[i] = {}
+	sound.emit("coin")
+	say("Rosa found the %s a good home. +%s" % [String(d["name"]).to_lower(), money_text(back)])
+	world_changed.emit()
+
+func buy_glass_extra(id: String) -> bool:
+	if id in glass_extras or not spend(float(glass_extra(id)["price"])):
+		return false
+	glass_extras.append(id)
+	gain_xp(20)
+	sound.emit("built")
+	say("%s: all set up in the greenhouse!" % glass_extra(id)["name"])
+	_mist()
+	world_changed.emit()
+	return true
+
+func _mist() -> void:
+	if glass_has("mist"):
+		for c in cells["G"]:
+			if int(c["s"]) == 2:
+				c["w"] = true
+
+func _new_day_glass(rep: Array) -> void:
+	if not built.get("greenhouse", false):
+		return
+	_mist()
+	var ripe := 0
+	for i in range(pots.size()):
+		var p: Dictionary = pots[i]
+		if p.is_empty() or p["ready"]:
+			ripe += int(not p.is_empty())
+			continue
+		p["g"] = int(p["g"]) + 1
+		if int(p["g"]) >= int(GLASS["plants"][p["k"]]["first"]) - (1 if glass_has("warm") else 0):
+			p["ready"] = true
+			ripe += 1
+	if ripe > 0:
+		rep.append("There's fruit to pick in the greenhouse, in %d of your pots." % ripe if ripe > 1 else "There's fruit to pick in the greenhouse.")
+
+# ---------------- the village festival ----------------
+var FEST := {}
+var tickets := 0                # won at the games, for the prize stall
+var fest_log := {}              # today's: {"day", "lantern", "danced"}
+var fest_best := {}             # the most tickets you've won in one go at each game
+
+func is_fest_day(d: int = -1) -> bool:
+	if d < 0:
+		d = day
+	return (d - 1) % 7 + 1 == int(FEST["day"])
+
+func fest(d: int = -1) -> Dictionary:
+	return FEST["seasons"][season(d)]
+
+## On your own birthday the party comes first.
+func fest_open() -> bool:
+	return is_fest_day() and time >= float(FEST["open"]) * 60.0 and time < float(FEST["close"]) * 60.0 and not party_on()
+
+func fest_today() -> Dictionary:
+	if int(fest_log.get("day", 0)) != day:
+		fest_log = {"day": day, "lantern": false, "danced": false}
+	return fest_log
+
+func _load_fest(d: Dictionary) -> void:
+	tickets = maxi(0, int(d.get("tickets", 0)))
+	fest_best = {}
+	fest_log = {}
+	if d.get("fest_best") is Dictionary:
+		for k in d["fest_best"]:
+			if FEST["games"].has(k):
+				fest_best[k] = int(d["fest_best"][k])
+	if d.get("fest_log") is Dictionary and int(d["fest_log"].get("day", 0)) == day:
+		fest_log = {"day": day, "lantern": bool(d["fest_log"].get("lantern", false)), "danced": bool(d["fest_log"].get("danced", false))}
+
+## Pays for a go at a game.
+func fest_pay(game: String) -> bool:
+	var cost := float(FEST["games"][game]["price"])
+	return fest_open() and (cost <= 0.0 or spend(cost))
+
+## The go is over: tickets, a bit of fun and a few minutes gone.
+func fest_won(game: String, n: int) -> void:
+	tickets += n
+	stats["tickets"] = int(stats.get("tickets", 0)) + n
+	var best := n > int(fest_best.get(game, 0))
+	if best:
+		fest_best[game] = n
+	pass_time(float(FEST["minutes"]))
+	var f := 4 + mini(n, 8)
+	if game == "dance":
+		f += 0 if fest_today()["danced"] else 10
+		fest_today()["danced"] = true
+	fun = minf(100, fun + f)
+	gain_xp(4 + n)
+	sound.emit("bells" if n >= 6 else ("coin" if n > 0 else "pickup"))
+	say("%s  Fun +%d" % ["No tickets this time. Another go?" if n == 0 else ("%d ticket%s%s" % [n, "" if n == 1 else "s", ", your best yet!" if best and n > 1 else "!"]), f])
+
+func prize_name(p: Dictionary) -> String:
+	return String(furniture(p["id"])["name"]) if p.get("piece", false) else String(p["name"])
+
+func buy_prize(p: Dictionary) -> bool:
+	if tickets < int(p["tickets"]):
+		return false
+	var got := ""
+	match String(p["id"]):
+		"seeds":
+			var ks := unlocked_crops().filter(func(c): return in_season(c))
+			var k: String = ks.pick_random() if not ks.is_empty() else "wheat"
+			seeds[k] = int(seeds.get(k, 0)) + 15
+			got = "15 %s seeds!" % String(CROPS[k]["name"]).to_lower()
+		"hamper":
+			for q in [["honey", 1], ["strawberry", 6], ["lemon", 3], ["egg", 12]]:
+				inv[q[0]] = int(inv[q[0]]) + int(q[1])
+			got = "A hamper for your storage: honey, strawberries, lemons and a dozen eggs."
+		_:
+			var out: bool = furniture(p["id"]) in GARDEN["pieces"]
+			var put := shed if out else attic
+			if put.size() >= 60:
+				say("The %s is full to the rafters." % ("shed" if out else "attic"))
+				return false
+			put.append({"id": p["id"], "c": 0})
+			got = "%s! It's waiting in the %s." % [prize_name(p), "garden shed: press %s to set it out" % k("G") if out else "attic at home"]
+	tickets -= int(p["tickets"])
+	sound.emit("built")
+	say(got)
+	world_changed.emit()
+	return true
+
+## Up it goes, with a wish inside: once a festival.
+func send_lantern() -> bool:
+	if not fest_open() or time < float(FEST["lanterns"]) * 60.0 or fest_today()["lantern"]:
+		return false
+	fest_today()["lantern"] = true
+	fun = minf(100, fun + float(FEST["lantern_fun"]))
+	gain_xp(10)
+	say("You let go, and up it floats to join the others. Fun +%d" % int(FEST["lantern_fun"]))
+	return true

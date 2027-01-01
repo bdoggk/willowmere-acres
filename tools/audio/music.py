@@ -500,6 +500,32 @@ def fair():
     return s.mix(.15, 1.2)
 
 
+def festival():
+    """Dancing in the square: a reel at 120, so a beat is half a second (festival.gd dances to it)."""
+    A = "D5:.5 E5:.5 F#5:.5 A5:.5 F#5:.5 E5:.5 D5:1 | E5:.5 F#5:.5 G5:.5 B5:.5 A5:1 F#5:1 | G5:.5 F#5:.5 E5:.5 G5:.5 F#5:.5 E5:.5 D5:.5 F#5:.5 | E5:1 C#5:1 A4:2 | D5:.5 E5:.5 F#5:.5 A5:.5 F#5:.5 E5:.5 D5:1 | B5:.5 A5:.5 G5:.5 B5:.5 A5:1 D6:1 | C#6:.5 B5:.5 A5:.5 G5:.5 F#5:.5 E5:.5 C#5:.5 E5:.5 | D5:1 F#5:1 D5:1 r:1"
+    Ac = "D A G A D G A D"
+    B = "B5:1 B5:.5 C#6:.5 D6:1 B5:1 | A5:1 F#5:.5 A5:.5 D5:2 | G5:.5 A5:.5 B5:.5 G5:.5 F#5:.5 G5:.5 A5:.5 F#5:.5 | E5:1 A5:1 E5:2 | B5:1 B5:.5 C#6:.5 D6:1 F#6:1 | E6:.5 D6:.5 C#6:.5 B5:.5 A5:1 F#5:1 | G5:.5 B5:.5 A5:.5 G5:.5 F#5:.5 A5:.5 G5:.5 E5:.5 | D5:1 A4:1 D5:1 r:1"
+    Bc = "G D G A G A A D"
+    s = Song(120, swing=.5, seed=77)
+    pah = [(1, (0, 1, 2), .7), (1.5, (0, 1, 2), .35), (3, (0, 1, 2), .75), (3.5, (0, 1, 2), .35)]
+    oom = [(0, 0, .8, 1), (2, 1, .8, .9)]
+    dr = [(S.kick, 0, .36, 0), (S.kick, 2, .33, 0), (S.brush, 1, .8, .3), (S.brush, 3, .85, .3)] + [(S.shaker, b * .5, .34 if b % 2 else .2, -.4) for b in range(8)]
+    s.beat(2, 0, dr)
+    s.pattern(S.guitar, "D A", 0, pah, .36, 60, -.3, .5)
+    a = 8
+    for t, c, lead, v in ((A, Ac, S.flute, .48), (A, Ac, S.accordion, .44), (B, Bc, S.clarinet, .46), (A, Ac, S.flute, .5), (B, Bc, S.accordion, .44), (A, Ac, S.accordion, .46)):
+        s.lead(lead, t, a, v, .12, 0, .8)
+        if lead is S.accordion:
+            s.under(S.accordion, t, c, a, .22, -.15)
+        if t is B:
+            s.pattern(S.marimba, c, a, ARP, .24, 67, .35)
+        s.pattern(S.guitar, c, a, pah, .36, 60, -.3, .5)
+        s.low(c, a, oom, .56)
+        s.beat(8, a, dr)
+        a += 32
+    return s.mix(.15, 1.2)
+
+
 def village():
     """Willowmere village: a stroll round the square, whistled, with a squeezebox by the fountain."""
     A = "B4:1 D5:1 D5:.5 E5:.5 D5:1 | B4:1 G4:1 A4:2 | C5:1 E5:1 E5:.5 F#5:.5 E5:1 | D5:3 B4:1 | G5:1 F#5:.5 E5:.5 D5:1 B4:1 | C5:1 E5:1 D5:1 B4:1 | A4:1 B4:.5 C5:.5 B4:1 A4:1 | G4:3 r:1"
@@ -647,7 +673,7 @@ def mine():
     return s.mix(.42, 3.4, -23)
 
 
-SONGS = dict(cove=cove, mine=mine, title=title, spring=spring, summer=summer, autumn=autumn, winter=winter, evening=evening, rain=rainy, home=home, fair=fair, pumpkin=pumpkin, village=village, inn=inn)
+SONGS = dict(festival=festival, cove=cove, mine=mine, title=title, spring=spring, summer=summer, autumn=autumn, winter=winter, evening=evening, rain=rainy, home=home, fair=fair, pumpkin=pumpkin, village=village, inn=inn)
 
 
 # ================================================================ little flourishes

@@ -55,6 +55,30 @@
 		"name": "Honey",
 		"price": 42
 	},
+	"lemon": {
+		"name": "Lemons",
+		"price": 16
+	},
+	"fig": {
+		"name": "Figs",
+		"price": 19
+	},
+	"banana": {
+		"name": "Bananas",
+		"price": 13
+	},
+	"pineapple": {
+		"name": "Pineapples",
+		"price": 52
+	},
+	"dragonfruit": {
+		"name": "Dragon fruit",
+		"price": 40
+	},
+	"vanilla": {
+		"name": "Vanilla pods",
+		"price": 68
+	},
 	"mushroom": {
 		"name": "Wild mushrooms",
 		"price": 16,

@@ -799,7 +799,7 @@ func _build_character() -> void:
 		r.add_child(h)
 
 # ---------------------------------------------------------------- stats
-const DAY_ICON := {"eggs": "egg", "fireworks": "star", "pumpkins": "pumpkin", "snow": "snow", "fair": "flower"}
+const DAY_ICON := {"eggs": "egg", "fireworks": "star", "pumpkins": "pumpkin", "snow": "snow", "fair": "flower", "fest": "heart"}
 
 ## The year at a glance: four weeks, one for each season, with every celebration marked.
 func _build_calendar() -> void:
@@ -863,6 +863,8 @@ func _build_calendar() -> void:
 			var key := ""
 			if G.is_event_day(d):
 				key = G.event(d)["key"]
+			elif G.is_fest_day(d):
+				key = "fest"
 			elif G.is_fair_day(d):
 				key = "fair"
 			var who := ""

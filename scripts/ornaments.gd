@@ -768,3 +768,83 @@ func _crystals() -> void:
 	l.position = Vector3(0, 0.9, 0.5)
 	g.add_child(l)
 	glows.append([l, 1.4])
+
+# ---------------------------------------------------------------- won at the village festival
+func _partylanterns() -> void:
+	_cyl(0.17, 0.2, 0.1, Vector3(0, 0.05, 0), _dark(a), Vector3.ZERO, 22)
+	_cyl(0.035, 0.045, 2.5, Vector3(0, 1.3, 0), a, Vector3.ZERO, 14)
+	_ball(0.075, Vector3(0, 2.6, 0), "f3cf6a", Vector3.ONE, 0.4)
+	_cyl(0.022, 0.022, 1.25, Vector3(0, 2.3, 0), a, Vector3(0, 0, PI / 2.0), 10)
+	for q in [[-0.58, 1.92, 0.19, 1], [0.0, 1.72, 0.22, 2], [0.58, 1.95, 0.19, 3]]:
+		var s := _sub(Vector3(q[0], 2.3, 0.0 if q[0] != 0.0 else 0.14), "sway", 0.9 + float(q[0]) * 0.3)
+		var hex: String = cols[int(q[3])] if cols.size() > int(q[3]) else b
+		_inside(s, func():
+			var y: float = float(q[1]) - 2.3
+			_cyl(0.006, 0.006, -y, Vector3(0, y * 0.5, 0), "8a6a4a", Vector3.ZERO, 6)
+			for k in range(5):
+				# paper ribs: a stack of squashed rounds
+				var h := (k - 2) * 0.062
+				var r: float = float(q[2]) * sqrt(1.0 - pow(h / 0.19, 2.0))
+				_ball(r, Vector3(0, y + h, 0), hex if k % 2 == 0 else Color(hex).lightened(0.12).to_html(false), Vector3(1, 0.22, 1), 0.8, 20)
+			_bulb(float(q[2]) * 0.62, Vector3(0, y, 0), Vector3(1, 1.15, 1))
+			for e in [-0.17, 0.17]:
+				_cyl(0.07, 0.07, 0.025, Vector3(0, y + e, 0), "fdf6e6", Vector3.ZERO, 16)
+			_cyl(0.012, 0.03, 0.14, Vector3(0, y - 0.25, 0), "f3cf6a", Vector3.ZERO, 10))
+	_light(Vector3(0, 1.8, 0.35), 4.5, 1.3)
+
+func _carousel() -> void:
+	var gold: String = cols[2] if cols.size() > 2 else "f3cf6a"
+	_cyl(1.4, 1.46, 0.2, Vector3(0, 0.1, 0), a, Vector3.ZERO, 44)
+	_cyl(1.42, 1.42, 0.05, Vector3(0, 0.21, 0), b, Vector3.ZERO, 44)
+	for k in range(20):
+		_ball(0.045, Vector3(cos(k * TAU / 20.0) * 1.44, 0.11, sin(k * TAU / 20.0) * 1.44), gold, Vector3.ONE, 0.4, 10)
+	var s := _sub(Vector3.ZERO, "twirl", 0.5)
+	_inside(s, func():
+		_cyl(0.2, 0.24, 1.95, Vector3(0, 1.2, 0), b, Vector3.ZERO, 26)
+		for k in range(8):
+			_box(Vector3(0.1, 1.5, 0.03), Vector3(cos(k * TAU / 8.0) * 0.222, 1.2, sin(k * TAU / 8.0) * 0.222), a if k % 2 else gold, Vector3(0, PI / 2.0 - k * TAU / 8.0, 0), 0.012)
+		# a striped tent of a roof
+		for k in range(16):
+			var t := (k + 0.5) * TAU / 16.0
+			var hex := a if k % 2 else b
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var t0 := k * TAU / 16.0
+			var t1 := (k + 1) * TAU / 16.0
+			var tip := Vector3(0, 2.72, 0)
+			var l := Vector3(cos(t0) * 1.42, 2.18, sin(t0) * 1.42)
+			var r := Vector3(cos(t1) * 1.42, 2.18, sin(t1) * 1.42)
+			for tri in [[tip, l, r], [tip, r, l]]:
+				var nn: Vector3 = Vector3(cos(t) * 0.4, 1.0 if tri[1] == l else -1.0, sin(t) * 0.4).normalized()
+				for v in tri:
+					st.set_normal(nn)
+					st.add_vertex(v)
+			B.mesh_inst(g, st.commit(), Vector3.ZERO, B.mat(hex, 0.85))
+			_ball(0.27, Vector3(cos(t) * 1.37, 2.15, sin(t) * 1.37), hex, Vector3(1, 0.55, 0.16), 0.85, 14).rotation.y = PI / 2.0 - t
+			_bulb(0.035, Vector3(cos(t0) * 1.43, 2.2, sin(t0) * 1.43))
+		_ball(0.1, Vector3(0, 2.78, 0), gold, Vector3.ONE, 0.4)
+		for k in range(4):
+			var t := k * TAU / 4.0
+			var p := Vector3(cos(t) * 0.92, 0, sin(t) * 0.92)
+			_cyl(0.02, 0.02, 1.95, p + Vector3(0, 1.2, 0), gold, Vector3.ZERO, 10, 0.4)
+			var h := _sub(p, "bob", k * PI / 2.0, Vector3(0, -t, 0))
+			_inside(h, func(): _pony(["fffaf0", "f6c9d4", "c9e0f0", "f6e0b0"][k], a if k % 2 else gold)))
+	_light(Vector3(0, 1.9, 0), 4.5, 1.2)
+
+## A plump little roundabout horse, trotting along +z.
+func _pony(coat: String, kit: String) -> void:
+	_ball(0.17, Vector3(0, 0.85, 0), coat, Vector3(0.85, 0.9, 1.45), 0.6)
+	_ball(0.10, Vector3(0, 1.04, 0.22), coat, Vector3(0.8, 1.5, 0.95), 0.6).rotation.x = 0.45
+	_ball(0.095, Vector3(0, 1.19, 0.33), coat, Vector3(0.85, 0.85, 1.45), 0.6).rotation.x = 0.35
+	for sx in [-1.0, 1.0]:
+		_ball(0.03, Vector3(sx * 0.045, 1.30, 0.26), coat, Vector3(0.7, 1.5, 0.6), 0.6, 10)
+		_ball(0.016, Vector3(sx * 0.075, 1.21, 0.36), "2f2224", Vector3.ONE, 0.2, 8)
+		_cyl(0.045, 0.035, 0.32, Vector3(sx * 0.08, 0.63, 0.20), coat, Vector3(-0.55, 0, 0), 12)
+		_cyl(0.045, 0.035, 0.32, Vector3(sx * 0.08, 0.63, -0.20), coat, Vector3(0.5, 0, 0), 12)
+		_ball(0.042, Vector3(sx * 0.08, 0.48, 0.29), "8a6a5a", Vector3(1, 0.8, 1), 0.6, 10)
+		_ball(0.042, Vector3(sx * 0.08, 0.48, -0.28), "8a6a5a", Vector3(1, 0.8, 1), 0.6, 10)
+	for k in range(5):
+		_ball(0.045, Vector3(0, 1.25 - k * 0.07, 0.20 - k * 0.035), "e8a85c", Vector3(0.8, 1.1, 1.0), 0.8, 10)
+	_ball(0.06, Vector3(0, 0.86, -0.30), "e8a85c", Vector3(0.8, 2.0, 0.9), 0.8, 12).rotation.x = 0.35
+	_ball(0.14, Vector3(0, 0.98, -0.02), kit, Vector3(1.0, 0.32, 1.1), 0.6)
+	_hoop(0.15, 0.016, Vector3(0, 0.86, 0.02), kit, Vector3(PI / 2.0, 0, 0)).scale = Vector3(0.95, 1, 1.0)

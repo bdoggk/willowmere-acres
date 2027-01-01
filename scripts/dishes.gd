@@ -84,6 +84,24 @@ static func make(look: Array) -> Node3D:
 			for k in range(4):
 				_mushroom(g, Vector3(-0.08 + k * 0.053, 0.05, 0.1 - absf(k - 1.5) * 0.012), c[1])
 			_sprig(g, Vector3(-0.06, 0.1, 0.0))
+		"jug":
+			var gl := StandardMaterial3D.new()
+			gl.albedo_color = Color(0.9, 0.97, 1.0, 0.34)
+			gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gl.roughness = 0.05
+			for q in [[Vector3(-0.07, 0, 0), 1.0, 0.24], [Vector3(0.11, 0, 0.07), 0.62, 0.15], [Vector3(0.18, 0, -0.06), 0.62, 0.15]]:
+				var s: float = q[1]
+				var tall: float = q[2]
+				B.mesh_inst(g, B.round_cyl(0.078 * s, 0.07 * s, tall * 0.8, 28), q[0] + Vector3(0, tall * 0.42, 0), B.mat(c[0], 0.15))
+				B.mesh_inst(g, B.round_cyl(0.088 * s, 0.08 * s, tall, 28), q[0] + Vector3(0, tall * 0.5, 0), gl)
+				B.cyl(g, 0.045 * s, 0.045 * s, 0.014, q[0] + Vector3(0.03 * s, tall * 0.84, 0.03 * s), B.mat(c[1], 0.4), Vector3(0.5, 0, -0.3), 22)
+				B.cyl(g, 0.037 * s, 0.037 * s, 0.0155, q[0] + Vector3(0.03 * s, tall * 0.84, 0.03 * s), B.mat("fff3a8", 0.4), Vector3(0.5, 0, -0.3), 22)
+			var hd := TorusMesh.new()
+			hd.inner_radius = 0.05
+			hd.outer_radius = 0.07
+			B.mesh_inst(g, hd, Vector3(-0.165, 0.13, 0), B.mat("dff0f4", 0.15), Vector3(PI / 2.0, 0, 0))
+			_leaf(g, Vector3(-0.09, 0.215, 0.03), 0.6)
+			_leaf(g, Vector3(-0.05, 0.215, 0.05), 2.4)
 		"jar":
 			B.mesh_inst(g, B.round_cyl(0.075, 0.075, 0.15, 28), Vector3(0, 0.077, 0), B.mat(c[0], 0.18))
 			B.cyl(g, 0.055, 0.07, 0.02, Vector3(0, 0.16, 0), B.mat("f4d9d4", 0.15), Vector3.ZERO, 26)

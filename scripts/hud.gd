@@ -550,9 +550,12 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	var call: String = main.visits.tag()
 	var bash := G.birthday() != "" and G.time < float(G.BDAYS["close"]) * 60.0
 	var race: String = main.horse.tag()
-	event_tag.visible = race != "" or ev or at != "" or call != "" or bash
+	var fest := G.is_fest_day() and G.time < float(G.FEST["close"]) * 60.0
+	event_tag.visible = race != "" or ev or fest or at != "" or call != "" or bash
 	if race != "":
 		event_lbl.text = race
+	elif at == "town" and G.fest_open():
+		event_lbl.text = "%s  ·  %d ticket%s" % [G.fest()["name"], G.tickets, "" if G.tickets == 1 else "s"]
 	elif at == "town":
 		event_lbl.text = "In the village"
 	elif at == "cove":
@@ -564,6 +567,8 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 	elif ev:
 		var e := G.event()
 		event_lbl.text = "%s  %d/%d" % [e["short"], G.event_count(), int(e["count"])] if G.event_open() else "%s from %s" % [e["short"], G.clock_text(float(e["open"]) * 60.0)]
+	elif fest and not bash:
+		event_lbl.text = "%s: in the village" % G.fest()["name"] if G.fest_open() else "%s from %s" % [G.fest()["name"], G.clock_text(float(G.FEST["open"]) * 60.0)]
 	elif call != "":
 		event_lbl.text = call
 	elif bash:
@@ -881,7 +886,7 @@ func _tabs(list: Array) -> void:
 	tabs_box.visible = list.size() > 0
 
 ## The little picture beside each window's title.
-const PAGE_ICON := {"garden": "flower", "market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
+const PAGE_ICON := {"glass": "leaf", "festival": "star", "garden": "flower", "market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
 	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "place": "heart", "shop": "heart", "quiz": "star", "horse": "heart", "tour": "sun", "toured": "star", "lesson": "leaf"}
 
 func refresh() -> void:
@@ -904,6 +909,10 @@ func refresh() -> void:
 			_market()
 		"garden":
 			_garden()
+		"glass":
+			_glass()
+		"festival":
+			_festival()
 		"home":
 			_home()
 		"sty":
@@ -2187,6 +2196,63 @@ func _garden() -> void:
 				plot.fetch(G.shed.size() - 1)])
 	_cards(list)
 
+## The food and prize stalls at the village festival.
+func _festival() -> void:
+	modal_title.text = String(G.fest()["name"])
+	_tabs(["Food", "Prizes", "What's on"])
+	match cur_tab:
+		"Food":
+			_keeper("bakery", "Something warm, something sweet, or something of each?")
+			for t in G.fest()["foods"]:
+				_treat(t)
+		"Prizes":
+			_text("You have %d ticket%s. Win more at the games and the dance. They keep till next time!" % [G.tickets, "" if G.tickets == 1 else "s"])
+			for p in G.FEST["prizes"]:
+				var n := int(p["tickets"])
+				_row(G.prize_name(p), p["desc"], [["%d tickets" % n, func(): G.buy_prize(p), G.tickets >= n]])
+		"What's on":
+			_text(String(G.fest()["line"]) + " Open until %s." % G.clock_text(float(G.FEST["close"]) * 60.0))
+			for k in G.FEST["games"]:
+				var g: Dictionary = G.FEST["games"][k]
+				var best := int(G.fest_best.get(k, 0))
+				_row(g["name"], g["how"], [], ("Best: %d" % best) if best > 0 else ("$%d" % int(g["price"]) if int(g["price"]) > 0 else "Free"))
+			_row("Sky lanterns", "From %s, by the fountain." % G.clock_text(float(G.FEST["lanterns"]) * 60.0), [], "Sent" if G.fest_today()["lantern"] else "")
+
+var glass_pot := -1       # the empty pot you were standing at
+
+## The potting bench: what's growing, new saplings, and comforts for the greenhouse.
+func _glass() -> void:
+	modal_title.text = "Your Greenhouse"
+	_tabs(["Your pots", "Saplings", "Comforts"])
+	var room := G.pots.filter(func(p): return p.is_empty()).size()
+	match cur_tab:
+		"Your pots":
+			_text("The beds grow any crop in any season. The big pots round the edge grow fruit that ripens again and again, all year round, and looks after itself.")
+			if room == G.pots.size():
+				_row("Ten empty pots", "Lemons, figs, bananas and more.", [["Choose a sapling", func(): cur_tab = "Saplings", true]])
+			for i in range(G.pots.size()):
+				var p: Dictionary = G.pots[i]
+				if p.is_empty():
+					continue
+				var d: Dictionary = G.GLASS["plants"][p["k"]]
+				var n := G.pot_wait(i)
+				_row(d["name"], "%d %s ready to pick!" % [G.pot_fruit(p["k"]), d["fruit"]] if n == 0 else "%d %s %s." % [G.pot_fruit(p["k"]), d["fruit"], "tomorrow" if n == 1 else "in %d nights" % n],
+					[["Pick", func(): G.pick_pot(i), n == 0], ["Dig up", func(): G.dig_pot(i), true]])
+			if room > 0 and room < G.pots.size():
+				_row("%d empty pot%s" % [room, "" if room == 1 else "s"], "Room for something new.", [["Choose a sapling", func(): cur_tab = "Saplings", true]])
+		"Saplings":
+			_text("Empty pots: %d of %d. Each plant goes straight into a pot." % [room, G.pots.size()] if room > 0 else "All ten pots are full. Dig one up first, and get half its price back.")
+			for k in G.GLASS["plants"]:
+				var d: Dictionary = G.GLASS["plants"][k]
+				_row("%s  ·  %s" % [d["name"], G.money_text(float(d["price"]))], "%s\n%d %s every %d nights, first after %d. They sell for %s each." % [d["desc"], G.pot_fruit(k), d["fruit"], int(d["every"]), int(d["first"]), G.money_text(G.price(k))],
+					[["Plant", func():
+						G.plant_pot(k, glass_pot)
+						glass_pot = -1, room > 0 and G.money >= float(d["price"])]])
+		"Comforts":
+			for x in G.GLASS["extras"]:
+				var own: bool = x["id"] in G.glass_extras
+				_row(x["name"], x["desc"], [["Yours" if own else "Buy  " + G.money_text(float(x["price"])), func(): G.buy_glass_extra(x["id"]), not own and G.money >= float(x["price"])]])
+
 const GARDEN_TABS := {
 	"Flowers and green": ["roundbed", "longbed", "barrel", "barrow", "rosearch", "hedge", "topball", "topbunny", "toadstools", "pumpkins"],
 	"Sit and rest": ["gbench", "deckchair", "hammock", "gswing", "gtable", "blanket", "gazebo"],
@@ -2518,10 +2584,14 @@ func _help_body() -> void:
 	_text("Everyone in the valley has a birthday, with a party on the green by the market from 10am to 6pm. Sing, share the cake, and bring a present: it counts double that day. The Friends page in your journal has the dates, and hints about the one thing each neighbour loves best. Set your own birthday at the mirror at home.", 16, INK)
 	_heading("The village")
 	_text("Take the signpost at the end of the road to Willowmere, a quarter of an hour away. Each shop asks for one thing from the farm every day and pays half as much again as the market. Have a bun at the bakery or a bowl of Arlo's soup, choose new wallpaper, rugs and quilts at the Weaving Shed, answer Mr. Penhallow's question, and make a wish in the fountain. The museum shows off the bugs, sketches, fish and buried finds you bring. Shops are open from 9 to 5. After half past six everybody's at the inn, singing.", 16, INK)
+	_heading("The village festival")
+	_text("On day 3 of every season the whole village is out in the square, from 11am to 10pm. Win tickets at ring toss, hook-a-duck and the strength tester, or join the dance in front of the stage, and swap them at the prize stall. Tickets keep until next time. From 7pm, send up a sky lantern by the fountain.", 16, INK)
 	_heading("Visitors")
 	_text("Every few days a neighbour drops in. They wait by your porch with a present, love to be shown round, and stay for tea in the garden. Friends you know well can be asked round for tomorrow: talk to them at the market. If you're out, they leave a note in the mailbox.", 16, INK)
 	_heading("Woodcutting and building")
 	_text("Fell grown trees in the woodlot southwest of the fields: look at one and press %s a few times. Bring the lumber to the workbench in the woodshed east of the house to build a picnic table, compost bin, beehives, a wood stove and a greenhouse that grows any crop all year." % G.k("E"), 16, INK)
+	_heading("The greenhouse")
+	_text("Any crop grows in the beds in any season. Around the walls are ten big pots: buy a fruit tree at the potting bench, or by looking at an empty pot, and it fruits again and again, winter too. The bench also sells comforts: misters that water the beds, warm pipes, a peacock chair, and butterflies.", 16, INK)
 
 # ---------------- settings menu (Esc) ----------------
 func _menu() -> void:
