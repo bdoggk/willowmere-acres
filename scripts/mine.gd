@@ -379,24 +379,6 @@ func _hut(f: Dictionary) -> void:
 	nb._barrel(n, HUT + Vector3(-1.0, 0, 4.1))
 	nb._crate(n, HUT + Vector3(-3.0, 0, 3.6), 0.7)
 	host = nb.town.person(n, "gus", HUT + Vector3(4.7, 0, 1.1), 0.5)
-	# a round helmet with a lamp on it, in place of the cook's cap it borrows its looks from
-	var head: Node3D = host["parts"]["head"]
-	(head.get_node("cap") as Node3D).visible = false
-	var hat := Node3D.new()
-	hat.position = Vector3(0, 0.37, -0.02)
-	hat.rotation.x = -0.10
-	head.add_child(hat)
-	var yel := B.mat("f6bf3c", 0.4)
-	B.sphere(hat, 0.315, Vector3.ZERO, yel, Vector3(1.0, 0.86, 1.02), 32)
-	B.cyl(hat, 0.365, 0.38, 0.035, Vector3(0, 0.0, 0.03), yel, Vector3.ZERO, 36)
-	B.mesh_inst(hat, B.round_box(Vector3(0.07, 0.06, 0.56), 0.03), Vector3(0, 0.255, -0.02), yel)
-	B.cyl(hat, 0.07, 0.08, 0.07, Vector3(0, 0.13, 0.30), B.mat("5b6a72", 0.4, 0.3), Vector3(PI / 2.0 - 0.25, 0, 0), 22)
-	var lit := StandardMaterial3D.new()
-	lit.albedo_color = Color("fff6da")
-	lit.emission_enabled = true
-	lit.emission = Color("ffe2a0")
-	B.sphere(hat, 0.058, Vector3(0, 0.137, 0.325), lit, Vector3(1, 1, 0.5), 18)
-	B.no_gi(hat)
 	B.solid_cyl(n, 0.42, 1.7, HUT + Vector3(4.7, 0.85, 1.1))
 	nb._spot(f, HUT + Vector3(5.6, 0, 2.8), 2.9, "Gus's table", _serve, func(): return host["node"].visible)
 	f["host"] = host

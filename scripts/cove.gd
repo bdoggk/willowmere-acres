@@ -27,6 +27,7 @@ var rings: Array = []
 var gone := 0.0                 # seconds until the shoal is back
 var on_jetty := false
 var sand_mat: ShaderMaterial
+var marram := []              # the dune grass, green and then dry
 var rim_mat: ShaderMaterial   # the same sand, fading into the grass
 var smoke: Array = []
 var rng := RandomNumberGenerator.new()
@@ -219,7 +220,7 @@ void fragment() {
 	float n1 = texture(noise_tex, lp.xz * 0.02).r;
 	float n2 = texture(noise_tex, lp.xz * 0.21).r;
 	float n3 = texture(noise_tex, lp.xz * 1.9).r;
-	float thick = cov + (n2 - 0.5) * 0.9 + (n3 - 0.5) * 0.35;
+	float thick = cov + ((n2 - 0.5) * 0.9 + (n3 - 0.5) * 0.35) * (1.0 - smoothstep(0.80, 1.0, cov));
 	//SOFT
 	if (thick < (lp.z > -2.0 ? 0.78 : 0.5)) discard;
 	float d = COLOR.g * 20.0 - 10.0;              // how far past the waterline
@@ -282,7 +283,7 @@ func _beach() -> void:
 	for t in range(0, ids.size(), 3):
 		var low := minf(cs[ids[t]].r, minf(cs[ids[t + 1]].r, cs[ids[t + 2]].r))
 		var high := maxf(cs[ids[t]].r, maxf(cs[ids[t + 1]].r, cs[ids[t + 2]].r))
-		if low > 0.999 and vs[ids[t]].z < 2.0 or high < 0.001 or vs[ids[t]].z < -2.0:
+		if low > 0.999 or high < 0.001 or vs[ids[t]].z < -2.0:
 			continue
 		for k in range(3):
 			rim.set_color(cs[ids[t + k]])
@@ -736,8 +737,13 @@ func _bits() -> void:
 			continue
 		var s := rng.randf_range(0.9, 1.7)
 		tufts.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * 1.5, s)), Vector3(x, 0, z)), Color("c9cf86").lerp(Color("a3bd72"), rng.randf()).srgb_to_linear()])
-	var gi := Nature.scatter(n, B.grass_tuft(0.5, 0.42), tufts, m.grass_mat)
-	gi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var dry := []
+	for q in tufts:   # it stands pale and dry through the winter
+		dry.append([q[0], (q[1] as Color).lerp(Color("f2dfc4").srgb_to_linear() * 1.15, 0.85)])
+	for q in [tufts, dry]:
+		var gi := Nature.scatter(n, B.grass_tuft(0.5, 0.42), q, m.grass_mat)
+		gi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		marram.append(gi)
 	# pink thrift among it
 	for k in range(9):
 		var x := -32.0 + k * 8.0
@@ -787,6 +793,8 @@ func tick(delta: float) -> void:
 	if host["node"].visible:
 		var hello: Array = about()["hello"]
 		nb.tick_person(host, delta, hello[G.day % hello.size()])
+	marram[0].visible = G.season() != 3
+	marram[1].visible = G.season() == 3
 	for mt in [sand_mat, rim_mat]:
 		mt.set_shader_parameter("frost", 0.75 if G.season() == 3 else 0.0)
 	for s in sea_mats:

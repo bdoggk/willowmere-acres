@@ -391,6 +391,8 @@ static func make(parent: Node3D, id: String) -> Dictionary:
 	B.no_gi(root)
 	if id == "farmer":
 		Wardrobe.wear(p, Wardrobe.now)
+	elif id == "gus":
+		_helmet(p)
 	return p
 
 ## Folds a long skirt over the lap of whoever is sitting down, and lets it fall again.
@@ -535,6 +537,26 @@ static func dress_for(p: Dictionary, wet: bool, cold: bool) -> void:
 ## A cream speech bubble over someone's head. Returns {node, text, t}.
 ## A paper hat for a birthday party, perched on top of whatever they already wear.
 const HAT_AT := {"chef": [Vector3(-0.02, 0.20, -0.03), "7fbfe0", "f9cf62"], "bakery": [Vector3(0, 0.05, 0), "8fc4b8", "ee8a7a"], "weaver": [Vector3(0, 0.0, 0), "f3cf7c", "a99be0"], "rosa": [Vector3.ZERO, "7fbfe0", "f9cf62"], "inn": [Vector3.ZERO, "97cc7e", "f59ab0"], "school": [Vector3.ZERO, "ee7a6a", "f9cf62"], "linden": [Vector3.ZERO, "97cc7e", "f9cf62"], "nell": [Vector3(0, 0.0, 0), "7fbfe0", "ee7a6a"], "gus": [Vector3(-0.02, 0.20, -0.03), "f9cf62", "7fbfe0"]}
+
+## Gus wears a round helmet with a lamp on it, in place of the cook's cap their looks are borrowed from.
+static func _helmet(p: Dictionary) -> void:
+	var head: Node3D = p["head"]
+	(head.get_node("cap") as Node3D).visible = false
+	var hat := Node3D.new()
+	hat.position = Vector3(0, 0.37, -0.02)
+	hat.rotation.x = -0.10
+	head.add_child(hat)
+	var yel := B.mat("f6bf3c", 0.4)
+	B.sphere(hat, 0.315, Vector3.ZERO, yel, Vector3(1.0, 0.86, 1.02), 32)
+	B.cyl(hat, 0.365, 0.38, 0.035, Vector3(0, 0.0, 0.03), yel, Vector3.ZERO, 36)
+	B.mesh_inst(hat, B.round_box(Vector3(0.07, 0.06, 0.56), 0.03), Vector3(0, 0.255, -0.02), yel)
+	B.cyl(hat, 0.07, 0.08, 0.07, Vector3(0, 0.13, 0.30), B.mat("5b6a72", 0.4, 0.3), Vector3(PI / 2.0 - 0.25, 0, 0), 22)
+	var lit := StandardMaterial3D.new()
+	lit.albedo_color = Color("fff6da")
+	lit.emission_enabled = true
+	lit.emission = Color("ffe2a0")
+	B.sphere(hat, 0.058, Vector3(0, 0.137, 0.325), lit, Vector3(1, 1, 0.5), 18)
+	B.no_gi(hat)
 
 static func party_hat(p: Dictionary, on: bool) -> void:
 	if not p.has("paper_hat"):
