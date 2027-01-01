@@ -592,7 +592,7 @@ uniform float amt = 0.0;
 void fragment() {
 	float along = UV.y;
 	ALBEDO = vec3(1.0, 0.86, 0.58);
-	ALPHA = amt * 0.30 * pow(1.0 - along, 1.6) * smoothstep(0.0, 0.25, UV.x) * smoothstep(1.0, 0.75, UV.x);
+	ALPHA = amt * 0.30 * pow(clamp(1.0 - along, 0.0, 1.0), 1.6) * smoothstep(0.0, 0.25, UV.x) * smoothstep(1.0, 0.75, UV.x);
 }
 """
 	for sd in [0.0, PI]:
