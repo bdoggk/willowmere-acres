@@ -652,11 +652,15 @@ func _wild() -> void:
 	rolling = false
 	m.dog.position = Vector3(0, 0, -20)
 	var f := b + Vector3(-3.5, 0, -2.5)
+	_start_at(f + Vector3(1.5, 0, 4.6), f)
+	w.was = Vector3.INF
+	for i in range(3):
+		await _shoot()
+	w.pace = 0.0
 	var fox: Dictionary = w.spawn("fox", {"at": f})
 	fox["node"].rotation.y = 0.5
 	fox["grow"] = 1.0
 	fox["t"] = 99.0
-	_start_at(f + Vector3(1.5, 0, 4.6), f)
 	m.pitch = 0.24
 	for i in range(30):
 		await _shoot()
