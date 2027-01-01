@@ -3156,7 +3156,7 @@ func _find_interact() -> Dictionary:
 		elif c[2].has("keen"):
 			score -= 0.8   # a bug on a tree trunk comes before chopping the tree
 		elif c[2].has("soft") and ang > 0.2:
-			score += 1.0   # your own furniture makes way for doors, stoves and the like
+			score += 2.0   # your own furniture makes way for doors, stoves and the like
 		if score < bs:
 			bs = score
 			best = c[2]
