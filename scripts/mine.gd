@@ -70,11 +70,12 @@ func climb(level: int) -> void:
 ## The mountain's height here: a steep face with a bite out of it for the doorway.
 func _rise(x: float, z: float) -> float:
 	var foot := -18.0 - 1.6 * sin(x * 0.17 + 0.5) - 0.9 * sin(x * 0.43) + pow(absf(x) / 24.0, 2.0) * 2.0
+	var up := foot - z   # the slopes above don't know about the doorway
 	if absf(x) < 3.4:
 		foot = lerpf(-19.6, foot, smoothstep(2.2, 3.4, absf(x)))
 	var d := foot - z
 	var side := smoothstep(47.0, 26.0, absf(x))
-	var h := 5.4 * smoothstep(0.0, 2.6, d) + 7.5 * smoothstep(4.0, 9.5, d + sin(x * 0.3) * 1.5) + 12.0 * smoothstep(10.0, 27.0, d + sin(x * 0.19 + 2.0) * 3.0)
+	var h := 5.4 * smoothstep(0.0, 2.6, d) + 7.5 * smoothstep(4.0, 9.5, up + sin(x * 0.3) * 1.5) + 12.0 * smoothstep(10.0, 27.0, up + sin(x * 0.19 + 2.0) * 3.0)
 	return h * side + (sin(x * 0.9 + z * 0.6) + sin(z * 1.1 - x * 0.5)) * 0.22 * smoothstep(0.0, 1.5, d) - 0.3
 
 const HILL_CODE := """
