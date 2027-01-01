@@ -323,9 +323,13 @@ func _desk() -> void:
 # ------------------------------------------------------------------ putting things out
 func dress() -> void:
 	super.dress()
+	var put := 0
 	for id in G.museum:
 		if shown.has(id):
 			continue
+		if put >= 6:
+			break       # the rest in the next few frames, so the door opens without a hitch
+		put += 1
 		if G.FISHES.has(id):
 			_add_fish(id)
 			continue
@@ -347,7 +351,9 @@ func dress() -> void:
 					c.rotation = Vector3(0.75, 0.15, 0)
 					c.position.y = 0.10
 				n.set_meta("bug", c)
-		(p["plate"] as Label3D).text = G.wild_name(id)
+		var pl: Label3D = p["plate"]
+		pl.text = G.wild_name(id)
+		pl.font_size = int(minf(20.0, (pl.width * pl.pixel_size + 0.03) * 520.0 / pl.text.length()))
 		shown[id] = n
 	# somebody started a new farm: clear the shelves
 	for id in shown.keys():

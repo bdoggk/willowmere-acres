@@ -383,7 +383,7 @@ func _trestle(h: Node3D, x: float, z: float, w: float) -> Node3D:
 
 func _door_spot(f: Dictionary, b: Array, key: String) -> void:
 	doors[key] = [_front(b, 2.6), PI + float(b[1])]
-	nb._spot(f, _front(b, 0.9 if key != "museum" else 1.5), 2.9, "Go into %s" % String(about(key)["name"]).replace("The ", "the "), func(): enter(key))
+	nb._spot(f, _front(b, 0.9 if key != "museum" else 2.2), 2.9 if key != "museum" else 3.6, "Go into %s" % String(about(key)["name"]).replace("The ", "the "), func(): enter(key))
 	f["clear"].append(Rect2((b[0] as Vector3).x - 6.0, (b[0] as Vector3).z - 5.0, 12, 10) if key != "inn" else Rect2(-7.5, -33, 15, 12))
 
 func _inn(f: Dictionary) -> void:

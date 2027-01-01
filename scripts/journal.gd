@@ -594,7 +594,7 @@ func _build_nature() -> void:
 		cell.add_child(cv)
 		var mid := CenterContainer.new()
 		cv.add_child(mid)
-		mid.add_child(Critters.pic(k, known, {"bugs": 72, "animals": 136, "finds": 108}[nature_page]))
+		mid.add_child(Critters.pic(k, known, {"bugs": 72, "animals": 108, "finds": 108}[nature_page]))
 		var nm := _lbl(c["name"] if known else "? ? ?", 16, TEXT if known else DIM, serif)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cv.add_child(nm)

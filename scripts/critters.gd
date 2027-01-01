@@ -30,6 +30,15 @@ static func pic(id: String, known: bool, w: float) -> TextureRect:
 	var t := Fishes.pic("minnow", known, w)
 	t.texture = load("res://icons/nature/%s.png" % id)
 	t.custom_minimum_size = Vector2(w, w)
+	if known:
+		# a soft green disc behind, so white wings show up on a white card
+		var d := Panel.new()
+		d.show_behind_parent = true
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		d.size = Vector2.ONE * w * 0.94
+		d.position = Vector2.ONE * w * 0.03
+		d.add_theme_stylebox_override("panel", UI.box(Color("dcebcb"), int(w * 0.5)))
+		t.add_child(d)
 	return t
 
 # ------------------------------------------------------------------ shapes

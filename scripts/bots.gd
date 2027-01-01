@@ -687,7 +687,7 @@ func _check_state() -> void:
 		var p: Vector3 = nd.global_position
 		if _bad(p.x) or _bad(p.z):
 			_issue("pos_nan", "bug", "%s position is not a number" % nd.name)
-		elif nd == m.player and m.neighbours.here != "":
+		elif nd == m.player and m.neighbours.here != "" and not m.indoors:
 			if m.neighbours.keep_in(p).distance_to(Vector3(p.x, 0, p.z)) > 0.6:
 				_issue("out_of_bounds", "bug", "Wandered off from %s at (%d, %d)" % [m.neighbours.here, int(p.x), int(p.z)])
 		elif absf(p.x) > m.BOUND + 0.6 or absf(p.z) > m.BOUND + 0.6:

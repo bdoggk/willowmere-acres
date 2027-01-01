@@ -121,11 +121,11 @@ static func page(parent: Node3D, k: String, w: float = 1.0) -> void:
 		_paper.code = """
 shader_type spatial;
 render_mode diffuse_lambert_wrap, specular_disabled;
-uniform sampler2D pic : source_color, filter_linear_mipmap;
+uniform sampler2D pic : source_color, filter_linear_mipmap, repeat_disable;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
 void fragment() {
 	vec3 paper = vec3(0.94, 0.87, 0.73) * (0.97 + 0.03 * hash(floor(UV * 240.0)));
-	vec2 u = (UV - 0.5) * 1.12 + 0.5;
+	vec2 u = (UV - 0.5) * 1.22 + 0.5;
 	vec4 c = texture(pic, u);
 	// the wash spreads a little past the lines, and the lines are soft pencil
 	float a = c.a;

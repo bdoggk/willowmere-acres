@@ -1238,8 +1238,8 @@ func _wild_shots() -> void:
 		await _fp_at(q[0], b + Vector3(0, 0, q[3]), b + Vector3(0, 0.5, 0))
 		w.clear()
 		w.set_process(true)
-	for q in [["wild_trunk", "stag_beetle", 9, 21.0, 1.9], ["wild_heron", "heron", 3, 9.0, 6.0], ["wild_otter", "otter", 9, 11.0, 7.0], ["wild_net", "peacock_butterfly", 3, 11.0, 1.9], ["wild_sketch", "fox", 3, 17.5, 5.5], ["wild_dig", "", 3, 10.0, 1.5]]:
-		if not _want([q[0]]):
+	for q in [["wild_trunk", "stag_beetle", 9, 21.0, 1.9], ["wild_heron", "heron", 3, 9.0, 6.0], ["wild_otter", "otter", 9, 11.0, 7.0], ["wild_net", "peacock_butterfly", 3, 11.0, 1.9], ["wild_sketch", "fox", 3, 17.5, 4.6], ["wild_dig", "", 3, 10.0, 1.5]]:
+		if not _want([q[0], q[0] + "_got", q[0] + "_on", q[0] + "_swing"]):
 			continue
 		m.hud.close_modal()
 		G.weather = "sun"
@@ -1255,7 +1255,7 @@ func _wild_shots() -> void:
 			await _shot(q[0] + "_got")
 			continue
 		var near: Vector3 = m.POND + Vector3(-m.POND_R - 4.0, 0, 0) if q[1] in ["heron", "otter"] else (Vector3(m.woodwork.pts[3][0].x, 0, m.woodwork.pts[3][0].z) + Vector3(6, 0, 6) if q[1] == "stag_beetle" else b)
-		var at: Dictionary = w._place(q[1], near)
+		var at: Dictionary = w._place(q[1], near) if q[1] != "fox" else {"at": Vector3(20, 0, 17)}
 		if at.is_empty():
 			at = {"at": b}
 		var a: Dictionary = w.spawn(q[1], at)
