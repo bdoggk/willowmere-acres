@@ -140,11 +140,17 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   champion) and the prize money. Rosa writes two days ahead.
 - **Fishing:** eighteen kinds, from minnows to a golden carp. What bites depends on the season, the time of day, the
   weather and where you cast; the fish book in the journal keeps your record of each, with rewards for filling it.
+- **Wild things:** eighteen bugs and ten wild animals live round the farm, each with its own season, hour and place. Walk, don't
+  jog, to get close: bugs go in the net, and animals hold still for your sketchbook if you do too. Dig where the ground twinkles
+  (three fresh spots a day) for twelve buried finds. The nature book in the journal says where and when to look.
+- **The village museum:** give Linden one of each bug, sketch, find and fish, 58 in all. They go on show in the museum, where you
+  can walk round and see them: butterflies under glass bells, fish swimming in the big tank. Every wing you finish earns a
+  present for the garden, and spares can be sold.
 - **The boat:** walk up the dock and row out (steer with the usual walking controls; Biscuit rides in the bow). Some fish
   live only in the deep middle, and rare ones gather where you see ripples. Row back to the dock to step ashore.
 - **Rosa's tour:** a new farm starts with an optional tour: twelve short lessons, each with a little video, then you try it
   yourself while an arrow shows where to go. Every video can be watched again under How to play (H, or d-pad up).
-- **Valley goals:** twenty long-term milestones in the journal's Stats page (harvests, orders, fish,
+- **Valley goals:** 24 long-term milestones in the journal's Stats page (harvests, orders, fish,
   lumber, animals, friends, ribbons, fields, buildings, earnings), each paying a reward the morning after.
 - **Mail:** the red flag on the mailbox by the front gate goes up when a letter comes. Neighbours write when a
   season turns, after you fill their orders and now and then just to chat, often with seeds, a little money or
@@ -175,6 +181,7 @@ All of the game is in `scripts/`:
 - `room.gd`: what every walk-in room shares (walls, windows, lamps, doors); `stable.gd` is inside the barn, `henhouse.gd` inside the coop
 - `fair.gd`: the seasonal fair green by the market
 - `pond.gd`, `fishes.gd`: the rowing boat, shoals and fish models (kinds in `data/fish.json`; `tools/bake_fish.gd` photographs them for the fish book)
+- `wild.gd`, `critters.gd`, `museum.gd`: bugs, wild animals and buried finds, how they look, and the museum they go to (all in `data/creatures.json`)
 - `tour.gd`: Rosa's tour for a new farm (lessons and words in `data/tutorial.json`)
 - `film.gd`: films the how-to videos in `videos/` by playing the game; run `tools/film.sh NAME...` after a change to how something looks
 - `neighbours.gd`: the three neighbours' farms and the signpost that takes you there (words and pay in `data/neighbours.json`)

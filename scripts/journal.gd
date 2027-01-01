@@ -6,7 +6,7 @@ const ACCENT_HI := UI.CORAL_DK
 const TEXT := UI.INK
 const DIM := UI.SOFT
 const FAINT := UI.EDGE
-const TABS := [["character", "Character"], ["skills", "Skills"], ["friends", "Friends"], ["fish", "Fish book"], ["calendar", "Calendar"], ["stats", "Stats"]]
+const TABS := [["character", "Character"], ["skills", "Skills"], ["friends", "Friends"], ["fish", "Fish book"], ["nature", "Nature book"], ["calendar", "Calendar"], ["stats", "Stats"]]
 const COL_W := 118.0
 const ROW_H := 112.0
 const NODE := 74.0
@@ -102,7 +102,7 @@ func _build_frame() -> void:
 	xp_lbl = _lbl("", 14, DIM, serif)
 	xv.add_child(xp_lbl)
 	xp_bar = UI.bar(ACCENT, 8)
-	xp_bar.custom_minimum_size = Vector2(190, 8)
+	xp_bar.custom_minimum_size = Vector2(140, 8)
 	xv.add_child(xp_bar)
 	# tabs
 	var tabs := HBoxContainer.new()
@@ -119,7 +119,7 @@ func _build_frame() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", serif)
 		b.add_theme_font_size_override("font_size", 17)
-		b.custom_minimum_size = Vector2(108, 38)
+		b.custom_minimum_size = Vector2(84, 38)
 		var id: String = t[0]
 		b.pressed.connect(func(): set_tab(id))
 		tabs.add_child(b)
@@ -156,6 +156,8 @@ func update_hints() -> void:
 		list = list.filter(func(kv): return kv[1] in ["Back", "Switch tab"])
 		if tab == "character":
 			list.append(["A" if G.pad else "Enter", "Change your look"])
+		elif tab == "nature":
+			list.append(["LT / RT" if G.pad else "Click", "Turn the page"])
 	for kv in list:
 		hints.add_child(_key(kv[0], kv[1]))
 	var names := ["LB", "RB"] if G.pad else ["Q", "E"]
@@ -187,6 +189,11 @@ func move_sel(dir: Vector2) -> void:
 
 ## Controller: previous or next skill branch (selects that branch's first skill).
 func cycle_branch(d: int) -> void:
+	if tab == "nature":
+		var pages := NATURE.map(func(p): return p[0])
+		nature_page = pages[(pages.find(nature_page) + d + pages.size()) % pages.size()]
+		refresh()
+		return
 	if tab != "skills":
 		return
 	var ids := []
@@ -245,7 +252,7 @@ func refresh() -> void:
 	for id in tab_btns:
 		var btn: Button = tab_btns[id]
 		var on: bool = id == tab
-		UI.style_tab(btn, on, 20)
+		UI.style_tab(btn, on, 13)
 	for c in body.get_children():
 		body.remove_child(c)
 		c.queue_free()
@@ -259,6 +266,8 @@ func refresh() -> void:
 			_build_friends()
 		"fish":
 			_build_fish()
+		"nature":
+			_build_nature()
 		"calendar":
 			_build_calendar()
 		"stats":
@@ -533,6 +542,83 @@ func _build_fish() -> void:
 			dot.add_theme_stylebox_override("panel", UI.box(Color(SEASON_COL[s]) if s in f["seasons"] else Color("efe4cd"), 5))
 			dots.add_child(dot)
 	var foot := _lbl("Green frames can bite right now. The dots are spring, summer, autumn and winter.", 13, DIM)
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(foot)
+
+var nature_page := "bugs"
+const NATURE := [["bugs", "Bugs"], ["animals", "Wild animals"], ["finds", "Buried finds"]]
+
+## Everything wild: what you've met, and where and when to look for the rest.
+func _build_nature() -> void:
+	var holder := CenterContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(holder)
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UI.card(26, 22, 12, 0.97))
+	holder.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	pc.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	v.add_child(head)
+	for pg in NATURE:
+		var ids := G.wing_ids(pg[0])
+		var btn := Button.new()
+		btn.text = "%s  %d/%d" % [pg[1], ids.filter(func(k): return G.nature.has(k)).size(), ids.size()]
+		UI.style_tab(btn, pg[0] == nature_page, 18)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.pressed.connect(func(): nature_page = pg[0]; refresh())
+		head.add_child(btn)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp.custom_minimum_size = Vector2(30, 0)
+	head.add_child(sp)
+	head.add_child(_lbl("%d of %d in the village museum" % [G.museum.size(), G.exhibits()], 16, ACCENT_HI, serif))
+	var grid := GridContainer.new()
+	grid.columns = 6 if nature_page != "animals" else 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	v.add_child(grid)
+	for k in G.wing_ids(nature_page):
+		var c: Dictionary = G.CREATURES[k]
+		var known: bool = G.nature.has(k)
+		var now: bool = nature_page != "finds" and G.wild_about(k)
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(180 if nature_page != "animals" else 214, 0)
+		cell.add_theme_stylebox_override("panel", UI.box(Color.WHITE if known else UI.CREAM, 16, 8, 6, UI.SAGE if now else UI.EDGE, 2))
+		grid.add_child(cell)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 0)
+		cell.add_child(cv)
+		var mid := CenterContainer.new()
+		cv.add_child(mid)
+		mid.add_child(Critters.pic(k, known, {"bugs": 72, "animals": 136, "finds": 108}[nature_page]))
+		var nm := _lbl(c["name"] if known else "? ? ?", 16, TEXT if known else DIM, serif)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(nm)
+		var verb: String = {"bugs": "Caught", "animals": "Sketched", "finds": "Dug up"}[nature_page]
+		var line := String(c["hint"])
+		if known:
+			line = "%s %d  ·  %s" % [verb, int(G.nature[k]), "in the museum" if k in G.museum else ("for the museum!" if int(G.satchel.get(k, 0)) > 0 else "museum needs one")]
+		var hl := _lbl(line, 12, DIM)
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hl.custom_minimum_size = Vector2(162 if nature_page != "animals" else 196, 34)
+		hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cv.add_child(hl)
+		if nature_page != "finds":
+			var dots := HBoxContainer.new()
+			dots.alignment = BoxContainer.ALIGNMENT_CENTER
+			dots.add_theme_constant_override("separation", 5)
+			cv.add_child(dots)
+			for s in range(4):
+				var dot := Panel.new()
+				dot.custom_minimum_size = Vector2(10, 10)
+				dot.add_theme_stylebox_override("panel", UI.box(Color(SEASON_COL[s]) if s in c["seasons"] else Color("efe4cd"), 5))
+				dots.add_child(dot)
+	var foot := _lbl({"bugs": "Green frames are about right now. Walk, don't jog: they hear you coming. The dots are spring, summer, autumn and winter.", "animals": "Green frames are about right now. Stand still and sketch from a little way off. The dots are spring, summer, autumn and winter.", "finds": "Look for cracked earth with a twinkle in it. There are three fresh spots on the farm every day."}[nature_page], 13, DIM)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(foot)
 

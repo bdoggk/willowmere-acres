@@ -325,11 +325,15 @@ func _ride(_delta: float) -> void:
 # ---------------------------------------------------------------- the catch
 ## Holds the fish up in front of you for a moment.
 func show_catch(k: String, cm: float) -> void:
+	var f := Fishes.model(k)
+	hold_up(f, clampf(0.30 + cm / 190.0, 0.32, 0.78), Vector3(0.1, PI - 0.35, 0.1))
+
+## Anything worth a proper look: it pops up, turns a little and wriggles, then it's put away.
+func hold_up(f: Node3D, size: float, turn: Vector3 = Vector3(0, -0.35, 0)) -> void:
 	if is_instance_valid(catch_node):
 		catch_node.queue_free()
 	var n := Node3D.new()
 	catch_node = n
-	var f := Fishes.model(k)
 	n.add_child(f)
 	var third: bool = G.third_person
 	if third:
@@ -339,14 +343,14 @@ func show_catch(k: String, cm: float) -> void:
 	else:
 		m.cam.add_child(n)
 		n.position = Vector3(0, -0.03, -1.0)
-	var big := clampf(0.30 + cm / 190.0, 0.32, 0.78) * (1.5 if third else 1.0)
-	f.rotation = Vector3(0.1, PI - 0.35, 0.1)
+	var big := size * (1.5 if third else 1.0)
+	f.rotation = turn
 	n.scale = Vector3.ONE * 0.01
 	var tw := n.create_tween()
 	tw.tween_property(n, "scale", Vector3.ONE * big, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(f, "rotation:y", PI + 0.35, 2.4)
+	tw.parallel().tween_property(f, "rotation:y", turn.y + 0.7, 2.4)
 	for i in range(5):
-		tw.parallel().tween_property(f, "rotation:z", 0.16 if i % 2 else -0.1, 0.18).set_delay(0.35 + i * 0.18)
+		tw.parallel().tween_property(f, "rotation:z", turn.z * (1.6 if i % 2 else -1.0), 0.18).set_delay(0.35 + i * 0.18)
 	tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.2)
 	tw.tween_callback(n.queue_free)
 

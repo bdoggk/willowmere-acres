@@ -274,10 +274,59 @@ func hold(k: int) -> void:
 			tip.position = Vector3(0, 1.4, -0.11)
 			t.add_child(tip)
 			_fist(at, 0.018)
+		8:
+			# the bug net: a light pole, a coral hoop and a long soft bag
+			var lean := 0.62
+			var at := _upright(REST + Vector3(0.0, 0.03, 0.0), lean, 0.26)
+			t.transform = Transform3D(Basis(Vector3.UP, 0.26) * Basis(Vector3.RIGHT, -lean), at.origin)
+			_tube(t, [Vector3(0, -0.3, 0), Vector3(0, 0.2, 0), Vector3(0, 0.72, 0)], [0.018, 0.015, 0.013], honey)
+			net_bag(t, Vector3(0, 0.89, 0), 0.17, Vector3(0, 0, -1), _lit("e0705e", 0.5))
+			_fist(at, 0.018)
+		9:
+			# the sketchbook, tipped up so you can see the page, with a pencil across it
+			t.transform = Transform3D(Basis(Vector3.UP, 0.22) * Basis(Vector3.RIGHT, 0.55), REST + Vector3(-0.07, 0.10, -0.08))
+			B.mesh_inst(t, B.round_box(Vector3(0.25, 0.02, 0.32), 0.008), Vector3.ZERO, _lit("7f9fc4", 0.8), Vector3.ZERO, false)
+			B.mesh_inst(t, B.round_box(Vector3(0.232, 0.014, 0.30), 0.005), Vector3(0, 0.014, 0), _lit("fbf3df", 0.95), Vector3.ZERO, false)
+			for q in range(5):
+				B.sphere(t, 0.011, Vector3(-0.09 + q * 0.045, 0.022, -0.152), steel, Vector3(0.7, 1, 1), 10)
+			# a few first lines
+			for q in range(9):
+				var a := q * 0.62
+				B.sphere(t, 0.012, Vector3(-0.03 + cos(a) * 0.045, 0.021, -0.03 + sin(a) * 0.038), _lit("8f7a70", 0.9), Vector3(1.3, 0.08, 0.4), 8).rotation.y = -a + PI / 2.0
+			_tube(t, [Vector3(0.05, 0.03, 0.03), Vector3(0.11, 0.07, 0.08)], [0.007, 0.007], _lit("f3cf7c", 0.6), 8)
+			_open_hand(Transform3D(Basis(Vector3.UP, 0.3) * Basis(Vector3.RIGHT, 0.35), REST + Vector3(0.0, 0.02, 0.06)), 0.5)
 		7:
 			_open_hand(Transform3D(Basis(Vector3.UP, 0.3) * Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.BACK, 0.35), REST + Vector3(0.02, -0.05, 0.04)), 0.25)
 		_:
 			_open_hand(Transform3D(Basis(Vector3.UP, 0.3) * Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.BACK, 0.35), REST + Vector3(0.02, -0.05, 0.04)))
+
+## A hoop with a soft see-through bag hanging from it towards `hang`.
+static func net_bag(t: Node3D, at: Vector3, r: float, hang: Vector3, hoop: Material) -> void:
+	var g := Node3D.new()
+	g.position = at
+	g.basis = Basis(Quaternion(Vector3.DOWN, hang))
+	t.add_child(g)
+	var tm := TorusMesh.new()
+	tm.inner_radius = r - 0.012
+	tm.outer_radius = r + 0.012
+	tm.rings = 36
+	B.mesh_inst(g, tm, Vector3.ZERO, hoop, Vector3.ZERO, false)
+	var gauze := StandardMaterial3D.new()
+	gauze.albedo_color = Color(0.97, 0.98, 0.94, 0.42)
+	gauze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gauze.cull_mode = BaseMaterial3D.CULL_DISABLED
+	gauze.roughness = 0.9
+	for q in range(5):
+		var a := r * cos(q / 5.0 * PI * 0.46)
+		var b := r * cos((q + 1) / 5.0 * PI * 0.46)
+		var c := CylinderMesh.new()
+		c.top_radius = a
+		c.bottom_radius = b
+		c.height = r * 0.5
+		c.radial_segments = 26
+		c.cap_top = false
+		c.cap_bottom = q == 4
+		B.mesh_inst(g, c, Vector3(0, -r * (0.25 + q * 0.5), 0), gauze, Vector3.ZERO, false)
 
 ## Sways with your steps, dips when you change tools, and tips forward when you use one.
 func pose(delta: float, walk_t: float, moving: bool, swing: float, look_pitch: float) -> void:
@@ -288,7 +337,7 @@ func pose(delta: float, walk_t: float, moving: bool, swing: float, look_pitch: f
 	pivot.position = Vector3(bob * 0.7, absf(bob) * 0.8 + sin(t * 1.4) * 0.0025 - ease_d * 0.28, 0)
 	# turn about the elbow, so the whole arm moves with the tool
 	var s := sin(swing * PI)
-	var tip := {1: 0.75, 5: 0.8, 6: 0.7, 3: 0.3, 2: 0.3, 4: 0.3}.get(kind, 0.35) as float
+	var tip := {1: 0.75, 5: 0.8, 8: 1.0, 6: 0.7, 3: 0.3, 2: 0.3, 4: 0.3}.get(kind, 0.35) as float
 	var b := Basis(Vector3.RIGHT, -s * tip * 0.6 + clampf(look_pitch, -0.4, 0.6) * -0.04) * Basis(Vector3.BACK, 0.02 * sin(walk_t * 0.5) if moving else 0.0)
 	pivot.basis = b
 	# an empty hand reaches out to pick; a tool only leans in

@@ -34,7 +34,7 @@ var busy_at := -10.0        # when the last proper sound played
 var babble: Array = []      # people speaking: {who, left, t, at}
 
 ## How each person sounds: pitch, and how quickly they chatter.
-const VOICES := {"farmer": [1.12, 1.0], "rosa": [1.10, 1.1], "bakery": [0.98, 0.9], "inn": [1.28, 1.25], "chef": [0.66, 0.95], "weaver": [1.02, 0.8], "school": [0.74, 0.9]}
+const VOICES := {"farmer": [1.12, 1.0], "rosa": [1.10, 1.1], "bakery": [0.98, 0.9], "inn": [1.28, 1.25], "chef": [0.66, 0.95], "weaver": [1.02, 0.8], "school": [0.74, 0.9], "linden": [0.82, 1.15]}
 const CRY := {"cow": "moo", "pig": "oink", "sheep": "baa", "chicken": "cluck", "duck": "quack", "dog": "bark", "horse": "neigh"}
 
 func _ready() -> void:

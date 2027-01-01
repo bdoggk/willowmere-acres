@@ -618,6 +618,102 @@ func _garden() -> void:
 	m.garden.plot.stop()
 	await _roll(1.2)
 
+func _wild() -> void:
+	var w: Node3D = m.wild
+	G.day = 3
+	G.time = 11.0 * 60.0
+	G.nature = {"old_coin": 1, "fox": 1, "peacock_butterfly": 1}
+	w.clear()
+	w.look_in = 9999.0
+	var b := Vector3(20, 0, 18)
+	var bug: Dictionary = w.spawn("peacock_butterfly", {"at": b})
+	bug["seed"] = 4.0 - G.ticks() / 1000.0 * 0.55
+	bug["grow"] = 1.0
+	own = false
+	G.third_person = false
+	m.set_third_person(false)
+	_start_at(b + Vector3(1.0, 0, 5.6), b)
+	m.pitch = 0.28
+	await _begin()
+	show_hud = true
+	var t := 0.0
+	_key(KEY_W, true)
+	while t < 3.0 and m.player.global_position.distance_to(Vector3(bug["node"].position.x, 0, bug["node"].position.z)) > 2.0:
+		m.yaw = lerp_angle(m.yaw, _yaw_to(bug["node"].position), 0.3)
+		await _shoot()
+		t += 1.0 / FPS
+	_key(KEY_W, false)
+	_face(bug["node"].position)
+	await _roll(0.3)
+	w.net(bug)
+	await _roll(2.4)
+	# a fox in the long grass
+	rolling = false
+	var f := b + Vector3(-9, 0, 7)
+	var fox: Dictionary = w.spawn("fox", {"at": f})
+	fox["node"].rotation.y = 0.5
+	fox["grow"] = 1.0
+	fox["t"] = 99.0
+	_start_at(f + Vector3(1.5, 0, 4.6), f)
+	m.pitch = 0.24
+	for i in range(30):
+		await _shoot()
+	rolling = true
+	await _roll(0.5)
+	w.sketch(fox)
+	await _roll(4.2)
+	# and something in the ground
+	rolling = false
+	w.clear()
+	G.digs = [[b.x + 7.0, b.z]]
+	w.refresh()
+	var d := b + Vector3(7, 0, 0)
+	_start_at(d + Vector3(0.6, 0, 1.55), d)
+	m.pitch = 0.72
+	for i in range(30):
+		await _shoot()
+	rolling = true
+	await _roll(0.6)
+	w._dig(0)
+	await _roll(2.6)
+
+func _museum() -> void:
+	G.day = 3
+	G.time = 11.0 * 60.0
+	m.neighbours.go("town")
+	var tn: Node3D = m.neighbours.town
+	G.museum = G.CREATURES.keys().filter(func(k): return not k in ["swallowtail", "ammonite", "owl"]) + G.FISHES.keys().filter(func(k): return k != "koi")
+	G.satchel = {"swallowtail": 1, "ammonite": 1, "owl": 1}
+	G.inv["koi"] = 1
+	tn.enter("museum")
+	own = false
+	G.third_person = false
+	m.set_third_person(false)
+	var r: Vector3 = m.room.position
+	_start_at(r + Vector3(4.6, 0, 6.15), r + Vector3(4.9, 0, 3.95))
+	m.pitch = 0.1
+	await _begin()
+	show_hud = true
+	await _roll(0.6)
+	tn.counter()
+	_window()
+	await _roll(0.9)
+	await _click("Give all", 1.3)
+	m.hud.close_modal()
+	crop_to = Rect2(0, 0, 1280, 720)
+	rolling = false
+	_start_at(r + Vector3(1.6, 0, 1.6), r + Vector3(6, 0, -2))
+	m.pitch = 0.2
+	for i in range(20):
+		await _shoot()
+	rolling = true
+	var y0: float = m.yaw
+	await _roll(4.6, func(t: float): m.yaw = y0 + smoothstep(0.0, 1.0, t) * 1.75)
+	_key(KEY_W, true)
+	await _roll(0.8, func(_t): m.yaw = lerp_angle(m.yaw, 0.0, 0.2))
+	_key(KEY_W, false)
+	await _roll(2.0)
+
 func _chop() -> void:
 	var best := 0
 	var bd := INF

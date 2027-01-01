@@ -924,7 +924,10 @@ func refresh() -> void:
 		"lane":
 			_lane()
 		"shop":
-			_shop()
+			if main.neighbours.town.shop == "museum":
+				_museum()
+			else:
+				_shop()
 		"quiz":
 			_quiz()
 		"horse":
@@ -1327,6 +1330,93 @@ func _shop() -> void:
 		_row("Paper, rugs and quilts", "New colours for your farmhouse. Buy them once and swap whenever you like.", [["Have a look", func(): cur_tab = "Wallpaper", true]])
 	_heading("Have a chat")
 	_row("Chat with %s" % G.first_name(id), "Catch up, or give a present.", [["Chat", func(): _chat_with(id), true]])
+
+## Linden's desk: give what the museum hasn't got, see how the wings are filling, sell spares.
+func _museum() -> void:
+	var mu: Dictionary = G.TOWN["museum"]
+	modal_title.text = String(mu["name"])
+	_tabs(["Give", "On show", "Sell spares"])
+	var wants := G.museum_wants()
+	var words: String = mu["lines"][(G.day + G.museum.size()) % mu["lines"].size()]
+	if G.museum.size() == G.exhibits():
+		words = mu["full"]
+	elif G.museum.is_empty() and wants.is_empty():
+		words = "An empty museum is a sad thing. Fish, bugs, sketches, old bits and bobs out of the ground: bring me one of each!"
+	elif cur_tab == "Give" and not wants.is_empty():
+		words = "Oh! Is that what I think it is? We haven't got one!"
+	_asker("linden", String(mu["who"]), words)
+	match cur_tab:
+		"On show":
+			for w in G.WILD["wings"]:
+				var wing: Dictionary = G.WILD["wings"][w]
+				var ids := G.wing_ids(w)
+				var here := ids.filter(func(k): return k in G.museum)
+				_heading("%s  ·  %d of %d" % [wing["name"], here.size(), ids.size()])
+				if w in G.wings_done:
+					_text("Complete! You gave every one.")
+				else:
+					_text("%s Fill it, and Linden sends you %s and %s for the garden." % [String(wing["empty"]) + "" if here.is_empty() else "", G.money_text(float(G.WILD["wing_pay"])), G.an(String(G.furniture(wing["piece"])["name"]))])
+				_wild_grid(ids.map(func(k): return [k, k in G.museum, "", Callable()]), 6, 100)
+		"Sell spares":
+			var list := G.CREATURES.keys().filter(func(k): return G.spares(k) > 0)
+			if list.is_empty():
+				_text("No spares on you just now. Linden buys extra bugs, sketches and finds for the other museums. The first of each is always kept back for the shelves here.")
+			else:
+				_text("Linden passes these on to the other museums. The first of each is always kept back for the shelves here.")
+				_wild_grid(list.map(func(k): return [k, true, "%d for %s" % [G.spares(k), G.money_text(G.spares(k) * float(G.CREATURES[k]["price"]))], func(): G.sell_spares(k)]), 5, 104)
+		_:
+			var next := ""
+			for q in G.WILD["rewards"]:
+				if G.museum.size() < int(q[0]):
+					next = "%s from the village at %d." % [G.money_text(float(q[1])), int(q[0])]
+					break
+			_heading("New for the museum")
+			if wants.is_empty():
+				_text("Nothing new on you just now. Look for bugs in the flowers and on tree trunks, sketch the wild animals, dig where the ground twinkles, and keep one of each fish you catch. Your nature book in the journal says where and when.")
+			else:
+				_wild_grid(wants.map(func(k): return [k, true, "Give", func(): G.donate(k); booth_beam()]), 5, 104)
+				if wants.size() > 1:
+					_row("Give them all", "%d new things for the shelves." % wants.size(), [["Give all", func(): _give_all(), true]])
+			_text("%d of %d on show. %s" % [G.museum.size(), G.exhibits(), next], 15, SOFT)
+
+func _give_all() -> void:
+	for k in G.museum_wants():
+		G.donate(k)
+	booth_beam()
+
+## Little pictures in rows: [id, seen, words under it, what a press does].
+func _wild_grid(list: Array, cols: int, px: float) -> void:
+	var g := GridContainer.new()
+	g.columns = cols
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	for c in list:
+		var act: Callable = c[3]
+		var b := _card_button(Vector2(px + 20, px + (46 if c[2] != "" else 20)), true)
+		var id: String = c[0]
+		b.tooltip_text = G.wild_name(id) if c[1] else "Not here yet"
+		var v := _card_column(b)
+		var mid := CenterContainer.new()
+		mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mid.add_child(Fishes.pic(id, c[1], px * 0.92) if G.FISHES.has(id) else Critters.pic(id, c[1], px * 0.72))
+		v.add_child(mid)
+		var nm := _label(G.wild_name(id) if c[1] else "? ? ?", 14 if px > 100 else 12, INK if c[1] else SOFT)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.clip_text = true
+		v.add_child(nm)
+		if c[2] != "":
+			var l := _label(c[2], 14, MINT)
+			l.add_theme_font_override("font", serif)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+		if act.is_valid():
+			b.pressed.connect(func(): act.call())
+		else:
+			b.focus_mode = Control.FOCUS_NONE
+			b.disabled = false
+		g.add_child(b)
+	content.add_child(g)
 
 func booth_beam() -> void:
 	if booth:
@@ -2361,7 +2451,7 @@ func _help_body() -> void:
 	_heading("Birthdays")
 	_text("Everyone in the valley has a birthday, with a party on the green by the market from 10am to 6pm. Sing, share the cake, and bring a present: it counts double that day. The Friends page in your journal has the dates, and hints about the one thing each neighbour loves best. Set your own birthday at the mirror at home.", 16, INK)
 	_heading("The village")
-	_text("Take the signpost at the end of the road to Willowmere, a quarter of an hour away. Each shop asks for one thing from the farm every day and pays half as much again as the market. Have a bun at the bakery or a bowl of Arlo's soup, choose new wallpaper, rugs and quilts at the Weaving Shed, answer Mr. Penhallow's question, and make a wish in the fountain. Shops are open from 9 to 5. After half past six everybody's at the inn, singing.", 16, INK)
+	_text("Take the signpost at the end of the road to Willowmere, a quarter of an hour away. Each shop asks for one thing from the farm every day and pays half as much again as the market. Have a bun at the bakery or a bowl of Arlo's soup, choose new wallpaper, rugs and quilts at the Weaving Shed, answer Mr. Penhallow's question, and make a wish in the fountain. The museum shows off the bugs, sketches, fish and buried finds you bring. Shops are open from 9 to 5. After half past six everybody's at the inn, singing.", 16, INK)
 	_heading("Visitors")
 	_text("Every few days a neighbour drops in. They wait by your porch with a present, love to be shown round, and stay for tea in the garden. Friends you know well can be asked round for tomorrow: talk to them at the market. If you're out, they leave a note in the mailbox.", 16, INK)
 	_heading("Woodcutting and building")

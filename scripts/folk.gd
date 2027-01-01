@@ -347,7 +347,7 @@ static func _skin_mat(face: Dictionary, is_face: bool) -> ShaderMaterial:
 ## root, upper, body, head, arm_l, arm_r, leg_l, leg_r, hand_l, hand_r and face (material).
 static func make(parent: Node3D, id: String) -> Dictionary:
 	var look: Dictionary = looks()[id]
-	var root: Node3D = (load("res://models/%s.scn" % id) as PackedScene).instantiate()
+	var root: Node3D = (load("res://models/%s.scn" % look.get("base", id)) as PackedScene).instantiate()
 	parent.add_child(root)
 	root.scale = Vector3.ONE * float(look["height"])
 	var p := {"root": root, "id": id, "face": _skin_mat(look["face"], true), "amt": 0.0, "blink_t": randf_range(0.5, 4.0), "clock": randf() * 100.0, "talk": 0.0, "bend": {}, "stride": float(look.get("stride", 1.0))}
@@ -418,7 +418,7 @@ static func set_bend(p: Dictionary, limb: String, a: float) -> void:
 		h.rotation.x = a
 
 # ------------------------------------------------------------------ things they carry and wear
-const TRIM := {"bakery": ["e59aa2", "fff8ea"], "school": ["4f9a90", "f3cf7c"], "inn": ["8d62a8", "f6ead2"], "chef": ["d9584a", "fdf6e6"], "weaver": ["7fa86a", "8f7fc4"], "rosa": ["e8804a", "fdf6e6"]}
+const TRIM := {"bakery": ["e59aa2", "fff8ea"], "school": ["4f9a90", "f3cf7c"], "inn": ["8d62a8", "f6ead2"], "chef": ["d9584a", "fdf6e6"], "weaver": ["7fa86a", "8f7fc4"], "rosa": ["e8804a", "fdf6e6"], "linden": ["5f8f6c", "f6d98a"]}
 
 ## Puts something fitting in their left hand: bread, books, flowers, vegetables or wool.
 static func give(p: Dictionary) -> void:
@@ -459,7 +459,7 @@ static func give(p: Dictionary) -> void:
 					tw.ring_segments = 8
 					tw.rings = 20
 					B.mesh_inst(g, tw, bp, bc, Vector3(j * 1.0, j * 0.7, k))
-		"school":
+		"school", "linden":
 			for k in range(3):
 				B.mesh_inst(g, B.round_box(Vector3(0.24 - k * 0.02, 0.05, 0.18), 0.014), Vector3(0.01 * k, 0.03 + k * 0.053, 0.05), B.mat(["8a5a9a", "4f9a90", "d9705a"][k], 0.7), Vector3(0, 0.12 * (k - 1), 0))
 				B.mesh_inst(g, B.round_box(Vector3(0.225 - k * 0.02, 0.034, 0.18), 0.006), Vector3(0.01 * k, 0.03 + k * 0.053, 0.056), B.mat("fdf3dc", 0.9), Vector3(0, 0.12 * (k - 1), 0))
@@ -534,7 +534,7 @@ static func dress_for(p: Dictionary, wet: bool, cold: bool) -> void:
 
 ## A cream speech bubble over someone's head. Returns {node, text, t}.
 ## A paper hat for a birthday party, perched on top of whatever they already wear.
-const HAT_AT := {"chef": [Vector3(-0.02, 0.20, -0.03), "7fbfe0", "f9cf62"], "bakery": [Vector3(0, 0.05, 0), "8fc4b8", "ee8a7a"], "weaver": [Vector3(0, 0.0, 0), "f3cf7c", "a99be0"], "rosa": [Vector3.ZERO, "7fbfe0", "f9cf62"], "inn": [Vector3.ZERO, "97cc7e", "f59ab0"], "school": [Vector3.ZERO, "ee7a6a", "f9cf62"]}
+const HAT_AT := {"chef": [Vector3(-0.02, 0.20, -0.03), "7fbfe0", "f9cf62"], "bakery": [Vector3(0, 0.05, 0), "8fc4b8", "ee8a7a"], "weaver": [Vector3(0, 0.0, 0), "f3cf7c", "a99be0"], "rosa": [Vector3.ZERO, "7fbfe0", "f9cf62"], "inn": [Vector3.ZERO, "97cc7e", "f59ab0"], "school": [Vector3.ZERO, "ee7a6a", "f9cf62"], "linden": [Vector3.ZERO, "97cc7e", "f9cf62"]}
 
 static func party_hat(p: Dictionary, on: bool) -> void:
 	if not p.has("paper_hat"):
@@ -714,6 +714,17 @@ const COATS := {
 	"horse": [{"coat": ["c98a55", "fbf0dc"], "hide": ["c98a55"], "mane": ["fbeed2"], "feather": ["fbf0dc"]}, {"coat": ["9a5f42", "fbf0dc"], "hide": ["9a5f42"], "mane": ["4a3532"], "feather": ["fbf0dc"]},
 		{"coat": ["e6cfae", "fdf6e8"], "hide": ["e6cfae"], "mane": ["fdf6e8"], "feather": ["fdf6e8"]}, {"coat": ["b9b6c4", "f7f4f2"], "hide": ["b9b6c4", "cfccd8"], "mane": ["8f8b9c"], "feather": ["f7f4f2"]},
 		{"coat": ["584a50", "f7efe4"], "hide": ["584a50"], "mane": ["3b3138"], "feather": ["f7efe4"]}, {"coat": ["b0714a", "fbf0dc"], "hide": ["b0714a", "fbf0dc"], "mane": ["8f5a3e"], "feather": ["fbf0dc"]}],
+	# the wild ones (wild.gd)
+	"hedgehog": [{"coat": ["f3dcb8"], "coat2": ["8a6248", "f6e6c8"]}],
+	"squirrel": [{"coat": ["cf7040", "fdf0dc"], "ear": ["b85c34"], "nut": ["d9a05a"], "nutcap": ["8a6040"]}],
+	"hare": [{"coat": ["c29a6c", "fbf0dd"], "ear": ["c29a6c", "f0b9ac"], "tip": ["5a4238"]}, {"coat": ["f2f2f4", "ffffff"], "ear": ["f2f2f4", "f0c4bc"], "tip": ["6a5a58"]}],
+	"fox": [{"coat": ["e2783c", "fdf3e2"], "ear": ["e2783c", "553a34"], "inner": ["fdeedd"], "sock": ["553a34", "e2783c"]}],
+	"deer": [{"coat": ["c98d58", "fdf1dc"], "ear": ["c08350"], "inner": ["f6d8c4"], "tailc": ["fffaf0"]}],
+	"badger": [{"coat": ["9a9498", "4a4044"], "face": ["fbf7f0", "453a3e"], "ear": ["453a3e", "fbf7f0"], "sock": ["453a3e"]}],
+	"owl": [{"coat": ["dcae72", "fffaf0"], "wing": ["c48f54"], "fleck": ["c48f54"], "beak": ["f0c48a"]}],
+	"otter": [{"coat": ["94664a", "ecd2ae"], "ear": ["7d543c"], "whisker": ["fdf3e2"]}],
+	"heron": [{"coat": ["a9bccb", "fbfaf6"], "wing": ["93a9bb", "5c7086"], "headc": ["fbfaf6", "3f4c5c"], "dark": ["3f4c5c"], "beak": ["f0a848"]}],
+	"mole": [{"coat": ["6a5c6c"], "pink": ["f4a99e"]}],
 	"rabbit": [{"coat": ["b79c80", "f3e6d2"], "ear": ["b79c80", "f0b9ac"]}, {"coat": ["d0b08a", "fbf0dd"], "ear": ["d0b08a", "f0b9ac"]}, {"coat": ["a08c84", "efe5db"], "ear": ["a08c84", "eab4ac"]}],
 }
 const PARTS := {"nose": ["4a3230"], "pink": ["f2a79e"], "red": ["e2564a"], "beak": ["f2a83c"], "hoof": ["6a5048"], "horn": ["f0e2c4"], "tailc": ["fffaf0"], "brass": ["e8bd55"], "cloth": ["8fb8b4"], "hem": ["fdf6e6"], "saddle": ["a8673f"], "strap": ["7d4a30"], "bridle": ["7d4a30"]}

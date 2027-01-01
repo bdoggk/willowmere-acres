@@ -8,6 +8,7 @@ const AnimalScript := preload("res://scripts/animal.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
 const WoodworkScript := preload("res://scripts/woodwork.gd")
+const WildScript := preload("res://scripts/wild.gd")
 const LifeScript := preload("res://scripts/life.gd")
 const FairScript := preload("res://scripts/fair.gd")
 const TourScript := preload("res://scripts/tour.gd")
@@ -398,6 +399,7 @@ var day_f := 1.0
 var sfx: Node
 var woodwork: Node3D
 var life: Node3D
+var wild: Node3D
 var fair: Node3D
 var festive: Node3D
 var horse: Node3D             # your riding horse (horse.gd)
@@ -460,6 +462,10 @@ func _ready() -> void:
 	life.m = self
 	add_child(life)
 	life.build()
+	wild = WildScript.new()
+	wild.m = self
+	add_child(wild)
+	wild.build()
 	fair = FairScript.new()
 	fair.m = self
 	add_child(fair)
@@ -3111,6 +3117,7 @@ func _find_interact() -> Dictionary:
 			cands.append([pal["node"].global_position, 2.3 if pal["kind"] == "cow" else 1.9, {"label": "Pet %s" % pal["name"], "act": func(): _pet_animal(pal)}])
 	if not indoors and neighbours.here == "":
 		cands.append_array(garden.offers(pp))
+		cands.append_array(wild.offers(pp))
 	if G.decor.get("swing", false) and not indoors:
 		cands.append([HOUSE + Vector3(-3.8, 0, 6.4), 2.0, {"label": "Relax on the porch swing", "act": _use_swing}])
 	var best := {}
@@ -3127,6 +3134,10 @@ func _find_interact() -> Dictionary:
 			score += 5.0   # he wanders about: only first choice when you look right at him
 		elif c[2]["label"] == "Pet Biscuit" and G.day * 1440.0 + G.time - dog_pet_time < 60.0:
 			score += 5.0   # and once he's had his cuddle, he lets you get at whatever's behind him
+		elif c[2].has("aim"):
+			score = 0.5 + minf(d, 9.0) * 0.05 + ang * 7.0   # far off, so it goes by where you look
+		elif c[2].has("keen"):
+			score -= 0.8   # a bug on a tree trunk comes before chopping the tree
 		elif c[2].has("soft") and ang > 0.2:
 			score += 1.0   # your own furniture makes way for doors, stoves and the like
 		if score < bs:
@@ -3713,6 +3724,7 @@ func _apply_all() -> void:
 	home.restyle()
 	woodwork.refresh_builds()
 	life.refresh_forage()
+	wild.refresh()
 	_apply_season()
 	_apply_decor()
 	garden.furnish()
@@ -3727,6 +3739,7 @@ func _on_world_changed() -> void:
 	home.restyle()
 	woodwork.refresh_builds()
 	life.refresh_forage()
+	wild.refresh()
 	_apply_decor()
 	_sync_animals()
 	for f in fields:
@@ -4339,7 +4352,7 @@ func _process(delta: float) -> void:
 			player.face = lerp_angle(player.face, yaw + PI, clampf(delta * 18.0, 0, 1))
 		player.rotation.y = player.face
 		# what's in hand: the rod while fishing, a bare hand to pet, the axe while chopping
-		var look := 0 if horse.ridden or arranging() else 6 if not fishing.is_empty() else (7 if player.hands.petting > 0.0 else (5 if woodwork.axe_t > 0.0 else tool))
+		var look: int = 0 if horse.ridden or arranging() else 6 if not fishing.is_empty() else (7 if player.hands.petting > 0.0 else (5 if woodwork.axe_t > 0.0 else (wild.held if wild.held > 0 else tool)))
 		if player.vm_kind != look:
 			player.set_tool_look(look)
 		player.hands.bite = 1.0 if fishing.get("state", "") == "bite" else 0.0
@@ -4387,6 +4400,8 @@ func _process(delta: float) -> void:
 			arranger().step()
 	elif not fishing.is_empty():
 		hud.set_prompt(("Fishing...  %s to reel in" % G.k("E")) if fishing["state"] == "wait" else ("Bite!  Press %s or %s now!" % [G.k("E"), G.k("Space")]))
+	elif not wild.drawing.is_empty():
+		hud.set_prompt("Drawing...  stand quite still")
 	elif driving:
 		hud.set_prompt("")
 	elif not cur_inter.is_empty():

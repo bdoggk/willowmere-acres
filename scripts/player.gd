@@ -133,6 +133,14 @@ func _build_tool(t: Node3D, kind: int) -> void:
 			rod_tip = Node3D.new()
 			rod_tip.position = Vector3(0, 0, 1.83)
 			t.add_child(rod_tip)
+		8:
+			# the net: a long light pole, a hoop and a soft gauze bag
+			B.cyl(t, 0.018, 0.022, 1.3, Vector3(0, 0, 0.5), B.mat("e0b684", 0.7), Vector3(PI / 2.0, 0, 0), 12)
+			Hands.net_bag(t, Vector3(0, 0, 1.36), 0.22, Vector3(0, -1, 0), B.mat("e0705e", 0.5))
+		9:
+			# a sketchbook
+			B.mesh_inst(t, B.round_box(Vector3(0.24, 0.03, 0.32), 0.012), Vector3(0, 0.02, 0.1), B.mat("7f9fc4", 0.8))
+			B.mesh_inst(t, B.round_box(Vector3(0.215, 0.022, 0.29), 0.008), Vector3(0, 0.038, 0.1), B.mat("fbf3df", 0.95))
 		5:
 			# axe: curved ash handle, steel head with a flared bit and a bright edge
 			var ash := B.mat("d9a875", 0.65)

@@ -1748,16 +1748,16 @@ func _visit_town() -> void:
 		return
 	var c: Vector3 = nb.centre("town")
 	# round the fountain, between it and the benches
-	var ways := {"bakery": [Vector3(0, 0, 0.6), Vector3(-3.9, 0, -4), Vector3(-8.0, 0, -7.6)], "inn": [Vector3(0, 0, 0.6), Vector3(3.9, 0, -4), Vector3(0, 0, -9.4)], "loom": [Vector3(0, 0, 0.6), Vector3(3.9, 0, -4), Vector3(8.0, 0, -7.6)]}
+	var ways := {"bakery": [Vector3(0, 0, 0.6), Vector3(-3.9, 0, -4), Vector3(-8.0, 0, -7.6)], "inn": [Vector3(0, 0, 0.6), Vector3(3.9, 0, -4), Vector3(0, 0, -9.4)], "loom": [Vector3(0, 0, 0.6), Vector3(3.9, 0, -4), Vector3(8.0, 0, -7.6)], "museum": [Vector3(0, 0, 0.6), Vector3(-3.9, 0, -1.2), Vector3(-15.0, 0, 0.3)]}
 	await _walk_to(c + Vector3(0, 0, 22.0), 1.2, 30.0)
-	for key in ["bakery", "inn", "loom"]:
+	for key in ["bakery", "inn", "loom", "museum"]:
 		if not nb.town.is_open(key) or nb.here == "":
 			continue
 		for w in ways[key]:
 			await _walk_to(c + w, 0.7, 40.0)
 		var door: Dictionary = {}
 		for s in nb.spots():
-			if String(s["label"]).begins_with("Go into") and String(G.TOWN["shops"][key]["name"]).trim_prefix("The ") in String(s["label"]):
+			if String(s["label"]).begins_with("Go into") and String(nb.town.about(key)["name"]).trim_prefix("The ") in String(s["label"]):
 				door = s
 		await _walk_to(c + nb.town.doors[key][0], 1.0, 60.0)
 		await _face(door["pos"])
@@ -1767,12 +1767,21 @@ func _visit_town() -> void:
 		if not m.indoors:
 			_issue("village", "bug", "Pressed '%s' but stayed outside (prompt '%s')" % [door["label"], m.hud.prompt_lbl.text])
 			continue
-		await _shot("shop_" + key, "Inside " + String(G.TOWN["shops"][key]["name"]))
-		if await _cross_room({"bakery": "Mabel's counter", "inn": "Dottie's bar", "loom": "Odessa's counter"}[key]):
+		await _shot("shop_" + key, "Inside " + String(nb.town.about(key)["name"]))
+		if await _cross_room({"bakery": "Mabel's counter", "inn": "Dottie's bar", "loom": "Odessa's counter", "museum": "Linden's desk"}[key]):
 			await _press(JOY_BUTTON_X)
 			await _frames(3)
 			if m.hud.cur_kind != "shop" or not m.hud.is_open():
 				_issue("village", "bug", "Nothing opened at the counter in %s" % key)
+			if key == "museum":
+				var given: int = G.museum.size()
+				await _menu_press("Give", "Give all" if G.museum_wants().size() > 1 else "Give")
+				_log("museum: gave %d, %d on show" % [G.museum.size() - given, G.museum.size()])
+				await _close_all()
+				await _go_out()
+				for i in [2, 1, 0]:
+					await _walk_to(c + ways[key][i], 0.7, 40.0)
+				continue
 			var had := G.shop_left(key)
 			await _menu_press("%d " % had, "Sell")
 			if not G.TOWN["shops"][key]["treats"].is_empty():

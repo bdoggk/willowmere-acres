@@ -155,6 +155,7 @@ func _run() -> void:
 	await _garden_shots()
 	await _horse_shots()
 	await _town_shots()
+	await _wild_shots()
 	await _woodwork_shots()
 	await _life_shots()
 	for v in [["in_barn", "stable", Vector3(0.6, 0, 4.2), Vector3(0, 1.6, -4), 10], ["in_dairy", "stable", Vector3(-1.5, 0, 3.4), Vector3(6, 1.2, 0.6), 10], ["in_barn_night", "stable", Vector3(2.5, 0, 3.6), Vector3(-3.5, 1.3, -2.5), 21], ["in_coop", "henhouse", Vector3(0.3, 0, 2.9), Vector3(0.2, 1.0, -3.3), 10], ["in_perch", "henhouse", Vector3(1.8, 0, 1.6), Vector3(-3.6, 0.9, -1.2), 10]]:
@@ -1215,10 +1216,117 @@ func _party_shots() -> void:
 		await _shot("bday_look")
 		m.hud.close_modal()
 
+## The wild things out of doors, the museum empty and full, and the pages about them.
+func _wild_shots() -> void:
+	var w: Node3D = m.wild
+	var b: Vector3 = Vector3(20, 0, 20)
+	for q in [["wild_beasts", ["hedgehog", "squirrel", "hare", "fox", "deer", "badger", "owl", "mole"], 1.9, 6.5], ["wild_bugs", ["ladybird", "rose_chafer", "grasshopper", "field_cricket", "firefly_lamp", "garden_snail", "woolly_caterpillar", "cabbage_white", "peacock_butterfly", "bumblebee"], 0.55, 2.3]]:
+		if not _want([q[0]]):
+			continue
+		m.hud.close_modal()
+		await _event_day(3, 10.0)
+		w.clear()
+		w.set_process(false)
+		for i in range(q[1].size()):
+			var p := b + Vector3((i - (q[1].size() - 1) * 0.5) * float(q[2]), 0, 0.4 * (i % 2))
+			var a: Dictionary = w.spawn(q[1][i], {"at": p})
+			(a["node"] as Node3D).rotation.y = 0.45
+			a["grow"] = 1.0
+			a["model"].scale = Vector3.ONE * float(a["size"])
+			if q[1][i] in ["cabbage_white", "peacock_butterfly", "bumblebee"]:
+				a["node"].position.y = 0.6
+		await _fp_at(q[0], b + Vector3(0, 0, q[3]), b + Vector3(0, 0.5, 0))
+		w.clear()
+		w.set_process(true)
+	for q in [["wild_trunk", "stag_beetle", 9, 21.0, 1.9], ["wild_heron", "heron", 3, 9.0, 6.0], ["wild_otter", "otter", 9, 11.0, 7.0], ["wild_net", "peacock_butterfly", 3, 11.0, 1.9], ["wild_sketch", "fox", 3, 17.5, 5.5], ["wild_dig", "", 3, 10.0, 1.5]]:
+		if not _want([q[0]]):
+			continue
+		m.hud.close_modal()
+		G.weather = "sun"
+		await _event_day(q[2], q[3])
+		w.clear()
+		w.look_in = 9999.0
+		if q[1] == "":
+			w.refresh()
+			var d: Vector3 = w.dig_nodes[0].position
+			await _fp_at(q[0], d + Vector3(0.8, 0, q[4]), d + Vector3(0, 0.2, 0), 1)
+			w._dig(0)
+			await _frames(75)
+			await _shot(q[0] + "_got")
+			continue
+		var near: Vector3 = m.POND + Vector3(-m.POND_R - 4.0, 0, 0) if q[1] in ["heron", "otter"] else (Vector3(m.woodwork.pts[3][0].x, 0, m.woodwork.pts[3][0].z) + Vector3(6, 0, 6) if q[1] == "stag_beetle" else b)
+		var at: Dictionary = w._place(q[1], near)
+		if at.is_empty():
+			at = {"at": b}
+		var a: Dictionary = w.spawn(q[1], at)
+		a["grow"] = 1.0
+		var p: Vector3 = a["node"].position
+		var from: Vector3 = at.get("out", (m.POND - p if q[1] == "heron" else p - m.POND) if q[1] in ["heron", "otter"] else Vector3(0.3, 0, 1))
+		if q[1] == "heron":
+			from = from.rotated(Vector3.UP, 2.2)
+		from.y = 0
+		await _fp_at(q[0], Vector3(p.x, 0, p.z) + from.normalized() * float(q[4]), p + Vector3(0, 0.3, 0))
+		if q[0] == "wild_net":
+			w.net(a)
+			await _frames(6)
+			await _shot("wild_net_swing")
+			await _frames(70)
+			await _shot("wild_net_got")
+		elif q[0] == "wild_sketch":
+			w.sketch(a)
+			await _frames(25)
+			await _shot("wild_sketch_on")
+			while not w.drawing.is_empty():
+				await _frames(4)
+			await _frames(45)
+			await _shot("wild_sketch_got")
+		w.clear()
+		w.look_in = 0.0
+	if _want(["nature_bugs", "nature_animals", "nature_finds"]):
+		m.hud.close_modal()
+		var i := 0
+		for k in G.CREATURES:
+			i += 1
+			if i % 3 != 0:
+				G.nature[k] = i % 5 + 1
+				G.satchel[k] = 1
+		for p in ["bugs", "animals", "finds"]:
+			m.hud.journal.nature_page = p
+			m.toggle_journal("nature")
+			await _shot("nature_" + p)
+			m.toggle_journal()
+	if _want(["museum_empty", "museum_hall", "museum_bugs", "museum_finds", "museum_tank", "museum_gallery", "museum_desk", "museum_page", "museum_show", "museum_spare", "museum_close", "museum_front"]):
+		m.hud.close_modal()
+		G.weather = "sun"
+		G.visit = {}
+		await _event_day(3, 10.0)
+		G.time = 600.0
+		m.neighbours.go("town")
+		var t: Node3D = m.neighbours.town
+		t.enter("museum")
+		await _frames(8)
+		for full in [false, true]:
+			if full:
+				G.museum = G.CREATURES.keys() + G.FISHES.keys()
+				await _frames(40)
+			for v in [["museum_hall", Vector3(0, 0, 5.4), Vector3(0, 1.7, -4)], ["museum_bugs", Vector3(1.9, 0, 2.7), Vector3(6.4, 1.1, -2.4)], ["museum_close", Vector3(5.0, 0, -0.1), Vector3(5.2, 1.0, -3.0)], ["museum_finds", Vector3(-1.6, 0, 1.6), Vector3(-6.4, 1.0, -1.6)], ["museum_tank", Vector3(0, 0, -2.6), Vector3(0, 1.9, -6)], ["museum_gallery", Vector3(-4.0, 0, 3.4), Vector3(-8.6, 2.1, -0.6)], ["museum_desk", Vector3(3.9, 0, 6.3), Vector3(5.0, 1.4, 3.9)], ["museum_front", Vector3(-0.5, 0, -1.0), Vector3(0.6, 1.6, 6.5)]]:
+				if full or v[0] == "museum_hall":
+					await _fp_at(v[0] if full else "museum_empty", m.room.position + v[1], m.room.position + v[2])
+		G.museum = G.CREATURES.keys().slice(0, 21) + G.FISHES.keys().slice(0, 9)
+		G.satchel = {"moon_moth": 2, "ladybird": 4, "fox": 1, "old_coin": 3, "geode": 1, "amber": 1}
+		G.inv["koi"] = 1
+		for v in [["museum_page", "Give"], ["museum_show", "On show"], ["museum_spare", "Sell spares"]]:
+			t.shop = "museum"
+			m.hud.open("shop", v[1])
+			await _shot(v[0])
+			m.hud.close_modal()
+		m.leave_room()
+		m.neighbours.leave(true)
+
 ## The village by day, by night and in the snow, its three insides and the pages that go with them.
 func _town_shots() -> void:
 	var t: Node3D = m.neighbours.town
-	var views := {"": [Vector3(0, 0, 33), Vector3(0, 2.4, 0)], "_square": [Vector3(1.5, 0, 6.6), Vector3(-0.5, 2.4, -12)], "_inn": [Vector3(4.0, 0, -11.5), Vector3(0, 3.6, -26)], "_bakery": [Vector3(-9.0, 0, -7.5), Vector3(-18, 2.6, -17)], "_loom": [Vector3(8.6, 0, -8.4), Vector3(18, 2.6, -17)], "_school": [Vector3(8.5, 0, 4.4), Vector3(22, 3.8, 3.2)], "_cart": [Vector3(-2.0, 0, 0.6), Vector3(-7, 1.4, 3)], "_back": [Vector3(0.5, 0, -19.5), Vector3(-1, 1.6, 8)]}
+	var views := {"": [Vector3(0, 0, 33), Vector3(0, 2.4, 0)], "_square": [Vector3(1.5, 0, 6.6), Vector3(-0.5, 2.4, -12)], "_inn": [Vector3(4.0, 0, -11.5), Vector3(0, 3.6, -26)], "_bakery": [Vector3(-9.0, 0, -7.5), Vector3(-18, 2.6, -17)], "_loom": [Vector3(8.6, 0, -8.4), Vector3(18, 2.6, -17)], "_school": [Vector3(8.5, 0, 4.4), Vector3(22, 3.8, 3.2)], "_museum": [Vector3(-10.5, 0, 1.6), Vector3(-26, 3.2, -1.6)], "_cart": [Vector3(-2.0, 0, 0.6), Vector3(-7, 1.4, 3)], "_back": [Vector3(0.5, 0, -19.5), Vector3(-1, 1.6, 8)]}
 	var when := {"": [3, 11.0], "_night": [10, 19.6], "_autumn": [17, 11.0], "_winter": [24, 12.0]}
 	for w in when:
 		var mine := views.keys().filter(func(v): return _want(["town" + v + w]))

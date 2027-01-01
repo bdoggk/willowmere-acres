@@ -19,5 +19,6 @@
       "band": ["d8644c", "", "weave"], "brass": ["e3bd62", "", "metal"], "sock": ["e6d6c0", "", "plain"], "shoe": ["76503a", "", "leather"], "sole": ["42302a", "", "leather"]}},
   "chef": {"height": 1.02, "face": {"skin": "7d4e34", "iris": "3a2216", "brow": "1f1512", "brow_w": 1.35, "lash": 0.15, "blush": 0.4, "smile": 1.0},
     "mats": {"hair": ["30211c", "17100e"], "jacket": ["fffaf0", "", "weave"], "cap": ["fffaf2", "", "weave"], "button": ["4a5a78", "", "leather"], "trousers": ["5d6478", "eceae6", "check"],
-      "band": ["d9503f", "", "weave"], "shoe": ["3d3232", "", "leather"], "sole": ["2a2222", "", "leather"]}}
+      "band": ["d9503f", "", "weave"], "shoe": ["3d3232", "", "leather"], "sole": ["2a2222", "", "leather"]}},
+  "linden": {"base": "school", "height": 1.05, "face": {"skin": "b97c55", "iris": "4a2e1c", "brow": "5a504c", "brow_w": 1.3, "lash": 0.15, "blush": 0.35, "smile": 1.25, "age": 0.35}, "mats": {"hair": ["8a8480", "d8d2ca", "swap"], "shirt": ["f6e3c4", "", "weave"], "knit": ["5f8f6c", "3f6a4e", "knit"], "trousers": ["7a4a52", "", "twill"], "band": ["c9584a", "f6d98a", "dots"], "frame": ["c9973f", "", "leather"], "shoe": ["5a4a5c", "", "leather"], "sole": ["3a2822", "", "leather"]}}
 }

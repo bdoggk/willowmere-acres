@@ -73,8 +73,22 @@
    "target": 5,
    "reward": 200
   },
-  {"id": "wants", "title": "Known in the village", "desc": "Bring a village shop everything it asked for, 6 times.", "kind": "wants", "target": 6, "reward": 300},
-   {"id": "parties", "title": "Hip hip hooray", "desc": "Share the cake at 3 birthday parties.", "kind": "parties", "target": 3, "reward": 300},
+  {
+   "id": "wants",
+   "title": "Known in the village",
+   "desc": "Bring a village shop everything it asked for, 6 times.",
+   "kind": "wants",
+   "target": 6,
+   "reward": 300
+  },
+  {
+   "id": "parties",
+   "title": "Hip hip hooray",
+   "desc": "Share the cake at 3 birthday parties.",
+   "kind": "parties",
+   "target": 3,
+   "reward": 300
+  },
   {
    "id": "landowner",
    "title": "Landowner",
@@ -162,6 +176,22 @@
    "kind": "garden_pieces",
    "target": 15,
    "reward": 500
+  },
+  {
+   "id": "nature",
+   "title": "Eyes open, boots quiet",
+   "desc": "Find 15 different wild things and buried finds.",
+   "kind": "nature",
+   "target": 15,
+   "reward": 400
+  },
+  {
+   "id": "museum",
+   "title": "Patron of the museum",
+   "desc": "Give the village museum 25 exhibits.",
+   "kind": "museum",
+   "target": 25,
+   "reward": 600
   }
  ]
 }

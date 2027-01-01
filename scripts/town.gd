@@ -1,6 +1,6 @@
 extends Node3D
-## Willowmere village: a cobbled square with a fountain, the bakery, the inn, the Weaving Shed
-## and the school, a quarter of an hour down the lane. It is built the first time you go
+## Willowmere village: a cobbled square with a fountain, the bakery, the inn, the Weaving Shed,
+## the museum and the school, a quarter of an hour down the lane. It is built the first time you go
 ## (neighbours.gd keeps it in its valley and brings you there and back); the insides are in
 ## shop.gd. What you've done there today is G.town_today(), the words are in data/town.json.
 
@@ -12,6 +12,7 @@ const INN := [Vector3(0, 0, -27.5), 0.0, 13.0, 8.0]
 const BAKERY := [Vector3(-18.5, 0, -17.5), 0.85, 9.0, 7.0]
 const LOOM := [Vector3(18.5, 0, -17.5), -0.85, 9.0, 7.0]
 const SCHOOL := [Vector3(23.5, 0, 3.5), -PI / 2.0, 8.0, 10.0]
+const MUSEUM := [Vector3(-27.6, 0, -1.2), PI / 2.0, 11.0, 8.4]
 const CART := Vector3(-6.4, 0, 2.8)
 
 var m: Node3D
@@ -69,10 +70,14 @@ func gone(id: String) -> bool:
 func is_open(key: String) -> bool:
 	return shut(key) == ""
 
+## A shop's page of data/town.json; the museum has one of its own.
+func about(key: String) -> Dictionary:
+	return G.TOWN["museum"] if key == "museum" else G.TOWN["shops"][key]
+
 func shut(key: String) -> String:
-	var s: Dictionary = G.TOWN["shops"][key]
+	var s := about(key)
 	if gone(s["host"]):
-		return "%s is out. There's a note on the door: back tomorrow." % G.first_name(s["host"])
+		return "%s is out. There's a note on the door: back tomorrow." % (String(s["who"]).get_slice(" ", 0) if s.has("who") else G.first_name(s["host"]))
 	if G.time < float(s["open"]) * 60.0 or G.time >= float(s["close"]) * 60.0:
 		return "%s is shut. It's open from %s to %s." % [s["name"], G.clock_text(float(s["open"]) * 60.0), G.clock_text(float(s["close"]) * 60.0)]
 	return ""
@@ -113,11 +118,11 @@ func build(f: Dictionary, at: Node3D) -> void:
 	_bakery(f)
 	_weaving_shed(f)
 	_school(f)
-	# two cottages where the road comes in, and one behind each shop
+	_museum(f)
+	# two cottages where the road comes in
 	nb._cottage(n, Vector3(-20, 0, 14), PI / 2.0 + 0.35, "f6c9b4", "6f9fae", "e0a24a", 7.6, 6.0)
 	nb._cottage(n, Vector3(21, 0, 21), -PI / 2.0 - 0.45, "cfdcc0", "c9705a", "8d62a8", 7.6, 6.0)
-	nb._cottage(n, Vector3(-28.5, 0, -1), PI / 2.0, "c9dbe6", "d9a05a", "d9584a", 7.6, 6.0)
-	for r in [Rect2(-25, 9, 10, 10), Rect2(16, 16, 10, 10), Rect2(-33, -6, 9, 10)]:
+	for r in [Rect2(-25, 9, 10, 10), Rect2(16, 16, 10, 10), Rect2(-34, -8.5, 11, 14.5)]:
 		f["clear"].append(r)
 	for g in [[Vector3(-15.6, 0, 9.6), Vector3(-15.0, 0, 19.0)], [Vector3(16.6, 0, 14.9), Vector3(14.9, 0, 24.0)]]:
 		nb._pickets(n, g[0], g[1], 0.5)
@@ -133,12 +138,12 @@ func build(f: Dictionary, at: Node3D) -> void:
 ## Each shop is furnished the first time you go in.
 func _room(key: String) -> Room:
 	if not rooms.has(key):
-		var rm := ShopScript.new()
+		var rm: Room = (load("res://scripts/museum.gd") if key == "museum" else ShopScript).new()
 		rm.kind = key
 		rm.town = self
 		rm.m = m
 		m.add_child(rm)
-		rm.build_at(n.position + Vector3([-30, 0, 30][["bakery", "inn", "loom"].find(key)], 0, 0), n.position + doors[key][0], float(doors[key][1]))
+		rm.build_at(n.position + Vector3([-30, 0, 30, 64][["bakery", "inn", "loom", "museum"].find(key)], 0, 0), n.position + doors[key][0], float(doors[key][1]))
 		for h in rm.folk:
 			Folk.dress_for(h["parts"], false, false)
 		rooms[key] = rm
@@ -168,7 +173,7 @@ func _cobbles(f: Dictionary) -> void:
 	var disc := B.cyl(n, SQ_R + 0.1, SQ_R + 0.1, 0.03, SQ + Vector3(0, 0.0, 0), mortar, Vector3.ZERO, 64)
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the way in from the gate, and a street to every door
-	for st in [[Vector3(0, 0, 38), 3.6, 0.0], [_front(INN, 0.6), 3.4, 0.0], [_front(BAKERY, 0.6), 2.8, 0.0], [_front(LOOM, 0.6), 2.8, 0.0], [_front(SCHOOL, 0.6), 2.8, 0.0], [Vector3(-23.4, 0, 0.4), 1.8, 0.0], [Vector3(-16.6, 0, 12.8), 1.8, 0.0]]:
+	for st in [[Vector3(0, 0, 38), 3.6, 0.0], [_front(INN, 0.6), 3.4, 0.0], [_front(BAKERY, 0.6), 2.8, 0.0], [_front(LOOM, 0.6), 2.8, 0.0], [_front(SCHOOL, 0.6), 2.8, 0.0], [_front(MUSEUM, 0.6), 2.8, 0.0], [Vector3(-16.6, 0, 12.8), 1.8, 0.0]]:
 		var a: Vector3 = st[0]
 		var w: float = st[1]
 		var to: Vector3 = SQ + (a - SQ).normalized() * (SQ_R - 0.2)
@@ -378,7 +383,7 @@ func _trestle(h: Node3D, x: float, z: float, w: float) -> Node3D:
 
 func _door_spot(f: Dictionary, b: Array, key: String) -> void:
 	doors[key] = [_front(b, 2.6), PI + float(b[1])]
-	nb._spot(f, _front(b, 0.9), 2.9, "Go into %s" % String(G.TOWN["shops"][key]["name"]).replace("The ", "the "), func(): enter(key))
+	nb._spot(f, _front(b, 0.9 if key != "museum" else 1.5), 2.9, "Go into %s" % String(about(key)["name"]).replace("The ", "the "), func(): enter(key))
 	f["clear"].append(Rect2((b[0] as Vector3).x - 6.0, (b[0] as Vector3).z - 5.0, 12, 10) if key != "inn" else Rect2(-7.5, -33, 15, 12))
 
 func _inn(f: Dictionary) -> void:
@@ -407,6 +412,47 @@ func _inn(f: Dictionary) -> void:
 		nb._barrel(h, Vector3(sx * 5.6, 0, fz + 1.0))
 	_bench(h, Vector3(-3.9, 0, fz + 1.0), 0.0)
 	_door_spot(f, INN, "inn")
+
+## Cream stone, a porch on four round pillars, and a great ammonite over the door.
+func _museum(f: Dictionary) -> void:
+	var h := _house(MUSEUM, {"wall": "f6ead0", "roof": "6f9a84", "door": "5f8f6c", "door_w": 2.2, "rise": 3.0, "roses": ["ffb48f", "fff6e8", "ffd84f"]})
+	var fz: float = float(MUSEUM[3]) * 0.5
+	var stone := B.mat("fbf3e0", 0.8)
+	for sx in [-1.0, 1.0]:
+		_pane(h, Vector3(sx * 3.9, 2.1, fz + 0.03), 0.0, 1.5, 1.7, true)
+		for z in [-2.0, 1.2]:
+			_pane(h, Vector3(sx * (float(MUSEUM[2]) * 0.5 + 0.03), 2.1, z), sx * PI / 2.0, 1.3, 1.5, false)
+		for x in [1.75, 2.75]:
+			B.cyl(h, 0.19, 0.23, 3.0, Vector3(sx * x, 1.75, fz + 1.7), stone, Vector3.ZERO, 26)
+			for y in [0.3, 3.25]:
+				B.mesh_inst(h, B.round_cyl(0.31, 0.31, 0.2, 28), Vector3(sx * x, y, fz + 1.7), stone)
+			B.solid_cyl(h, 0.25, 3.4, Vector3(sx * x, 1.7, fz + 1.7))
+	B.mesh_inst(h, B.round_box(Vector3(6.6, 0.2, 2.5), 0.07), Vector3(0, 0.1, fz + 1.1), B.wmat("stone", "dccfb8", 0.6, 0.9, 1.1, 0.3))
+	B.mesh_inst(h, B.round_box(Vector3(6.5, 0.5, 2.4), 0.08), Vector3(0, 3.58, fz + 1.0), stone)
+	# the gable over the porch
+	var tri := PrismMesh.new()
+	tri.size = Vector3(6.3, 1.5, 2.2)
+	B.mesh_inst(h, tri, Vector3(0, 4.55, fz + 1.0), B.mat("f6ead0", 0.85))
+	for sx in [-1.0, 1.0]:
+		B.mesh_inst(h, B.round_box(Vector3(3.75, 0.22, 2.6), 0.08), Vector3(sx * 1.63, 4.66, fz + 1.02), B.mat("6f9a84", 0.75), Vector3(0, 0, -sx * 0.444))
+	nb._lbl(h, "Village Museum", Vector3(0, 3.58, fz + 2.215), 0.0058, "5f7a50", "fbf3e0")
+	var am := Critters.model("ammonite")
+	am.position = Vector3(0, 3.98, fz + 2.14)
+	am.scale = Vector3.ONE * 0.88
+	h.add_child(am)
+	# a banner each side
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * 5.15
+		B.cyl(h, 0.03, 0.03, 0.9, Vector3(x, 3.35, fz + 0.2), B.mat("b98955", 0.6), Vector3(0, 0, PI / 2.0), 10)
+		B.mesh_inst(h, B.round_box(Vector3(0.66, 1.9, 0.05), 0.02), Vector3(x, 2.38, fz + 0.2), B.mat("c9584a" if sx < 0 else "5f8fa8", 0.9))
+		var what := Critters.model("swallowtail" if sx < 0 else "trilobite")
+		what.position = Vector3(x, 2.35 if sx < 0 else 2.1, fz + 0.26)
+		what.scale = Vector3.ONE * (0.62 if sx < 0 else 0.5)
+		if sx < 0:
+			what.rotation.x = PI / 2.0 - 0.15
+		h.add_child(what)
+	_door_spot(f, MUSEUM, "museum")
+	doors["museum"][0] += Vector3(1.2, 0, 0)
 
 func _bakery(f: Dictionary) -> void:
 	var h := _house(BAKERY, {"wall": "ffd9b8", "roof": "d9705a", "door": "e0705e", "beam": "c98f5c"})

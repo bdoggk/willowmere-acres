@@ -1,5 +1,5 @@
 {
-	"_about": "Willowmere village, reached from the signpost at the end of the road (built in town.gd and shop.gd). 'walk' is the minutes there or back; 'open' and 'close' are the hours you can set off. 'shops': 'host' is a villager from orders.json, 'open' and 'close' are its hours, 'buys' is what it may ask for (one thing a day, paid at 'want_pay' times the market price, up to about 'want_worth' dollars of it), and 'treats' are things to eat there, each once a day. 'song' is the evening at the inn. 'quiz' is Mr. Penhallow's question of the day: the first answer is the right one (they're shuffled in the game). 'wishes' are what the fountain grants. 'styles' are the papers, rugs and quilts for your home: the first of each comes with the house.",
+	"_about": "Willowmere village, reached from the signpost at the end of the road (built in town.gd and shop.gd). 'walk' is the minutes there or back; 'open' and 'close' are the hours you can set off. 'shops': 'host' is a villager from orders.json, 'open' and 'close' are its hours, 'buys' is what it may ask for (one thing a day, paid at 'want_pay' times the market price, up to about 'want_worth' dollars of it), and 'treats' are things to eat there, each once a day. 'museum' is Linden's (what goes in it is in creatures.json). 'song' is the evening at the inn. 'quiz' is Mr. Penhallow's question of the day: the first answer is the right one (they're shuffled in the game). 'wishes' are what the fountain grants. 'styles' are the papers, rugs and quilts for your home: the first of each comes with the house.",
 	"name": "Willowmere Village",
 	"walk": 15, "open": 8.0, "close": 22.0,
 	"want_pay": 1.5, "want_worth": 120, "want_friend": 2,
@@ -35,6 +35,17 @@
 			"ask": "I'm all out for the dye pots. I'd love %s.",
 			"treats": []
 		}
+	},
+	"museum": {
+		"letter": {
+			"from": "linden",
+			"title": "An empty museum",
+			"body": "Dear farmer,\n\nI've taken on the old hall in the village, by the bakery. There's a tank with no fish in it, fifty-eight little name plates with no names, and me.\n\nYou're out of doors all day. Would you keep an eye open? A butterfly from your flowers, a sketch of the fox if it ever holds still, one of each fish from your pond. And those twinkling cracks in the ground are always worth a dig.\n\nWalk, don't jog. They hear you coming.\n\nYours hopefully,\nLinden Penhallow"
+		},
+		"name": "The Village Museum", "host": "linden", "who": "Linden Penhallow", "open": 9, "close": 20,
+		"hello": ["Shh! No, don't shh. Talk as loud as you like. It's only me in here.", "Welcome, welcome! Mind the trilobite.", "I've dusted everything twice. Do come in."],
+		"lines": ["My twin keeps the school, and I keep the things they forgot to teach.", "I never pin anything. Everything here is on a visit, and very well fed.", "An empty shelf is only a promise, you know.", "I knew the day would come when somebody filled that tank."],
+		"full": "Every shelf, every frame, every cushion. Look at it! You did this."
 	},
 	"soup": {"name": "Soup of the day", "price": 14, "minutes": 10, "hunger": 38, "fun": 6, "energy": 8, "kinds": ["Spring pea and mint", "Tomato and basil", "Roast pumpkin", "Leek and potato"], "open": 10, "close": 17},
 	"song": {"from": 18.5, "to": 22.5, "minutes": 40, "fun": 22, "friend": 2, "words": ["Oh, the willow by the water!", "And the swallow in the hay!", "La la la!", "Bring the lanterns, bring the fiddle!", "And we'll sing the sun away!"]},
