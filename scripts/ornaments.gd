@@ -819,6 +819,7 @@ func _carousel() -> void:
 				for v in tri:
 					st.set_normal(nn)
 					st.add_vertex(v)
+			st.index()
 			B.mesh_inst(g, st.commit(), Vector3.ZERO, B.mat(hex, 0.85))
 			_ball(0.27, Vector3(cos(t) * 1.37, 2.15, sin(t) * 1.37), hex, Vector3(1, 0.55, 0.16), 0.85, 14).rotation.y = PI / 2.0 - t
 			_bulb(0.035, Vector3(cos(t0) * 1.43, 2.2, sin(t0) * 1.43))

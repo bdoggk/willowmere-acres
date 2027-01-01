@@ -203,14 +203,14 @@ func _string(list: Array, wire: Array, a: Vector3, b: Vector3, sag: float) -> vo
 			list.append([Transform3D(Basis.IDENTITY, p - Vector3(0, 0.07, 0)), Color.WHITE])
 		last = p
 
-func _light(p: Node3D, at: Vector3, reach: float, e: float, hex: String = "ffc27a") -> void:
+func _light(p: Node3D, at: Vector3, reach: float, e: float, hex: String = "ffc27a", day: float = 0.0) -> void:
 	var l := OmniLight3D.new()
 	l.light_color = Color(hex)
 	l.omni_range = reach
 	l.light_specular = 0.2
 	l.position = at
 	p.add_child(l)
-	lights.append([l, e])
+	lights.append([l, e, day])
 
 func _stall(k: String) -> void:
 	var g := Node3D.new()
@@ -263,11 +263,17 @@ func _booth(g: Node3D, w: float, title: String, low: bool) -> void:
 	B.solid(g, Vector3(w, 2.0, 0.2), Vector3(0, 1.0, -d * 0.5))
 	var l: Label3D = nb._lbl(g, title, Vector3(0, 2.87, d * 0.5 + 0.412), 0.0036, "b5553f", "fdf6e6")
 	l.outline_size = 0
+	if title in ["Good things to eat", "Prizes"]:
+		# these two have their backs to the way in, and to the sun
+		var back: Label3D = nb._lbl(g, title, Vector3(0, 2.87, d * 0.5 + 0.28), 0.0036, "fdf6e6", "fdf6e6")
+		back.rotation.y = PI
+		back.outline_size = 0
+		_light(g, Vector3(0, 1.9, 3.0), 4.6, 0.0, "fff0d8", 1.5)
 	var list := []
 	for i in range(9):
 		list.append([Transform3D(Basis.IDENTITY, Vector3(lerpf(-w * 0.5, w * 0.5, i / 8.0), 2.3, d * 0.5 + 0.1)), Color.WHITE])
 	Nature.scatter(g, B.sph_mesh(0.045, 0.1, 10), list, bulbs).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_light(g, Vector3(0, 2.1, 0.2), 4.5, 1.0)
+	_light(g, Vector3(0, 2.1, 0.2), 4.5, 1.0, "ffd9a8", 1.1 if title in ["Good things to eat", "Prizes"] else 0.0)
 
 ## One tongue of the fringe along an awning.
 func _scallop(into: Array, x: float, y: float, z: float, w: float) -> void:
@@ -462,8 +468,8 @@ func tick(delta: float) -> void:
 	var dark: float = 1.0 - float(m.day_f)
 	bulbs.emission_energy_multiplier = 0.35 + 2.6 * dark
 	for l in lights:
-		l[0].light_energy = float(l[1]) * dark
-		l[0].visible = dark > 0.02
+		l[0].light_energy = lerpf(l[2], l[1], dark)
+		l[0].visible = l[0].light_energy > 0.02
 	for h in folk:
 		nb.tick_person(h, delta, h["say"])
 	var beat := t / BEAT
