@@ -327,7 +327,7 @@ func dress() -> void:
 	for id in G.museum:
 		if shown.has(id):
 			continue
-		if put >= 6:
+		if put >= 2:
 			break       # the rest in the next few frames, so the door opens without a hitch
 		put += 1
 		if G.FISHES.has(id):

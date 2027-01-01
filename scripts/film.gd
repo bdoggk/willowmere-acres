@@ -623,6 +623,7 @@ func _wild() -> void:
 	G.day = 3
 	G.time = 11.0 * 60.0
 	G.nature = {"old_coin": 1, "fox": 1, "peacock_butterfly": 1}
+	m.dog.position = Vector3(0, 0, -20)
 	w.clear()
 	w.look_in = 9999.0
 	var b := Vector3(20, 0, 18)
@@ -649,7 +650,8 @@ func _wild() -> void:
 	await _roll(2.4)
 	# a fox in the long grass
 	rolling = false
-	var f := b + Vector3(-9, 0, 7)
+	m.dog.position = Vector3(0, 0, -20)
+	var f := b + Vector3(-3.5, 0, -2.5)
 	var fox: Dictionary = w.spawn("fox", {"at": f})
 	fox["node"].rotation.y = 0.5
 	fox["grow"] = 1.0
@@ -665,9 +667,11 @@ func _wild() -> void:
 	# and something in the ground
 	rolling = false
 	w.clear()
-	G.digs = [[b.x + 7.0, b.z]]
+	G.dig_day = G.day
+	G.digs = [[b.x - 1.5, b.z + 2.0]]
+	m.dog.position = Vector3(0, 0, -20)
 	w.refresh()
-	var d := b + Vector3(7, 0, 0)
+	var d := b + Vector3(-1.5, 0, 2)
 	_start_at(d + Vector3(0.6, 0, 1.55), d)
 	m.pitch = 0.72
 	for i in range(30):
@@ -700,6 +704,7 @@ func _museum() -> void:
 	await _roll(0.9)
 	await _click("Give all", 1.3)
 	m.hud.close_modal()
+	ptr.visible = false
 	crop_to = Rect2(0, 0, 1280, 720)
 	rolling = false
 	_start_at(r + Vector3(1.6, 0, 1.6), r + Vector3(6, 0, -2))

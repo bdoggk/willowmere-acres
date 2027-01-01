@@ -687,8 +687,8 @@ func _check_state() -> void:
 		var p: Vector3 = nd.global_position
 		if _bad(p.x) or _bad(p.z):
 			_issue("pos_nan", "bug", "%s position is not a number" % nd.name)
-		elif nd == m.player and m.neighbours.here != "" and not m.indoors:
-			if m.neighbours.keep_in(p).distance_to(Vector3(p.x, 0, p.z)) > 0.6:
+		elif nd == m.player and m.neighbours.here != "":
+			if not m.indoors and m.neighbours.keep_in(p).distance_to(Vector3(p.x, 0, p.z)) > 0.6:
 				_issue("out_of_bounds", "bug", "Wandered off from %s at (%d, %d)" % [m.neighbours.here, int(p.x), int(p.z)])
 		elif absf(p.x) > m.BOUND + 0.6 or absf(p.z) > m.BOUND + 0.6:
 			_issue("out_of_bounds", "bug", "%s is outside the farm at (%d, %d)" % [nd.name, int(p.x), int(p.z)])
@@ -1586,6 +1586,9 @@ func _woodcut(n: int) -> void:
 		await _walk_to(p, 1.6, 150.0)
 		await _face(p)
 		await _frames(3)
+		if String(m.cur_inter.get("label", "")).begins_with("Catch the "):
+			await _press(JOY_BUTTON_X)     # somebody's sitting on the bark
+			await _wait(1.5)
 		if m.cur_inter.get("label", "") != "Chop down the tree":
 			_issue("no_prompt", "possible", "Standing at a grown tree but the prompt says '%s'" % m.hud.prompt_lbl.text)
 			continue

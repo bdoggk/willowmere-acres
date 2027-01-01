@@ -1371,7 +1371,9 @@ func _museum() -> void:
 					next = "%s from the village at %d." % [G.money_text(float(q[1])), int(q[0])]
 					break
 			_heading("New for the museum")
-			if wants.is_empty():
+			if G.museum.size() == G.exhibits():
+				_text("There's nothing left to find. The whole valley is in here, thanks to you.")
+			elif wants.is_empty():
 				_text("Nothing new on you just now. Look for bugs in the flowers and on tree trunks, sketch the wild animals, dig where the ground twinkles, and keep one of each fish you catch. Your nature book in the journal says where and when.")
 			else:
 				_wild_grid(wants.map(func(k): return [k, true, "Give", func(): G.donate(k); booth_beam()]), 5, 104)
