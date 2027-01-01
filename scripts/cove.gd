@@ -27,6 +27,7 @@ var rings: Array = []
 var gone := 0.0                 # seconds until the shoal is back
 var on_jetty := false
 var sand_mat: ShaderMaterial
+var rim_mat: ShaderMaterial   # the same sand, fading into the grass
 var smoke: Array = []
 var rng := RandomNumberGenerator.new()
 
@@ -218,7 +219,9 @@ void fragment() {
 	float n1 = texture(noise_tex, lp.xz * 0.02).r;
 	float n2 = texture(noise_tex, lp.xz * 0.21).r;
 	float n3 = texture(noise_tex, lp.xz * 1.9).r;
-	if (cov + (n2 - 0.5) * 0.9 + (n3 - 0.5) * 0.35 < 0.5) discard;
+	float thick = cov + (n2 - 0.5) * 0.9 + (n3 - 0.5) * 0.35;
+	//SOFT
+	if (thick < (lp.z > -2.0 ? 0.78 : 0.5)) discard;
 	float d = COLOR.g * 20.0 - 10.0;              // how far past the waterline
 	vec3 c = mix(vec3(0.84, 0.67, 0.43), vec3(0.90, 0.76, 0.53), smoothstep(0.35, 0.65, n1));
 	// soft ridges left by the wind
@@ -267,7 +270,28 @@ func _beach() -> void:
 	sand_mat.shader.code = SAND_CODE
 	sand_mat.set_shader_parameter("tex_n", load("res://textures/ground_n.png"))
 	sand_mat.set_shader_parameter("noise_tex", m.path_noise)
-	B.mesh_inst(n, st.commit(), Vector3.ZERO, sand_mat, Vector3.ZERO, false)
+	var mesh := st.commit()
+	B.mesh_inst(n, mesh, Vector3.ZERO, sand_mat, Vector3.ZERO, false)
+	# where it thins out into the grass it's see-through, so it fades instead of ending in crumbs
+	var rim := SurfaceTool.new()
+	rim.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var was := mesh.surface_get_arrays(0)
+	var vs: PackedVector3Array = was[Mesh.ARRAY_VERTEX]
+	var cs: PackedColorArray = was[Mesh.ARRAY_COLOR]
+	var ids: PackedInt32Array = was[Mesh.ARRAY_INDEX]
+	for t in range(0, ids.size(), 3):
+		var low := minf(cs[ids[t]].r, minf(cs[ids[t + 1]].r, cs[ids[t + 2]].r))
+		var high := maxf(cs[ids[t]].r, maxf(cs[ids[t + 1]].r, cs[ids[t + 2]].r))
+		if low > 0.999 and vs[ids[t]].z < 2.0 or high < 0.001 or vs[ids[t]].z < -2.0:
+			continue
+		for k in range(3):
+			rim.set_color(cs[ids[t + k]])
+			rim.add_vertex(vs[ids[t + k]] + Vector3(0, 0.004, 0))
+	rim.generate_normals()
+	rim_mat = sand_mat.duplicate()
+	rim_mat.shader = Shader.new()
+	rim_mat.shader.code = SAND_CODE.replace("	//SOFT\n", "	ALPHA = smoothstep(0.22, 0.80, thick);\n").replace("(lp.z > -2.0 ? 0.78 : 0.5)", "0.2")
+	B.mesh_inst(n, rim.commit(), Vector3.ZERO, rim_mat, Vector3.ZERO, false)
 
 const SEA_CODE := """
 shader_type spatial;
@@ -763,7 +787,8 @@ func tick(delta: float) -> void:
 	if host["node"].visible:
 		var hello: Array = about()["hello"]
 		nb.tick_person(host, delta, hello[G.day % hello.size()])
-	sand_mat.set_shader_parameter("frost", 0.75 if G.season() == 3 else 0.0)
+	for mt in [sand_mat, rim_mat]:
+		mt.set_shader_parameter("frost", 0.75 if G.season() == 3 else 0.0)
 	for s in sea_mats:
 		s.set_shader_parameter("grey", 1.0 if G.weather in ["rain", "snow"] else (0.45 if G.weather == "cloud" else 0.0))
 	lamp_mat.emission_energy_multiplier = 0.2 + 3.0 * dark

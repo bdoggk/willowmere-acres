@@ -1348,7 +1348,7 @@ func _far_shots() -> void:
 	for v in views:
 		if not _want([v]):
 			continue
-		G.day = 4 if views[v][4] == "sun" else 88
+		G.day = 4 if views[v][4] == "sun" else 25
 		G.weather = "sun"
 		G.time = 9 * 60
 		m._apply_all()

@@ -740,8 +740,8 @@ func _cove() -> void:
 	await _roll(0.2)
 	_face(s)
 	await _tap(KEY_E)
-	off = Vector3(2.6, 1.8, -2.4)
-	at = Vector3(0, 1.5, 0)
+	off = Vector3(3.2, 1.9, -3.0)
+	at = Vector3(0, 1.95, 0)
 	await _roll(2.2)
 	rolling = false
 	_start_at(c + Vector3(12, 0.78, -33.6), c + Vector3(12, 0, -60))
@@ -759,8 +759,8 @@ func _cove() -> void:
 	m.fishing["t"] = 1.6
 	await _roll(2.3)
 	await _tap(KEY_E)
-	off = Vector3(-2.6, 1.9, -3.6)
-	at = Vector3(0, 1.75, 0)
+	off = Vector3(-3.1, 2.0, -4.3)
+	at = Vector3(0, 2.2, 0)
 	await _roll(2.6)
 
 func _mine() -> void:
