@@ -572,7 +572,12 @@ func _cook() -> void:
 	await _roll(1.6, func(t: float):
 		m.yaw = lerp_angle(y0, y1, smoothstep(0.0, 1.0, t))
 		m.pitch = lerpf(0.2, 0.36, t))
-	await _roll(1.2)
+	var p0: Vector3 = m.player.global_position
+	await _roll(1.0, func(t: float):
+		m.player.global_position = p0.lerp(o + Vector3(3.0, 0, -0.5), smoothstep(0.0, 1.0, t))
+		_face(o + Vector3(3.5, 0, 1.0))
+		m.pitch = lerpf(0.36, 0.52, t))
+	await _roll(1.0)
 
 func _garden() -> void:
 	G.money = 5000.0

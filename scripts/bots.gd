@@ -226,6 +226,11 @@ func _cell(g: AStarGrid2D, p: Vector3) -> Vector2i:
 
 func _path(g: AStarGrid2D, from: Vector3, to: Vector3) -> Array:
 	var ids := g.get_id_path(_cell(g, from), _cell(g, to))
+	if ids.is_empty():          # on the bank of the pond: start from the dry side
+		for k in range(24):
+			ids = g.get_id_path(_cell(g, from + Vector3(1.5 + k / 8, 0, 0).rotated(Vector3.UP, k * PI / 4.0)), _cell(g, to))
+			if not ids.is_empty():
+				break
 	var pts := []
 	for i in range(1, ids.size()):
 		pts.append(Vector3(ids[i].x, 0, ids[i].y))
@@ -265,7 +270,7 @@ func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 	var day0 := G.day
 	var path := _walk_path(target)
 	if path.size() <= 1 and _flat(m.player.global_position).distance_to(_flat(target)) > 3.0:
-		_issue("no_path", "bot", "No walking route to (%d, %d)" % [int(target.x), int(target.z)])
+		_issue("no_path", "bot", "No walking route to (%d, %d) from %s, away at %s" % [int(target.x), int(target.z), m.player.global_position.round(), m.neighbours.here])
 	var i := 0
 	var t := 0.0
 	var check_t := 0.0

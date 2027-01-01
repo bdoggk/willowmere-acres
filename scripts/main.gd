@@ -367,6 +367,7 @@ var snow: GPUParticles3D
 var decor_nodes := {}
 var garden: Garden
 var grass_pts: Array = []      # where every tuft of grass grows
+var flower_pts: Array = []     # the same for each kind of wild flower
 var lanterns: Array = []
 var barn_light: SpotLight3D
 var barn_bulb: StandardMaterial3D
@@ -1154,9 +1155,11 @@ func _build_nature() -> void:
 			if not _blocked(x, z, 0.5):
 				kinds[fk].append([Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)), Vector3(x, 0, z)), col.srgb_to_linear()])
 				fcount += 1
+	flower_pts = []
 	flower_inst = Node3D.new()
 	add_child(flower_inst)
 	for fk in kinds:
+		flower_pts.append(kinds[fk].map(func(x): return x[0].origin))
 		Nature.scatter(flower_inst, Nature.flower(fk, 0.4, 0.085 if fk != "tulip" else 0.075), kinds[fk], B.new_plant_mat(0.25, 0.3, 0.4))
 	# --- rocks ---
 	for i in range(40):
@@ -3124,6 +3127,8 @@ func _find_interact() -> Dictionary:
 			score += 5.0   # he wanders about: only first choice when you look right at him
 		elif c[2]["label"] == "Pet Biscuit" and G.day * 1440.0 + G.time - dog_pet_time < 60.0:
 			score += 5.0   # and once he's had his cuddle, he lets you get at whatever's behind him
+		elif c[2].has("soft") and ang > 0.2:
+			score += 1.0   # your own furniture makes way for doors, stoves and the like
 		if score < bs:
 			bs = score
 			best = c[2]

@@ -100,6 +100,13 @@ func _snow(pos: Vector3, r: float, flat: float = 0.35) -> void:
 	s.visible = Nature._winter()
 	s.set_meta("live", true)
 
+## Snow lying along a sloping roof.
+func _drift(size: Vector3, pos: Vector3, lean: float, across: bool = false) -> void:
+	var s := _box(size, pos, "f4f7fb", Vector3(0, 0, lean) if across else Vector3(lean, 0, 0), 0.05, 0.8)
+	s.add_to_group("snowcap")
+	s.visible = Nature._winter()
+	s.set_meta("live", true)
+
 func _flowers(pos: Vector3, r: float, n: int, h: float, kind: String = "round") -> void:
 	Nature.wild(g, pos, r, n, h, kind, cols)
 	_snow(pos + Vector3(0, 0.02, 0), r * 1.05, 0.3)
@@ -497,7 +504,7 @@ func _well() -> void:
 			for x in range(5):
 				_cyl(0.17, 0.17, 0.05, Vector3(-0.66 + x * 0.33 + (0.08 if k % 2 else -0.08), 2.36 - k * 0.12, s * (0.1 + k * 0.17)), b if (k + x) % 3 else _dark(b, 0.08), Vector3(s * 0.62, 0, 0), 14)
 		_box(Vector3(1.65, 0.05, 0.86), Vector3(0, 2.13, s * 0.36), "d9b489", Vector3(s * 0.62, 0, 0), 0.02)
-		_snow(Vector3(0, 2.27, s * 0.3), 0.6, 0.15)
+		_drift(Vector3(1.6, 0.1, 0.8), Vector3(0, 2.13 + 0.1 * cos(0.62), s * (0.36 + 0.1 * sin(0.62))), s * 0.62)
 	_cyl(0.05, 0.05, 1.7, Vector3(0, 2.42, 0), "fdf6e6", Vector3(0, 0, PI / 2.0), 12)
 
 func _lilypool() -> void:
@@ -575,7 +582,7 @@ func _kennel() -> void:
 		_box(Vector3(1.15 - k * 0.23, 0.13, 1.32), Vector3(0, 0.98 + k * 0.1, 0), a, Vector3.ZERO, 0.03)
 	for s in [-1.0, 1.0]:
 		_box(Vector3(1.0, 0.09, 1.65), Vector3(s * 0.37, 1.23, 0), b, Vector3(0, 0, -s * 0.72), 0.04)
-		_snow(Vector3(s * 0.3, 1.34, 0), 0.42, 0.25)
+		_drift(Vector3(0.9, 0.1, 1.55), Vector3(s * (0.37 + 0.07 * sin(0.72)), 1.23 + 0.07 * cos(0.72), 0), -s * 0.72, true)
 	_cyl(0.06, 0.06, 1.7, Vector3(0, 1.57, 0), _dark(b), Vector3(PI / 2.0, 0, 0), 14)
 	_box(Vector3(0.52, 0.17, 0.05), Vector3(0, 0.98, 0.72), "fdf6e6", Vector3.ZERO, 0.02)
 	var l := Label3D.new()

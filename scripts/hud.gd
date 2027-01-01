@@ -1329,7 +1329,7 @@ func _shop() -> void:
 	_row("Chat with %s" % G.first_name(id), "Catch up, or give a present.", [["Chat", func(): _chat_with(id), true]])
 
 func booth_beam() -> void:
-	if booth and booth.visible:
+	if booth:
 		booth.beam()
 
 func _chat_with(id: String) -> void:
@@ -1894,6 +1894,15 @@ func _kitchen() -> void:
 		g.add_child(b)
 	content.add_child(g)
 
+## "eggs", or "egg" when there's only the one.
+func _few(things: String, n: int) -> String:
+	if n != 1 or not things.ends_with("s"):
+		return things
+	for q in [["toes", "to"], ["ies", "y"], ["s", ""]]:
+		if things.ends_with(q[0]):
+			return things.trim_suffix(q[0]) + q[1]
+	return things
+
 func _recipe_page(r: Dictionary) -> void:
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", _frame(UI.PAPER, UI.BUTTER_DK, 3, 20, 14))
@@ -1918,7 +1927,7 @@ func _recipe_page(r: Dictionary) -> void:
 		var have: int = G.fish_count() if k == "fish" else int(G.inv.get(k, 0))
 		var chip := PanelContainer.new()
 		chip.add_theme_stylebox_override("panel", UI.box(Color("e3efd2") if have >= n else Color("f9dcd3"), 12, 9, 2))
-		chip.add_child(_label("%d %s  (%d)" % [n, "any fish" if k == "fish" else String(G.ITEMS[k]["name"]).to_lower(), have], 14, INK))
+		chip.add_child(_label("%d %s  (%d)" % [n, "any fish" if k == "fish" else _few(String(G.ITEMS[k]["name"]).to_lower(), n), have], 14, INK))
 		need.add_child(chip)
 	var gain: Array[String] = ["Hunger +%d" % G.meal_hunger(r), "Fun +%d" % int(r["fun"])]
 	if r.has("energy"):

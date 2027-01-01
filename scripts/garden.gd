@@ -12,8 +12,10 @@ var maker := Ornaments.new()
 var nodes: Array = []            # the pieces, in the order of G.garden
 var made := {}
 var melted := {}                 # "id|colour" -> [[mesh, material], …]
-var mown := {}                   # tufts pressed flat: index -> how they stood
-var tufts := {}                  # 2 m squares -> which tufts grow there
+const BED := 1000000
+var beds: Array = []             # the grass first, then each kind of wild flower
+var mown := {}                   # tufts pressed flat: bed and number -> how they stood
+var tufts := {}                  # 2 m squares -> which tufts grow there, and where
 var mown_for := ""
 var look_t := 0.0
 
@@ -104,19 +106,24 @@ func furnish() -> void:
 	_mow()
 	look_t = 0.0
 
-## Grass lies down under the pieces, and stands up again when they've gone.
+## Grass and wild flowers lie down under the pieces, and stand up again when they've gone.
 func _mow() -> void:
 	var now := str(G.garden.map(func(x): return [x["id"], x["x"], x["z"], x["t"]]))
 	if now == mown_for or m.grass_inst == null:
 		return
 	mown_for = now
 	if tufts.is_empty() and not G.garden.is_empty():
-		for i in range(m.grass_pts.size()):
-			var p: Vector3 = m.grass_pts[i]
-			var k := Vector2i(floori(p.x / 2.0), floori(p.z / 2.0))
-			if not tufts.has(k):
-				tufts[k] = PackedInt32Array()
-			tufts[k].append(i)
+		beds = [m.grass_inst.multimesh]
+		for f in m.flower_inst.find_children("*", "MultiMeshInstance3D", true, false):
+			beds.append(f.multimesh)
+		var pts: Array = [m.grass_pts] + m.flower_pts
+		for b in range(beds.size()):
+			for i in range(pts[b].size()):
+				var p: Vector3 = pts[b][i]
+				var k := Vector2i(floori(p.x / 2.0), floori(p.z / 2.0))
+				if not tufts.has(k):
+					tufts[k] = []
+				tufts[k].append([b * BED + i, Vector2(p.x, p.z)])
 	var flat := {}
 	for it in G.garden:
 		var c := Vector2(it["x"], it["z"])
@@ -125,20 +132,19 @@ func _mow() -> void:
 		var s := Arrange.span(it) + Vector2(0.2, 0.2)
 		for i in range(floori((c.x - s.x) / 2.0), floori((c.x + s.x) / 2.0) + 1):
 			for j in range(floori((c.y - s.y) / 2.0), floori((c.y + s.y) / 2.0) + 1):
-				for q in tufts.get(Vector2i(i, j), PackedInt32Array()):
-					var p: Vector3 = m.grass_pts[q]
-					var d := Vector2(p.x, p.z) - c
+				for q in tufts.get(Vector2i(i, j), []):
+					var d: Vector2 = q[1] - c
 					if absf(d.dot(a[0])) < h.x and absf(d.dot(a[1])) < h.y:
-						flat[q] = true
-	var mm: MultiMesh = m.grass_inst.multimesh
+						flat[q[0]] = true
 	for q in mown.keys():
 		if not flat.has(q):
-			mm.set_instance_transform(q, mown[q])
+			beds[q / BED].set_instance_transform(q % BED, mown[q])
 			mown.erase(q)
 	for q in flat:
 		if not mown.has(q):
-			mown[q] = mm.get_instance_transform(q)
-			mm.set_instance_transform(q, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), m.grass_pts[q]))
+			var t: Transform3D = beds[q / BED].get_instance_transform(q % BED)
+			mown[q] = t
+			beds[q / BED].set_instance_transform(q % BED, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), t.origin))
 
 ## What you can do with the pieces near you.
 func offers(pp: Vector3) -> Array:
@@ -150,7 +156,7 @@ func offers(pp: Vector3) -> Array:
 			continue
 		var d := G.furniture(it["id"])
 		if d.has("use"):
-			list.append([n.position, maxf(1.6, float(d["size"][0]) * 0.5 + 0.95), {"label": d["use"]["label"], "act": func(): enjoy(it["id"], n)}])
+			list.append([n.position, maxf(1.6, float(d["size"][0]) * 0.5 + 0.95), {"label": d["use"]["label"], "act": func(): enjoy(it["id"], n), "soft": true}])
 	return list
 
 func enjoy(id: String, n: Node3D) -> void:

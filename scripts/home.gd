@@ -435,6 +435,7 @@ func _piece_spot(it: Dictionary, n: Node3D) -> void:
 		_:
 			if d.has("use"):
 				_spot(n.position, r, d["use"]["label"], func(): enjoy(id, n))
+				spots[-1]["soft"] = true
 
 ## Sitting down, playing a tune, watching the fish: the first time each day it lifts your spirits.
 func enjoy(id: String, n: Node3D) -> void:
