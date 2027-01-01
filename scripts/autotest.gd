@@ -479,7 +479,6 @@ func _tractor_walk_test() -> void:
 func _woodwork_tests() -> void:
 	var ww: Node3D = m.woodwork
 	m.hud.close_modal()
-	G.energy = 100.0
 	# walk up to a woodlot tree and look at it: the prompt should offer to chop it
 	var tp: Vector3 = ww.pts[0][0]
 	m.player.global_position = Vector3(tp.x, 0, tp.z + 1.7)
@@ -697,7 +696,6 @@ func _event_tests() -> void:
 		var cash := G.money
 		for i in range(int(e["count"])):
 			for step in range(G.event_steps()):
-				G.energy = 100.0
 				G.event_do(i, i % 5 + 1)
 		await _wait(0.1)
 		var again := G.event_do(0)
@@ -728,7 +726,6 @@ func _neighbour_tests() -> void:
 			var there: bool = nb.here == key
 			var cash := G.money
 			for i in range(int(G.neighbour(key)["count"])):
-				G.energy = 100.0
 				G.help_do(key, i)
 			await _wait(0.1)
 			print("NEIGHBOUR ", key, " season ", q, " there ", there, " spots ", nb.spots().size(), " won ", G.help_state(key)["won"], " paid ", G.money - cash, " again ", G.help_do(key, 0), " outfit ", G.neighbour(key)["outfit"] in G.keepsakes)

@@ -405,8 +405,6 @@ func ride(dir: Vector3, run: bool, back: bool, delta: float) -> void:
 		if absf(off) < absf(turn * delta):
 			turn = off / maxf(delta, 0.001)
 		want = (GALLOP if run else TROT) * top() * dir.length() * lerpf(1.0, 0.35, clampf((absf(off) - 0.5) / 1.6, 0.0, 1.0))
-		if G.energy < 15:
-			want *= 0.75
 	if hop > 0.0:
 		want = maxf(want, speed * 0.98)
 		turn *= 0.4

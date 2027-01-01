@@ -15,9 +15,7 @@
  "fun_shown": 8,
  "tea": {
   "minutes": 30,
-  "fun": 12,
-  "hunger": 15,
-  "energy": 10
+  "fun": 16
  },
  "places": {
   "hens": {

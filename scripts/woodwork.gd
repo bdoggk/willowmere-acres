@@ -116,20 +116,18 @@ func _tree_xf(i: int, tilt: Basis) -> Transform3D:
 
 func _set_tree(i: int, tilt: Basis) -> void:
 	var t := _tree_xf(i, tilt)
-	trunk_mm.set_instance_transform(first + i, t)
-	canopy_mm.set_instance_transform(first + i, t)
+	Lean.move(trunk_mm, first + i, t)
+	Lean.move(canopy_mm, first + i, t)
 	stumps[i].visible = i < G.trees.size() and float(G.trees[i]) < 0.6
 
 ## Called from main when the player presses interact at a grown tree.
 func chop(i: int) -> void:
 	if chop_cd > 0.0 or float(G.trees[i]) < 1.0:
 		return
-	if not G.use_energy(G.chop_cfg("energy")):
-		return
 	chop_cd = 0.45
 	m.player.do_swing()
 	_hold_axe()
-	G.pass_time(G.chop_cfg("minutes"))
+	G.work(G.chop_cfg("minutes"))
 	m.sfx.play_chop()
 	var way: Vector3 = m.player.global_basis.z
 	m.sparks.burst("chip", m.player.global_position + way * 1.1)

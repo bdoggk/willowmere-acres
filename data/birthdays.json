@@ -1,10 +1,9 @@
 {
-	"_about": "Birthdays: one party each on the green by Rosa's stand. 'open' and 'close' are the party's hours. For each neighbour: 'season' (0 spring to 3 winter) and 'day' of that season (not the celebration day or the fair day), 'fav' is the present they love best of all (any item), 'hint' is what the Friends page says until you have found it, 'thanks' is what they say when they get it, 'party' is what they call out at their party, 'letter' goes out two mornings before from a friend of theirs, and 'card' is what they send you on your own birthday with its 'gift'. 'fun', 'hunger', 'minutes', 'friend' and 'guests' are for sharing the cake: friendship for the birthday person and for each guest.",
+	"_about": "Birthdays: one party each on the green by Rosa's stand. 'open' and 'close' are the party's hours. For each neighbour: 'season' (0 spring to 3 winter) and 'day' of that season (not the celebration day or the fair day), 'fav' is the present they love best of all (any item), 'hint' is what the Friends page says until you have found it, 'thanks' is what they say when they get it, 'party' is what they call out at their party, 'letter' goes out two mornings before from a friend of theirs, and 'card' is what they send you on your own birthday with its 'gift'. 'fun', 'minutes', 'friend' and 'guests' are for sharing the cake: friendship for the birthday person and for each guest.",
 	"open": 10.0,
 	"close": 18.0,
 	"minutes": 30,
 	"fun": 15,
-	"hunger": 20,
 	"friend": 6,
 	"guests": 2,
 	"song": ["Happy, happy birthday!", "Another year in bloom!", "Hip hip...", "Hooray!"],

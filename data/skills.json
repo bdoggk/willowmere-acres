@@ -318,7 +318,7 @@
 				1,
 				0
 			],
-			"desc": "Home-cooked meals restore 30% more hunger.",
+			"desc": "Home-cooked meals give half as much Fun again.",
 			"flavor": "Butter, salt, and time."
 		},
 		"early_riser": {
@@ -331,7 +331,7 @@
 				0,
 				1
 			],
-			"desc": "Wake with full energy, and energy drains 15% slower.",
+			"desc": "You wake up in high spirits: Fun +10 every morning.",
 			"flavor": "Up before the rooster."
 		},
 		"silver_tongue": {
@@ -487,7 +487,7 @@
 				2,
 				3
 			],
-			"desc": "Spending time with your animals also gives Energy +6.",
+			"desc": "Spending time with your animals gives Fun +6 more.",
 			"flavor": "Ten minutes in the straw does wonders."
 		},
 		"good_neighbour": {
@@ -513,7 +513,7 @@
 				1,
 				2
 			],
-			"desc": "Naps give half as much Energy again.",
+			"desc": "Naps give twice as much Fun.",
 			"flavor": "Just resting your eyes."
 		},
 		"slow_cooker": {
@@ -526,7 +526,7 @@
 				0,
 				3
 			],
-			"desc": "You get hungry 25% slower.",
+			"desc": "The good a meal does you lasts half as long again.",
 			"flavor": "There's always something on the stove."
 		},
 		"good_name": {
@@ -565,7 +565,7 @@
 				0,
 				1
 			],
-			"desc": "You row 40% faster, and fishing from the boat costs no Energy.",
+			"desc": "You row 40% faster.",
 			"flavor": "In, out, and mind the ducks."
 		},
 		"keen_eye": {

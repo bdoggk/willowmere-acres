@@ -1,5 +1,5 @@
 {
- "_about": "Shell Cove and the old mine, two more places the signpost points to (built in cove.gd and mine.gd). 'walk' is the minutes there or back; 'open' and 'close' are the hours you can set off. 'shells' is how many wash up each day, 'after_rain' how many more when it rained or is raining. In the mine, 'levels' run from the top down: 'needs' is how many rocks you must have broken in all before the way down opens, 'rocks' how many there are each day, 'gem' the chance that one is a crystal, and 'ores' how common each ore is there. 'picks' are the pickaxes: 'hits' to break a rock and 'energy' for each rock. Treats work as they do in town.json.",
+ "_about": "Shell Cove and the old mine, two more places the signpost points to (built in cove.gd and mine.gd). 'walk' is the minutes there or back; 'open' and 'close' are the hours you can set off. 'shells' is how many wash up each day, 'after_rain' how many more when it rained or is raining. In the mine, 'levels' run from the top down: 'needs' is how many rocks you must have broken in all before the way down opens, 'rocks' how many there are each day, 'gem' the chance that one is a crystal, and 'ores' how common each ore is there. 'picks' are the pickaxes: 'hits' to break a rock. Treats work as they do in town.json.",
  "cove": {
   "name": "Shell Cove",
   "walk": 25,
@@ -30,27 +30,21 @@
     "name": "Strawberry ice",
     "price": 6,
     "minutes": 5,
-    "hunger": 8,
-    "fun": 14,
-    "energy": 2,
+    "fun": 15,
     "desc": "Two scoops and a wafer, stuck in at a jaunty angle."
    },
    {
     "name": "Fish and chips",
     "price": 18,
     "minutes": 20,
-    "hunger": 55,
-    "fun": 9,
-    "energy": 4,
+    "fun": 16,
     "desc": "In paper, with too much vinegar, which is the right amount."
    },
    {
     "name": "Seaside lemonade",
     "price": 5,
     "minutes": 5,
-    "hunger": 3,
-    "fun": 6,
-    "energy": 8,
+    "fun": 8,
     "desc": "So cold it makes your ears ring."
    }
   ],
@@ -125,7 +119,6 @@
     "name": "Old pickaxe",
     "price": 0,
     "hits": 3,
-    "energy": 5,
     "desc": "Gus's spare. It has seen some things.",
     "col": "a9a4a0"
    },
@@ -133,7 +126,6 @@
     "name": "Steel pickaxe",
     "price": 450,
     "hits": 2,
-    "energy": 4,
     "desc": "Two good swings and it's through.",
     "col": "c9dbe6"
    },
@@ -141,7 +133,6 @@
     "name": "Golden pickaxe",
     "price": 1800,
     "hits": 1,
-    "energy": 3,
     "desc": "One tap. It's almost rude.",
     "col": "f6c84e"
    }
@@ -151,18 +142,14 @@
     "name": "Miner's stew",
     "price": 16,
     "minutes": 15,
-    "hunger": 50,
-    "fun": 5,
-    "energy": 12,
+    "fun": 15,
     "desc": "Nobody knows what's in it. Everybody has seconds."
    },
    {
     "name": "Tin mug of tea",
     "price": 4,
     "minutes": 5,
-    "hunger": 3,
-    "fun": 4,
-    "energy": 14,
+    "fun": 8,
     "desc": "Strong enough to hold the spoon up."
    }
   ],

@@ -114,7 +114,7 @@ func _mow() -> void:
 	mown_for = now
 	if tufts.is_empty() and not G.garden.is_empty():
 		beds = [m.grass_inst.multimesh]
-		for f in m.flower_inst.find_children("*", "MultiMeshInstance3D", true, false):
+		for f in m.flower_inst.get_children():
 			beds.append(f.multimesh)
 		var pts: Array = [m.grass_pts] + m.flower_pts
 		for b in range(beds.size()):
@@ -138,13 +138,13 @@ func _mow() -> void:
 						flat[q[0]] = true
 	for q in mown.keys():
 		if not flat.has(q):
-			beds[q / BED].set_instance_transform(q % BED, mown[q])
+			Lean.move(beds[q / BED], q % BED, mown[q])
 			mown.erase(q)
 	for q in flat:
 		if not mown.has(q):
 			var t: Transform3D = beds[q / BED].get_instance_transform(q % BED)
 			mown[q] = t
-			beds[q / BED].set_instance_transform(q % BED, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), t.origin))
+			Lean.move(beds[q / BED], q % BED, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), t.origin))
 
 ## What you can do with the pieces near you.
 func offers(pp: Vector3) -> Array:

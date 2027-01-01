@@ -312,6 +312,7 @@ static func scatter(parent: Node3D, mesh: Mesh, list: Array, mat: Material, shad
 		mm.set_instance_color(i, list[i][1])
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	mi.set_meta("patchy", true)
 	mi.material_override = mat
 	if not shadow:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

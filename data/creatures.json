@@ -1,7 +1,6 @@
 {
  "_about": "The wild things of the valley, the buried finds, and the village museum that shows them. 'group' is the wing they belong to: bugs (caught with the net), animals (sketched, never caught), finds (dug up), shells (picked up at Shell Cove) and gems (from the old mine; 'levels' says how deep). 'seasons' (0 spring to 3 winter), 'hours' (may run past midnight) and 'weather' say when they're about; 'where' is the sort of place, 'move' how a bug gets about, 'weight' how common, 'price' what the museum pays for a spare. 'look' paints the bugs (critters.gd). 'digs' is how many spots twinkle each day. 'rewards' are [exhibits in the museum, money]; 'thanks' is paid for every exhibit; each finished 'wing' sends a garden piece and 'wing_pay'.",
  "digs": 3,
- "dig_energy": 4,
  "thanks": 25,
  "rewards": [[10, 200], [25, 500], [40, 1000], [58, 2000], [84, 5000]],
  "wing_pay": 400,

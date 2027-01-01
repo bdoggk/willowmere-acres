@@ -29,7 +29,7 @@
 			"pad": [["X", "Get in or out"], ["Left stick", "Drive"], ["A", "Lower or lift"], ["LB / RB", "Change implement"]],
 			"task": {"do": "plow", "n": 8, "text": "Plow 8 squares with the tractor"}, "at": "tractor"},
 		"home": {"title": "Looking after yourself", "icon": "house", "video": "home",
-			"say": "Keep an eye on Energy, Hunger and Fun at the top right. When you're happy, people pay you more! Your kitchen has a free snack every day, and you can cook what you grow. You can nap, read and decorate at home too.",
+			"say": "Keep an eye on your Fun at the top right. When you're happy, people pay you more! Your kitchen has a free snack every day, and you can cook what you grow. You can nap, read and decorate at home too.",
 			"keys": [["E", "Go in, use things"]], "pad": [["X", "Go in, use things"]],
 			"task": {"do": "eat", "n": 1, "text": "Eat something in your kitchen"}, "at": [0, -25.5]},
 		"skills": {"title": "Learning skills", "icon": "star", "video": "skills",

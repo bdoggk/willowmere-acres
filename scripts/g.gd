@@ -146,7 +146,7 @@ func load_data() -> void:
 	COOKBOOK = _read("recipes.json")
 	RECIPES = COOKBOOK.get("recipes", [])
 	for r in RECIPES:
-		for k in ["id", "name", "desc", "hunger", "fun", "look"]:
+		for k in ["id", "name", "desc", "fun", "look"]:
 			if not r.has(k):
 				data_errors.append("recipes.json: \"%s\" is missing \"%s\"" % [r.get("name", "?"), k])
 	var dec: Dictionary = _read("decor.json", [])
@@ -176,7 +176,7 @@ func load_data() -> void:
 		for key in ["id", "name", "wood", "price", "desc"]:
 			if not pr.has(key):
 				data_errors.append("builds.json: a project is missing \"%s\"" % key)
-	for key in ["swings", "energy", "minutes", "wood_min", "wood_max", "regrow_days", "firewood_price"]:
+	for key in ["swings", "minutes", "wood_min", "wood_max", "regrow_days", "firewood_price"]:
 		if not BUILDS.get("chop", {}).has(key):
 			data_errors.append("builds.json: \"chop\" is missing \"%s\"" % key)
 	LETTERS = _read("letters.json", ["thanks_chance"])
@@ -262,8 +262,6 @@ func skill_bonus(kind: String) -> float:
 var money := 0.0
 var day := 1
 var time := DAY_START
-var energy := 100.0
-var hunger := 85.0
 var fun := 75.0
 var inv := {}
 var seeds := {}
@@ -353,6 +351,8 @@ var vol_sfx := 80
 var vol_music := 65
 var fullscreen := false
 var vsync := true
+var fps := 0                   # the most frames a second (0: as many as the screen shows)
+var steady := true             # on handhelds: a softer picture sooner than a jerky one
 ## Minutes between autosaves (0 = off).
 var third_person := false      # on foot: follow the farmer instead of looking through their eyes
 var look_sens := 1.0          # mouse look speed multiplier
@@ -476,7 +476,10 @@ func load_settings() -> void:
 	var cf := ConfigFile.new()
 	# Phones start on Medium graphics, computers on Ultra; either can be changed in Settings.
 	gfx = 1 if OS.has_feature("mobile") or "--phone" in OS.get_cmdline_user_args() else 3
+	fps = 60 if Lean.wanted() else 0
 	if cf.load(SETTINGS_PATH) == OK:
+		fps = clampi(int(cf.get_value("graphics", "fps", fps)), 0, 240)
+		steady = bool(cf.get_value("graphics", "steady", true))
 		gfx = clampi(int(cf.get_value("graphics", "quality_v2", gfx)), 0, 3)
 		fullscreen = bool(cf.get_value("graphics", "fullscreen", false))
 		vsync = bool(cf.get_value("graphics", "vsync", true))
@@ -492,6 +495,8 @@ func save_settings() -> void:
 	cf.set_value("graphics", "quality_v2", gfx)
 	cf.set_value("graphics", "fullscreen", fullscreen)
 	cf.set_value("graphics", "vsync", vsync)
+	cf.set_value("graphics", "fps", fps)
+	cf.set_value("graphics", "steady", steady)
 	cf.set_value("game", "third_person", third_person)
 	cf.set_value("game", "autosave_minutes", autosave_min)
 	cf.set_value("audio", "master", vol_master)
@@ -522,8 +527,6 @@ func new_game() -> void:
 	money = float(econ("start_money"))
 	day = 1
 	time = DAY_START
-	energy = 100.0
-	hunger = 85.0
 	fun = 75.0
 	inv = {}
 	for k in ITEMS:
@@ -665,7 +668,7 @@ func money_text(v: float = -1.0) -> String:
 	return "$" + out
 
 func mood() -> float:
-	return (energy + hunger + fun) / 3.0
+	return fun
 
 func comfort() -> int:
 	return decor.size() * (2 if has_skill("cozy_home") else 1) + (2 if built.get("stove", false) else 0) + mini(home_extra() / int(FURNITURE["per_comfort"]), int(FURNITURE["max_comfort"])) + mini(garden.size() / int(GARDEN["per_comfort"]), int(GARDEN["max_comfort"]))
@@ -674,20 +677,9 @@ func mood_label() -> String:
 	var m := mood()
 	if m > 78:
 		return "Joyful"
-	if m > 58:
+	if m > 50:
 		return "Content"
-	var low := minf(energy, minf(hunger, fun))
-	if m > 35:
-		if low == energy:
-			return "Tired"
-		if low == hunger:
-			return "Peckish"
-		return "Bored"
-	if low == energy:
-		return "Exhausted"
-	if low == hunger:
-		return "Starving"
-	return "Gloomy"
+	return "Bored" if m > 22 else "Gloomy"
 
 func price_bonus() -> float:
 	var b := 1.0 + friend / 1000.0 + rep_tier() * float(ORDERS_CFG.get("price_bonus_per_tier", 0.0))
@@ -785,8 +777,8 @@ func spend(amount: float) -> bool:
 	sound.emit("buy")
 	return true
 
-# ---------------- needs ----------------
-func tick_needs(minutes: float, working: bool) -> void:
+# ---------------- fun ----------------
+func tick_needs(minutes: float) -> void:
 	if not meal.is_empty():
 		meal["left"] = float(meal["left"]) - minutes
 		if float(meal["left"]) <= 0.0:
@@ -796,26 +788,15 @@ func tick_needs(minutes: float, working: bool) -> void:
 		fun_rate *= 0.7
 	if has_perk("cosy"):
 		fun_rate *= 0.5
-	var e_rate := 0.035 + (0.03 if working else 0.0)
-	if has_skill("early_riser"):
-		e_rate *= 0.85
-	if hunger < 15:
-		e_rate *= 1.6
-	energy = clampf(energy - e_rate * minutes, 0, 100)
-	hunger = clampf(hunger - (0.0375 if has_skill("slow_cooker") else 0.05) * minutes, 0, 100)
 	fun = clampf(fun - fun_rate * minutes, 0, 100)
 
-func use_energy(v: float) -> bool:
-	if energy < 3:
-		say("You're too tired. Head home for a nap or some sleep.")
-		sound.emit("nope")
-		return false
-	energy = maxf(0, energy - v * (0.7 if has_perk("steady") else 1.0))
-	return true
+## Time spent working. A hearty meal inside you gets it done sooner.
+func work(minutes: float) -> void:
+	pass_time(minutes * (0.67 if has_perk("steady") else 1.0))
 
 func pass_time(minutes: float) -> void:
 	time += minutes
-	tick_needs(minutes, false)
+	tick_needs(minutes)
 
 # ---------------- market ----------------
 func sell(item: String, n: int) -> void:
@@ -938,12 +919,10 @@ func shear_sheep() -> void:
 	if n <= 0:
 		say("The fleeces are still growing. Each sheep is ready about every three days.")
 		return
-	if not use_energy(4):
-		return
 	wool_grow -= n
 	inv["wool"] += n
 	sheep_shorn_day = day
-	pass_time(30)
+	work(30)
 	gain_xp(n * 4.0)
 	say("Sheared %d bags of wool" % n)
 	sound.emit("shears")
@@ -955,9 +934,9 @@ func scratch_pigs() -> void:
 	pigs_day = day
 	var fv := 20 if has_skill("gentle_hands") else 10
 	pass_time(15)
-	fun = minf(100, fun + fv)
 	if has_skill("happy_herd"):
-		energy = minf(100, energy + 6)
+		fv += 6
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The pigs flop over for belly rubs. Fun +%d" % fv)
 
@@ -968,9 +947,9 @@ func pet_sheep() -> void:
 	sheep_day = day
 	var fv := 16 if has_skill("gentle_hands") else 8
 	pass_time(15)
-	fun = minf(100, fun + fv)
 	if has_skill("happy_herd"):
-		energy = minf(100, energy + 6)
+		fv += 6
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The sheep crowd round, baaing softly. Fun +%d" % fv)
 
@@ -1128,7 +1107,7 @@ func cook(r: Dictionary, pack: bool = false) -> void:
 	var first := not r.has("cost") and not cooked.has(r["id"])
 	if pack:
 		lunch.append(r["id"])
-		say("%s, packed in your lunchbox. Press %s when you're hungry." % [r["name"], self.k("F")])
+		say("%s, packed in your lunchbox. Press %s whenever you fancy it." % [r["name"], self.k("F")])
 	else:
 		served = r["id"]
 		_eat(r)
@@ -1146,19 +1125,21 @@ func cook(r: Dictionary, pack: bool = false) -> void:
 	sound.emit("cook")
 	world_changed.emit()
 
-func meal_hunger(r: Dictionary) -> int:
-	return int(float(r["hunger"]) * (1.3 if has_skill("hearty_cook") and not r.has("cost") else 1.0))
+func meal_fun(r: Dictionary) -> int:
+	return int(float(r["fun"]) * (1.5 if has_skill("hearty_cook") and not r.has("cost") else 1.0))
+
+## How many hours a meal's good effect lasts.
+func meal_hours(r: Dictionary) -> int:
+	return int(roundf(float(r["hours"]) * (1.5 if has_skill("slow_cooker") else 1.0)))
 
 func _eat(r: Dictionary) -> void:
-	hunger = minf(100, hunger + meal_hunger(r))
-	fun = minf(100, fun + float(r["fun"]))
-	energy = minf(100, energy + float(r.get("energy", 0)))
+	fun = minf(100, fun + meal_fun(r))
 	did.emit("eat", 1)
 	var more := ""
 	if r.has("perk"):
-		meal = {"perk": r["perk"], "left": float(r["hours"]) * 60.0}
-		more = "  ·  %s for %d hours" % [COOKBOOK["perks"][r["perk"]]["name"], int(r["hours"])]
-	say("Mmm, %s. Hunger +%d%s" % [r["name"].to_lower(), meal_hunger(r), more])
+		meal = {"perk": r["perk"], "left": meal_hours(r) * 60.0}
+		more = "  ·  %s for %d hours" % [COOKBOOK["perks"][r["perk"]]["name"], meal_hours(r)]
+	say("Mmm, %s. Fun +%d%s" % [r["name"].to_lower(), meal_fun(r), more])
 
 ## Eats the first thing in the lunchbox, wherever you are.
 func eat_lunch() -> bool:
@@ -1181,8 +1162,8 @@ func pantry_snack() -> void:
 	pantry_day = day
 	did.emit("eat", 1)
 	pass_time(10)
-	hunger = minf(100, hunger + 22)
-	say("Bread and jam from the pantry. Hunger +22")
+	fun = minf(100, fun + 6)
+	say("Bread and jam from the pantry. Fun +6")
 	sound.emit("eat")
 
 func nap() -> void:
@@ -1190,10 +1171,12 @@ func nap() -> void:
 		say("It's too late for a nap. Time for a proper night's sleep.")
 		return
 	pass_time(120)
-	var rest := 42 if has_skill("power_nap") else 28
-	energy = minf(100, energy + rest)
-	say("A cozy nap. Energy +%d" % rest)
+	fun = minf(100, fun + nap_fun())
+	say("A cozy nap. Fun +%d" % nap_fun())
 	sound.emit("sleep")
+
+func nap_fun() -> int:
+	return 24 if has_skill("power_nap") else 12
 
 func read_book() -> void:
 	if time + 60.0 >= PASS_OUT:
@@ -1233,9 +1216,9 @@ func pet_hens() -> void:
 	hens_day = day
 	var fv := 16 if has_skill("gentle_hands") else 8
 	pass_time(15)
-	fun = minf(100, fun + fv)
 	if has_skill("happy_herd"):
-		energy = minf(100, energy + 6)
+		fv += 6
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The hens cluck happily. Fun +%d" % fv)
 
@@ -1246,9 +1229,9 @@ func brush_cows() -> void:
 	cows_day = day
 	var fv := 20 if has_skill("gentle_hands") else 10
 	pass_time(20)
-	fun = minf(100, fun + fv)
 	if has_skill("happy_herd"):
-		energy = minf(100, energy + 6)
+		fv += 6
+	fun = minf(100, fun + fv)
 	gain_xp(3)
 	say("The cows lean into the brush. Fun +%d" % fv)
 
@@ -1547,15 +1530,11 @@ func new_day(passed_out: bool) -> Array:
 	day += 1
 	if passed_out:
 		time = 480.0
-		energy = 55.0
 		fun = maxf(0, fun - 10)
 		rep.append("You dozed off outside and woke up stiff at 8am.")
 	else:
-		var late := maxf(0, time - 1380.0)
 		time = DAY_START
-		energy = 100.0 if has_skill("early_riser") else clampf(100.0 - late / 6.0, 70, 100)
-		fun = minf(100, fun + 4 * comfort())
-	hunger = maxf(0, hunger - 15)
+		fun = minf(100, fun + 10 + 4 * comfort() + (10 if has_skill("early_riser") else 0))
 	meal = {}
 	served = ""
 	var se := season()
@@ -1799,8 +1778,7 @@ func picnic() -> void:
 	picnic_day = day
 	pass_time(40)
 	fun = minf(100, fun + 20)
-	hunger = minf(100, hunger + 10)
-	say("Bread, cheese and a view of the pond. Fun +20, Hunger +10")
+	say("Bread, cheese and a view of the pond. Fun +20")
 
 func _new_day_woodwork(rep: Array, se: int, passed_out: bool) -> void:
 	var regrow := 1.0 / chop_cfg("regrow_days")
@@ -1820,7 +1798,7 @@ func _new_day_woodwork(rep: Array, se: int, passed_out: bool) -> void:
 	if built.get("compost", false):
 		compost_wait = mini(6, compost_wait + 1)
 	if built.get("stove", false) and se == 3 and not passed_out:
-		energy = maxf(energy, 100.0)
+		fun = minf(100, fun + 10)
 
 # ---------------- foraging & villagers ----------------
 ## Scatters today's wild finds over the forage spots: 9 a day, in season.
@@ -1886,7 +1864,7 @@ var last_saved := ""
 
 func save_game() -> bool:
 	var d := {
-		"money": money, "day": day, "time": time, "energy": energy, "hunger": hunger, "fun": fun,
+		"money": money, "day": day, "time": time, "fun": fun,
 		"inv": inv, "seeds": seeds, "ferts": ferts, "sel_fert": sel_fert, "feed": feed, "fuel": fuel, "hopper": hopper,
 		"hop_cap": hop_cap, "imps": imps, "chickens": chickens, "cows": cows, "pigs": pigs, "sheep": sheep, "truffle_wait": truffle_wait, "wool_grow": wool_grow, "pigs_day": pigs_day, "sheep_day": sheep_day, "eggs_wait": eggs_wait,
 		"milk_wait": milk_wait, "decor": decor, "paint": paint, "look": Wardrobe.now, "friend": friend, "talked_day": talked_day,
@@ -1946,8 +1924,6 @@ func load_game() -> bool:
 	money = float(d.get("money", money))
 	day = int(d.get("day", 1))
 	time = float(d.get("time", DAY_START))
-	energy = float(d.get("energy", 100))
-	hunger = float(d.get("hunger", 80))
 	fun = float(d.get("fun", 70))
 	for k in d.get("inv", {}):
 		inv[k] = int(d["inv"][k])
@@ -2225,12 +2201,11 @@ func party_cake() -> bool:
 	party["sung"] = true
 	var who := birthday()
 	fun = minf(100, fun + float(BDAYS["fun"]) * (2.0 if who == "you" else 1.0))
-	hunger = minf(100, hunger + float(BDAYS["hunger"]))
 	for id in BDAYS["people"]:
 		befriend(id, int(BDAYS["friend"]) if id == who else int(BDAYS["guests"]))
 	stats["parties"] = int(stats.get("parties", 0)) + 1
 	gain_xp(10)
-	say("%s  Fun +%d, Hunger +%d" % ["A big slice of your own birthday cake!" if who == "you" else "Cake with %s and friends." % first_name(who), int(BDAYS["fun"]) * (2 if who == "you" else 1), int(BDAYS["hunger"])])
+	say("%s  Fun +%d" % ["A big slice of your own birthday cake!" if who == "you" else "Cake with %s and friends." % first_name(who), int(BDAYS["fun"]) * (2 if who == "you" else 1)])
 	if not "party" in keepsakes:
 		keepsakes.append("party")
 		say("You get to keep the party hat! Try it on at the mirror at home.")
@@ -2412,9 +2387,9 @@ func spawn_digs() -> void:
 		if forage.all(func(f): return Vector2(f["x"], f["z"]).distance_to(p) > 3.0):
 			digs.append([p.x, p.y])
 
-## Digs up one of today's spots. Returns what it was, or "" if you're too tired.
+## Digs up one of today's spots. Returns what it was, or "" if it's gone.
 func dig_up(i: int) -> String:
-	if i < 0 or i >= digs.size() or not use_energy(float(WILD["dig_energy"])):
+	if i < 0 or i >= digs.size():
 		return ""
 	digs.remove_at(i)
 	var k := pick_wild(wild_chances("finds"))
@@ -2509,10 +2484,10 @@ func rock(level: int, i: int) -> Dictionary:
 func pickaxe() -> Dictionary:
 	return PLACES["mine"]["picks"][int(mining["pick"])]
 
-## The last swing: it's in the bag. Returns what you got and how many, or {} if you're worn out.
+## The last swing: it's in the bag. Returns what you got and how many, or {} if it's gone already.
 func break_rock(level: int, i: int) -> Dictionary:
 	var gone: Array = mine_today()["broken"][level]
-	if i in gone or not use_energy(float(pickaxe()["energy"])):
+	if i in gone:
 		return {}
 	var got := rock(level, i)
 	gone.append(i)
@@ -2642,10 +2617,10 @@ func help_count(key: String) -> int:
 
 func help_do(key: String, i: int) -> bool:
 	var st := help_state(key)
-	if st["won"] or int(st["done"][i]) == 1 or not use_energy(1.5):
+	if st["won"] or int(st["done"][i]) == 1:
 		return false
 	st["done"][i] = 1
-	pass_time(4)
+	work(4)
 	gain_xp(2)
 	var f := neighbour(key)
 	say("%s  %d of %d" % [help_job(key)["each"], help_count(key), int(f["count"])])
@@ -2656,8 +2631,7 @@ func help_do(key: String, i: int) -> bool:
 	var pay: float = roundf(float(f["pay"]) * (1.25 if has_skill("good_neighbour") else 1.0))
 	money += pay
 	stats["earned"] = float(stats["earned"]) + pay
-	hunger = minf(100, hunger + float(f["food"]))
-	fun = minf(100, fun + 12)
+	fun = minf(100, fun + 15)
 	befriend(String(f["host"]), int(f["friend"]))
 	gain_xp(12)
 	var got := []
@@ -2778,10 +2752,9 @@ func enjoy(id: String) -> void:
 	enjoyed[id] = day
 	pass_time(mins)
 	var bits: Array[String] = []
-	for k in ["fun", "energy", "hunger"]:
-		if u.has(k):
-			set(k, minf(100, float(get(k)) + float(u[k])))
-			bits.append("%s +%d" % [String(k).capitalize(), int(u[k])])
+	if u.has("fun"):
+		fun = minf(100, fun + float(u["fun"]))
+		bits.append("Fun +%d" % int(u["fun"]))
 	say("%s %s" % [u["say"], ", ".join(bits)])
 
 ## A coin down the well. Mostly you just feel lucky. Now and then something comes of it.
@@ -2803,8 +2776,8 @@ func wish() -> void:
 		seeds[k] = int(seeds[k]) + 5
 		say("Plop! There's a little packet in the bucket: 5 %s seeds.  Fun +10" % String(CROPS[k]["name"]).to_lower())
 	elif r < 0.55:
-		energy = minf(100, energy + 15)
-		say("Plop! A warm breeze comes up from the well.  Fun +10, Energy +15")
+		fun = minf(100, fun + 10)
+		say("Plop! A warm breeze comes up from the well.  Fun +20")
 	else:
 		say("Plop! You're not telling anyone what you wished for.  Fun +10")
 	gain_xp(3)
@@ -2981,20 +2954,14 @@ func buy_treat(t: Dictionary) -> bool:
 		stats["cider"] = true
 	town_today()["ate"].append(t["name"])
 	pass_time(float(t["minutes"]))
-	hunger = minf(100, hunger + float(t["hunger"]))
 	fun = minf(100, fun + float(t["fun"]))
-	energy = minf(100, energy + float(t["energy"]))
 	did.emit("eat", 1)
 	say("%s. %s" % [t["name"], treat_text(t)])
 	sound.emit("eat")
 	return true
 
 func treat_text(t: Dictionary) -> String:
-	var bits := []
-	for k in ["hunger", "fun", "energy"]:
-		if int(t[k]) > 0:
-			bits.append("%s +%d" % [k.capitalize(), int(t[k])])
-	return ", ".join(bits)
+	return "Fun +%d" % int(t["fun"])
 
 func soup() -> Dictionary:
 	var s: Dictionary = TOWN["soup"].duplicate()
@@ -3074,8 +3041,8 @@ func warm_up() -> void:
 		return
 	town_today()["fire"] = true
 	pass_time(float(TOWN["fire"]["minutes"]))
-	energy = minf(100, energy + float(TOWN["fire"]["energy"]))
-	say("Toasty. Energy +%d" % int(TOWN["fire"]["energy"]))
+	fun = minf(100, fun + float(TOWN["fire"]["fun"]))
+	say("Toasty. Fun +%d" % int(TOWN["fire"]["fun"]))
 
 func style_def(kind: String, id: String) -> Dictionary:
 	for s in TOWN["styles"][kind]:
@@ -3203,8 +3170,6 @@ func visit_tea() -> bool:
 	var t: Dictionary = VISITS["tea"]
 	pass_time(float(t["minutes"]))
 	fun = minf(100, fun + float(t["fun"]))
-	hunger = minf(100, hunger + float(t["hunger"]))
-	energy = minf(100, energy + float(t["energy"]))
 	befriend(visit["id"], int(VISITS["friend_tea"]))
 	stats["teas"] = int(stats.get("teas", 0)) + 1
 	gain_xp(8)
@@ -3262,8 +3227,6 @@ func event_do(i: int, v: int = 1) -> bool:
 	if i < 0 or i >= st["done"].size() or int(st["done"][i]) >= event_steps():
 		return false
 	if e["key"] == "snow":
-		if not use_energy(1.5):
-			return false
 		v = int(st["done"][i]) + 1
 		pass_time(5)
 	st["done"][i] = v
@@ -3313,7 +3276,6 @@ func treat(id: String) -> void:
 	if not event_on("pumpkins") or id in event_state()["treats"]:
 		return
 	event_state()["treats"].append(id)
-	hunger = minf(100, hunger + 6)
 	fun = minf(100, fun + 5)
 	befriend(id, 1)
 	sound.emit("pickup")

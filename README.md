@@ -3,7 +3,7 @@
 A cozy, realistic-looking 3D farming life sim made with the Godot 4.3 engine.
 It combines big-machine field work (tractor, plow, seeder, harvester, sprayer, fuel,
 grain hopper, silo, market prices, buying land) with home-life sim gameplay
-(needs, mood, cooking, sleeping, decorating and painting your house, a friendship
+(mood, cooking, sleeping, decorating and painting your house, a friendship
 with your neighbour Rosa, animals and fishing).
 
 You play in first person on foot (the dot in the middle of the screen is where
@@ -79,7 +79,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 - **Home:** step through the front door into your farmhouse. Go to bed, cook at the stove, read by the window,
   doze by the fire, decorate at the easel, or look through the farm journal at the desk.
 - **Selling:** Rosa's market stand east of the house. Prices change daily.
-- **Needs:** Energy, Hunger and Fun. Sleep, nap, cook, read, sit on the bench or swing,
+- **Fun:** the one thing to keep up. Sleep, nap, cook, read, sit on the bench or swing,
   cuddle the hens, brush the cows, fish, chat with Rosa.
   A Joyful mood gives +10% sale prices.
 - **Seasons:** 7 days each. Frost in winter kills crops outdoors; it's a time to chop wood, build, fish and look after animals (or grow in the greenhouse).
@@ -100,7 +100,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 - **Woodcutting and building:** fell grown trees in the woodlot southwest of the fields (look at a tree and press
   interact three times). Stumps sprout and regrow in about six days. Take the lumber to the workbench in the
   woodshed east of the house and build a picnic table by the pond, a compost bin (free fertilizer every morning),
-  beehives (honey to sell or deliver), a wood stove (home comfort, full energy on winter mornings) and a
+  beehives (honey to sell or deliver), a wood stove (home comfort, brighter winter mornings) and a
   greenhouse whose 12 beds grow any crop in any season, safe from the winter frost. Spare lumber sells as firewood.
 - **A living valley:** every morning wild things turn up around the farm, the woodlot and the pond: mushrooms
   (spring, autumn), blackberries (summer, autumn), holly (winter) and fallen branches (lumber). Look for the

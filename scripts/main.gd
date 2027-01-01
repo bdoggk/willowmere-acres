@@ -407,6 +407,7 @@ var neighbours: Node3D
 var visits: Node3D
 var tour: Node3D               # Rosa's tour for a new farm
 var pond: Node3D               # the boat, the fish and the shoals
+var lean: Lean                # lighter drawing for phones and handhelds
 var tree_kit := {}             # the meshes and materials trees are made from
 var home: Room
 var stable: Room
@@ -527,6 +528,12 @@ func _ready() -> void:
 	visits.register(interactables)
 	party.register(interactables)
 	pond.register(interactables)
+	if Lean.wanted():
+		for n in [grass_inst, pen_grass, fern_inst, litter_inst]:
+			n.set_meta("patchy", true)
+		lean = Lean.new()
+		add_child(lean)
+		lean.start()
 	apply_gfx()
 	var scripted := false
 	for a in OS.get_cmdline_user_args():
@@ -649,15 +656,26 @@ func apply_gfx() -> void:
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
 	var n := grass_inst.multimesh.instance_count
-	grass_inst.multimesh.visible_instance_count = [n / 5, (n * 2) / 5, (n * 3) / 5, -1][q]
+	Lean.show_share(grass_inst.multimesh, [n / 5, (n * 2) / 5, (n * 3) / 5, -1][q])
 	cam_attr.dof_blur_far_enabled = q >= 2
 	# Phones (Mobile renderer): 4x MSAA and 8K shadow maps cost a lot of memory there,
 	# and 4x MSAA crashed some drivers in testing, so keep to 2x and 4K.
 	# (--phone on the command line tests this on a computer.)
 	if OS.has_feature("mobile") or "--phone" in OS.get_cmdline_user_args():
-		if get_viewport().msaa_3d > Viewport.MSAA_2X:
-			get_viewport().msaa_3d = Viewport.MSAA_2X
-		RenderingServer.directional_shadow_atlas_set_size(mini([2048, 4096, 4096, 8192][q], 4096), true)
+		get_viewport().msaa_3d = Viewport.MSAA_2X   # next to nothing on a phone's chip, and smoother than a blur over the top
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		cam_attr.dof_blur_far_enabled = false
+		RenderingServer.directional_shadow_atlas_set_size([1536, 2048, 4096, 4096][q], true)
+		# two shadow maps rather than four: each one draws the farm again
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_split_1 = 0.22
+		sun.directional_shadow_max_distance = [40.0, 60.0, 85.0, 120.0][q]
+		sun.directional_shadow_fade_start = 0.75
+		RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+		env.sky.radiance_size = Sky.RADIANCE_SIZE_128
+		if lean:
+			lean.quality(q)
+	Engine.max_fps = G.fps
 
 func apply_display() -> void:
 	var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
@@ -1081,6 +1099,7 @@ func _build_nature() -> void:
 	for mm in [[tmm, bark], [ptm, bark], [canopy_mm, leaves], [pine_mm, needles]]:
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm[0]
+		inst.set_meta("patchy", true)
 		inst.material_override = mm[1]
 		add_child(inst)
 	_woodland_floor(woodwork.pts)
@@ -1111,6 +1130,7 @@ func _build_nature() -> void:
 	grass_inst.multimesh = gmm
 	grass_mat = B.foliage_mat("grasstuft_a", 0.35, 0.01, 0.42, 0.06, 0.45)
 	grass_mat.set_shader_parameter("fade_far", 60.0)
+	grass_inst.set_meta("fades", 60.0)
 	grass_inst.material_override = grass_mat
 	grass_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grass_inst.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -1142,6 +1162,7 @@ func _build_nature() -> void:
 	graze_mesh = gmesh
 	pen_grass = MultiMeshInstance3D.new()
 	pen_grass.multimesh = pmm
+	pen_grass.set_meta("fades", 60.0)
 	pen_grass.material_override = grass_mat
 	pen_grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pen_grass.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -1209,6 +1230,7 @@ func _build_nature() -> void:
 		bush_seeds.append(rng.randf())
 	var binst := MultiMeshInstance3D.new()
 	binst.multimesh = bush_mm
+	binst.set_meta("patchy", true)
 	bush_mat = Nature.puff_mat("puffleaf_a", 0.01, 1.5)
 	binst.material_override = bush_mat
 	add_child(binst)
@@ -1316,7 +1338,7 @@ func _apply_season() -> void:
 		pm.set_shader_parameter("grass_col", ga.darkened(0.1) if se != 3 else Color("d8dde0"))
 	if bush_mm:
 		for i in range(bush_mm.instance_count):
-			bush_mm.set_instance_color(i, leaf_colour("bush", se, bush_seeds[i]))
+			Lean.paint(bush_mm, i, leaf_colour("bush", se, bush_seeds[i]))
 	bush_mat.set_shader_parameter("blossom", [0.16, 0.08, 0.0, 0.0][se])
 	grass_inst.visible = se != 3
 	if pen_grass:
@@ -1340,9 +1362,9 @@ func _apply_season() -> void:
 		f.set_winter(se == 3)
 		f.set_grass_visible(se != 3)
 	for i in range(canopy_mm.instance_count):
-		canopy_mm.set_instance_color(i, leaf_colour("tree", se, tree_seeds[i]))
+		Lean.paint(canopy_mm, i, leaf_colour("tree", se, tree_seeds[i]))
 	for i in range(pine_mm.instance_count):
-		pine_mm.set_instance_color(i, leaf_colour("pine", se, pine_seeds[i]))
+		Lean.paint(pine_mm, i, leaf_colour("pine", se, pine_seeds[i]))
 	if neighbours:
 		neighbours.season()
 	rain.emitting = G.weather == "rain"
@@ -3324,8 +3346,6 @@ func at_sea() -> bool:
 var float_y := 0.08      # how high the float sits: the pond, or the sea
 
 func _start_fishing() -> void:
-	if not (pond.aboard and G.has_skill("strong_rower")) and not G.use_energy(2):
-		return
 	var from := player.global_position
 	var to := Vector3(-sin(yaw), 0, -cos(yaw)) if pond.aboard or at_sea() else POND - from
 	to.y = 0
@@ -3459,9 +3479,6 @@ func _use_tool() -> void:
 		return
 	var f: Node3D = hit["f"]
 	var i: int = hit["i"]
-	if G.energy < 3:
-		G.use_energy(0)
-		return
 	var r := ""
 	match tool:
 		0:
@@ -3471,17 +3488,13 @@ func _use_tool() -> void:
 				G.inv[res[0]] = int(G.inv[res[0]]) + int(res[1])
 				G.stats["harvested"] = int(G.stats["harvested"]) + int(res[1])
 				G.gain_xp(int(res[1]) * 0.15)
-				G.use_energy(0.6)
 				_toast_once("harv", "+%d %s" % [int(res[1]), G.ITEMS[res[0]]["name"].to_lower()], 0.8)
 				r = "ok"
 		1:
 			r = f.act(i, "plow")
-			if r == "ok":
-				G.use_energy(1.5)
 		2:
 			r = f.act(i, "seed")
 			if r == "ok":
-				G.use_energy(0.5)
 				if not f.def.get("greenhouse", false):
 					_frost_check()
 		3:
@@ -3494,15 +3507,11 @@ func _use_tool() -> void:
 					if j >= 0 and f.act(j, "water") == "ok":
 						sparks.burst("water", f.cell_center(j))
 						r = "ok"
-			if r == "ok":
-				G.use_energy(0.8)
 		4:
 			r = f.act(i, "fert")
-			if r == "ok":
-				G.use_energy(0.5)
 	if r == "ok":
 		G.did.emit(["harvest", "hoe", "sow", "water", "fert"][tool], 1)
-		G.pass_time(1)
+		G.work(1)
 		sfx.play(["harvest", "hoe", "seeds", "water", "fert"][tool])
 		var at: Vector3 = f.cell_center(i)
 		sparks.burst(["leaf", "soil", "seed", "water", "fert"][tool], at)
@@ -4263,7 +4272,7 @@ func _process(delta: float) -> void:
 	_mouse_capture(paused)
 	if not paused:
 		G.time += delta * G.MIN_PER_SEC
-		G.tick_needs(delta * G.MIN_PER_SEC, driving and tractor.lowered)
+		G.tick_needs(delta * G.MIN_PER_SEC)
 		if G.time >= G.PASS_OUT:
 			_new_day(true)
 			return

@@ -482,9 +482,6 @@ func strike(i: int) -> void:
 	if resting > 0.0 or not rocks[i]["node"].visible:
 		return
 	var pick := G.pickaxe()
-	if G.energy < float(pick["energy"]):
-		G.use_energy(float(pick["energy"]))          # says you're too tired
-		return
 	var r: Dictionary = rocks[i]
 	var n: Node3D = r["node"]
 	resting = 0.55

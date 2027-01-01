@@ -1,7 +1,6 @@
 {
 	"chop": {
 		"swings": 3,
-		"energy": 4,
 		"minutes": 4,
 		"wood_min": 4,
 		"wood_max": 6,
@@ -14,7 +13,7 @@
 			"name": "Picnic table",
 			"wood": 12,
 			"price": 0,
-			"desc": "A sturdy table in the shade by the pond. Stop for lunch once a day: Fun +20, Hunger +10."
+			"desc": "A sturdy table in the shade by the pond. Stop for lunch once a day: Fun +20."
 		},
 		{
 			"id": "compost",
@@ -35,7 +34,7 @@
 			"name": "Wood stove",
 			"wood": 30,
 			"price": 400,
-			"desc": "A cast-iron stove for the farmhouse. Home comfort +2, and in winter you wake with full energy."
+			"desc": "A cast-iron stove for the farmhouse. Home comfort +2, and Fun +10 on winter mornings."
 		},
 		{
 			"id": "greenhouse",

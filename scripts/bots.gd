@@ -288,7 +288,7 @@ func _walk_to(target: Vector3, tol: float = 1.3, max_s: float = 120.0) -> bool:
 		var remaining := p.distance_to(_flat(target))
 		if remaining < tol:
 			break
-		if remaining > 18.0 and not jog and G.energy > 30:
+		if remaining > 18.0 and not jog:
 			await _press(JOY_BUTTON_LEFT_STICK)
 			jog = true
 		while i < path.size() - 1 and p.distance_to(path[i]) < 1.1:
@@ -663,13 +663,13 @@ func _check_state() -> void:
 		_issue("pad_lost", "bug", "Controller mode switched off by itself (task: %s)" % cur_task)
 		_axis(JOY_AXIS_LEFT_X, 0.8)
 		_axis(JOY_AXIS_LEFT_X, 0.0)
-	for k in ["money", "energy", "hunger", "fun", "fuel", "time", "xp"]:
+	for k in ["money", "fun", "fuel", "time", "xp"]:
 		var v := float(G.get(k))
 		if _bad(v):
 			_issue("nan", "bug", "%s is %s" % [k, str(v)])
 	if G.money < -0.01:
 		_issue("money_negative", "bug", "Money went negative: %.2f" % G.money)
-	for k in ["energy", "hunger", "fun"]:
+	for k in ["fun"]:
 		var v := float(G.get(k))
 		if v < -0.01 or v > 100.01:
 			_issue("need_range", "bug", "%s out of range: %.2f" % [k, v])
@@ -718,7 +718,7 @@ func _check_state() -> void:
 
 ## Each morning: record the day, and check a save survives a load unchanged.
 func _on_new_day() -> void:
-	daily.append({"day": G.day, "money": snappedf(G.money, 0.01), "energy": int(G.energy), "season": G.season_name(), "weather": G.weather, "xp": int(G.xp), "level": G.level()})
+	daily.append({"day": G.day, "money": snappedf(G.money, 0.01), "season": G.season_name(), "weather": G.weather, "xp": int(G.xp), "level": G.level()})
 	_log("new day: money %s, %s, %s" % [G.money_text(G.money), G.season_name(), G.weather])
 	_write_report()
 	G.save_game()
@@ -773,19 +773,21 @@ func _count(fid: String) -> Dictionary:
 				r["stubble"] += 1
 	return r
 
-func _eat_if_hungry() -> void:
-	if G.hunger > 45 and G.energy > 25:
+## Once a day: in for a bite to eat, and a nap if the day's been dull.
+func _eat() -> void:
+	if G.pantry_day == G.day:
 		return
 	cur_task = "eating"
 	if await _room_spot("Go inside your home", "Cook in the kitchen"):
 		await _tab("Kitchen")
-		if G.hunger <= 45:
-			if not await _menu_press("Pantry snack", "Eat"):
-				if not await _cook_something() and G.money > 200:
-					await _menu_press("Order a pizza", "Order")
-		if G.energy < 25 and G.time < 18 * 60:
-			await _tab("Rest")
-			await _menu_press("Take a nap", "Nap")
+		if not await _menu_press("Pantry snack", "Eat"):
+			_issue("snack", "bot", "No pantry snack at %s" % _clock())
+		if G.fun < 45.0:
+			if not await _cook_something() and G.money > 200:
+				await _menu_press("Order a pizza", "Order")
+			if G.time < 17 * 60:
+				await _tab("Rest")
+				await _menu_press("Take a nap", "Nap")
 		await _close_all()
 
 func _sleep() -> void:
@@ -795,7 +797,7 @@ func _sleep() -> void:
 		await _tab("Rest")
 		var d0 := G.day
 		if not await _menu_press("Sleep until morning", "Sleep"):
-			_issue("sleep", "bot", "Sleep button not available at %s (energy %d)" % [_clock(), int(G.energy)])
+			_issue("sleep", "bot", "Sleep button not available at %s" % _clock())
 			await _close_all()
 			return
 		await _frames(10)
@@ -1055,7 +1057,7 @@ func _buy_seeds() -> void:
 		await _close_all()
 
 func _day_farmer() -> void:
-	await _eat_if_hungry()
+	await _eat()
 	var fid := "A"
 	var c := _count(fid)
 	_log("field %s: %s" % [fid, str(c)])
@@ -1088,7 +1090,7 @@ func _day_farmer() -> void:
 	await _sell_all()
 	await _buy_seeds()
 	await _hand_water(fid, 12)
-	await _eat_if_hungry()
+	await _eat()
 	if G.money > 2600 and not G.imps.get("sprayer", false):
 		cur_task = "buying the sprayer"
 		if await _interact_at("Rosa's market stand"):
@@ -1106,7 +1108,7 @@ func _hand_water(fid: String, n: int) -> void:
 	var f := _field(fid)
 	var done := 0
 	for i in range(G.cells[fid].size()):
-		if done >= n or G.energy < 20:
+		if done >= n:
 			break
 		var c: Dictionary = G.cells[fid][i]
 		if int(c["s"]) != 2 or c["w"] or c["d"]:
@@ -1140,7 +1142,7 @@ func _use_on_plot(f: Node, i: int) -> bool:
 
 # ---------------------------------------------------------------- rancher
 func _day_rancher() -> void:
-	await _eat_if_hungry()
+	await _eat()
 	await _check_mail()
 	await _visit_fair()
 	await _visit_event()
@@ -1190,7 +1192,7 @@ func _day_rancher() -> void:
 			if stop[0] == "Chicken coop":
 				await _shot("coop", "Rancher at the chicken coop")
 			await _close_all()
-	await _eat_if_hungry()
+	await _eat()
 	# a few hand-planted potatoes by the field edge
 	await _hand_plant("A", 6)
 	await _sell_all()
@@ -1202,7 +1204,7 @@ func _hand_plant(fid: String, n: int) -> void:
 	var done := 0
 	cur_task = "hand planting"
 	for i in range(G.cells[fid].size()):
-		if done >= n or G.energy < 25:
+		if done >= n:
 			break
 		var c: Dictionary = G.cells[fid][i]
 		var s := int(c["s"])
@@ -1359,7 +1361,7 @@ func _settings_tour() -> void:
 	await _close_all()
 
 func _day_life() -> void:
-	await _eat_if_hungry()
+	await _eat()
 	if G.day % 2 == 1:
 		await _settings_tour()
 	await _learn_skills()
@@ -1475,7 +1477,7 @@ func _gardening() -> void:
 	if G.garden.size() + G.shed.size() != had:
 		_issue("garden", "bug", "Had %d garden pieces, now %d" % [had, G.garden.size() + G.shed.size()])
 	_log("garden: %d out, %d in the shed" % [G.garden.size(), G.shed.size()])
-	if not G.lunch.is_empty() and G.hunger < 90:
+	if not G.lunch.is_empty() and G.meal.is_empty():
 		var n: int = G.lunch.size()
 		await _press(JOY_BUTTON_DPAD_LEFT)
 		await _frames(3)
@@ -1567,7 +1569,7 @@ func _woodcut(n: int) -> void:
 	var ww: Node3D = m.woodwork
 	var felled := 0
 	for i in range(ww.pts.size()):
-		if felled >= n or G.energy < 30:
+		if felled >= n:
 			break
 		if float(G.trees[i]) < 1.0:
 			continue
@@ -1670,7 +1672,7 @@ func _chat_villagers() -> void:
 ## Walks out to one of the neighbours, helps with the day's job, and walks home.
 func _visit_neighbour(key: String) -> void:
 	var nb: Node3D = m.neighbours
-	if nb.away(key) != "" or G.energy < 25.0 or G.help_state(key)["won"]:
+	if nb.away(key) != "" or G.help_state(key)["won"]:
 		return
 	cur_task = "visiting %s" % G.neighbour(key)["name"]
 	if not await _interact_at("Read the signpost"):
@@ -1684,7 +1686,7 @@ func _visit_neighbour(key: String) -> void:
 	var c: Vector3 = nb.centre(key)
 	await _walk_to(c + Vector3(0, 0, 22.0), 1.2, 30.0)   # in through the gateway
 	var tries := 0
-	while not G.help_state(key)["won"] and nb.here == key and G.energy > 8.0 and tries < 18:
+	while not G.help_state(key)["won"] and nb.here == key and tries < 18:
 		tries += 1
 		var spot := Vector3.ZERO
 		for s in nb.spots():
@@ -1711,7 +1713,7 @@ func _visit_neighbour(key: String) -> void:
 		await _press(JOY_BUTTON_X)
 		await _frames(4)
 	_log("%s: %d of %d" % [G.neighbour(key)["name"], G.help_count(key), int(G.neighbour(key)["count"])])
-	if not G.help_state(key)["won"] and G.energy > 8.0:
+	if not G.help_state(key)["won"]:
 		_issue("neighbours", "bug", "Couldn't finish the job at %s (%s)" % [key, G.help_state(key)["done"]])
 	if key == "loom":
 		await _walk_to(c + Vector3(6.0, 0, -6.5), 1.0, 40.0)
@@ -1782,7 +1784,7 @@ func _visit_cove() -> void:
 ## Down the old mine: rocks on every level that's open.
 func _visit_mine() -> void:
 	var nb: Node3D = m.neighbours
-	if nb.away("mine") != "" or G.time > 17.0 * 60.0 or G.energy < 30.0:
+	if nb.away("mine") != "" or G.time > 17.0 * 60.0:
 		return
 	cur_task = "down the old mine"
 	if not await _interact_at("Read the signpost"):
@@ -1812,7 +1814,7 @@ func _visit_mine() -> void:
 	for level in range(3):
 		await _shot("cave%d" % level, String(G.PLACES["mine"]["levels"][level]["name"]))
 		for i in range(m.room.rocks.size()):
-			if G.energy < 25.0 or not m.room.rocks[i]["node"].visible:
+			if not m.room.rocks[i]["node"].visible:
 				continue
 			var goal: Vector3 = m.room.position + m.room.rocks[i]["at"]
 			if not await _cave_walk(goal, 1.45):
@@ -1822,7 +1824,7 @@ func _visit_mine() -> void:
 				if m.room.rocks[i]["node"].visible:
 					await _press(JOY_BUTTON_X)
 					await _wait(0.7)
-			if m.room.rocks[i]["node"].visible and G.energy > 6.0:
+			if m.room.rocks[i]["node"].visible:
 				_issue("mine", "bug", "Rock %d on level %d won't break (prompt '%s')" % [i, level, m.hud.prompt_lbl.text])
 		if level == 2 or not G.mine_open(level + 1):
 			break
@@ -2007,7 +2009,7 @@ func _visit_event() -> void:
 	cur_task = "joining in the %s" % e["name"]
 	var label: String = {"eggs": "Pick up the painted egg", "fireworks": "Light the rocket", "pumpkins": "Carve the pumpkin", "snow": "Build the snowman"}[e["key"]]
 	for go in range(int(e["count"]) * G.event_steps()):
-		if not G.event_open() or G.energy < 8.0:
+		if not G.event_open():
 			break
 		var spot := Vector3.ZERO
 		for it in m.interactables:

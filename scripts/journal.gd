@@ -737,8 +737,6 @@ func _build_character() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 8)
 	v.add_child(gap)
-	_bar(v, "Energy", G.energy, UI.BUTTER_DK)
-	_bar(v, "Hunger", G.hunger, Color("d9774f"))
 	_bar(v, "Fun", G.fun, UI.SKY)
 	_bar(v, "Friendship with Rosa", float(G.friend), ACCENT)
 	var gap2 := Control.new()
@@ -931,31 +929,41 @@ func _build_goals() -> void:
 	var pc := _card(Vector2(32, 16), true)
 	var r := VBoxContainer.new()
 	r.add_theme_constant_override("separation", 3)
-	r.custom_minimum_size = Vector2(500, 0)
+	r.custom_minimum_size = Vector2(700, 0)
 	pc.add_child(r)
 	var done := G.GOALS.filter(func(gl): return gl["id"] in G.goals_done).size()
 	r.add_child(_lbl("Valley goals  ·  %d of %d" % [done, G.GOALS.size()], 21, ACCENT_HI, serif))
-	r.add_child(UI.stitch(500))
-	for gl in G.GOALS:
+	r.add_child(UI.stitch(700))
+	# two columns, read down one and then the other
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 24)
+	r.add_child(cols)
+	var per := ceili(G.GOALS.size() / 2.0)
+	var col: VBoxContainer
+	for i in range(G.GOALS.size()):
+		if i % per == 0:
+			col = VBoxContainer.new()
+			col.custom_minimum_size = Vector2(338, 0)
+			col.add_theme_constant_override("separation", 0)
+			cols.add_child(col)
+		var gl: Dictionary = G.GOALS[i]
 		var is_done: bool = gl["id"] in G.goals_done
 		var val := minf(G.goal_value(String(gl["kind"])), float(gl["target"]))
 		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 10)
-		h.add_child(_lbl(String(gl["title"]), 15, TEXT if not is_done else UI.SAGE_DK, serif))
-		var d := _lbl(String(gl["desc"]), 12, DIM)
-		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		d.clip_text = true
-		h.add_child(d)
+		var tl := _lbl(String(gl["title"]), 14, TEXT if not is_done else UI.SAGE_DK, serif)
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(tl)
 		var right := "Done" if is_done else ("%s / %s" % [_short(val), _short(float(gl["target"]))])
-		h.add_child(_lbl(right + "   " + G.money_text(float(gl["reward"])), 13, UI.SAGE_DK if is_done else TEXT, serif))
-		r.add_child(h)
-		var pb := UI.bar(UI.SAGE if is_done else ACCENT, 7)
+		h.add_child(_lbl(right + "   " + G.money_text(float(gl["reward"])), 12, UI.SAGE_DK if is_done else TEXT, serif))
+		col.add_child(h)
+		col.add_child(_lbl(String(gl["desc"]), 11, DIM))
+		var pb := UI.bar(UI.SAGE if is_done else ACCENT, 5)
 		pb.max_value = float(gl["target"])
 		pb.value = val
-		r.add_child(pb)
+		col.add_child(pb)
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 5)
-		r.add_child(gap)
+		col.add_child(gap)
 
 func _short(v: float) -> String:
 	return ("%.1fk" % (v / 1000.0)).replace(".0k", "k") if v >= 1000.0 else str(int(v))

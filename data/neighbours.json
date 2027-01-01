@@ -3,7 +3,7 @@
  "walk": 15, "open": 6.0, "close": 20.0,
  "farms": [
   {
-   "key": "orchard", "name": "Applecross Orchard", "host": "bakery", "icon": "tomato", "count": 6, "pay": 45, "goods": {"honey": 1}, "food": 30, "friend": 3,
+   "key": "orchard", "name": "Applecross Orchard", "host": "bakery", "icon": "tomato", "count": 6, "pay": 45, "goods": {"honey": 1}, "friend": 3,
    "outfit": "smock", "present": "an orchard smock, with a pocket full of apples",
    "desc": "Mabel's cottage, six old apple trees, and a kitchen window that always has a pie in it.",
    "job": [
@@ -15,7 +15,7 @@
    "done": "Mabel cuts you the biggest slice of pie."
   },
   {
-   "key": "loom", "name": "Loomfield", "host": "weaver", "icon": "lavender", "count": 4, "pay": 45, "goods": {"wool": 2}, "food": 15, "friend": 3,
+   "key": "loom", "name": "Loomfield", "host": "weaver", "icon": "lavender", "count": 4, "pay": 45, "goods": {"wool": 2}, "friend": 3,
    "outfit": "poncho", "present": "a poncho off her very own loom",
    "desc": "Rows of lavender, wool drying in the wind, and four runaway lambs.",
    "job": [
@@ -24,7 +24,7 @@
    "done": "Odessa pours you a mug of lavender tea."
   },
   {
-   "key": "kitchen", "name": "Quint's Kitchen Garden", "host": "chef", "icon": "pot", "count": 6, "pay": 55, "goods": {"tomato": 2, "strawberry": 1}, "food": 35, "friend": 3,
+   "key": "kitchen", "name": "Quint's Kitchen Garden", "host": "chef", "icon": "pot", "count": 6, "pay": 55, "goods": {"tomato": 2, "strawberry": 1}, "friend": 3,
    "outfit": "whites", "present": "a set of cook's whites, freshly ironed",
    "desc": "Everything Arlo cooks comes out of these six beds, and only on the right day.",
    "job": [

@@ -369,8 +369,6 @@ func _home() -> void:
 	G.inv["egg"] = 4
 	G.inv["milk"] = 2
 	G.inv["wheat"] = 9
-	G.hunger = 34.0
-	G.energy = 38.0
 	G.time = 19.5 * 60
 	_start_at(m.HOUSE + Vector3(1.0, 0, 10.4), m.HOUSE)
 	off = Vector3(4.2, 2.8, 6.0)
@@ -540,7 +538,6 @@ func _cook() -> void:
 	G.inv["wheat"] = 9
 	G.inv["potato"] = 6
 	G.xp = G.xp_for(4) + 5.0
-	G.hunger = 30.0
 	G.new_recipes()
 	m.enter_room(m.home)
 	var o: Vector3 = m.home.position

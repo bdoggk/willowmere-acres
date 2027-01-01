@@ -68,9 +68,6 @@ func _dig_spot() -> Node3D:
 func _dig(i: int) -> void:
 	if busy_t > 0.0:
 		return
-	if G.energy < float(G.WILD["dig_energy"]):
-		G.use_energy(float(G.WILD["dig_energy"]))      # says you're too tired
-		return
 	var at: Vector3 = dig_nodes[i].position
 	_reach(1, at)
 	get_tree().create_timer(0.3).timeout.connect(func():

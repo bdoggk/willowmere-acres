@@ -444,7 +444,7 @@ func season() -> void:
 	for k in farms:
 		for l in farms[k].get("leaves", []):
 			for i in range(l[1].size()):
-				l[0].set_instance_color(i, m.leaf_colour(l[2], G.season(), l[1][i]))
+				Lean.paint(l[0], i, m.leaf_colour(l[2], G.season(), l[1][i]))
 
 ## Whoever lives here, at home and pleased to see you.
 func _host(f: Dictionary, id: String, p: Vector3, turn: float) -> void:

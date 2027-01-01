@@ -12,9 +12,9 @@
 			"hello": ["Mind the step, dear! Everything's warm.", "You can smell it from the road, can't you?", "In you come. The buns are just out."],
 			"ask": "The ovens are hungry. I could use %s.",
 			"treats": [
-				{"name": "Sticky bun", "price": 6, "minutes": 5, "hunger": 18, "fun": 6, "energy": 0, "desc": "Still warm. Nobody eats just one, but Mabel is strict."},
-				{"name": "Strawberry tart", "price": 12, "minutes": 10, "hunger": 22, "fun": 12, "energy": 0, "desc": "Mabel's best, with a berry on top."},
-				{"name": "Farmhouse loaf and butter", "price": 10, "minutes": 10, "hunger": 40, "fun": 3, "energy": 0, "desc": "Your wheat, most likely."}
+				{"name": "Sticky bun", "price": 6, "minutes": 5, "fun": 8, "desc": "Still warm. Nobody eats just one, but Mabel is strict."},
+				{"name": "Strawberry tart", "price": 12, "minutes": 10, "fun": 14, "desc": "Mabel's best, with a berry on top."},
+				{"name": "Farmhouse loaf and butter", "price": 10, "minutes": 10, "fun": 8, "desc": "Your wheat, most likely."}
 			]
 		},
 		"inn": {
@@ -23,9 +23,9 @@
 			"hello": ["Come in, come in! Sit anywhere.", "There's a chair by the fire with your name on it.", "Look who it is! What'll it be?"],
 			"ask": "Supper won't cook itself. Could you bring me %s?",
 			"treats": [
-				{"name": "Apple cider", "price": 5, "minutes": 10, "hunger": 5, "fun": 10, "energy": 0, "first_free": true, "desc": "Pressed from the trees at Applecross."},
-				{"name": "Hot chocolate", "price": 8, "minutes": 10, "hunger": 10, "fun": 8, "energy": 10, "desc": "With a marshmallow the size of a fist."},
-				{"name": "Fish pie", "price": 22, "minutes": 25, "hunger": 60, "fun": 10, "energy": 5, "desc": "Mash on top, crispy round the edges."}
+				{"name": "Apple cider", "price": 5, "minutes": 10, "fun": 10, "first_free": true, "desc": "Pressed from the trees at Applecross."},
+				{"name": "Hot chocolate", "price": 8, "minutes": 10, "fun": 12, "desc": "With a marshmallow the size of a fist."},
+				{"name": "Fish pie", "price": 22, "minutes": 25, "fun": 18, "desc": "Mash on top, crispy round the edges."}
 			]
 		},
 		"loom": {
@@ -47,9 +47,9 @@
 		"lines": ["My twin keeps the school, and I keep the things they forgot to teach.", "I never pin anything. Everything here is on a visit, and very well fed.", "An empty shelf is only a promise, you know.", "I knew the day would come when somebody filled that tank."],
 		"full": "Every shelf, every frame, every cushion. Look at it! You did this."
 	},
-	"soup": {"name": "Soup of the day", "price": 14, "minutes": 10, "hunger": 38, "fun": 6, "energy": 8, "kinds": ["Spring pea and mint", "Tomato and basil", "Roast pumpkin", "Leek and potato"], "open": 10, "close": 17},
+	"soup": {"name": "Soup of the day", "price": 14, "minutes": 10, "fun": 12, "kinds": ["Spring pea and mint", "Tomato and basil", "Roast pumpkin", "Leek and potato"], "open": 10, "close": 17},
 	"song": {"from": 18.5, "to": 22.5, "minutes": 40, "fun": 22, "friend": 2, "words": ["Oh, the willow by the water!", "And the swallow in the hay!", "La la la!", "Bring the lanterns, bring the fiddle!", "And we'll sing the sun away!"]},
-	"fire": {"minutes": 30, "energy": 12},
+	"fire": {"minutes": 30, "fun": 7},
 	"wishes": [
 		{"text": "The water sparkles. You feel lucky.", "fun": 8},
 		{"text": "A sparrow lands on the rim and sings at you. That must count.", "fun": 12},

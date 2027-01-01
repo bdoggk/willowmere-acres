@@ -1,5 +1,5 @@
 extends CanvasLayer
-## On-screen interface: status cards, needs, hotbar, prompts, toasts, menus and the title screen.
+## On-screen interface: status cards, hotbar, prompts, toasts, menus and the title screen.
 
 const INK := UI.INK
 const SOFT := UI.SOFT
@@ -98,6 +98,9 @@ func _ready() -> void:
 	journal = JournalScript.new()
 	journal.main = main
 	root.add_child(journal)
+	if Lean.wanted():
+		journal.visibility_changed.connect(_text_size)
+		_text_size()
 	_build_title()
 	_ignore_mouse(lay)
 	_ignore_mouse(toasts)
@@ -346,7 +349,7 @@ func _build_needs() -> void:
 	mh.add_child(UI.icon("smile", 20))
 	mood_lbl = _head("", 16, INK)
 	mh.add_child(mood_lbl)
-	for n in [["energy", "Energy", "bolt", UI.BUTTER_DK], ["hunger", "Hunger", "pot", Color("d9774f")], ["fun", "Fun", "heart", UI.SKY]]:
+	for n in [["fun", "Fun", "heart", UI.SKY]]:
 		var hb := _hbox(6)
 		hb.add_child(UI.icon(n[2], 15, n[3]))
 		var nl := _label(n[1], 13, SOFT)
@@ -576,9 +579,7 @@ func update_hud(driving: bool, tool: int, tractor: Node) -> void:
 		weather_icon.modulate = UI.icon_col(wi)
 	money_lbl.text = G.money_text()
 	mood_lbl.text = G.mood_label()
-	for k in ["energy", "hunger", "fun"]:
-		var v: float = G.get(k)
-		bars[k].value = v
+	bars["fun"].value = G.fun
 	trac_panel.visible = driving
 	if driving:
 		var lw := "lowered" if tractor.lowered else "raised"
@@ -1332,7 +1333,7 @@ func _outpost() -> void:
 			var mine: bool = i <= int(G.mining["pick"])
 			if i < int(G.mining["pick"]):
 				continue
-			_row(pk["name"], "%s  %s to break a rock, %d energy each." % [pk["desc"], ["One swing", "Two swings", "Three swings"][int(pk["hits"]) - 1], int(pk["energy"])],
+			_row(pk["name"], "%s  %s to break a rock." % [pk["desc"], ["One swing", "Two swings", "Three swings"][int(pk["hits"]) - 1]],
 				[["In your bag" if mine else "Buy  " + G.money_text(float(pk["price"])), func(): G.buy_pick(); booth_beam(), i == int(G.mining["pick"]) + 1 and G.money >= float(pk["price"])]])
 		_text("You've broken %d rocks so far. %s" % [int(G.mining["total"]), _deeper()], 15, SOFT)
 	_heading("To eat and drink")
@@ -1760,7 +1761,7 @@ func _calling() -> void:
 			_row("Show them %s" % what, "“%s”" % G.VISITS["people"][villager_id]["asks"][G.visit["wish"]], [["Follow me", func(): v.follow(); close_modal(), true]])
 	if not G.visit["tea"]:
 		var t: Dictionary = G.VISITS["tea"]
-		_row("Tea in the garden", "Takes %d minutes. Fun +%d, Hunger +%d, Energy +%d. Then they'll head home." % [int(t["minutes"]), int(t["fun"]), int(t["hunger"]), int(t["energy"])], [["Put the kettle on", func(): v.tea(), true]])
+		_row("Tea in the garden", "Takes %d minutes. Fun +%d. Then they'll head home." % [int(t["minutes"]), int(t["fun"])], [["Put the kettle on", func(): v.tea(), true]])
 	_row("Say goodbye", "%s has a walk home before supper." % who, [["Goodbye", func(): v.goodbye(); close_modal(), true]])
 
 # ---------------- the wardrobe ----------------
@@ -1949,10 +1950,10 @@ func _home() -> void:
 	_tabs(["Rest", "Kitchen", "Furniture", "Decorate", "Journal"])
 	match cur_tab:
 		"Rest":
-			var can_sleep := G.time >= 18 * 60 or G.energy < 30
-			_row("Sleep until morning", "Restores Energy. Crops grow and animals produce overnight. The game saves." if can_sleep else "It's too early to sleep. Try a nap, or come back after 6pm.",
+			var can_sleep := G.time >= 18 * 60
+			_row("Sleep until morning", "Crops grow and animals produce overnight. The game saves." if can_sleep else "It's too early to sleep. Try a nap, or come back after 6pm.",
 				[["Sleep", func(): main.sleep(), can_sleep]])
-			_row("Take a nap", "2 hours. Energy +%d." % (42 if G.has_skill("power_nap") else 28), [["Nap", func(): G.nap(), true]])
+			_row("Take a nap", "Two hours go by. Fun +%d." % G.nap_fun(), [["Nap", func(): G.nap(), true]])
 			_row("Read a book by the window", "1 hour. Fun +25.", [["Read", func(): G.read_book(), true]])
 			_row("Save the game", "The game also saves every morning, when you quit, and every few minutes (%s, Game)." % G.k("Esc"), [["Save", func(): main.save_now(), true]])
 		"Kitchen":
@@ -2016,10 +2017,10 @@ func _kitchen() -> void:
 		var ready := known.filter(func(r): return G.can_cook(r))
 		dish = (ready if not ready.is_empty() else known)[0]["id"]
 	_recipe_page(G.recipe(dish))
-	_row("Pantry snack", "Bread and jam. Free once a day. Hunger +22.", [["Eat", func(): G.pantry_snack(), G.pantry_day != G.day]])
+	_row("Pantry snack", "Bread and jam. Free once a day. Fun +6.", [["Eat", func(): G.pantry_snack(), G.pantry_day != G.day]])
 	for r in G.RECIPES:
 		if r.has("cost"):
-			_row(r["name"], "%s  ·  Hunger +%d, Fun +%d" % [r["desc"], int(r["hunger"]), int(r["fun"])], [["Order  $%d" % int(r["cost"]), func(): G.cook(r), G.can_cook(r)]])
+			_row(r["name"], "%s  ·  Fun +%d" % [r["desc"], int(r["fun"])], [["Order  $%d" % int(r["cost"]), func(): G.cook(r), G.can_cook(r)]])
 	_heading("Your cookbook  ·  %d of %d cooked" % [G.cooked.size(), list.size()])
 	for q in G.COOKBOOK["rewards"]:
 		if G.cooked.size() < int(q[0]):
@@ -2086,13 +2087,10 @@ func _recipe_page(r: Dictionary) -> void:
 		chip.add_theme_stylebox_override("panel", UI.box(Color("e3efd2") if have >= n else Color("f9dcd3"), 12, 9, 2))
 		chip.add_child(_label("%d %s  (%d)" % [n, "any fish" if k == "fish" else _few(String(G.ITEMS[k]["name"]).to_lower(), n), have], 14, INK))
 		need.add_child(chip)
-	var gain: Array[String] = ["Hunger +%d" % G.meal_hunger(r), "Fun +%d" % int(r["fun"])]
-	if r.has("energy"):
-		gain.append("Energy +%d" % int(r["energy"]))
-	v.add_child(_label("  ·  ".join(gain), 15, INK))
+	v.add_child(_label("Fun +%d" % G.meal_fun(r), 15, INK))
 	if r.has("perk"):
 		var p: Dictionary = G.COOKBOOK["perks"][r["perk"]]
-		var pl := _label("%s for %d hours: %s" % [p["name"], int(r["hours"]), String(p["desc"])], 14, ACCENT_HI)
+		var pl := _label("%s for %d hours: %s" % [p["name"], G.meal_hours(r), String(p["desc"])], 14, ACCENT_HI)
 		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(pl)
 	var bs := HBoxContainer.new()
@@ -2509,13 +2507,13 @@ func _update_tour_card() -> void:
 const PAD_HELP := "Left stick: walk or drive  ·  Click the left stick: jog  ·  Right stick: look around (click it to see your farmer)\nX: interact, get in or out of the tractor\nA: use tool on the plot you look at  ·  In the tractor: raise or lower the implement\nHold LT: item wheel. Point with a stick and let go (in the tractor: implements)\nLB / RB: previous or next tool  ·  Y: next seed or fertilizer  ·  Select: skills  ·  D-pad up: how-to videos  ·  D-pad down: whistle for your horse (in the saddle, A: jump)  ·  Start: settings, save and this help"
 
 func _help_body() -> void:
-	_text("Grow crops, raise animals and look after yourself and your home. Keep Energy, Hunger and Fun up and you'll be Joyful, which gets you better prices.", 17, INK)
+	_text("Grow crops, raise animals and make the place your own. Keep your Fun up and you'll be Joyful, which gets you better prices.", 17, INK)
 	_heading("Controls")
 	_text(PAD_HELP if G.pad else "WASD or arrow keys: walk or drive  ·  Mouse: look around  ·  V: first or third person\nE or right click: interact, get in or out of the tractor\nSpace or left click: use tool on the plot you look at  ·  Mouse wheel: previous or next tool  ·  In the tractor: raise or lower the implement\nHold Tab: item wheel. Point at a tool, seed or fertilizer and let go (in the tractor: implements)\n1 to 5: quick-pick a tool  ·  Q: next seed or fertilizer  ·  K: skills  ·  Shift: jog  ·  R: whistle for your horse (in the saddle, Shift: gallop, Space: jump)  ·  H: this help  ·  F5: save  ·  Esc: settings or close menus", 16, INK)
 	_heading("Farming")
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops outdoors (not in a greenhouse). Use winter to chop wood, build, fish and care for your animals.", 16, INK)
 	_heading("Life")
-	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. If you stay up past 2am, you'll pass out.", 16, INK)
+	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. If you stay up past 2am, you'll doze off where you stand and wake up late.", 16, INK)
 	_heading("Birthdays")
 	_text("Everyone in the valley has a birthday, with a party on the green by the market from 10am to 6pm. Sing, share the cake, and bring a present: it counts double that day. The Friends page in your journal has the dates, and hints about the one thing each neighbour loves best. Set your own birthday at the mirror at home.", 16, INK)
 	_heading("The village")
@@ -2621,12 +2619,30 @@ func _set_display(fs: int, vs: int) -> void:
 	G.save_settings()
 	main.apply_display()
 
+## Everything a bit bigger on a handheld's little screen. The journal fills the page as it is.
+func _text_size() -> void:
+	get_window().content_scale_factor = 1.0 if journal.visible else 1.15
+
+func _set_fps(n: int) -> void:
+	G.fps = n
+	Engine.max_fps = n
+	G.save_settings()
+
+func _set_steady(on: bool) -> void:
+	G.steady = on
+	G.save_settings()
+	main.apply_gfx()
+
 func _menu_graphics() -> void:
-	var desc := ["Fastest. Fewer grass tufts, basic shadows.", "Balanced for older PCs.", "Soft shadows, reflections, light shafts, depth of field.", "Everything on: densest grass, sharpest long shadows."]
+	var desc := ["Fastest, and longest on the battery.", "The best balance for handhelds.", "A sharper picture, and shadows further out.", "Everything on, for the fastest handhelds."] if Lean.wanted() else ["Fastest. Fewer grass tufts, basic shadows.", "Balanced for older PCs.", "Soft shadows, reflections, light shafts, depth of field.", "Everything on: densest grass, sharpest long shadows."]
 	var qb := []
 	for i in range(4):
 		qb.append([G.GFX_NAMES[i], _set_gfx.bind(i), true, G.gfx == i])
 	_row("Quality", desc[G.gfx], qb)
+	if Lean.wanted():
+		_row("Frame rate", "60 is smooth and easy on the battery. 120 is smoother still, and uses more of it.", [["30", _set_fps.bind(30), true, G.fps == 30], ["60", _set_fps.bind(60), true, G.fps == 60], ["120", _set_fps.bind(120), true, G.fps == 120]])
+		_row("Keep it steady", "Softens the picture a touch whenever the game would slow down.", [["On", _set_steady.bind(true), true, G.steady], ["Off", _set_steady.bind(false), true, not G.steady]])
+		return
 	_row("Display", "Fullscreen fills your monitor.", [["Windowed", _set_display.bind(0, -1), true, not G.fullscreen], ["Fullscreen", _set_display.bind(1, -1), true, G.fullscreen]])
 	_row("V-Sync", "Stops screen tearing. Turn off for the highest frame rate.", [["On", _set_display.bind(-1, 1), true, G.vsync], ["Off", _set_display.bind(-1, 0), true, not G.vsync]])
 
