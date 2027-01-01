@@ -128,7 +128,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
 - **The cookbook:** 27 dishes to cook at the stove, each with its own little boost (quick feet, green fingers, angler's luck and
   more) for a few hours. Seven are known from the start; the rest come from levels, friends, fishing and the seasons. Pack up to
   three meals in the lunchbox and eat them anywhere with F. What you cook stands on the kitchen table until morning.
-- **Decorate the garden:** press G out on the farm for 36 pieces in several colours, from stepping stones and rose arches to a
+- **Decorate the garden:** press G out on the farm for 37 pieces in several colours, from stepping stones and rose arches to a
   gazebo, a fountain and a wishing well. Put them anywhere on your own land; fences and hedges click together, lamps light at dusk.
 - **Furnish the farmhouse:** the easel by the front door has a catalogue of furniture, rugs and pictures. Look at any piece, your
   own bed and table included, and pick it up with E; R turns it, Q changes its colour, X sends it to the attic. Green
