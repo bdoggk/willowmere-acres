@@ -14,13 +14,15 @@ const FIXED := [
 	[Vector2(0, -3.5), Vector2(1.25, 0.6), "hearth"], [Vector2(-1.75, -3.7), Vector2(0.33, 0.33), ""],
 	[Vector2(3.55, -3.82), Vector2(2.05, 0.38), "counter"], [Vector2(5.18, -2.45), Vector2(0.45, 0.68), "stove"],
 	[Vector2(5.18, -1.2), Vector2(0.45, 0.48), "fridge"], [Vector2(-5.18, 1.3), Vector2(0.45, 1.15), "window seat"],
-	[Vector2(0, 3.45), Vector2(1.0, 0.75), "door"], [Vector2(1.95, 3.95), Vector2(0.72, 0.25), ""]]
+	[Vector2(0, 3.45), Vector2(1.0, 0.75), "door"], [Vector2(1.95, 3.95), Vector2(0.72, 0.25), ""],
+	[Vector2(5.1, 1.35), Vector2(0.5, 1.95), ""], [Vector2(5.0, 3.72), Vector2(0.6, 0.42), "stairs"]]
 ## And on the walls: which wall, along, up, half size.
 const HUNG := [
 	[0, Vector2(-3.95, 2.1), Vector2(1.25, 0.9)], [0, Vector2(0, 1.9), Vector2(1.4, 2.0)], [0, Vector2(3.6, 1.85), Vector2(2.0, 1.85)],
 	[1, Vector2(0, 1.6), Vector2(1.15, 1.85)], [1, Vector2(1.95, 1.5), Vector2(0.78, 0.66)],
-	[2, Vector2(1.3, 2.05), Vector2(1.42, 1.02)], [3, Vector2(-2.45, 2.9), Vector2(0.9, 0.85)], [3, Vector2(-1.2, 1.0), Vector2(0.5, 1.05)]]
-const NEED := ["stove", "window seat", "hearth"]     # you must always be able to walk up to these
+	[2, Vector2(1.3, 2.05), Vector2(1.42, 1.02)], [3, Vector2(-2.45, 2.9), Vector2(0.9, 0.85)], [3, Vector2(-1.2, 1.0), Vector2(0.5, 1.05)],
+	[3, Vector2(1.35, 1.9), Vector2(2.0, 2.0)]]
+const NEED := ["stove", "window seat", "hearth", "stairs"]     # you must always be able to walk up to these
 
 var home: Node3D
 var m: Node
@@ -62,6 +64,23 @@ func most() -> int:
 func store() -> String:
 	return "attic"
 
+## What's built in, and where you come in: the room upstairs has its own (see loft.gd).
+func fixed() -> Array:
+	return FIXED
+
+func hung() -> Array:
+	return HUNG
+
+func need() -> Array:
+	return NEED
+
+func entry() -> Vector2:
+	return Vector2(0, home.half.y - 1.3)
+
+## Is the roof too low for something this tall, reaching this far from the middle?
+func low(_far: Vector2, _up: float) -> bool:
+	return false
+
 # ------------------------------------------------------------------ where things fit
 static func half(it: Dictionary) -> Vector2:
 	var s: Array = G.furniture(it["id"])["size"]
@@ -102,7 +121,9 @@ func trouble(it: Dictionary, others: Array) -> String:
 		var w := int(it["w"])
 		if absf(p.x) + h.x > _wall_len(w) or p.y - h.y < 1.12 or p.y + h.y > home.tall - 0.14:
 			return "It won't fit there"
-		for f in HUNG:
+		if low(Vector2(absf(p.x) + h.x, home.half.y) if w < 2 else Vector2(0, absf(p.x) + h.x), p.y + h.y):
+			return "The roof's too low there"
+		for f in hung():
 			if f[0] == w and _flat(p, h, f[1], f[2]):
 				return "There's something there already"
 		for o in others:
@@ -115,9 +136,11 @@ func trouble(it: Dictionary, others: Array) -> String:
 		return "It won't fit there"
 	if k == "rug":
 		return ""
-	for f in FIXED:
+	if low(c.abs() + s, float(G.furniture(it["id"]).get("high", G.furniture(it["id"])["tall"]))):
+		return "The roof's too low there"
+	for f in fixed():
 		if hits(c, h, int(it["t"]), f[0], f[1], 0):
-			return "That would block the door" if f[2] == "door" else "There's something there already"
+			return "That would block the %s" % f[2] if f[2] in ["door", "stairs"] else "There's something there already"
 	for o in others:
 		if kind(o) == "floor" and hits(c, h, int(it["t"]), Vector2(o["x"], o["z"]), half(o), int(o["t"])):
 			return "There's something there already"
@@ -153,20 +176,20 @@ func floor_plan(others: Array) -> PackedByteArray:
 	var n := _size()
 	var g := PackedByteArray()
 	g.resize(n.x * n.y)
-	for f in FIXED:
-		if f[2] != "door":
+	for f in fixed():
+		if not f[2] in ["door", "stairs"]:
 			_stamp(g, f[0], f[1], 0)
 	for o in others:
 		if kind(o) == "floor" and float(G.furniture(o["id"])["tall"]) > 0.0:
 			_stamp(g, Vector2(o["x"], o["z"]), half(o), int(o["t"]))
 	return g
 
-## Everywhere you can walk to from the door.
+## Everywhere you can walk to from where you come in.
 func walkable(plan: PackedByteArray) -> PackedByteArray:
 	var n := _size()
 	var seen := PackedByteArray()
 	seen.resize(plan.size())
-	var at := Vector2i(int(home.half.x / CELL), int((home.half.y * 2.0 - 1.3) / CELL))
+	var at := Vector2i((entry() + home.half) / CELL)
 	var todo := [at]
 	if plan[at.y * n.x + at.x]:
 		return seen
@@ -201,8 +224,8 @@ func _beside(seen: PackedByteArray, c: Vector2, h: Vector2, t: int) -> Vector2:
 ## Can you still get to everything you need with the room like this?
 func reachable(list: Array, plan: PackedByteArray) -> bool:
 	var seen := walkable(plan)
-	for f in FIXED:
-		if f[2] in NEED and _beside(seen, f[0], f[1], 0) == Vector2.INF:
+	for f in fixed():
+		if f[2] in need() and _beside(seen, f[0], f[1], 0) == Vector2.INF:
 			return false
 	for o in list:
 		var d := G.furniture(o["id"])
@@ -217,7 +240,83 @@ func next_to(id: String) -> Vector3:
 			var p := _beside(walkable(floor_plan(out())), Vector2(o["x"], o["z"]), half(o), int(o["t"]))
 			if p != Vector2.INF:
 				return Vector3(p.x, 0, p.y)
-	return Vector3(0, 0, home.half.y - 1.3)
+	return Vector3(entry().x, 0, entry().y)
+
+## A house from before the stairs went in may have furniture standing where they are: it moves to
+## the nearest spot that's free, or up to the attic. Returns the names of what was moved.
+func make_way() -> Array[String]:
+	var list := out()
+	var moved: Array[String] = []
+	var loose := []
+	for i in range(list.size() - 1, -1, -1):
+		if trouble(list[i], []) != "":
+			loose.append(list.pop_at(i))
+			moved.append(String(G.furniture(loose[-1]["id"])["name"]))
+	while not reachable(list, floor_plan(list)) and _spare(list, moved, Vector2(5.0, 3.4)):
+		pass
+	for it in loose:
+		var keep: bool = G.furniture(it["id"]).get("keep", false)
+		var put := {} if kind(it) == "wall" else _nearest(it, list)
+		while keep and put.is_empty() and _spare(list, moved, Vector2(it["x"], it["z"])):
+			put = _nearest(it, list)
+		if not put.is_empty() or keep:
+			list.append(put if not put.is_empty() else it)
+		else:
+			away().append({"id": it["id"], "c": it["c"]})
+	return moved
+
+## Puts a piece you could do without in the attic: the closest one that clears the way, or else
+## just the closest. False when there is none.
+func _spare(list: Array, moved: Array[String], to: Vector2) -> bool:
+	var could := []
+	for it in list:
+		var d := G.furniture(it["id"])
+		if d["kind"] == "floor" and float(d["tall"]) > 0.0 and not d.get("keep", false):
+			could.append([to.distance_to(Vector2(it["x"], it["z"])), it])
+	if could.is_empty():
+		return false
+	could.sort_custom(func(a, b): return a[0] < b[0])
+	var go: Dictionary = could[0][1]
+	if not reachable(list, floor_plan(list)):
+		for q in could:
+			var rest := list.filter(func(x): return not is_same(x, q[1]))
+			if reachable(rest, floor_plan(rest)):
+				go = q[1]
+				break
+	moved.append(String(G.furniture(go["id"])["name"]))
+	away().append({"id": go["id"], "c": go["c"]})
+	for i in range(list.size()):
+		if is_same(list[i], go):
+			list.remove_at(i)
+			break
+	return true
+
+func _nearest(it: Dictionary, list: Array) -> Dictionary:
+	var plan := floor_plan(list)
+	var tries := []
+	for t in [int(it["t"]), posmod(int(it["t"]) + 1, 8), posmod(int(it["t"]) + 2, 8), posmod(int(it["t"]) + 4, 8)]:
+		for j in range(-20, 21):
+			for i in range(-28, 29):
+				var p := Vector2(i, j) * 0.2
+				tries.append([p.distance_squared_to(Vector2(it["x"], it["z"])) + (0.0 if t == int(it["t"]) else 0.3), p, t])
+	tries.sort_custom(func(a, b): return a[0] < b[0])
+	var looks := 0
+	for q in tries:
+		var now := it.duplicate()
+		now["x"] = q[1].x
+		now["z"] = q[1].y
+		now["t"] = q[2]
+		if trouble(now, list) != "":
+			continue
+		var g := plan.duplicate()
+		if float(G.furniture(it["id"])["tall"]) > 0.0:
+			_stamp(g, q[1], half(now), q[2])
+		if reachable(list + [now], g):
+			return now
+		looks += 1
+		if looks > 40:
+			break                      # too crowded: don't keep anybody waiting
+	return {}
 
 # ------------------------------------------------------------------ doing it
 func start() -> void:

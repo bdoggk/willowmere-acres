@@ -1524,7 +1524,46 @@ func _furnish() -> void:
 	if not a.reachable(G.home, a.floor_plan(G.home)):
 		_issue("furniture", "bug", "The room can't be walked through any more")
 	_log("furniture: %d out, %d in the attic" % [G.home.size(), G.attic.size()])
+	await _upstairs()
 	await _go_out()
+
+## Up the stairs: does the room up, tries its things and looks for a star picture.
+func _upstairs() -> void:
+	cur_task = "going upstairs"
+	if m.room != m.home:
+		return
+	await _close_all()
+	m.player.global_position = m.home.stair_pos()
+	await _face(m.home.position + Vector3(5.1, 0, 2.6))
+	await _wait(0.4)
+	if String(m.cur_inter.get("label", "")) != "Go upstairs":
+		_issue("upstairs", "bug", "At the foot of the stairs the prompt was '%s'" % m.cur_inter.get("label", ""))
+		return
+	await _press(JOY_BUTTON_X)
+	await _wait(0.8)
+	if m.room != m.loft:
+		_issue("upstairs", "bug", "Took the stairs but didn't get upstairs")
+		return
+	if not G.loft_done:
+		G.money += float(G.LOFT["price"])       # a present, so there's always a room to test
+		G.wood += int(G.LOFT["wood"])
+		m.hud.open("loft")
+		await _shot("loft_menu", "The room under the roof")
+		await _close_all()
+		G.do_loft()
+		await _wait(0.6)
+	await _shot("upstairs", "The room upstairs")
+	var a: Arrange = m.loft.arrange
+	if not a.reachable(G.upstairs, a.floor_plan(G.upstairs)):
+		_issue("upstairs", "bug", "The room upstairs can't be walked through")
+	m.hud.open("stars")
+	await _frames(3)
+	await _shot("stars", "The star book")
+	if G.sky_trouble() == "" and not G.sky_tonight().is_empty():
+		G.sky_guess(G.sky_tonight(), G.sky_tonight()["name"])
+	await _close_all()
+	m.change_room(m.home)
+	await _wait(0.4)
 
 ## Brings a horse home when there's money, whistles, rides a little way and hops down.
 func _ride() -> void:

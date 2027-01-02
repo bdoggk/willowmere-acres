@@ -1,0 +1,192 @@
+{
+ "_about": "The room upstairs in the farmhouse (scripts/loft.gd). It starts out dusty: doing it up takes 'price' and 'wood' lumber. 'start' is what's in it then: id, x, z, turn in eighths, colour. 'full' is how many pieces fit. 'paper' is the wallpaper it comes with. 'telescope' works from 'from' o'clock until you go to bed, unless it's raining, and shows one new star picture a night. Each of 'stars' belongs to a season (0 is spring); 'lines' join its stars, across and down from 0 to 1; 'not' are the two wrong guesses. 'prizes' come when you know that many.",
+ "price": 600,
+ "wood": 12,
+ "full": 20,
+ "paper": {
+  "id": "up",
+  "name": "Bedtime stars",
+  "price": 0,
+  "desc": "The paper you hung when you did up the room.",
+  "kind": "star",
+  "cols": ["f6e3dc", "f0d8d2", "e8b9ae", "f3c96a", "fffaf0"]
+ },
+ "start": [["canopybed", 3.3, -2.3, 4, 0], ["roundrug", -0.6, 0.4, 0, 0], ["beanbag", -2.3, 1.7, 3, 0]],
+ "telescope": {
+  "from": 19,
+  "minutes": 20,
+  "fun": 14,
+  "known": 6
+ },
+ "stars": [
+  {
+   "id": "hen",
+   "season": 0,
+   "name": "The Hen",
+   "line": "She sits on the hills all spring. Her eggs, they say, are the little stars.",
+   "lines": [
+    [[0.2, 0.45], [0.3, 0.68], [0.55, 0.72], [0.72, 0.55], [0.74, 0.32], [0.64, 0.24], [0.56, 0.42], [0.38, 0.48], [0.2, 0.45]],
+    [[0.74, 0.32], [0.83, 0.36]],
+    [[0.48, 0.72], [0.48, 0.86]]
+   ],
+   "not": ["The Goose", "The Slipper"]
+  },
+  {
+   "id": "can",
+   "season": 0,
+   "name": "The Watering Can",
+   "line": "It tips towards April, and then it rains.",
+   "lines": [
+    [[0.35, 0.4], [0.38, 0.75], [0.65, 0.75], [0.68, 0.4], [0.35, 0.4]],
+    [[0.37, 0.62], [0.2, 0.38], [0.13, 0.43]],
+    [[0.68, 0.45], [0.84, 0.5], [0.8, 0.65], [0.66, 0.68]]
+   ],
+   "not": ["The Teapot", "The Snail"]
+  },
+  {
+   "id": "tulip",
+   "season": 0,
+   "name": "The Tulip",
+   "line": "The first flower up, and the last one down.",
+   "lines": [
+    [[0.36, 0.24], [0.34, 0.44], [0.5, 0.55], [0.66, 0.44], [0.64, 0.24], [0.57, 0.36], [0.5, 0.2], [0.43, 0.36], [0.36, 0.24]],
+    [[0.5, 0.55], [0.5, 0.88]],
+    [[0.5, 0.82], [0.34, 0.62]],
+    [[0.5, 0.82], [0.67, 0.66]]
+   ],
+   "not": ["The Crown", "The Spoon"]
+  },
+  {
+   "id": "trout",
+   "season": 1,
+   "name": "The Big Trout",
+   "line": "The one that got away. It swims across the whole of June.",
+   "lines": [
+    [[0.18, 0.5], [0.34, 0.36], [0.56, 0.36], [0.72, 0.5], [0.56, 0.64], [0.34, 0.64], [0.18, 0.5]],
+    [[0.72, 0.5], [0.86, 0.36], [0.84, 0.64], [0.72, 0.5]],
+    [[0.44, 0.36], [0.5, 0.24], [0.56, 0.36]]
+   ],
+   "not": ["The Kite", "The Leaf"]
+  },
+  {
+   "id": "bee",
+   "season": 1,
+   "name": "The Bumblebee",
+   "line": "Listen on a warm night and you can very nearly hear it.",
+   "lines": [
+    [[0.28, 0.55], [0.38, 0.44], [0.6, 0.44], [0.72, 0.55], [0.6, 0.68], [0.38, 0.68], [0.28, 0.55]],
+    [[0.46, 0.44], [0.34, 0.22], [0.5, 0.26], [0.5, 0.44]],
+    [[0.52, 0.44], [0.66, 0.22], [0.7, 0.34], [0.58, 0.44]],
+    [[0.46, 0.44], [0.46, 0.68]],
+    [[0.56, 0.44], [0.56, 0.68]]
+   ],
+   "not": ["The Bell", "The Acorn"]
+  },
+  {
+   "id": "boat",
+   "season": 1,
+   "name": "The Little Boat",
+   "line": "Fishermen steer by it. Linden says it steers by them.",
+   "lines": [
+    [[0.22, 0.66], [0.34, 0.8], [0.66, 0.8], [0.8, 0.66], [0.22, 0.66]],
+    [[0.5, 0.66], [0.5, 0.2], [0.74, 0.58], [0.5, 0.58]],
+    [[0.46, 0.3], [0.3, 0.58], [0.46, 0.58]]
+   ],
+   "not": ["The Tent", "The Cheese"]
+  },
+  {
+   "id": "fox",
+   "season": 2,
+   "name": "The Fox",
+   "line": "It slips over the henhouse roof and never takes a thing.",
+   "lines": [
+    [[0.24, 0.22], [0.3, 0.46], [0.5, 0.78], [0.7, 0.46], [0.76, 0.22], [0.6, 0.34], [0.4, 0.34], [0.24, 0.22]],
+    [[0.42, 0.5], [0.44, 0.5]],
+    [[0.56, 0.5], [0.58, 0.5]]
+   ],
+   "not": ["The Cat", "The Vase"]
+  },
+  {
+   "id": "barrow",
+   "season": 2,
+   "name": "The Wheelbarrow",
+   "line": "Full at harvest time, when the moon rides in it.",
+   "lines": [
+    [[0.28, 0.36], [0.38, 0.62], [0.62, 0.62], [0.72, 0.32], [0.28, 0.36]],
+    [[0.38, 0.62], [0.14, 0.5]],
+    [[0.56, 0.62], [0.5, 0.76]],
+    [[0.79, 0.74], [0.745, 0.818], [0.655, 0.818], [0.61, 0.74], [0.655, 0.662], [0.745, 0.662], [0.79, 0.74]]
+   ],
+   "not": ["The Plough", "The Ladle"]
+  },
+  {
+   "id": "pumpkin",
+   "season": 2,
+   "name": "The Pumpkin",
+   "line": "The biggest in the sky. Rosa has asked it into the show.",
+   "lines": [
+    [[0.5, 0.34], [0.34, 0.36], [0.22, 0.52], [0.3, 0.74], [0.5, 0.8], [0.7, 0.74], [0.78, 0.52], [0.66, 0.36], [0.5, 0.34]],
+    [[0.5, 0.34], [0.54, 0.2]],
+    [[0.5, 0.34], [0.42, 0.56], [0.5, 0.8]],
+    [[0.5, 0.34], [0.58, 0.56], [0.5, 0.8]]
+   ],
+   "not": ["The Apple", "The Lantern"]
+  },
+  {
+   "id": "mitten",
+   "season": 3,
+   "name": "The Mitten",
+   "line": "There's only the one. Everybody is still looking for the other.",
+   "lines": [
+    [[0.36, 0.8], [0.34, 0.42], [0.42, 0.22], [0.56, 0.22], [0.63, 0.42], [0.62, 0.5], [0.74, 0.4], [0.79, 0.5], [0.62, 0.7], [0.62, 0.8], [0.36, 0.8]],
+    [[0.35, 0.7], [0.62, 0.7]]
+   ],
+   "not": ["The Sock", "The Mug"]
+  },
+  {
+   "id": "teapot",
+   "season": 3,
+   "name": "The Teapot",
+   "line": "Always warm. It pours on the stroke of midnight.",
+   "lines": [
+    [[0.36, 0.42], [0.3, 0.62], [0.4, 0.78], [0.62, 0.78], [0.72, 0.62], [0.66, 0.42], [0.36, 0.42]],
+    [[0.3, 0.56], [0.16, 0.4]],
+    [[0.69, 0.48], [0.84, 0.5], [0.71, 0.66]],
+    [[0.44, 0.42], [0.51, 0.3], [0.58, 0.42]]
+   ],
+   "not": ["The Watering Can", "The Pig"]
+  },
+  {
+   "id": "horse",
+   "season": 3,
+   "name": "The Rocking Horse",
+   "line": "Rock it gently and the snow comes down.",
+   "lines": [
+    [[0.2, 0.36], [0.26, 0.24], [0.36, 0.28], [0.42, 0.44], [0.66, 0.44], [0.78, 0.36]],
+    [[0.38, 0.48], [0.36, 0.72]],
+    [[0.66, 0.44], [0.68, 0.72]],
+    [[0.38, 0.48], [0.42, 0.58], [0.64, 0.58], [0.66, 0.44]],
+    [[0.2, 0.68], [0.36, 0.8], [0.68, 0.8], [0.84, 0.68]]
+   ],
+   "not": ["The Dog", "The Bridge"]
+  }
+ ],
+ "prizes": [
+  {
+   "n": 3,
+   "money": 150,
+   "say": "Three star pictures! Linden at the museum sends $150 for your notes."
+  },
+  {
+   "n": 6,
+   "money": 300,
+   "say": "Six! Half the sky. Linden sends $300 and a very excited letter."
+  },
+  {
+   "n": 12,
+   "money": 600,
+   "piece": "starlamp",
+   "say": "You know every picture in the sky! Linden sends $600 and a star lamp to remember them by."
+  }
+ ]
+}

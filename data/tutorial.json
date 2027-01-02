@@ -90,6 +90,7 @@
    "keys": [["E", "Pick up, put down"], ["R", "Turn"], ["Q", "Colour"], ["X", "To the attic"]],
    "pad": [["X", "Pick up, put down"], ["D-pad down", "Turn"], ["Y", "Colour"], ["D-pad up", "To the attic"]]
   },
+		"upstairs": {"title": "The room upstairs", "icon": "house", "video": "upstairs", "say": "Take the stairs in your farmhouse, past the kitchen table. It's dusty up there, but with $600 and 12 lumber it becomes a second bedroom to furnish as you like. After 7pm, look through the telescope and find a new star picture each clear night.", "keys": [["E", "Stairs, telescope"]], "pad": [["X", "Stairs, telescope"]]},
 		"cook": {"title": "The cookbook", "icon": "pot", "video": "cook",
 			"say": "Cook at the stove with what you grow. A good meal gives you a little boost for a few hours: quick feet, green fingers, better luck with the fish. Pack a meal for later and eat it out in the fields. New recipes come from friends, practice and the seasons.",
 			"keys": [["E", "Use the stove"], ["F", "Eat your packed lunch"]], "pad": [["X", "Use the stove"], ["D-pad left", "Eat your packed lunch"]]},
@@ -109,6 +110,8 @@
 		"mine": {"title": "The old mine", "icon": "star", "video": "mine",
 			"say": "Gus lends you a pickaxe. Break the rocks for ore, and the glowing ones for crystals. There are new rocks every morning. Sell ore to Rosa and spare crystals to Gus. Break enough and he opens the way down to somewhere even prettier.",
 			"keys": [["E", "Swing the pickaxe"]], "pad": [["X", "Swing the pickaxe"]]},
+		"greenhouse": {"title": "The greenhouse", "icon": "leaf", "video": "greenhouse", "say": "Build the greenhouse at the workbench by your house. Crops grow in its beds all year. Ten big pots round the walls are for fruit trees: look at an empty pot and choose one. It fruits again and again, even in winter.", "keys": [["E", "Plant, pick"]], "pad": [["X", "Plant, pick"]]},
+		"festival": {"title": "The village festival", "icon": "star", "video": "festival", "say": "On day 3 of every season, take the signpost to the village between 11am and 10pm. Play the stalls and join the dance to win tickets, then swap them for prizes. After 7pm, send up a sky lantern by the fountain.", "keys": [["E", "Play, throw, dip, swing"], ["Arrows", "Dance"]], "pad": [["X or A", "Play, throw, dip, swing"], ["D-pad", "Dance"]]},
 		"friends": {"title": "Friends and gifts", "icon": "heart", "video": "friends",
 			"say": "Neighbours drop by during the day. Have a chat and bring them something they love. Good friends write letters and send presents. Look out for the village festival on day 3 of each season, fairs, celebrations and their farms down the lane.",
 			"keys": [["E", "Talk"]], "pad": [["X", "Talk"]]}

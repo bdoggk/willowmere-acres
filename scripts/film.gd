@@ -47,8 +47,12 @@ func _shoot() -> void:
 		var want := p + off
 		eye.global_position = eye.global_position.lerp(want, 0.21) if rolling else want
 		eye.look_at(p + at)
-	eye.current = own
-	m.cam.current = not own
+	var playing: Node3D = m.fest_game()
+	if playing:
+		playing.cam.current = true       # the stalls have a camera of their own
+	else:
+		eye.current = own
+		m.cam.current = not own
 	crop = Rect2(crop.position.lerp(crop_to.position, 0.24), crop.size.lerp(crop_to.size, 0.24)) if rolling else crop_to
 	await get_tree().process_frame
 	if not rolling:
@@ -497,7 +501,7 @@ func _furnish() -> void:
 	m.enter_room(m.home)
 	var h: Node3D = m.home
 	var o: Vector3 = h.position
-	_start_at(o + Vector3(1.0, 0, 2.2), o + Vector3(4.4, 0, 3.0))
+	_start_at(o + Vector3(1.0, 0, 1.6), o + Vector3(-1.7, 0, 3.7))
 	own = false
 	G.third_person = false
 	m.set_third_person(false)
@@ -884,3 +888,146 @@ func _friends() -> void:
 	_window()
 	await _roll(1.6)
 	await _click("Give", 1.8)
+
+func _festival() -> void:
+	G.day = 10
+	G.weather = "sun"
+	G.time = 15 * 60
+	G.money = 300.0
+	m._apply_all()
+	m.neighbours.go("town")
+	await _frames(20)
+	m.hud.close_modal()
+	var f: Node3D = m.neighbours.town.fest
+	f.refresh()
+	var o: Vector3 = f.global_position
+	_start_at(o + Vector3(0, 0, 13.0), o)
+	off = Vector3(3.0, 2.6, 5.4)
+	at = Vector3(-0.4, 1.5, -4.0)
+	await _begin()
+	await _walk(o + Vector3(0, 0, 8.5), 0.4, 2.2)
+	# three rings, each let go over a bottle
+	f.start("hoopla")
+	var gm: Node3D = f.games
+	gm.left = 3
+	while f.playing() and gm.left > 0 and n < 210:
+		var p: Vector3 = gm._over()
+		if gm.act_t < 0.0 and gm.clock > 0.9 and gm._under(Vector2(p.x - gm.HX, p.z)) >= 0:
+			gm.press()
+		await _shoot()
+	await _roll(1.0)
+	gm.stop()
+	# a few steps of the dance
+	f.start("dance")
+	gm.clock = 2.4
+	while gm.clock < 9.6:
+		for q in gm.notes:
+			if int(q["got"]) == 0 and gm.clock > float(q["t"]) - 0.06:
+				gm.step(gm.DIRS[q["d"]])
+				break
+		await _shoot()
+	gm.stop()
+	# prizes, and lanterns after dark
+	show_hud = true
+	G.tickets = 40
+	m.hud.open("festival", "Prizes")
+	_window()
+	await _roll(0.7)
+	await _click("20 tickets", 0.9)
+	m.hud.close_modal()
+	ptr.visible = false
+	show_hud = false
+	crop_to = Rect2(0, 0, 1280, 720)
+	G.time = 19.6 * 60
+	m._update_sky()
+	_start_at(o + Vector3(0.6, 0, 5.4), o + f.LANTERN)
+	off = Vector3(2.6, 1.0, 5.6)
+	at = Vector3(-0.6, 3.4, -3.0)
+	rolling = false
+	await _begin()
+	f.send()
+	await _roll(3.2)
+
+func _greenhouse() -> void:
+	G.built["greenhouse"] = true
+	G.money = 3000.0
+	G.glass_extras = ["chair"]
+	G.pots[1] = {"k": "lemon", "g": 9, "ready": true}
+	G.pots[2] = {"k": "banana", "g": 9, "ready": true}
+	G.pots[0] = {"k": "pineapple", "g": 9, "ready": true}
+	G.pots[4] = {"k": "dragonfruit", "g": 9, "ready": true}
+	m._apply_all()
+	var g: Node3D = m.woodwork.inside
+	_start_at(Vector3(-12.6, 0, 1.0), g.at(3))
+	own = false
+	G.third_person = false
+	m.set_third_person(false)
+	m.pitch = 0.14
+	await _begin()
+	show_hud = true
+	var y0: float = m.yaw
+	await _roll(1.5, func(t: float): m.yaw = y0 + sin(t * TAU) * 0.5)
+	# an empty pot: choose a tree for it
+	var p: Vector3 = g.at(3)
+	await _walk(p + (Vector3(-14.5, 0, 1.5) - p).normalized() * 1.5, 0.3, 3.0)
+	_face(p)
+	m.pitch = 0.45
+	await _roll(0.7)
+	g.use_pot(3)
+	_window()
+	await _roll(0.8)
+	await _click("Plant", 0.5)
+	m.hud.close_modal()
+	ptr.visible = false
+	crop_to = Rect2(0, 0, 1280, 720)
+	await _roll(1.0)
+	# a few nights later
+	G.pots[3] = {"k": "lemon", "g": 9, "ready": true}
+	g.refresh()
+	await _roll(1.0)
+	m.pitch = 0.2
+	await _roll(0.5)
+	g.use_pot(3)
+	await _roll(1.6)
+
+func _upstairs() -> void:
+	G.money = 3000.0
+	G.wood = 30
+	G.time = 15 * 60
+	m.enter_room(m.home)
+	var h: Node3D = m.home
+	var l: Node3D = m.loft
+	_start_at(h.position + Vector3(1.9, 0, 3.3), h.position + Vector3(5.0, 0, 1.6))
+	own = false
+	G.third_person = false
+	m.set_third_person(false)
+	m.pitch = 0.02
+	await _begin()
+	show_hud = true
+	await _roll(0.9)
+	await _walk(h.position + Vector3(4.2, 0, 3.6), 0.3, 2.5)
+	await _roll(0.3)
+	m.change_room(l)
+	m.pitch = 0.1
+	_face(l.position + Vector3(-3.0, 0, 0.4))
+	await _roll(1.5)
+	m.hud.open("loft")
+	_window()
+	await _roll(0.8)
+	await _click("Do it up", 0.1)
+	ptr.visible = false
+	crop_to = Rect2(0, 0, 1280, 720)
+	_start_at(l.position + Vector3(2.4, 0, 0.7), l.position + Vector3(-3.0, 0, 0.2))
+	m.pitch = 0.1
+	var y0: float = m.yaw
+	await _roll(2.2, func(t: float): m.yaw = y0 - smoothstep(0.0, 1.0, t) * 1.25)
+	# after dark: the telescope
+	G.time = 20.5 * 60
+	G.weather = "sun"
+	_start_at(l.position + Vector3(-1.1, 0, -0.5), l.position + l.SCOPE)
+	m.pitch = 0.0
+	await _roll(1.0)
+	m.hud.open("stars", "Tonight")
+	_window()
+	await _roll(1.2)
+	await _click("The Hen", 2.0)

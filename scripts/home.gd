@@ -101,6 +101,7 @@ func build() -> void:
 	_pendant()
 	_nook()
 	_hall()
+	_stairs()
 	fixed_spots = spots.duplicate()
 	fixed_lamps = lamps.duplicate()
 	maker = Furnish.new(self)
@@ -132,7 +133,8 @@ func _shell() -> void:
 		_soft(g, Vector3(ln, 0.16, 0.16), Vector3(0, TALL - 0.07, 0.04), white, 0.05)
 	# honey-coloured beams
 	for z in [-2.4, 0.0, 2.4]:
-		_soft(self, Vector3(hx * 2.0, 0.24, 0.26), Vector3(0, TALL - 0.12, z), B.mat("b98352", 0.8), 0.06)
+		var short := 1.15 if z == 0.0 else 0.0       # the stairs go up past that one
+		_soft(self, Vector3(hx * 2.0 - short, 0.24, 0.26), Vector3(-short * 0.5, TALL - 0.12, z), B.mat("b98352", 0.8), 0.06)
 	_window(Vector3(-3.95, 2.0, -hz), 0.0, 1.5, 1.35, "f0b9a8")
 	_window(Vector3(3.6, 2.12, -hz), 0.0, 1.5, 1.15, "f7e3b0")
 	_window(Vector3(-hx, 1.95, 1.3), PI / 2.0, 1.9, 1.5, "f0b9a8")
@@ -306,6 +308,63 @@ func _hall() -> void:
 		_soft(h, Vector3(0.15, 0.12, 0.27), Vector3(0.12 + sx * 0.11, 0.07, 0.26), B.mat("6f9d8a", 0.35), 0.055)
 	_lamp(Vector3(-2.6, 2.7, 1.6), "ffd9a8", 6.5, 0.35, 1.25)
 
+## The stairs to the room under the roof: up the right wall from the front corner, with a
+## little cupboard underneath.
+const STAIR_X := 5.1
+func _stairs() -> void:
+	var white := B.mat("fdf8ec", 0.65)
+	var wood := B.mat("c98f5c", 0.6)
+	var sage := B.mat("a9c4b0", 0.7)
+	var steps := 13
+	var z0 := 3.25
+	var run := 3.8 / steps
+	var up := TALL / (steps + 1)
+	var g := _group(Vector3(STAIR_X, 0, 0))
+	var parts := []
+	for k in range(steps):
+		var z := z0 - (k + 0.5) * run
+		var y := (k + 1) * up
+		_soft(g, Vector3(0.98, 0.06, run + 0.06), Vector3(0, y - 0.03, z + 0.02), wood, 0.02)
+		parts.append([B.box_mesh(Vector3(0.94, y - 0.06, run)), B.xf(Vector3(0.02, (y - 0.06) * 0.5, z)), Color("fdf8ec").srgb_to_linear()])
+		# a runner up the middle
+		_soft(g, Vector3(0.5, 0.02, run + 0.07), Vector3(0, y + 0.008, z + 0.022), _cloth("e79a8f" if k % 2 else "f0b9a8", 2.5), 0.008)
+		_soft(g, Vector3(0.5, up - 0.05, 0.02), Vector3(0, y - up * 0.5, z + run * 0.5 + 0.004), _cloth("e79a8f", 2.5), 0.008)
+		if k < 10:
+			B.cyl(g, 0.018, 0.022, 0.72, Vector3(-0.45, y + 0.36, z), white, Vector3.ZERO, 10)
+	var mt := StandardMaterial3D.new()
+	mt.vertex_color_use_as_albedo = true
+	mt.roughness = 0.7
+	B.mesh_inst(g, B.merge(parts), Vector3.ZERO, mt)
+	# posts and a handrail that stops under the ceiling
+	var slope := atan2(up, run)
+	var a := Vector3(-0.45, up + 0.76, z0 - run * 0.5)
+	var b := Vector3(-0.45, up * 10.0 + 0.76, z0 - run * 9.5)
+	_soft(g, Vector3(0.08, 0.07, a.distance_to(b) + 0.1), (a + b) * 0.5, wood, 0.03, Vector3(slope, 0, 0))
+	_soft(g, Vector3(0.14, 1.25, 0.14), Vector3(-0.45, 0.62, z0 + 0.03), white, 0.04)
+	B.sphere(g, 0.1, Vector3(-0.45, 1.32, z0 + 0.03), wood, Vector3.ONE, 18)
+	# the way through the ceiling, with lamplight coming down
+	_soft(g, Vector3(1.0, 0.03, 1.3), Vector3(0, TALL - 0.005, 0.12), shades, 0.01)
+	for q in [[Vector3(0.09, 0.14, 1.45), Vector3(-0.52, 0, 0.12)], [Vector3(1.1, 0.14, 0.09), Vector3(0, 0, 0.8)], [Vector3(1.1, 0.14, 0.09), Vector3(0, 0, -0.56)]]:
+		_soft(g, q[0], (q[1] as Vector3) + Vector3(0, TALL - 0.05, 0), white, 0.03)
+	# a cupboard under the stairs, with a heart cut in its door
+	var c := _group(Vector3(-0.47, 0, 0.35), -PI / 2.0, g)
+	_soft(c, Vector3(0.95, 1.75, 0.05), Vector3(0, 0.95, 0.0), white, 0.02)
+	_soft(c, Vector3(0.8, 1.6, 0.05), Vector3(0, 0.95, 0.02), sage, 0.02)
+	B.sphere(c, 0.04, Vector3(0.3, 0.95, 0.08), B.mat("e0b65a", 0.3, 0.7), Vector3.ONE, 12)
+	for s in [-1.0, 1.0]:
+		B.sphere(c, 0.07, Vector3(s * 0.05, 1.45, 0.045), B.mat("e0705e", 0.8), Vector3(1, 1, 0.2), 14)
+	_soft(c, Vector3(0.1, 0.1, 0.02), Vector3(0, 1.4, 0.046), B.mat("e0705e", 0.8), 0.006, Vector3(0, 0, PI / 4.0))
+	B.solid(self, Vector3(1.0, TALL, 3.85), Vector3(STAIR_X + 0.02, TALL * 0.5, 1.32))
+	_spot(Vector3(STAIR_X, 0, 3.3), 1.9, "Go upstairs", func(): m.change_room(m.loft))
+
+## At the foot of the stairs, coming down.
+func stair_pos() -> Vector3:
+	return position + Vector3(4.6, 0, 3.72)
+
+## Coming up or down the stairs, you look into the room.
+func stair_yaw() -> float:
+	return PI / 2.0
+
 ## Puts up whatever paper, rug and quilt you've picked from the Weaving Shed.
 func restyle() -> void:
 	var p := G.style_now("paper")
@@ -327,12 +386,19 @@ func restyle() -> void:
 		furnish()
 
 # ------------------------------------------------------------------ the furniture
+## What's out in this room.
+func list() -> Array:
+	return G.home
+
+func has_piece(id: String) -> bool:
+	return list().any(func(x): return x["id"] == id)
+
 ## Where a piece stands, as a transform in the room.
 func stand(it: Dictionary) -> Transform3D:
 	if Arrange.kind(it) == "wall":
 		var w := int(it["w"])
 		var a: float = [0.0, PI, PI / 2.0, -PI / 2.0][w]
-		var p: Vector3 = [Vector3(it["x"], it["z"], -HALF.y + 0.03), Vector3(it["x"], it["z"], HALF.y - 0.03), Vector3(-HALF.x + 0.03, it["z"], it["x"]), Vector3(HALF.x - 0.03, it["z"], it["x"])][w]
+		var p: Vector3 = [Vector3(it["x"], it["z"], -half.y + 0.03), Vector3(it["x"], it["z"], half.y - 0.03), Vector3(-half.x + 0.03, it["z"], it["x"]), Vector3(half.x - 0.03, it["z"], it["x"])][w]
 		return Transform3D(Basis(Vector3.UP, a), p)
 	return Transform3D(Basis(Vector3.UP, int(it["t"]) * PI / 4.0), Vector3(it["x"], 0, it["z"]))
 
@@ -355,7 +421,7 @@ func piece(it: Dictionary, solid: bool = true) -> Node3D:
 			B.solid(n, Vector3(float(d["size"][0]) - 0.04, h, float(d["size"][1]) - 0.04), Vector3(0, h * 0.5, 0))
 	return n
 
-## Puts out whatever G.home says, building only what has changed.
+## Puts out whatever list() says, building only what has changed.
 func furnish() -> void:
 	var left := made
 	made = {}
@@ -365,7 +431,7 @@ func furnish() -> void:
 	var rugs := 0
 	var lit := 0
 	var hung := false
-	for it in G.home:
+	for it in list():
 		var key := "%s|%d|%s" % [it["id"], int(it["c"]), G.style_now("rug")["id"] if it["id"] == "hearthrug" else ""]
 		while made.has(key):
 			key += "+"
@@ -388,10 +454,10 @@ func furnish() -> void:
 			if may:
 				lit += 1
 				lamps.append(l)
-		if it["id"] == "table" and not hung:
+		if it["id"] == "table" and not hung and pendant:
 			hung = true
 			pendant.position = n.position
-			pend_lamp.position = n.position + Vector3(0, TALL - 1.35, 0)
+			pend_lamp.position = n.position + Vector3(0, tall - 1.35, 0)
 		_piece_spot(it, n)
 	supper = ""
 	for k in left:
@@ -405,8 +471,8 @@ func _set_table() -> void:
 	supper = G.served
 	if is_instance_valid(supper_node):
 		supper_node.queue_free()
-	for i in range(G.home.size()):
-		if G.home[i]["id"] == "table" and i < nodes.size():
+	for i in range(list().size()):
+		if list()[i]["id"] == "table" and i < nodes.size():
 			(nodes[i].get_node("Pie") as Node3D).visible = supper == ""
 			if supper == "":
 				return
@@ -421,7 +487,7 @@ func _piece_spot(it: Dictionary, n: Node3D) -> void:
 	var d := G.furniture(id)
 	var r := maxf(1.5, float(d["size"][0]) * 0.5 + 0.95)
 	match id:
-		"bed":
+		"bed", "canopybed":
 			_spot(n.transform * Vector3(0.6, 0, 0), 2.4, "Go to bed", func(): m.hud.open("home", "Rest"))
 		"mirror":
 			_spot(n.position, 1.6, "Change your look", func(): m.hud.open("look"))
@@ -435,7 +501,9 @@ func _piece_spot(it: Dictionary, n: Node3D) -> void:
 ## Sitting down, playing a tune, watching the fish: the first time each day it lifts your spirits.
 func enjoy(id: String, n: Node3D) -> void:
 	var u: Dictionary = G.furniture(id)["use"]
-	if u.has("page"):
+	if u.has("look"):
+		m.hud.open("look")
+	elif u.has("page"):
 		m.hud.open("home", u["page"])
 	elif u.has("nap"):
 		G.nap()
@@ -457,7 +525,7 @@ func _process(delta: float) -> void:
 	var h := int(G.time / 60.0)
 	if h != hour:
 		if hour >= 0:
-			var has := G.home.map(func(x): return x["id"])
+			var has := list().map(func(x): return x["id"])
 			if "cuckoo" in has:
 				call_t = 3.0
 				m.sfx.play("cuckoo")
@@ -487,12 +555,22 @@ func _process(delta: float) -> void:
 					p.rotation.z = sin(t * 1.3 + k) * 0.12
 				"cuckoo":
 					p.position.z = lerpf(p.position.z, 0.3 if fmod(call_t, 1.5) > 0.7 else 0.1, clampf(delta * 14.0, 0.0, 1.0))
+				"train":
+					if go > 0.0 or p.rotation.y == 0.0:
+						p.rotation.y -= delta * 1.5
 				"swim":
 					var w := t * (0.32 + 0.05 * k) + k * 1.7
 					p.position = Vector3(cos(w) * 0.36, 0.98 + 0.07 * (k % 4) + sin(t * 0.8 + k) * 0.02, sin(w) * 0.09)
 					p.rotation.y = atan2(-cos(w) * 0.09, -sin(w) * 0.36)
 					p.rotation.x = sin(t * 7.0 + k) * 0.05
 			k += 1
+
+## The room as it's saved by now: you may have loaded another farm since it was last furnished.
+func arrive() -> void:
+	var moved := arrange.make_way()
+	furnish()
+	if not moved.is_empty():
+		G.say("The new stairs needed some room. Moved out of the way: %s." % ", ".join(moved).to_lower())
 
 func depart() -> void:
 	arrange.stop()

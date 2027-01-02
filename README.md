@@ -137,6 +137,9 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   own bed and table included, and pick it up with E; R turns it, Q changes its colour, X sends it to the attic. Green
   means it fits. You can play the piano, change the record on the gramophone, watch your own fish in the tank and more.
   Every three extra pieces add a little comfort.
+- **The room upstairs:** the stairs by the kitchen table go up to a dusty loft. Do it up for $600 and 12 lumber and you get a canopy bed,
+  skylights and a second room to furnish. On clear nights after 7pm the telescope shows a star picture to name; there are twelve, three
+  a season, and a present for knowing them all.
 - **The village festival:** on day 3 of every season the village is out in the square from 11am to 10pm: the Spring Fling, Summer
   Jamboree, Harvest Hop and Winter Warmer. Play ring toss, hook-a-duck and the strength tester, or dance to the band (press the arrows as they
   reach the ring), and swap your tickets for prizes you can't buy, up to a carousel for the garden. From 7pm, send up a sky lantern.
@@ -184,6 +187,7 @@ All of the game is in `scripts/`:
 - `animal.gd`: farm animals and their little ones: wandering, naps at night, blinking, looking round, petting
 - `tractor.gd`: the tractor, its trim and the four machines
 - `home.gd`: inside the farmhouse: the room, its lights and the view from the windows
+- `loft.gd`: the room upstairs, dusty or done up, and its telescope (price, first furniture and star pictures in `data/upstairs.json`)
 - `arrange.gd`, `furnish.gd`: moving the furniture about, and drawing each piece (catalogue in `data/furniture.json`)
 - `garden.gd`, `plot.gd`, `ornaments.gd`: the garden, placing its pieces, and drawing them (catalogue in `data/garden.json`)
 - `dishes.gd`: every dish in the cookbook, for its picture and for the kitchen table (recipes in `data/recipes.json`)

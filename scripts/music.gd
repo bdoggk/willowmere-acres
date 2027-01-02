@@ -21,12 +21,15 @@ func _ready() -> void:
 	p.bus = "Music"
 	add_child(p)
 
+func at_home() -> bool:
+	return m.indoors and (m.room == m.home or m.room == m.loft)
+
 ## What suits this moment.
 func wanted() -> String:
 	if not m.started:
 		return "title"
-	if m.indoors and m.room == m.home:
-		return record if record != "" and G.home.any(func(x): return x["id"] == "gramophone") else "home"
+	if at_home():
+		return record if record != "" and m.room.has_piece("gramophone") else "home"
 	if m.neighbours.here == "town" and G.fest_open() and not m.indoors:
 		return "festival"
 	if m.neighbours.here == "town":
@@ -81,7 +84,7 @@ func start(name: String, from: float = 0.0) -> void:
 
 func _process(delta: float) -> void:
 	var want := wanted()
-	var disc: bool = want == record and m.indoors and m.room == m.home       # a record plays on and on
+	var disc: bool = want == record and at_home()       # a record plays on and on
 	hush = maxf(0.0, hush - delta)
 	if cur != "" and not p.playing:
 		# finished: a breather, longer out in the fields than at the fair

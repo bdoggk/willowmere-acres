@@ -4,7 +4,7 @@ extends Node
 
 const JINGLES := ["level", "morning", "sleep", "built", "letter", "friend", "cheers"]
 const READY := ["step_grass", "step_dirt", "step_wood", "step_snow", "hoe", "seeds", "water", "harvest", "fert", "chop", "tap", "tool", "toast", "open", "close", "coin", "buy", "nope", "pickup",
-	"talk", "bird", "moo", "oink", "baa", "cluck", "quack", "peep", "hearts", "engine_start", "lever", "door_open", "door_close", "rooster", "owl", "frog", "rocket", "boom", "crackle", "carve", "roll", "bells", "hoof", "snort", "neigh", "gull", "pick", "rock_break", "crystal"]
+	"talk", "bird", "moo", "oink", "baa", "cluck", "quack", "peep", "hearts", "engine_start", "lever", "door_open", "door_close", "stairs", "rooster", "owl", "frog", "rocket", "boom", "crackle", "carve", "roll", "bells", "hoof", "snort", "neigh", "gull", "pick", "rock_break", "crystal"]
 const DIR := "res://audio/"
 const STEREO := 10          # how many plain sounds can play at once
 const PLACED := 12          # and how many that come from somewhere in the world

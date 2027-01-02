@@ -633,3 +633,177 @@ func _bigbear() -> void:
 	for s in [-1.0, 1.0]:
 		B.sphere(g, 0.11, Vector3(s * 0.12, 0.775, 0.335), B.mat("e0605a", 0.85), Vector3(1.15, 0.75, 0.4), 20).rotation.z = s * 0.3
 	B.sphere(g, 0.05, Vector3(0, 0.775, 0.37), B.mat("c94a48", 0.8), Vector3.ONE, 16)
+
+# ---------------- for the room upstairs ----------------
+func _canopybed() -> void:
+	# the head is at -x, as on the other bed
+	var drape := r._cloth(b, 2.2)
+	for sx in [-1.17, 1.17]:
+		for sz in [-0.87, 0.87]:
+			_s(Vector3(0.1, 1.86, 0.1), Vector3(sx, 0.93, sz), a, 0.035)
+			B.sphere(g, 0.075, Vector3(sx, 1.9, sz), B.mat(a, 0.7), Vector3.ONE, 16)
+	_s(Vector3(0.12, 1.15, 1.74), Vector3(-1.17, 0.6, 0), a, 0.05)
+	_s(Vector3(0.1, 0.62, 1.74), Vector3(1.17, 0.34, 0), a, 0.05)
+	for sz in [-0.87, 0.87]:
+		_s(Vector3(2.3, 0.2, 0.09), Vector3(0, 0.36, sz), a)
+		_s(Vector3(2.34, 0.07, 0.07), Vector3(0, 1.82, sz), a, 0.025)
+	for sx in [-1.17, 1.17]:
+		_s(Vector3(0.07, 0.07, 1.74), Vector3(sx, 1.82, 0), a, 0.025)
+	# a canopy that dips between the rails, and curtains gathered at the posts
+	for k in range(7):
+		var x := -1.02 + k * 0.34
+		r._soft(g, Vector3(0.37, 0.05, 1.72), Vector3(x, 1.83 - sin((k + 0.5) / 7.0 * PI) * 0.1, 0), drape, 0.022)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			for k in range(3):
+				B.capsule(g, 0.06, 1.35, Vector3(sx * (1.07 - k * 0.09), 1.12, sz * (0.89 + (k % 2) * 0.025)), drape)
+			_s(Vector3(0.32, 0.06, 0.15), Vector3(sx * 0.98, 0.95, sz * 0.9), "f3cf7c", 0.025)
+	for k in range(9):
+		for sz in [-0.9, 0.9]:
+			B.sphere(g, 0.028, Vector3(-1.05 + k * 0.262, 1.75 - sin(fmod(k / 4.0, 1.0) * PI) * 0.07, sz), r.shades, Vector3(1, 1.25, 1), 8).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_s(Vector3(2.22, 0.32, 1.64), Vector3(0, 0.48, 0), "fdf8ec", 0.12, Vector3.ZERO, 0.95)
+	_c(Vector3(1.55, 0.28, 1.78), Vector3(0.33, 0.6, 0), b, 0.13)
+	_c(Vector3(0.34, 0.3, 1.77), Vector3(-0.42, 0.62, 0), "fbeed2", 0.13)
+	for sz in [-0.4, 0.4]:
+		_c(Vector3(0.46, 0.22, 0.68), Vector3(-0.85, 0.76, sz), "fdf8ec", 0.1, Vector3(0, 0, -0.35))
+	_c(Vector3(0.3, 0.3, 0.34), Vector3(-0.6, 0.84, 0.05), "f3cf7c", 0.13, Vector3(0, 0, -0.5))
+	_glow(Vector3(0, 1.5, 0), 2.6, 0.1, 0.9, "ffd49a")
+
+func _beanbag() -> void:
+	var c := r._cloth(a, 2.0)
+	B.sphere(g, 0.5, Vector3(0, 0.3, 0.05), c, Vector3(1.0, 0.62, 0.95), 32)
+	B.sphere(g, 0.36, Vector3(0, 0.55, -0.2), c, Vector3(1.05, 0.85, 0.7), 28)
+	B.sphere(g, 0.05, Vector3(0, 0.84, -0.27), B.mat(b, 0.8), Vector3(1, 0.6, 1), 12)
+	_c(Vector3(0.36, 0.34, 0.13), Vector3(0.1, 0.66, 0.05), b, 0.06, Vector3(-0.55, 0.1, 0.2))
+
+func _bathtub() -> void:
+	# the head end is at -x
+	var tub := B.mat(a, 0.3)
+	var inside := B.mat("fdfaf2", 0.25)
+	var brass := B.mat(b, 0.3, 0.6)
+	B.mesh_inst(g, B.round_cyl(0.5, 0.36, 0.54, 40), Vector3(0, 0.43, 0), tub).scale = Vector3(1.68, 1, 0.84)
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.455
+	rim.outer_radius = 0.535
+	rim.rings = 44
+	rim.ring_segments = 12
+	B.mesh_inst(g, rim, Vector3(0, 0.69, 0), inside).scale = Vector3(1.68, 1.1, 0.86)
+	B.cyl(g, 0.465, 0.465, 0.02, Vector3(0, 0.702, 0), B.mat("bfe3ea", 0.15), Vector3.ZERO, 40).scale = Vector3(1.68, 1, 0.86)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			B.cyl(g, 0.05, 0.03, 0.2, Vector3(sx * 0.48, 0.14, sz * 0.22), brass, Vector3(sz * 0.25, 0, -sx * 0.25), 12)
+			B.sphere(g, 0.055, Vector3(sx * 0.505, 0.045, sz * 0.245), brass, Vector3(1.1, 0.8, 1.1), 14)
+	var foam := B.mat("ffffff", 0.9)
+	for k in range(20):
+		var x := -0.5 + fmod(k * 0.377, 0.95)
+		var z := -0.24 + fmod(k * 0.231, 0.48)
+		B.sphere(g, 0.07 + 0.035 * (k % 3), Vector3(x, 0.74, z), foam, Vector3(1, 0.8, 1), 12)
+	# taps, and a duck who never leaves
+	for sz in [-0.1, 0.1]:
+		B.cyl(g, 0.022, 0.022, 0.2, Vector3(0.84, 0.8, sz), brass, Vector3.ZERO, 10)
+		B.sphere(g, 0.035, Vector3(0.84, 0.92, sz), brass, Vector3(1.3, 0.7, 1.3), 10)
+	B.cyl(g, 0.026, 0.026, 0.24, Vector3(0.74, 0.88, 0), brass, Vector3(0, 0, PI / 2.0), 10)
+	B.sphere(g, 0.08, Vector3(0.3, 0.84, 0.1), B.mat("f7cf5a", 0.4), Vector3(1.1, 0.85, 0.9), 18)
+	B.sphere(g, 0.052, Vector3(0.24, 0.94, 0.1), B.mat("f7cf5a", 0.4), Vector3.ONE, 16)
+	B.sphere(g, 0.022, Vector3(0.185, 0.935, 0.1), B.mat("ee8a3c", 0.5), Vector3(1.3, 0.5, 1), 10)
+	_c(Vector3(0.4, 0.05, 0.3), Vector3(-0.3, 0.73, 0.43), "e79a8f", 0.02)
+	_c(Vector3(0.4, 0.36, 0.05), Vector3(-0.3, 0.55, 0.47), "e79a8f", 0.02)
+
+func _vanity() -> void:
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color("dcebea")
+	glass.metallic = 0.55
+	glass.roughness = 0.12
+	_s(Vector3(1.15, 0.07, 0.48), Vector3(0, 0.74, -0.2), b, 0.03)
+	_s(Vector3(1.05, 0.2, 0.42), Vector3(0, 0.62, -0.2), a, 0.03)
+	for sx in [-0.46, 0.46]:
+		for sz in [-0.37, -0.03]:
+			_leg(Vector3(sx, 0, sz), 0.55, a)
+	for sx in [-0.26, 0.26]:
+		_s(Vector3(0.44, 0.13, 0.03), Vector3(sx, 0.62, 0.02), b, 0.012)
+		B.sphere(g, 0.022, Vector3(sx, 0.62, 0.05), B.mat("e0b65a", 0.3, 0.6), Vector3.ONE, 10)
+	# a round mirror with bulbs about it
+	for sx in [-0.16, 0.16]:
+		_s(Vector3(0.05, 0.3, 0.04), Vector3(sx, 0.85, -0.38), a, 0.015)
+	B.cyl(g, 0.38, 0.38, 0.05, Vector3(0, 1.22, -0.36), B.mat(a, 0.7), Vector3(PI / 2.0, 0, 0), 36)
+	B.cyl(g, 0.31, 0.31, 0.06, Vector3(0, 1.22, -0.352), glass, Vector3(PI / 2.0, 0, 0), 36)
+	for k in range(11):
+		var t := k * PI / 10.0
+		B.sphere(g, 0.028, Vector3(cos(t) * 0.345, 1.22 + sin(t) * 0.345, -0.325), r.shades, Vector3.ONE, 10).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	B.cyl(g, 0.05, 0.06, 0.13, Vector3(-0.4, 0.84, -0.22), B.mat("e8a59a", 0.25), Vector3.ZERO, 16)
+	B.sphere(g, 0.035, Vector3(-0.4, 0.93, -0.22), B.mat("f3cf7c", 0.3), Vector3.ONE, 12)
+	B.cyl(g, 0.07, 0.07, 0.05, Vector3(0.38, 0.8, -0.2), B.mat("b9a7d9", 0.4), Vector3.ZERO, 18)
+	_s(Vector3(0.2, 0.025, 0.06), Vector3(0.1, 0.79, -0.08), "d9a875", 0.01, Vector3(0, 0.4, 0))
+	# the stool
+	for k in range(3):
+		var t := k * TAU / 3.0
+		_leg(Vector3(cos(t) * 0.14, 0, 0.27 + sin(t) * 0.14), 0.42, a, 0.03, 0.024)
+	B.cyl(g, 0.2, 0.2, 0.06, Vector3(0, 0.44, 0.27), B.mat(a, 0.7), Vector3.ZERO, 24)
+	B.sphere(g, 0.19, Vector3(0, 0.48, 0.27), r._cloth("e79a8f", 2.0), Vector3(1, 0.35, 1), 24)
+
+func _trainset() -> void:
+	_s(Vector3(1.46, 0.07, 1.46), Vector3(0, 0.04, 0), "9db884", 0.035, Vector3.ZERO, 0.95)
+	var sleeper := B.mat("b98955", 0.9)
+	for k in range(26):
+		var t := k * TAU / 26.0
+		B.mesh_inst(g, B.box_mesh(Vector3(0.17, 0.016, 0.045)), Vector3(cos(t) * 0.56, 0.082, sin(t) * 0.56), sleeper, Vector3(0, -t, 0))
+	for q in [0.515, 0.605]:
+		var rail := TorusMesh.new()
+		rail.inner_radius = q - 0.009
+		rail.outer_radius = q + 0.009
+		rail.rings = 40
+		rail.ring_segments = 6
+		B.mesh_inst(g, rail, Vector3(0, 0.096, 0), B.mat("aeb6bd", 0.35, 0.5))
+	# a hill, a house and three trees in the middle
+	B.sphere(g, 0.3, Vector3(-0.08, 0.06, -0.06), B.mat("86ad6e", 0.95), Vector3(1, 0.55, 1), 24)
+	_s(Vector3(0.13, 0.1, 0.11), Vector3(-0.1, 0.27, -0.06), "fdf3dc", 0.012)
+	B.cyl(g, 0.0, 0.115, 0.09, Vector3(-0.1, 0.365, -0.06), B.mat("d9705a", 0.8), Vector3(0, PI / 4.0, 0), 4)
+	for q in [Vector3(0.24, 0.08, 0.2), Vector3(0.3, 0.08, 0.05), Vector3(-0.26, 0.08, 0.24)]:
+		B.cyl(g, 0.012, 0.015, 0.08, q + Vector3(0, 0.04, 0), sleeper, Vector3.ZERO, 8)
+		B.sphere(g, 0.065, q + Vector3(0, 0.13, 0), B.mat("6f9d55", 0.9), Vector3(1, 1.2, 1), 14)
+	# the engine and two trucks, on an arm that goes round
+	var arm := Node3D.new()
+	g.add_child(arm)
+	ticking.append([arm, "train"])
+	for k in range(3):
+		var t := -k * 0.4
+		var car := Node3D.new()
+		car.position = Vector3(cos(t) * 0.56, 0.1, -sin(t) * 0.56)
+		car.rotation.y = t
+		arm.add_child(car)
+		r._soft(car, Vector3(0.12, 0.05, 0.19), Vector3(0, 0.05, 0), B.mat("55392a", 0.7), 0.012)
+		for sx in [-0.06, 0.06]:
+			for sz in [-0.055, 0.055]:
+				B.cyl(car, 0.027, 0.027, 0.018, Vector3(sx, 0.027, sz), B.mat("3a3330", 0.6), Vector3(0, 0, PI / 2.0), 12)
+		if k == 0:
+			B.cyl(car, 0.045, 0.045, 0.13, Vector3(0, 0.115, 0.03), B.mat(a, 0.4), Vector3(PI / 2.0, 0, 0), 18)
+			r._soft(car, Vector3(0.11, 0.12, 0.08), Vector3(0, 0.13, -0.06), B.mat(a, 0.4), 0.012)
+			r._soft(car, Vector3(0.14, 0.02, 0.11), Vector3(0, 0.2, -0.06), B.mat(b, 0.5), 0.008)
+			B.cyl(car, 0.022, 0.014, 0.06, Vector3(0, 0.18, 0.06), B.mat("3a3330", 0.6), Vector3.ZERO, 12)
+		else:
+			r._soft(car, Vector3(0.11, 0.07, 0.16), Vector3(0, 0.105, 0), B.mat(b if k == 1 else a, 0.5), 0.012)
+			for z in range(4):
+				B.sphere(car, 0.03, Vector3((z % 2 - 0.5) * 0.045, 0.15, (z / 2 - 0.5) * 0.07), B.mat("f7cf6a" if k == 1 else "fdf3dc", 0.8), Vector3.ONE, 10)
+
+func _starlamp() -> void:
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(a)
+	gold.roughness = 0.4
+	gold.emission_enabled = true
+	gold.emission = Color(a).lerp(Color("ffb850"), 0.3)
+	gold.emission_energy_multiplier = 0.55
+	B.mesh_inst(g, B.round_cyl(0.2, 0.26, 0.1, 30), Vector3(0, 0.05, 0), B.mat(b, 0.5))
+	B.cyl(g, 0.025, 0.03, 0.85, Vector3(0, 0.5, 0), B.mat(b, 0.5), Vector3.ZERO, 12)
+	# a fat five-pointed star
+	var s := Node3D.new()
+	s.position = Vector3(0, 1.02, 0)
+	g.add_child(s)
+	B.sphere(s, 0.17, Vector3.ZERO, gold, Vector3(1, 1, 0.62), 26)
+	for k in range(5):
+		var t := PI / 2.0 + k * TAU / 5.0
+		var d := Vector3(cos(t), sin(t), 0)
+		var p := B.mesh_inst(s, B.round_cyl(0.035, 0.125, 0.25, 22), d * 0.19, gold, Vector3(0, 0, t - PI / 2.0))
+		p.scale = Vector3(1, 1, 0.62)
+	for k in range(3):
+		B.sphere(g, 0.045 - k * 0.008, Vector3([-0.13, 0.14, 0.02][k], [0.135, 0.13, 0.12][k], [0.06, 0.03, 0.15][k]), gold, Vector3.ONE, 12)
+	_glow(Vector3(0, 1.1, 0.3), 4.5, 0.25, 1.6, "ffdc96")

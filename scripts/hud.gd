@@ -886,7 +886,7 @@ func _tabs(list: Array) -> void:
 	tabs_box.visible = list.size() > 0
 
 ## The little picture beside each window's title.
-const PAGE_ICON := {"glass": "leaf", "festival": "star", "garden": "flower", "market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
+const PAGE_ICON := {"loft": "house", "stars": "star", "glass": "leaf", "festival": "star", "garden": "flower", "market": "tomato", "home": "house", "sty": "paw", "fold": "paw", "coop": "egg", "barn": "bottle", "silo": "wheat",
 	"orders": "star", "build": "hoe", "mail": "heart", "villager": "smile", "fair": "pumpkin", "report": "sun", "help": "leaf", "menu": "gear", "look": "smile", "event": "flower", "carve": "pumpkin", "lane": "leaf", "place": "heart", "shop": "heart", "quiz": "star", "horse": "heart", "tour": "sun", "toured": "star", "lesson": "leaf"}
 
 func refresh() -> void:
@@ -915,6 +915,10 @@ func refresh() -> void:
 			_festival()
 		"home":
 			_home()
+		"loft":
+			_loft()
+		"stars":
+			_stars()
 		"sty":
 			_sty()
 		"fold":
@@ -2139,11 +2143,14 @@ func _card_column(b: Button) -> VBoxContainer:
 
 ## Rearranging the farmhouse, what's in the attic, and the catalogue.
 func _furniture() -> void:
-	var arr: Arrange = main.home.arrange
-	var here: bool = main.indoors and main.room == main.home
+	var up: bool = main.room == main.loft
+	var arr: Arrange = main.loft.arrange if up else main.home.arrange
+	var here: bool = main.indoors and (main.room == main.home or up and G.loft_done)
 	_row("Move things about", "Look at a piece and press %s to pick it up. Turn it with %s, and change its colour with %s." % [G.k("E"), G.k("R"), G.k("Q")], [["Start", func():
 		close_modal()
 		arr.start(), here]])
+	if up and G.loft_done:
+		_row("Wallpaper: %s" % G.loft_style()["name"], "Swap in any paper you've bought at the Weaving Shed in the village.", [["Change", func(): G.next_loft_paper(), true]])
 	if not G.attic.is_empty():
 		_heading("In the attic")
 		_cards(range(G.attic.size()).map(func(k: int) -> Array:
@@ -2169,6 +2176,115 @@ func _furniture() -> void:
 						else:
 							refresh()])
 		_cards(list)
+
+## The loft, before you've done it up.
+func _loft() -> void:
+	modal_title.text = "The Room Under the Roof"
+	_tabs([])
+	_text("Your grandmother kept her boxes up here, and something tall under a sheet. With a good sweep, a lick of paint and a few boards, it would make a lovely bedroom.", 17, INK)
+	_text("You get a canopy bed, a rug, a beanbag and your grandmother's telescope, and room for %d pieces of your own." % int(G.LOFT["full"]))
+	_row("Do up this room  ·  %s and %d lumber" % [G.money_text(float(G.LOFT["price"])), int(G.LOFT["wood"])], "You have %s and %d lumber. Home comfort +2." % [G.money_text(), G.wood],
+		[["Do it up", func():
+			if G.do_loft():
+				close_modal(), G.can_do_loft()]])
+
+## The telescope: what do tonight's stars make?
+func _stars() -> void:
+	modal_title.text = "Your Star Book"
+	_tabs(["Tonight", "The book"])
+	var all: Array = G.LOFT["stars"]
+	if cur_tab == "The book":
+		_text("You know %d of %d star pictures. Each season has three of its own." % [G.sky.size(), all.size()])
+		var grid := GridContainer.new()
+		grid.columns = 4
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 10)
+		content.add_child(grid)
+		for p in all:
+			var got: bool = p["id"] in G.sky
+			var v := VBoxContainer.new()
+			v.add_child(StarPicture.make(p, Vector2(156, 128), got, got))
+			var l := _head(p["name"] if got else String(["Spring", "Summer", "Autumn", "Winter"][int(p["season"])]), 14, INK if got else SOFT)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+			grid.add_child(v)
+		return
+	var why := G.sky_trouble()
+	if why != "":
+		_text(why, 17, INK)
+		_text("You know %d of %d star pictures." % [G.sky.size(), all.size()])
+		return
+	var p := G.sky_tonight()
+	if p.is_empty():
+		var found: Array = all.filter(func(x): return x["id"] == (G.sky[-1] if not G.sky.is_empty() else ""))
+		if G.sky_day == G.day and not found.is_empty():
+			_star_frame(found[0], true)
+			_text("%s. %s" % [found[0]["name"], found[0]["line"]], 17, INK)
+			_text("That's tonight's. There may be another tomorrow.")
+		else:
+			_text("You know every picture in the %s sky." % G.season_name().to_lower(), 17, INK)
+			_row("Look anyway", "They're still beautiful.", [["Look up", func():
+				G.sky_gaze()
+				close_modal(), true]])
+		return
+	_star_frame(p, false)
+	_text("What do these stars make? A wrong guess doesn't matter: look again.", 16, INK)
+	var words: Array = [p["name"]] + p["not"]
+	words.sort()
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 12)
+	for w in words:
+		var b := Button.new()
+		b.text = w
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func():
+			G.sky_guess(p, w)
+			refresh())
+		h.add_child(b)
+	content.add_child(h)
+
+func _star_frame(p: Dictionary, drawn: bool) -> void:
+	var c := CenterContainer.new()
+	c.add_child(StarPicture.make(p, Vector2(460, 290), true, drawn))
+	content.add_child(c)
+
+## A patch of night sky with a star picture in it, its lines drawn in once you know it.
+class StarPicture extends Control:
+	var pic := {}
+	var stars := true
+	var drawn := false
+	static func make(p: Dictionary, size: Vector2, with_stars: bool, lines: bool) -> StarPicture:
+		var s := StarPicture.new()
+		s.pic = p
+		s.stars = with_stars
+		s.drawn = lines
+		s.custom_minimum_size = size
+		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return s
+	func _draw() -> void:
+		var sb := UI.box(Color("33406e") if stars else Color("8d93b0"), 16)
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(pic["id"])
+		if not stars:
+			draw_string(UI.round_font(), Vector2(0, size.y * 0.62), "?", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(size.y * 0.42), Color("c8cce0"))
+			return
+		var big := size.y > 200.0
+		for i in range(60 if big else 18):
+			draw_circle(Vector2(rng.randf_range(10, size.x - 10), rng.randf_range(10, size.y - 10)), rng.randf_range(0.6, 1.3) * (1.0 if big else 0.7), Color(1, 1, 1, rng.randf_range(0.25, 0.6)))
+		var k := minf(size.x, size.y) * 0.98
+		var o := (size - Vector2.ONE * k) * 0.5
+		if drawn:
+			for l in pic["lines"]:
+				for i in range(l.size() - 1):
+					draw_line(o + Vector2(l[i][0], l[i][1]) * k, o + Vector2(l[i + 1][0], l[i + 1][1]) * k, Color(0.97, 0.86, 0.55, 0.75), 3.0 if big else 1.6, true)
+		for l in pic["lines"]:
+			for q in l:
+				var at := o + Vector2(q[0], q[1]) * k
+				var r := rng.randf_range(3.4, 5.2) * (1.0 if big else 0.5)
+				draw_circle(at, r * 2.0, Color(1.0, 0.93, 0.7, 0.18))
+				draw_circle(at, r, Color("fff6d8"))
 
 ## The garden: move what's out, fetch things from the shed, and the catalogue.
 func _garden() -> void:
@@ -2580,6 +2696,8 @@ func _help_body() -> void:
 	_text("1. Plow or hoe the meadow into soil.\n2. Sow seeds that are in season.\n3. Water (or let it rain). Watered crops grow twice as fast.\n4. Harvest when golden: by hand, or with the harvester header. Unload the hopper next to the silo.\n5. Sell at Rosa's stand. Refuel at the red pump by the silo.\nWinter frost kills crops outdoors (not in a greenhouse). Use winter to chop wood, build, fish and care for your animals.", 16, INK)
 	_heading("Life")
 	_text("Your house: sleep, nap, cook, read, decorate and paint. The coop and barn: collect eggs and milk. The pig sty: truffles. The sheep meadow: shear wool. The pond: fish. If you stay up past 2am, you'll doze off where you stand and wake up late.", 16, INK)
+	_heading("Upstairs")
+	_text("The stairs by the kitchen table lead to a dusty room under the roof. Do it up and you have a second room to furnish from the same catalogue. After 7pm, look through the telescope: on a clear night there's a new star picture to name, three in every season.", 16, INK)
 	_heading("Birthdays")
 	_text("Everyone in the valley has a birthday, with a party on the green by the market from 10am to 6pm. Sing, share the cake, and bring a present: it counts double that day. The Friends page in your journal has the dates, and hints about the one thing each neighbour loves best. Set your own birthday at the mirror at home.", 16, INK)
 	_heading("The village")

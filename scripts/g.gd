@@ -216,6 +216,7 @@ func load_data() -> void:
 	for pz in FEST["prizes"]:
 		if pz.get("piece", false) and furniture(pz["id"]).is_empty():
 			data_errors.append("festival.json: prize \"%s\" isn't in furniture.json or garden.json" % pz["id"])
+	LOFT = _read("upstairs.json", ["price", "minutes", "fun", "known", "money", "x", "z"])
 	FAIRS = _read("festivals.json", ["open", "close"])
 	GOALS = _read("goals.json", []).get("goals", [])
 	for gl in GOALS:
@@ -568,6 +569,7 @@ func new_game() -> void:
 	decor = {}
 	_load_glass({})
 	_load_fest({})
+	_load_loft({})
 	paint = "e9dcc0"
 	friend = 0
 	talked_day = 0
@@ -681,7 +683,7 @@ func mood() -> float:
 	return fun
 
 func comfort() -> int:
-	return decor.size() * (2 if has_skill("cozy_home") else 1) + (2 if built.get("stove", false) else 0) + mini(home_extra() / int(FURNITURE["per_comfort"]), int(FURNITURE["max_comfort"])) + mini(garden.size() / int(GARDEN["per_comfort"]), int(GARDEN["max_comfort"]))
+	return (2 if loft_done else 0) + decor.size() * (2 if has_skill("cozy_home") else 1) + (2 if built.get("stove", false) else 0) + mini(home_extra() / int(FURNITURE["per_comfort"]), int(FURNITURE["max_comfort"])) + mini(garden.size() / int(GARDEN["per_comfort"]), int(GARDEN["max_comfort"]))
 
 func mood_label() -> String:
 	var m := mood()
@@ -1889,7 +1891,7 @@ func save_game() -> bool:
 		"hop_cap": hop_cap, "imps": imps, "chickens": chickens, "cows": cows, "pigs": pigs, "sheep": sheep, "truffle_wait": truffle_wait, "wool_grow": wool_grow, "pigs_day": pigs_day, "sheep_day": sheep_day, "eggs_wait": eggs_wait,
 		"milk_wait": milk_wait, "decor": decor, "paint": paint, "look": Wardrobe.now, "friend": friend, "talked_day": talked_day,
 		"pantry_day": pantry_day, "cooked": cooked, "recipes_told": recipes_told, "lunch": lunch, "meal": meal, "served": served, "hens_day": hens_day, "cows_day": cows_day, "orders": orders, "reputation": reputation,
-		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "pots": pots, "glass_extras": glass_extras, "picked": picked, "tickets": tickets, "fest_log": fest_today(), "fest_best": fest_best, "forage": forage, "chatted": chatted,
+		"wood": wood, "trees": trees, "built": built, "honey_wait": honey_wait, "compost_wait": compost_wait, "picnic_day": picnic_day, "pots": pots, "glass_extras": glass_extras, "picked": picked, "tickets": tickets, "fest_log": fest_today(), "fest_best": fest_best, "loft": {"done": loft_done, "paper": loft_paper, "out": upstairs, "sky": sky, "night": sky_day}, "forage": forage, "chatted": chatted,
 		"mail": mail, "mail_sent": mail_sent, "thanks_due": thanks_due, "next_chatter": next_chatter,
 		"vfriend": vfriend, "gifted": gifted, "fair_entered": fair_entered, "event_log": event_log, "help_log": help_log, "town_log": town_log, "horse": horse, "home": home, "attic": attic, "garden": garden, "shed": shed, "enjoyed": enjoyed, "style": style, "styles": styles, "fish_log": fish_log, "nature": nature, "satchel": satchel, "museum": museum, "wings_done": wings_done, "digs": digs, "dig_day": dig_day, "cove": cove, "mining": mining, "tour": tour, "visit": visit, "next_visit": next_visit, "invited": invited, "my_bday": my_bday, "my_party": my_party, "party": party, "favs": favs, "keepsakes": keepsakes, "goals_done": goals_done,
 		"weather": weather, "rained": rained, "mult": mult, "owned": owned, "cells": cells, "stats": stats,
@@ -2745,7 +2747,7 @@ func _load_garden(d: Dictionary) -> void:
 
 ## How many more pieces are out than you moved in with.
 func home_extra() -> int:
-	return maxi(0, home.size() - FURNITURE["start"].size())
+	return maxi(0, home.size() - FURNITURE["start"].size()) + (maxi(0, upstairs.size() - LOFT["start"].size()) if loft_done else 0)
 
 ## Orders a piece: it goes to the attic, ready to be carried down.
 func buy_furniture(id: String) -> bool:
@@ -2915,6 +2917,7 @@ func _load_town(d: Dictionary) -> void:
 			var id := str(d["style"].get(k, ""))
 			if "%s/%s" % [k, id] in styles:
 				style[k] = id
+	_load_loft(d)
 
 ## What you've done in the village; starts afresh every day.
 func town_today() -> Dictionary:
@@ -3517,6 +3520,117 @@ func _new_day_mail(rep: Array, se: int, old_season: int) -> void:
 		rep.append("A letter from %s is waiting in the mailbox." % letter_from(mail[mail.size() - 1]))
 	elif n > 1:
 		rep.append("%d letters are waiting in the mailbox." % n)
+
+# ---------------- the room upstairs (loft.gd) ----------------
+var LOFT := {}
+var loft_done := false          # you've done it up
+var loft_paper := ""            # its wallpaper ("" is the one it comes with)
+var upstairs: Array = []        # the furniture up there, like home
+var sky: Array = []             # the star pictures you know
+var sky_day := 0                # the last night you found one
+
+func _load_loft(d: Dictionary) -> void:
+	var l: Dictionary = d["loft"] if d.get("loft") is Dictionary else {}
+	loft_done = bool(l.get("done", false))
+	loft_paper = str(l.get("paper", ""))
+	if loft_paper != "" and not owns_style("paper", loft_paper):
+		loft_paper = ""
+	upstairs = []
+	sky = []
+	sky_day = int(l.get("night", 0))
+	if loft_done and l.get("out") is Array:
+		for v in l["out"]:
+			var it := _piece(v, true)
+			if not it.is_empty() and not furniture(it["id"]).get("keep", false) and upstairs.size() < int(LOFT["full"]):
+				upstairs.append(it)
+	if l.get("sky") is Array:
+		for p in LOFT["stars"]:
+			if p["id"] in l["sky"]:
+				sky.append(p["id"])
+
+func can_do_loft() -> bool:
+	return not loft_done and money >= float(LOFT["price"]) and wood >= int(LOFT["wood"])
+
+func do_loft() -> bool:
+	if not can_do_loft() or not spend(float(LOFT["price"])):
+		return false
+	wood -= int(LOFT["wood"])
+	loft_done = true
+	upstairs = []
+	for s in LOFT["start"]:
+		upstairs.append({"id": s[0], "c": int(s[4]), "x": float(s[1]), "z": float(s[2]), "t": int(s[3]), "w": 0})
+	stats["built"] = int(stats.get("built", 0)) + 1
+	fun = minf(100.0, fun + 20.0)
+	gain_xp(25)
+	say("What a room! A bed under the stars, and it's all yours. Fun +20")
+	sound.emit("level")
+	world_changed.emit()
+	return true
+
+## The paper up there now, and the next one you own.
+func loft_style() -> Dictionary:
+	var s := style_def("paper", loft_paper) if loft_paper != "" else {}
+	return s if not s.is_empty() else LOFT["paper"]
+
+func next_loft_paper() -> void:
+	var mine := [""]
+	for s in TOWN["styles"]["paper"]:
+		if owns_style("paper", s["id"]):
+			mine.append(s["id"])
+	loft_paper = mine[(mine.find(loft_paper) + 1) % mine.size()]
+	world_changed.emit()
+
+## Why you can't look at the stars just now ("" when you can).
+func sky_trouble() -> String:
+	if time < float(LOFT["telescope"]["from"]) * 60.0:
+		return "It's still light out. The stars come out after %s." % clock_text(float(LOFT["telescope"]["from"]) * 60.0)
+	if weather in ["rain", "snow"]:
+		return "Nothing but clouds up there tonight. Try another night."
+	return ""
+
+## Tonight's star picture: one of this season's that you don't know yet, or {}.
+func sky_tonight() -> Dictionary:
+	if sky_day == day:
+		return {}
+	for p in LOFT["stars"]:
+		if int(p["season"]) == season() and not p["id"] in sky:
+			return p
+	return {}
+
+## You name what you see. A wrong guess costs nothing: look again.
+func sky_guess(p: Dictionary, word: String) -> bool:
+	if p.is_empty() or p["id"] in sky:
+		return false
+	if word != p["name"]:
+		say("Hmm, no. Tilt your head and look again.")
+		sound.emit("nope")
+		return false
+	sky.append(p["id"])
+	sky_day = day
+	var t: Dictionary = LOFT["telescope"]
+	pass_time(float(t["minutes"]))
+	fun = minf(100.0, fun + float(t["fun"]))
+	gain_xp(12)
+	sound.emit("level")
+	say("%s! You write it in your star book. Fun +%d" % [p["name"], int(t["fun"])])
+	for z in LOFT["prizes"]:
+		if int(z["n"]) == sky.size():
+			money += float(z["money"])
+			if z.has("piece"):
+				attic.append({"id": z["piece"], "c": 0})
+			say(z["say"])
+	world_changed.emit()
+	return true
+
+## Nothing new tonight, but it's still a lovely sky.
+func sky_gaze() -> void:
+	if int(enjoyed.get("telescope", 0)) == day or sky_day == day:
+		say("Still twinkling.")
+		return
+	enjoyed["telescope"] = day
+	pass_time(float(LOFT["telescope"]["minutes"]))
+	fun = minf(100.0, fun + float(LOFT["telescope"]["known"]))
+	say("You say hello to all your favourites. Fun +%d" % int(LOFT["telescope"]["known"]))
 
 # ---------------- the greenhouse: fruit all year round ----------------
 var GLASS := {}

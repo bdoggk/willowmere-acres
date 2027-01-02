@@ -19,6 +19,7 @@ const CoveScript := preload("res://scripts/cove.gd")
 const NeighboursScript := preload("res://scripts/neighbours.gd")
 const HorseScript := preload("res://scripts/horse.gd")
 const FestiveScript := preload("res://scripts/festive.gd")
+const LoftScript := preload("res://scripts/loft.gd")
 const HomeScript := preload("res://scripts/home.gd")
 const StableScript := preload("res://scripts/stable.gd")
 const HenhouseScript := preload("res://scripts/henhouse.gd")
@@ -410,6 +411,7 @@ var pond: Node3D               # the boat, the fish and the shoals
 var lean: Lean                # lighter drawing for phones and handhelds
 var tree_kit := {}             # the meshes and materials trees are made from
 var home: Room
+var loft: Room                # the room upstairs
 var stable: Room
 var henhouse: Room
 var room: Room                # the room you are in, or null outdoors
@@ -488,9 +490,10 @@ func _ready() -> void:
 	add_child(visits)
 	visits.build()
 	home = HomeScript.new()
+	loft = LoftScript.new()
 	stable = StableScript.new()
 	henhouse = HenhouseScript.new()
-	for rm in [home, stable, henhouse]:
+	for rm in [home, loft, stable, henhouse]:
 		rm.m = self
 		add_child(rm)
 		rm.build()
@@ -3664,6 +3667,24 @@ func enter_room(r: Room) -> void:
 	rig.global_position = player.global_position + Vector3(0, EYE, 0)
 	room.blink()
 
+## Up or down the stairs at home.
+func change_room(r: Room) -> void:
+	if not indoors or room == r:
+		return
+	var was := room
+	was.visible = false
+	was.depart()
+	room = r
+	sfx.play("stairs")
+	room.visible = true
+	room.arrive()
+	player.global_position = room.stair_pos()
+	yaw = room.stair_yaw()
+	pitch = 0.12
+	player.face = yaw + PI
+	rig.global_position = player.global_position + Vector3(0, EYE, 0)
+	room.blink()
+
 func leave_room() -> void:
 	if not indoors:
 		return
@@ -3689,7 +3710,9 @@ func _new_day(passed_out: bool) -> void:
 	visits.reset()
 	party.reset()
 	pond.leave(true)
-	if indoors and room != home:
+	if room == loft and not loft.has_piece("canopybed"):
+		change_room(home)
+	if indoors and room != home and room != loft:
 		leave_room()   # nodded off in the barn or at the inn: you still wake up at home
 	if neighbours.here != "":
 		neighbours.leave(true)
@@ -3699,10 +3722,10 @@ func _new_day(passed_out: bool) -> void:
 	yaw = PI
 	if indoors:
 		# went to bed: wake up beside it
-		player.global_position = home.bed_pos()
+		player.global_position = room.bed_pos()
 		yaw = -PI * 0.6
 		player.face = yaw + PI
-		home.blink()
+		room.blink()
 	pitch = 0.12
 	store_positions()
 	var rep: Array = G.new_day(passed_out)
@@ -3717,6 +3740,7 @@ func _apply_all() -> void:
 	_update_board()
 	horse.refresh()
 	home.restyle()
+	loft.restyle()
 	woodwork.refresh_builds()
 	life.refresh_forage()
 	wild.refresh()
@@ -3732,6 +3756,7 @@ func _on_world_changed() -> void:
 	_update_board()
 	horse.refresh()
 	home.restyle()
+	loft.restyle()
 	woodwork.refresh_builds()
 	life.refresh_forage()
 	wild.refresh()
@@ -4112,7 +4137,7 @@ func fest_game() -> Node3D:
 
 ## Moving the furniture about at home (see arrange.gd).
 func arranging() -> bool:
-	return started and (home.arrange.on or garden.plot.on)
+	return started and (home.arrange.on or loft.arrange.on or garden.plot.on)
 
 ## G: decorate the garden, from anywhere on your own land.
 func _garden_key() -> void:
@@ -4122,7 +4147,7 @@ func _garden_key() -> void:
 	hud.open("garden")
 
 func arranger() -> Arrange:
-	return garden.plot if garden.plot.on else home.arrange
+	return garden.plot if garden.plot.on else (loft.arrange if loft.arrange.on else home.arrange)
 
 func _arrange_key(k: Key) -> bool:
 	match k:

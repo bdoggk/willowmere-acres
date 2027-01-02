@@ -204,6 +204,16 @@ def door_close(i):
     return air(place([(0, puff(.16, 150, 900, .1, .08, .35)), (.14, tone(150, 88, .25, .05, harm=(1, .4, .2), v=1)), (.14, puff(.06, 300, 2500, .001, .012, .7)), (.20, puff(.02, 1800, 6000, .0005, .004, .45))], .5), .5, .22)
 
 
+@sound("stairs")
+def stairs(i):
+    # five quick, soft treads, each a little higher than the last
+    x = []
+    for k in range(5):
+        x.append((k * .135, tone(105 + 11 * k, 74 + 9 * k, .13, .03, harm=(1, .35, .15), v=.9)))
+        x.append((k * .135, puff(.05, 220, 1900, .001, .012, .45)))
+    return air(place(x, .95), .5, .2)
+
+
 @sound("coin")
 def coin(i):
     x = [(k * .055, S._partials(f, .3, .5, [(1, 1, .22), (2.41, .5, .12), (4.1, .25, .05)], .0008, .1)) for k, f in enumerate((1568, 1976, 2349))]
