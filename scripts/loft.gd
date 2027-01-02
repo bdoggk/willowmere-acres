@@ -48,7 +48,7 @@ func build() -> void:
 	half = Vector2(4.6, 3.6)
 	tall = 3.9
 	begin(m.HOUSE)
-	position.y += 16.0                     # above the living room, still well under the farm
+	position.y -= 16.0                     # in truth it's below the living room: the farther from the farm, the less of that is drawn
 	outside = m.HOUSE + Vector3(0, 0, 9.5)
 	paper_mat = StandardMaterial3D.new()
 	quilt_mat = m.home.quilt_mat

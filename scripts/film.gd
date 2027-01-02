@@ -501,7 +501,7 @@ func _furnish() -> void:
 	m.enter_room(m.home)
 	var h: Node3D = m.home
 	var o: Vector3 = h.position
-	_start_at(o + Vector3(1.0, 0, 1.6), o + Vector3(-1.7, 0, 3.7))
+	_start_at(o + Vector3(1.0, 0, 1.6), o + Vector3(-4.2, 0, 3.7))
 	own = false
 	G.third_person = false
 	m.set_third_person(false)
@@ -1028,6 +1028,6 @@ func _upstairs() -> void:
 	m.pitch = 0.0
 	await _roll(1.0)
 	m.hud.open("stars", "Tonight")
-	_window()
+	_window(170, 66, 940)
 	await _roll(1.2)
 	await _click("The Hen", 2.0)

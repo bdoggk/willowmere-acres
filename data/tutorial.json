@@ -86,7 +86,7 @@
    "title": "Arranging your home",
    "icon": "house",
    "video": "furnish",
-   "say": "Use the easel by your front door. Choose something from the catalogue, or press Start to move what you have. Green means it fits. What you don't need waits in the attic.",
+   "say": "Use the easel in your farmhouse. Choose something from the catalogue, or press Start to move what you have. Green means it fits. What you don't need waits in the attic.",
    "keys": [["E", "Pick up, put down"], ["R", "Turn"], ["Q", "Colour"], ["X", "To the attic"]],
    "pad": [["X", "Pick up, put down"], ["D-pad down", "Turn"], ["Y", "Colour"], ["D-pad up", "To the attic"]]
   },

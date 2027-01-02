@@ -133,7 +133,7 @@ Works with the built-in controls of Android handhelds and with Xbox-style contro
   three meals in the lunchbox and eat them anywhere with F. What you cook stands on the kitchen table until morning.
 - **Decorate the garden:** press G out on the farm for 37 pieces in several colours, from stepping stones and rose arches to a
   gazebo, a fountain and a wishing well. Put them anywhere on your own land; fences and hedges click together, lamps light at dusk.
-- **Furnish the farmhouse:** the easel by the front door has a catalogue of furniture, rugs and pictures. Look at any piece, your
+- **Furnish the farmhouse:** the easel by the bookcase has a catalogue of furniture, rugs and pictures. Look at any piece, your
   own bed and table included, and pick it up with E; R turns it, Q changes its colour, X sends it to the attic. Green
   means it fits. You can play the piano, change the record on the gramophone, watch your own fish in the tank and more.
   Every three extra pieces add a little comfort.
